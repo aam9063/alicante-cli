@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 
 	"github.com/pelletier/go-toml/v2"
@@ -27,7 +28,9 @@ type rawConfig struct {
 // out of the box. A file whose permissions are wider than 0600 is a loud
 // error, because the config holds personal locations that must never be group
 // or world readable (P-07); the check does not apply on Windows, where POSIX
-// permission bits do not exist and access is governed by ACLs.
+// permission bits do not exist and access is governed by ACLs. The directory
+// holding the file is checked too: a group- or world-accessible directory
+// exposes the file no matter what its own mode says.
 func Load(path string) (*Config, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -40,6 +43,9 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("config: %s is a directory, want a TOML file", path)
 	}
 	if err := checkPrivatePermissions(path, info); err != nil {
+		return nil, err
+	}
+	if err := checkPrivateDirPermissions(filepath.Dir(path)); err != nil {
 		return nil, err
 	}
 
@@ -83,6 +89,29 @@ func checkPrivatePermissions(path string, info os.FileInfo) error {
 	}
 	if info.Mode().Perm()&0o077 != 0 {
 		return fmt.Errorf("config: %s has permissions %04o, want 0600: it holds personal data and must not be group or world readable (run: chmod 600 %s)", path, info.Mode().Perm(), path)
+	}
+	return nil
+}
+
+// checkPrivateDirPermissions reports an error when the directory that holds a
+// private file (the config or profiles file, P-07) exists with permissions
+// wider than 0700: a group- or world-accessible directory exposes the file no
+// matter what its own mode says. A missing directory passes, because
+// EnsureDirs and writeAtomic create it 0700. The same auditable rule and
+// error style as checkPrivatePermissions, POSIX only.
+func checkPrivateDirPermissions(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("config: cannot inspect the directory %s: %w", dir, err)
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return fmt.Errorf("config: the directory %s has permissions %04o, want 0700: it holds personal data and must not be group or world accessible (run: chmod 700 %s)", dir, info.Mode().Perm(), dir)
 	}
 	return nil
 }

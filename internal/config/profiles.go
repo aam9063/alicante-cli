@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -25,6 +26,9 @@ func LoadProfiles(path string) ([]Profile, error) {
 		return nil, fmt.Errorf("config: %s is a directory, want a TOML profiles file", path)
 	}
 	if err := checkPrivatePermissions(path, info); err != nil {
+		return nil, err
+	}
+	if err := checkPrivateDirPermissions(filepath.Dir(path)); err != nil {
 		return nil, err
 	}
 
@@ -57,8 +61,9 @@ func validateProfileList(profiles []Profile) error {
 	for _, p := range profiles {
 		if err := p.Validate(); err != nil {
 			problems = append(problems, err)
-			continue
 		}
+		// The name is recorded even when the profile is invalid: a duplicate
+		// of an invalid entry is still a duplicate and must be reported.
 		if seen[p.Name] {
 			problems = append(problems, fmt.Errorf("the profile name %q is duplicated", p.Name))
 		}
@@ -146,7 +151,11 @@ func RemoveProfile(path string, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	kept := profiles[:0]
+	// A fresh slice, not profiles[:0]: reusing the backing array while
+	// ranging over it would only be safe because the list always comes
+	// freshly loaded from LoadProfiles, and the allocation removes that
+	// hidden invariant.
+	kept := make([]Profile, 0, len(profiles))
 	removed := false
 	for _, p := range profiles {
 		if p.Name == name {
