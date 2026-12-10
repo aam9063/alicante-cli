@@ -8,7 +8,10 @@ placeholders. They must never contain a real document, name or address.
   Besides the plain DNI, NIE, phone and email fixtures, `dni-separators.txt`
   covers the tolerated separator shapes (digit groups joined by dots, dashes
   or a space before the check letter) and `phone-groups.txt` covers phone
-  groups of one, two and three digits.
+  groups of one, two and three digits. `latin1.txt` carries ISO-8859-1 bytes
+  (accents plus a valid-shaped DNI and phone) and `utf8.txt` the same
+  document in UTF-8: both must be scanned byte-wise, whatever their encoding.
+  `binary-nul.txt` has a NUL byte, so the scan must skip it as binary.
 - `scrubbed/`: the placeholder shapes `make fixtures-scrub` writes (bracketed
   tokens like `[[DNI_OCULTO]]` and zero placeholders); the scanner must stay
   silent.
