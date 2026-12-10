@@ -1,10 +1,20 @@
 name: ci
 
 on:
+  # Feature branches are checked through their pull request only: running both
+  # `push` and `pull_request` fired two identical matrices per commit, and the
+  # macOS runners queue up fast, so the queue starved the checks that matter.
   push:
+    branches: [main, dev]
   pull_request:
   schedule:
     - cron: "17 5 * * *" # nightly live check of every source
+
+# One run per ref: a new push cancels the previous one instead of stacking
+# another macOS job behind it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
