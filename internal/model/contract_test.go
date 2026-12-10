@@ -322,33 +322,33 @@ func TestDateContract(t *testing.T) {
 	}
 }
 
-// TestAppointmentOldShapeIsRetainedUntilCITA03 pins the deliberate
-// retention the doc comment of Appointment states: the type still carries
-// code and service_code — the shape ARRANQUE §4 drafted, which the source
-// has no equivalent for — because no command answers with it yet; the
-// correction to the real (area_id, queue_id) pair is CITA-03's, and until
-// then the old shape must not drift silently.
-func TestAppointmentOldShapeIsRetainedUntilCITA03(t *testing.T) {
-	appointment, err := json.Marshal(sampleAppointment(true))
-	if err != nil {
-		t.Fatalf("marshal appointment: %v", err)
-	}
-	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(appointment, &keys); err != nil {
-		t.Fatalf("unmarshal appointment: %v", err)
-	}
-	for _, k := range []string{"code", "service_code"} {
-		if _, ok := keys[k]; !ok {
-			t.Errorf("appointment lost %q: the old shape is retained on purpose until CITA-03 corrects it", k)
+// TestMaskDocument pins the mask rule of CITA-03 (ARRANQUE §4): the last
+// four characters of a document stay readable between asterisks, a shorter
+// one is masked whole, and blanks around it are trimmed.
+func TestMaskDocument(t *testing.T) {
+	for _, tc := range []struct {
+		document string
+		want     string
+	}{
+		{"12345678Z", "***678Z*"},
+		{"X1234567L", "***567L*"},
+		{"1234", "***1234*"},
+		{"12", "***12*"},
+		{"", "****"},
+		{" 12345678Z ", "***678Z*"},
+	} {
+		if got := MaskDocument(tc.document); got != tc.want {
+			t.Errorf("MaskDocument(%q) = %q, want %q", tc.document, got, tc.want)
 		}
 	}
 }
 
-// TestAppointmentPairContract pins the shape SPIKE-01 observed: the source
-// has no compound AREA-GESTION code, so AppointmentService carries the real
-// (area_id, queue_id) pair and AppointmentSlot references that pair, never a
-// service_code. The fields the source may omit (office, phone, email,
-// description) stay optional so they marshal as explicit null (P-04).
+// TestAppointmentPairContract pins the shape SPIKE-01 observed and CITA-03
+// corrected: the source has no compound AREA-GESTION code, so every cita
+// entity carries the real (area_id, queue_id) pair, never a service_code,
+// and Appointment answers with its own cita code. The fields the source may
+// omit (office, phone, email, description) stay optional so they marshal as
+// explicit null (P-04).
 func TestAppointmentPairContract(t *testing.T) {
 	service, err := json.Marshal(sampleAppointmentService(true))
 	if err != nil {
@@ -358,6 +358,10 @@ func TestAppointmentPairContract(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal slot: %v", err)
 	}
+	appointment, err := json.Marshal(sampleAppointment(true))
+	if err != nil {
+		t.Fatalf("marshal appointment: %v", err)
+	}
 	for _, tc := range []struct {
 		name string
 		body []byte
@@ -366,6 +370,7 @@ func TestAppointmentPairContract(t *testing.T) {
 	}{
 		{name: "service", body: service, want: []string{"area_id", "queue_id"}, miss: []string{"code"}},
 		{name: "slot", body: slot, want: []string{"area_id", "queue_id"}, miss: []string{"service_code"}},
+		{name: "appointment", body: appointment, want: []string{"area_id", "queue_id", "code"}, miss: []string{"service_code"}},
 	} {
 		var keys map[string]json.RawMessage
 		if err := json.Unmarshal(tc.body, &keys); err != nil {

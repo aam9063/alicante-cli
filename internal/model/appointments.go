@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 // AppointmentService is a gestión with online booking of the citaprevia
 // system (ARRANQUE §4, SRC-CITA, corrected by SPIKE-01). The source has no
 // compound ÁREA-GESTIÓN code: a gestión is the pair (area_id, queue_id), and
@@ -55,28 +57,47 @@ type AppointmentDay struct {
 
 func (AppointmentDay) isEntity() {}
 
-// Appointment is a booked appointment (ARRANQUE §4, SRC-CITA). The document
-// the person identified with is never returned in full: it arrives masked,
-// and the schema under schemas/appointment.json enforces that mask.
+// Appointment is a booked appointment (ARRANQUE §4, SRC-CITA, corrected by
+// CITA-03). The source has no compound ÁREA-GESTIÓN code (SPIKE-01 §4): a
+// cita is identified by the pair (area_id, queue_id) of its gestión plus the
+// cita's own code (codCita of the consulta mapping, verbatim in
+// testdata/cita/chunk-QQCODXCQ.js). Every field of the answer is optional:
+// the responses of crear, consultar and cancelar are unobserved (they demand
+// writing, which CITA-03 never does), so the parser keeps what the body
+// gives and leaves the rest explicit null (P-04).
 //
-// The type still carries code and service_code, the shape ARRANQUE §4
-// drafted, although the source has no compound code (SPIKE-01): no command
-// answers with this type yet, the retention is deliberate and pinned by
-// the contract test (TestAppointmentOldShapeIsRetainedUntilCITA03), and
-// correcting it to the real (area_id, queue_id) pair is CITA-03's. This is
-// the single place that states the rule; TODO(MODEL-01): the exact mask shape
-// must be confirmed against an anonymised citaprevia capture before the
-// pattern is frozen, so for now it accepts four alphanumerics between the
-// asterisks (DNI and NIE end in a letter).
+// The document the person identified with is never returned in full: the
+// mask of model.MaskDocument (*** + the last four characters + *) is applied
+// before the answer leaves the parse layer, and the schema under
+// schemas/appointment.json enforces that shape. The exact mask shape is not
+// frozen yet: TODO(MODEL-01), confirm it against an anonymised citaprevia
+// capture before freezing the pattern (it accepts four alphanumerics between
+// the asterisks: DNI and NIE end in a letter).
 type Appointment struct {
 	Base
-	Code           string  `json:"code"`
-	ServiceCode    string  `json:"service_code"`
-	Date           Date    `json:"date"`
-	Time           Clock   `json:"time"`
-	Office         string  `json:"office"`
-	Status         string  `json:"status"`
+	AreaID         *string `json:"area_id"`
+	QueueID        *string `json:"queue_id"`
+	Code           *string `json:"code"`
+	Date           *Date   `json:"date"`
+	Time           *Clock  `json:"time"`
+	Office         *string `json:"office"`
+	Status         *string `json:"status"`
 	DocumentMasked *string `json:"document_masked"`
 }
 
 func (Appointment) isEntity() {}
+
+// MaskDocument masks an identification document the way ARRANQUE §4 drafts
+// it: the last four characters stay readable between asterisks
+// (***678Z*), so a person recognizes their own document and no full one
+// ever reaches an output. A document shorter than four characters is masked
+// whole. Callers apply it before a document is echoed anywhere — the cita
+// parser and the write previews of CITA-03.
+func MaskDocument(document string) string {
+	runes := []rune(strings.TrimSpace(document))
+	keep := 4
+	if len(runes) < keep {
+		keep = len(runes)
+	}
+	return "***" + string(runes[len(runes)-keep:]) + "*"
+}
