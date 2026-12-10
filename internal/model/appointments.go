@@ -1,13 +1,22 @@
 package model
 
-// AppointmentService is a bookable service of the citaprevia system
-// (ARRANQUE §4, SRC-CITA). Code follows the ÁREA-GESTIÓN form of the source.
+// AppointmentService is a gestión with online booking of the citaprevia
+// system (ARRANQUE §4, SRC-CITA, corrected by SPIKE-01). The source has no
+// compound ÁREA-GESTIÓN code: a gestión is the pair (area_id, queue_id), and
+// the queue id is local to its area, so the two fields always travel
+// together. The fields the área record may omit (office, phone, email) and
+// the description, which may be empty, are pointers so absent stays explicit
+// null (P-04).
 type AppointmentService struct {
 	Base
-	Code        string  `json:"code"` // ÁREA-GESTIÓN
+	AreaID      string  `json:"area_id"`
+	QueueID     string  `json:"queue_id"`
 	Area        string  `json:"area"`
 	Name        string  `json:"name"`
+	Description *string `json:"description"`
 	Office      *string `json:"office"`
+	Phone       *string `json:"phone"`
+	Email       *string `json:"email"`
 	PhoneOnly   bool    `json:"phone_only"`
 	DaysAhead   *int    `json:"days_ahead"`
 	NeedsReason bool    `json:"needs_reason"`
@@ -16,13 +25,16 @@ type AppointmentService struct {
 func (AppointmentService) isEntity() {}
 
 // AppointmentSlot is a free slot a person can book (ARRANQUE §4, SRC-CITA).
+// It references the same (area_id, queue_id) pair as its gestión; there is
+// no compound service code in the source (SPIKE-01), and no office either:
+// the endpoint gives only the time, so office stays explicit null (P-04).
 type AppointmentSlot struct {
 	Base
-	ServiceCode string  `json:"service_code"`
-	Date        Date    `json:"date"`
-	Time        Clock   `json:"time"`
-	QueueID     *string `json:"queue_id"`
-	Office      string  `json:"office"`
+	AreaID  string  `json:"area_id"`
+	QueueID string  `json:"queue_id"`
+	Date    Date    `json:"date"`
+	Time    Clock   `json:"time"`
+	Office  *string `json:"office"`
 }
 
 func (AppointmentSlot) isEntity() {}

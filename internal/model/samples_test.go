@@ -77,30 +77,34 @@ func renderEnvelope(t *testing.T, e Entity) []byte {
 
 func sampleAppointmentService(full bool) AppointmentService {
 	s := AppointmentService{
-		Base:        sampleBase("cita-PAD-1", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/"),
-		Code:        "PAD-1",
-		Area:        "Padrón",
-		Name:        "Inscripción y cambios en el padrón",
+		Base:        sampleBase("cita-R-A", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/"),
+		AreaID:      "R",
+		QueueID:     "A",
+		Area:        "Tráfico",
+		Name:        "SANCIONES",
 		PhoneOnly:   false,
 		NeedsReason: false,
 	}
 	if full {
-		s.Office = ptr("Casa de Mediodía (Av. de Denia, 47)")
-		s.DaysAhead = ptr(60)
+		s.Description = ptr("SANCIONES")
+		s.Office = ptr("C/ Capitán Dema 2, 03012")
+		s.Phone = ptr("965149300")
+		s.Email = ptr("[[CORREO_OCULTO]]")
+		s.DaysAhead = ptr(15)
 	}
 	return s
 }
 
 func sampleAppointmentSlot(full bool) AppointmentSlot {
 	s := AppointmentSlot{
-		Base:        sampleBase("cita-hueco-PAD-1-20261215-1030", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/"),
-		ServiceCode: "PAD-1",
-		Date:        NewDate(2026, 12, 15),
-		Time:        "10:30",
-		Office:      "Casa de Mediodía (Av. de Denia, 47)",
-	}
-	if full {
-		s.QueueID = ptr("143")
+		Base:    sampleBase("cita-hueco-R-A-20261215-1030", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/"),
+		AreaID:  "R",
+		QueueID: "A",
+		Date:    NewDate(2026, 12, 15),
+		Time:    "10:30",
+		// The source gives no office per slot (SPIKE-01): it stays null in
+		// the sample too, in full and not full.
+		Office: nil,
 	}
 	return s
 }
