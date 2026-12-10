@@ -211,6 +211,39 @@ func TestPostAllowlistStillApplies(t *testing.T) {
 	}
 }
 
+// TestPostNeverFollowsRedirects (review CITA-03, JD-B-005): a 307/308 tells
+// net/http to repeat the request with the same method and body, so a redirect
+// loop would put one POST after another on the wire (ten were observed once).
+// A write never follows a redirect: the 3xx comes back as a Result with its
+// status code, and the source layer classifies what it means.
+func TestPostNeverFollowsRedirects(t *testing.T) {
+	var posts int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&posts, 1)
+		w.Header().Set("Location", "/crear-cita-previa")
+		w.WriteHeader(http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(srv.Close)
+
+	c := postClient(t)
+	res, err := c.Fetch(context.Background(), httpx.Request{
+		Source:       "cita",
+		URL:          srv.URL + "/crear-cita-previa",
+		Method:       http.MethodPost,
+		Body:         []byte(`{"idServicio":"R"}`),
+		AllowedHosts: allowedLoopback(t, srv),
+	})
+	if err != nil {
+		t.Fatalf("POST against a 307: %v", err)
+	}
+	if res.StatusCode != http.StatusTemporaryRedirect {
+		t.Errorf("status = %d, want the 307 handed back for the source layer to classify", res.StatusCode)
+	}
+	if posts != 1 {
+		t.Errorf("the fake server received %d POSTs, want exactly 1: a write never follows a redirect", posts)
+	}
+}
+
 // TestGetWithoutBodyStillWorks pins the GET behaviour the write support must
 // not change: no body on the wire, the same request the sources have always
 // sent.

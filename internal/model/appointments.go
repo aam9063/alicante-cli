@@ -88,16 +88,30 @@ type Appointment struct {
 func (Appointment) isEntity() {}
 
 // MaskDocument masks an identification document the way ARRANQUE §4 drafts
-// it: the last four characters stay readable between asterisks
-// (***678Z*), so a person recognizes their own document and no full one
-// ever reaches an output. A document shorter than four characters is masked
-// whole. Callers apply it before a document is echoed anywhere — the cita
-// parser and the write previews of CITA-03.
+// it: the last four ALPHANUMERIC characters stay readable between asterisks
+// (***678Z*), so a person recognizes their own document and no full one ever
+// reaches an output. Alphanumerics are filtered first (blanks, dashes and any
+// other separator never enter the mask, so the shape the appointment schema
+// freezes — *** plus exactly four alphanumerics plus * — always holds:
+// review CITA-03, JD-B-010). A document with fewer than four alphanumeric
+// characters keeps what it has between the asterisks: a shorter mask still
+// says "masked", and the schema pattern describes real documents (DNI, NIE,
+// CIF and passport always carry at least four). Callers apply it before a
+// document is echoed anywhere — the cita parser and the write previews of
+// CITA-03.
 func MaskDocument(document string) string {
-	runes := []rune(strings.TrimSpace(document))
-	keep := 4
-	if len(runes) < keep {
-		keep = len(runes)
+	var alnum []rune
+	for _, r := range strings.TrimSpace(document) {
+		isLower := r >= 'a' && r <= 'z'
+		isUpper := r >= 'A' && r <= 'Z'
+		isDigit := r >= '0' && r <= '9'
+		if isLower || isUpper || isDigit {
+			alnum = append(alnum, r)
+		}
 	}
-	return "***" + string(runes[len(runes)-keep:]) + "*"
+	keep := 4
+	if len(alnum) < keep {
+		keep = len(alnum)
+	}
+	return "***" + string(alnum[len(alnum)-keep:]) + "*"
 }

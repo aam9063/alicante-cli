@@ -336,8 +336,18 @@ func parseAppointment(body []byte, fallbackDate model.Date, fallbackTime model.C
 		cita.Date = &d
 	}
 	if raw.Hora != nil && strings.TrimSpace(*raw.Hora) != "" {
-		h := model.Clock(strings.TrimSpace(*raw.Hora))
-		cita.Time = &h
+		// The contract normalizes every wall-clock time to zero-padded HH:MM,
+		// the same rule parseSlots applies to the availability hours (review
+		// CITA-03, JD-B-008): a hora the body gives as 09:00:00 is stored as
+		// 09:00. A hora that does not parse as a clock keeps the raw value
+		// the body gave — the parse keeps what the source said (P-04), it
+		// does not invent or drop.
+		if h, err := model.ParseClock(strings.TrimSpace(*raw.Hora)); err == nil {
+			cita.Time = &h
+		} else {
+			h := model.Clock(strings.TrimSpace(*raw.Hora))
+			cita.Time = &h
+		}
 	}
 	if cita.Time == nil && fallbackTime != "" {
 		t := fallbackTime

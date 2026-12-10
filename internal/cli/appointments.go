@@ -29,14 +29,27 @@ import (
 // default, the §6.1 envelope with --json, one envelope per line with
 // --jsonl.
 
-// appointmentsLong is the help text of the row: it names the two ways of
-// §5.1 that are implemented and explains the SERVICE token, because the
-// compound `ÁREA-COLA` form does not exist in the source (SPIKE-01 §4): it
-// is a union of alicante-cli over the real pair (idServicio, idCola).
+// appointmentsLong is the help text of the row: it names the seven ways of
+// §5.1 — all implemented — and states the confirmation contract of the two
+// writes: without --confirm they are a simulation that never touches the
+// network, with it exactly one request goes out (review CITA-03, JD-B-004:
+// the help must not claim the writes live somewhere else).
 const appointmentsLong = "Las gestiones con cita se listan con `cita servicios [--area LETRA]`,\n" +
 	"los días con hueco con `cita dias SERVICIO [--from AAAA-MM-DD]`,\n" +
 	"las horas libres de un día con `cita horas SERVICIO --date AAAA-MM-DD`\n" +
 	"y el primer hueco que encaja con `cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon]`.\n\n" +
+	"La cita reservada se consulta con `cita ver --code CODIGO --document DOCUMENTO\n" +
+	"[--document-type NIF|NIE|PASAPORTE|CIF]`, se reserva con `cita reservar SERVICIO\n" +
+	"--date AAAA-MM-DD --time HH:MM --profile NOMBRE|--from-file F [--confirm]`\n" +
+	"y se anula con `cita anular --code CODIGO --document DOCUMENTO [--confirm]`.\n\n" +
+	"Reservar y anular nunca envían nada sin --confirm: sin él son una simulación\n" +
+	"que muestra lo que se enviaría, con el documento, el teléfono y el correo\n" +
+	"enmascarados, y termina sin tocar la red. Con --confirm se envía exactamente\n" +
+	"una petición, sin reintentos. `cita ver` solo consulta: no envía nada.\n" +
+	"--from-file F es un fichero TOML con una tabla [[profiles]] y los mismos\n" +
+	"campos que un perfil guardado (name, document, document_type, given_name,\n" +
+	"family_name, second_family_name, phone, email, reason); sirve para un\n" +
+	"perfil único.\n\n" +
 	"`cita proxima` entiende por mañana las horas anteriores a las 14:00 y por\n" +
 	"tarde las de las 14:00 en adelante. Sin `--from`, `cita dias` empieza mañana;\n" +
 	"las dos recorren el horizonte que la propia gestión publica (su maxCitas),\n" +
@@ -44,9 +57,7 @@ const appointmentsLong = "Las gestiones con cita se listan con `cita servicios [
 	"SERVICIO se escribe ÁREA-COLA, por ejemplo R-A (Sanciones de Tráfico).\n" +
 	"Esa forma compuesta es una unión de alicante-cli: la fuente no tiene ese\n" +
 	"código; una cita se identifica con el par (idServicio, idCola), dos letras\n" +
-	"separadas, y el id de la cola es local a su área.\n\n" +
-	"Reservar y anular no se hacen aquí: llegan con su propia ola y exigen\n" +
-	"--confirm tras tu sí."
+	"separadas, y el id de la cola es local a su área."
 
 // registerAppointmentsBody attaches the real body of the `appointments` row:
 // the row-level flags and the RunE that dispatches the two subcommands.
@@ -226,6 +237,22 @@ func (b *builder) runAppointments(c *cobra.Command, args []string) error {
 	}
 }
 
+// citaWriteFlagsForeign are the flags of the writes and of the booked cita
+// (CITA-03): given to a read way of the row they are refused with their home
+// named, never ignored in silence (§5.2, review CITA-03, JD-B-006). The
+// caller adds the flags of the other read ways on top.
+func citaWriteFlagsForeign() map[string]string {
+	return map[string]string{
+		"code":          "--code es de la cita ya reservada (`cita ver` y `cita anular`)",
+		"document":      "--document es de la cita ya reservada (`cita ver` y `cita anular`)",
+		"document-type": "--document-type es del documento de la reserva y de las citas ya reservadas",
+		"profile":       "--profile es de la reserva (`cita reservar`)",
+		"from-file":     "--from-file es de la reserva (`cita reservar`)",
+		"time":          "--time es de la reserva (`cita reservar`)",
+		"confirm":       "--confirm es de `cita reservar` y `cita anular`: las lecturas no envían nada",
+	}
+}
+
 // servicesQuery reads the flags of the listing into the use-case query.
 // The área is normalized the same way the SERVICE token is — lower case and
 // surrounding blanks reach the listing as the letter of the cita previa —
@@ -246,12 +273,12 @@ func servicesQuery(c *cobra.Command) (app.ServicesQuery, error) {
 	} else if dateFlag != "" {
 		return q, errs.New(errs.TypeUsage, "La opción --date es de las horas libres: `cita servicios` no la admite.")
 	}
-	if err := refuseForeignFlags(c, "servicios", map[string]string{
-		"from":      "--from es del recorrido de los días (`cita dias`)",
-		"before":    "--before es del primer hueco (`cita proxima`)",
-		"morning":   "--morning es del primer hueco (`cita proxima`)",
-		"afternoon": "--afternoon es del primer hueco (`cita proxima`)",
-	}); err != nil {
+	foreign := citaWriteFlagsForeign()
+	foreign["from"] = "--from es del recorrido de los días (`cita dias`)"
+	foreign["before"] = "--before es del primer hueco (`cita proxima`)"
+	foreign["morning"] = "--morning es del primer hueco (`cita proxima`)"
+	foreign["afternoon"] = "--afternoon es del primer hueco (`cita proxima`)"
+	if err := refuseForeignFlags(c, "servicios", foreign); err != nil {
 		return q, err
 	}
 	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
@@ -302,19 +329,19 @@ func slotsQuery(c *cobra.Command, rest []string) (app.SlotsQuery, error) {
 	} else if areaFlag != "" {
 		return q, errs.New(errs.TypeUsage, "La opción --area es del listado de gestiones: `cita horas` no la admite.")
 	}
+	foreign := citaWriteFlagsForeign()
+	foreign["from"] = "--from es del recorrido de los días (`cita dias`)"
+	foreign["before"] = "--before es del primer hueco (`cita proxima`)"
+	foreign["morning"] = "--morning es del primer hueco (`cita proxima`)"
+	foreign["afternoon"] = "--afternoon es del primer hueco (`cita proxima`)"
+	if err := refuseForeignFlags(c, "horas", foreign); err != nil {
+		return q, err
+	}
 	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
 		return q, usageFlag(err)
 	}
 	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
 		return q, usageFlag(err)
-	}
-	if err := refuseForeignFlags(c, "horas", map[string]string{
-		"from":      "--from es del recorrido de los días (`cita dias`)",
-		"before":    "--before es del primer hueco (`cita proxima`)",
-		"morning":   "--morning es del primer hueco (`cita proxima`)",
-		"afternoon": "--afternoon es del primer hueco (`cita proxima`)",
-	}); err != nil {
-		return q, err
 	}
 	if q.Offline {
 		return q, errs.New(errs.TypeUsage, "La cita previa no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
@@ -350,12 +377,12 @@ func daysQuery(c *cobra.Command, rest []string) (app.DaysQuery, error) {
 	if q.Limit, err = readLimit(c); err != nil {
 		return q, err
 	}
-	if err := refuseForeignFlags(c, "dias", map[string]string{
-		"date":      "--date es de las horas libres",
-		"before":    "--before es del primer hueco (`cita proxima`)",
-		"morning":   "--morning es del primer hueco (`cita proxima`)",
-		"afternoon": "--afternoon es del primer hueco (`cita proxima`)",
-	}); err != nil {
+	foreign := citaWriteFlagsForeign()
+	foreign["date"] = "--date es de las horas libres"
+	foreign["before"] = "--before es del primer hueco (`cita proxima`)"
+	foreign["morning"] = "--morning es del primer hueco (`cita proxima`)"
+	foreign["afternoon"] = "--afternoon es del primer hueco (`cita proxima`)"
+	if err := refuseForeignFlags(c, "dias", foreign); err != nil {
 		return q, err
 	}
 	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
@@ -404,10 +431,10 @@ func nextQuery(c *cobra.Command, rest []string) (app.NextQuery, error) {
 	} else if limit != 0 {
 		return q, errs.New(errs.TypeUsage, "La opción --limit no la admite `cita proxima`: la respuesta es un único hueco.")
 	}
-	if err := refuseForeignFlags(c, "proxima", map[string]string{
-		"date": "--date es de las horas libres",
-		"from": "--from es del recorrido de los días",
-	}); err != nil {
+	foreign := citaWriteFlagsForeign()
+	foreign["date"] = "--date es de las horas libres"
+	foreign["from"] = "--from es del recorrido de los días"
+	if err := refuseForeignFlags(c, "proxima", foreign); err != nil {
 		return q, err
 	}
 	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
@@ -860,10 +887,14 @@ func bookQuery(c *cobra.Command, rest []string) (app.BookQuery, error) {
 	if q.FromFile, err = c.Flags().GetString("from-file"); err != nil {
 		return q, usageFlag(err)
 	}
+	if q.Type, err = c.Flags().GetString("document-type"); err != nil {
+		return q, usageFlag(err)
+	}
 	if q.Confirm, err = c.Flags().GetBool("confirm"); err != nil {
 		return q, usageFlag(err)
 	}
 	if err := refuseForeignFlags(c, "reservar", map[string]string{
+		"area":      "--area es del listado de gestiones: el token SERVICIO ya nombra el área",
 		"from":      "--from es del recorrido de los días",
 		"before":    "--before es del primer hueco",
 		"morning":   "--morning es del primer hueco",
@@ -873,7 +904,10 @@ func bookQuery(c *cobra.Command, rest []string) (app.BookQuery, error) {
 	}); err != nil {
 		return q, err
 	}
-	if err := finishWriteFlags(c, &q.Refresh, &q.Offline); err != nil {
+	if err := refuseSingleAnswerFlags(c, "reservar"); err != nil {
+		return q, err
+	}
+	if err := finishWriteFlags(c, &q.Offline); err != nil {
 		return q, err
 	}
 	return q, nil
@@ -888,23 +922,25 @@ func showQuery(c *cobra.Command, rest []string) (app.ShowQuery, error) {
 	if err := readCitaIdentity(c, &q.Code, &q.Document, &q.Type); err != nil {
 		return q, err
 	}
-	if err := refuseForeignFlags(c, "ver", map[string]string{
-		"date":      "--date es de las horas libres y de la reserva",
-		"from":      "--from es del recorrido de los días",
-		"before":    "--before es del primer hueco",
-		"morning":   "--morning es del primer hueco",
-		"afternoon": "--afternoon es del primer hueco",
-		"profile":   "--profile es de la reserva",
-		"time":      "--time es de la reserva",
-	}); err != nil {
+	// --code, --document and --document-type belong to `cita ver` itself;
+	// the rest of the row's flags are foreign here.
+	foreign := citaWriteFlagsForeign()
+	delete(foreign, "code")
+	delete(foreign, "document")
+	delete(foreign, "document-type")
+	foreign["area"] = "--area es del listado de gestiones"
+	foreign["date"] = "--date es de las horas libres y de la reserva"
+	foreign["from"] = "--from es del recorrido de los días"
+	foreign["before"] = "--before es del primer hueco"
+	foreign["morning"] = "--morning es del primer hueco"
+	foreign["afternoon"] = "--afternoon es del primer hueco"
+	if err := refuseForeignFlags(c, "ver", foreign); err != nil {
 		return q, err
 	}
-	if confirm, err := c.Flags().GetBool("confirm"); err != nil {
-		return q, usageFlag(err)
-	} else if confirm {
-		return q, errs.New(errs.TypeUsage, "La opción --confirm no la admite `cita ver`: consultar una cita no envía nada.")
+	if err := refuseSingleAnswerFlags(c, "ver"); err != nil {
+		return q, err
 	}
-	if err := finishWriteFlags(c, &q.Refresh, &q.Offline); err != nil {
+	if err := finishWriteFlags(c, &q.Offline); err != nil {
 		return q, err
 	}
 	return q, nil
@@ -923,20 +959,25 @@ func cancelQuery(c *cobra.Command, rest []string) (app.CancelQuery, error) {
 	if q.Confirm, err = c.Flags().GetBool("confirm"); err != nil {
 		return q, usageFlag(err)
 	}
-	if err := refuseForeignFlags(c, "anular", map[string]string{
-		"date":      "--date es de las horas libres y de la reserva",
-		"from":      "--from es del recorrido de los días",
-		"before":    "--before es del primer hueco",
-		"morning":   "--morning es del primer hueco",
-		"afternoon": "--afternoon es del primer hueco",
-		"profile":   "--profile es de la reserva",
-		"from-file": "--from-file es de la reserva",
-		"time":      "--time es de la reserva",
-	}); err != nil {
+	// --code, --document and --document-type belong to `cita anular` itself;
+	// the rest of the row's flags are foreign here.
+	foreign := citaWriteFlagsForeign()
+	delete(foreign, "code")
+	delete(foreign, "document")
+	delete(foreign, "document-type")
+	foreign["area"] = "--area es del listado de gestiones"
+	foreign["date"] = "--date es de las horas libres y de la reserva"
+	foreign["from"] = "--from es del recorrido de los días"
+	foreign["before"] = "--before es del primer hueco"
+	foreign["morning"] = "--morning es del primer hueco"
+	foreign["afternoon"] = "--afternoon es del primer hueco"
+	if err := refuseForeignFlags(c, "anular", foreign); err != nil {
 		return q, err
 	}
-	var refresh bool
-	if err := finishWriteFlags(c, &refresh, &q.Offline); err != nil {
+	if err := refuseSingleAnswerFlags(c, "anular"); err != nil {
+		return q, err
+	}
+	if err := finishWriteFlags(c, &q.Offline); err != nil {
 		return q, err
 	}
 	return q, nil
@@ -958,14 +999,32 @@ func readCitaIdentity(c *cobra.Command, code, document, kind *string) error {
 	return nil
 }
 
-// finishWriteFlags reads the two cache-policy flags shared by the three ways
-// of CITA-03 into the query they belong to. A write has no persistent cache
-// to serve, so --offline is the same usage error the rest of the row gives.
-func finishWriteFlags(c *cobra.Command, refresh, offline *bool) error {
-	var err error
-	if *refresh, err = c.Flags().GetBool("refresh"); err != nil {
+// refuseSingleAnswerFlags refuses --refresh and --limit on the ways of the
+// row whose answer is a single entity or that keep nothing in cache: the
+// flags of §5.2 are applied or refused with the reason named, never read
+// and dropped (review CITA-03, JD-B-006).
+func refuseSingleAnswerFlags(c *cobra.Command, sub string) error {
+	if refresh, err := c.Flags().GetBool("refresh"); err != nil {
 		return usageFlag(err)
+	} else if refresh {
+		return errs.New(errs.TypeUsage,
+			"La opción --refresh no la admite `cita "+sub+"`: la cita previa no guarda nada de esta consulta en caché, no hay nada que refrescar.")
 	}
+	if limit, err := c.Flags().GetInt("limit"); err != nil {
+		return usageFlag(err)
+	} else if limit != 0 {
+		return errs.New(errs.TypeUsage,
+			"La opción --limit no la admite `cita "+sub+"`: la respuesta es una única cita.")
+	}
+	return nil
+}
+
+// finishWriteFlags reads the cache-policy flag the three ways of CITA-03
+// honour (--offline, refused: nothing of this source is ever served from a
+// persistent cache). --refresh is refused by refuseSingleAnswerFlags: it has
+// nothing to refresh here.
+func finishWriteFlags(c *cobra.Command, offline *bool) error {
+	var err error
 	if *offline, err = c.Flags().GetBool("offline"); err != nil {
 		return usageFlag(err)
 	}

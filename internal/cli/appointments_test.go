@@ -66,6 +66,12 @@ func citaFixtureServer(t *testing.T) *httptest.Server {
 				return
 			}
 			_, _ = w.Write(slotsDay)
+		case r.URL.Path == "/consultar-cita-previa":
+			// The real answer of the consultation is unobserved (observing it
+			// would mean a booking, L2 of CITA-03): this synthetic body is the
+			// documented shape of the app's own mapping, used by the golden of
+			// `cita ver` on loopback only.
+			_, _ = w.Write([]byte(`{"codCita":"202612120900R1","idServicio":"R","idCola":"A","fecha":"2026-12-12","hora":"09:00","estado":"confirmada"}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -775,102 +781,104 @@ func TestAppointmentsLimitIsHonoredOrRefused(t *testing.T) {
 // the test if a write arrives without --confirm.
 
 // sampleAppointmentBook builds the deterministic simulation result of the
-// goldens: what a booking of R-A would send, with the person masked.
-func sampleAppointmentBook() app.BookResult {
-	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
-	day := model.NewDate(2026, 12, 12)
-	clock := model.Clock("09:00")
-	masked := "***678Z*"
-	code := "202612120900R1"
-	office := "C/ Capitán Dema 2, 03012"
-	cita := model.Appointment{
-		Base: model.Base{
-			ID:          "cita-" + code,
-			Source:      "SRC-CITA",
-			SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
-			RetrievedAt: ret,
-		},
-		AreaID: strPtrCLI("R"), QueueID: strPtrCLI("A"), Code: &code,
-		Date: &day, Time: &clock, Office: &office, DocumentMasked: &masked,
+// goldens by running the real use case — the listing validation of the
+// captures on loopback included, the profiles file of the test — so the
+// golden and the real output can never disagree again (review CITA-03,
+// JD-B-003). It is the simulation (nothing sent), and the freshness instants
+// are fixed the way the services goldens fix theirs.
+func sampleAppointmentBook(t *testing.T) app.BookResult {
+	t.Helper()
+	profiles := filepath.Join(t.TempDir(), "profiles.toml")
+	body := "[[profiles]]\n" +
+		"name = \"ana\"\n" +
+		"document = \"12345678Z\"\n" +
+		"given_name = \"Ana\"\n" +
+		"family_name = \"Pérez\"\n" +
+		"second_family_name = \"Gómez\"\n" +
+		"phone = \"965123123\"\n" +
+		"email = \"ana@ejemplo.es\"\n" +
+		"reason = \"empadronamiento\"\n"
+	if err := os.WriteFile(profiles, []byte(body), 0o600); err != nil {
+		t.Fatalf("writing the profiles file: %v", err)
 	}
-	notice := "Simulación: no se ha enviado nada. Repite el comando con --confirm cuando quieras reservar de verdad."
-	meta := output.Meta{
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	a := app.New("0.1.0", app.WithProfilesPath(profiles))
+	res, err := a.AppointmentBook(context.Background(), app.BookQuery{
+		Area: "R", Queue: "A",
+		Date: model.NewDate(2026, 12, 12), Time: model.Clock("09:00"),
+		Profile: "ana",
+	})
+	if err != nil {
+		t.Fatalf("the booking simulation of the golden: %v", err)
+	}
+	if res.Sent {
+		t.Fatal("the golden sample must be the simulation, not a sent booking")
+	}
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	res.Cita.Base.RetrievedAt = ret
+	res.Meta = output.Meta{
 		Source:      "SRC-CITA",
 		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
 		RetrievedAt: ret.Format(time.RFC3339),
 		Attribution: "Ayuntamiento de Alicante",
-		Notice:      &notice,
+		Notice:      res.Meta.Notice,
 	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
-	return app.BookResult{
-		AreaID: "R", QueueID: "A", Date: day, Time: clock, ProfileName: "ana",
-		Person: app.MaskedPerson{
-			Document: "***678Z*", DocumentType: "NIF", GivenName: "Ana",
-			FamilyName: "Pérez", Phone: "***123", Email: "***@ejemplo.es",
-			Reason: "empadronamiento",
-		},
-		Sent: false, Cita: &cita, Meta: meta,
-	}
+	return res
 }
 
-// strPtrCLI is a pointer to a string for the golden samples.
-func strPtrCLI(s string) *string { return &s }
-
-// sampleAppointmentShow builds the deterministic consultation result.
-func sampleAppointmentShow() app.ShowResult {
-	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
-	day := model.NewDate(2026, 12, 12)
-	clock := model.Clock("09:00")
-	code := "202612120900R1"
-	masked := "***678Z*"
-	status := "confirmada"
-	cita := model.Appointment{
-		Base: model.Base{
-			ID:          "cita-" + code,
-			Source:      "SRC-CITA",
-			SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
-			RetrievedAt: ret,
-		},
-		AreaID: strPtrCLI("R"), QueueID: strPtrCLI("A"), Code: &code,
-		Date: &day, Time: &clock, Status: &status, DocumentMasked: &masked,
+// sampleAppointmentShow builds the deterministic consultation result by
+// running the real use case over the captures on loopback (JD-B-003): the
+// consultation answer is synthetic (the real one is unobserved, L2 of
+// CITA-03) and the freshness instants are fixed the way the services goldens
+// fix theirs.
+func sampleAppointmentShow(t *testing.T) app.ShowResult {
+	t.Helper()
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	a := app.New("0.1.0")
+	res, err := a.AppointmentShow(context.Background(), app.ShowQuery{Code: "202612120900R1", Document: "12345678Z"})
+	if err != nil {
+		t.Fatalf("the consultation of the golden: %v", err)
 	}
-	meta := output.Meta{
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	res.Cita.Base.RetrievedAt = ret
+	res.Meta = output.Meta{
 		Source:      "SRC-CITA",
 		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
 		RetrievedAt: ret.Format(time.RFC3339),
 		Attribution: "Ayuntamiento de Alicante",
 	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
-	return app.ShowResult{Cita: cita, Meta: meta}
+	return res
 }
 
-// sampleAppointmentCancel builds the deterministic cancellation simulation.
-func sampleAppointmentCancel() app.CancelResult {
-	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
-	code := "202612120900R1"
-	masked := "***678Z*"
-	cita := model.Appointment{
-		Base: model.Base{
-			ID:          "cita-" + code,
-			Source:      "SRC-CITA",
-			SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
-			RetrievedAt: ret,
-		},
-		Code: &code, DocumentMasked: &masked,
+// sampleAppointmentCancel builds the deterministic cancellation simulation
+// by running the real use case (JD-B-003): the simulation never touches the
+// network, and the freshness instants are fixed.
+func sampleAppointmentCancel(t *testing.T) app.CancelResult {
+	t.Helper()
+	a := app.New("0.1.0")
+	res, err := a.AppointmentCancel(context.Background(), app.CancelQuery{Code: "202612120900R1", Document: "12345678Z"})
+	if err != nil {
+		t.Fatalf("the cancellation simulation of the golden: %v", err)
 	}
-	notice := "Simulación: no se ha anulado nada. Repite el comando con --confirm cuando quieras anular de verdad."
-	meta := output.Meta{
+	if res.Sent {
+		t.Fatal("the golden sample must be the simulation, not a sent cancellation")
+	}
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	res.Cita.Base.RetrievedAt = ret
+	res.Meta = output.Meta{
 		Source:      "SRC-CITA",
 		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
 		RetrievedAt: ret.Format(time.RFC3339),
 		Attribution: "Ayuntamiento de Alicante",
-		Notice:      &notice,
+		Notice:      res.Meta.Notice,
 	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
-	return app.CancelResult{Code: code, DocumentMasked: masked, Sent: false, Cita: &cita, Meta: meta}
+	return res
 }
 
 // TestGoldenAppointmentsBookText pins the readable render of the booking.
 func TestGoldenAppointmentsBookText(t *testing.T) {
 	var buf strings.Builder
-	if err := renderBookText(&buf, sampleAppointmentBook()); err != nil {
+	if err := renderBookText(&buf, sampleAppointmentBook(t)); err != nil {
 		t.Fatalf("renderBookText: %v", err)
 	}
 	checkGolden(t, "appointments-book.txt", buf.String())
@@ -879,7 +887,7 @@ func TestGoldenAppointmentsBookText(t *testing.T) {
 // TestGoldenAppointmentsBookJSON pins the §6.1 envelope of the booking.
 func TestGoldenAppointmentsBookJSON(t *testing.T) {
 	var buf strings.Builder
-	if err := renderBookEnvelope(&buf, sampleAppointmentBook()); err != nil {
+	if err := renderBookEnvelope(&buf, sampleAppointmentBook(t)); err != nil {
 		t.Fatalf("renderBookEnvelope: %v", err)
 	}
 	checkGolden(t, "appointments-book.json", buf.String())
@@ -888,7 +896,7 @@ func TestGoldenAppointmentsBookJSON(t *testing.T) {
 // TestGoldenAppointmentsBookJSONL pins the one-envelope-per-line contract.
 func TestGoldenAppointmentsBookJSONL(t *testing.T) {
 	var buf strings.Builder
-	if err := renderBookJSONL(&buf, sampleAppointmentBook()); err != nil {
+	if err := renderBookJSONL(&buf, sampleAppointmentBook(t)); err != nil {
 		t.Fatalf("renderBookJSONL: %v", err)
 	}
 	checkGolden(t, "appointments-book.jsonl", buf.String())
@@ -897,7 +905,7 @@ func TestGoldenAppointmentsBookJSONL(t *testing.T) {
 // TestGoldenAppointmentsShowText pins the readable render of `cita ver`.
 func TestGoldenAppointmentsShowText(t *testing.T) {
 	var buf strings.Builder
-	if err := renderShowText(&buf, sampleAppointmentShow()); err != nil {
+	if err := renderShowText(&buf, sampleAppointmentShow(t)); err != nil {
 		t.Fatalf("renderShowText: %v", err)
 	}
 	checkGolden(t, "appointments-show.txt", buf.String())
@@ -906,7 +914,7 @@ func TestGoldenAppointmentsShowText(t *testing.T) {
 // TestGoldenAppointmentsShowJSON pins the §6.1 envelope of the consultation.
 func TestGoldenAppointmentsShowJSON(t *testing.T) {
 	var buf strings.Builder
-	if err := renderShowEnvelope(&buf, sampleAppointmentShow()); err != nil {
+	if err := renderShowEnvelope(&buf, sampleAppointmentShow(t)); err != nil {
 		t.Fatalf("renderShowEnvelope: %v", err)
 	}
 	checkGolden(t, "appointments-show.json", buf.String())
@@ -915,7 +923,7 @@ func TestGoldenAppointmentsShowJSON(t *testing.T) {
 // TestGoldenAppointmentsCancelText pins the readable render of `cita anular`.
 func TestGoldenAppointmentsCancelText(t *testing.T) {
 	var buf strings.Builder
-	if err := renderCancelText(&buf, sampleAppointmentCancel()); err != nil {
+	if err := renderCancelText(&buf, sampleAppointmentCancel(t)); err != nil {
 		t.Fatalf("renderCancelText: %v", err)
 	}
 	checkGolden(t, "appointments-cancel.txt", buf.String())
@@ -924,7 +932,7 @@ func TestGoldenAppointmentsCancelText(t *testing.T) {
 // TestGoldenAppointmentsCancelJSON pins the §6.1 envelope of the cancellation.
 func TestGoldenAppointmentsCancelJSON(t *testing.T) {
 	var buf strings.Builder
-	if err := renderCancelEnvelope(&buf, sampleAppointmentCancel()); err != nil {
+	if err := renderCancelEnvelope(&buf, sampleAppointmentCancel(t)); err != nil {
 		t.Fatalf("renderCancelEnvelope: %v", err)
 	}
 	checkGolden(t, "appointments-cancel.json", buf.String())
@@ -940,8 +948,10 @@ func TestAppointmentsBookSimulationEndToEnd(t *testing.T) {
 	if err := os.WriteFile(profiles, []byte(body), 0o600); err != nil {
 		t.Fatalf("writing the profiles file: %v", err)
 	}
-	t.Setenv("ALICANTE_PROFILES", profiles)
 	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	// No ALICANTE_PROFILES here: no production code reads that variable (the
+	// profiles file travels through internal/config paths), so setting it in a
+	// test would only pretend (review CITA-03, JD-B-006).
 	stdout, stderr, code := runMain("cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "09:00", "--from-file", profiles, "--json")
 	if code != 0 {
 		t.Fatalf("cita reservar (simulation): exit %d, stderr %q", code, stderr)
@@ -970,5 +980,57 @@ func TestAppointmentsCancelSimulationEndToEnd(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "Simulación") {
 		t.Errorf("the output does not say it was a simulation:\n%s", stdout)
+	}
+}
+
+// TestAppointmentsRowFlagsAreHonoredOrRefused (review CITA-03, JD-B-006):
+// every flag of the row either applies where it is given or is refused with
+// its home named — never ignored in silence. These are the flags that used to
+// vanish: the write flags on the writes, the row flags on the reads, and the
+// CITA-03 flags given to the four read ways of the row.
+func TestAppointmentsRowFlagsAreHonoredOrRefused(t *testing.T) {
+	for _, tc := range []struct {
+		args    []string
+		wantIn  string
+		context string
+	}{
+		// --refresh on a write or on the consultation: nothing of this row is
+		// ever cached, so there is nothing to refresh.
+		{[]string{"cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "09:00", "--profile", "ana", "--refresh"}, "--refresh", "reservar --refresh"},
+		{[]string{"cita", "anular", "--code", "X1", "--document", "12345678Z", "--refresh"}, "--refresh", "anular --refresh"},
+		{[]string{"cita", "ver", "--code", "X1", "--document", "12345678Z", "--refresh"}, "--refresh", "ver --refresh"},
+		// --limit where the answer is a single cita.
+		{[]string{"cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "09:00", "--profile", "ana", "--limit", "2"}, "--limit", "reservar --limit"},
+		{[]string{"cita", "anular", "--code", "X1", "--document", "12345678Z", "--limit", "2"}, "--limit", "anular --limit"},
+		{[]string{"cita", "ver", "--code", "X1", "--document", "12345678Z", "--limit", "2"}, "--limit", "ver --limit"},
+		// --area belongs to the listing: the SERVICE token already names the
+		// área in the write, and ver/anular name the cita, not an área.
+		{[]string{"cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "09:00", "--profile", "ana", "--area", "R"}, "--area", "reservar --area"},
+		{[]string{"cita", "ver", "--code", "X1", "--document", "12345678Z", "--area", "R"}, "--area", "ver --area"},
+		{[]string{"cita", "anular", "--code", "X1", "--document", "12345678Z", "--area", "R"}, "--area", "anular --area"},
+		// --from-file belongs to the booking.
+		{[]string{"cita", "ver", "--code", "X1", "--document", "12345678Z", "--from-file", "profiles.toml"}, "--from-file", "ver --from-file"},
+		// The CITA-03 flags given to the four read ways of the row.
+		{[]string{"cita", "servicios", "--code", "X1"}, "--code", "servicios --code"},
+		{[]string{"cita", "servicios", "--document", "12345678Z"}, "--document", "servicios --document"},
+		{[]string{"cita", "servicios", "--document-type", "NIF"}, "--document-type", "servicios --document-type"},
+		{[]string{"cita", "servicios", "--profile", "ana"}, "--profile", "servicios --profile"},
+		{[]string{"cita", "servicios", "--from-file", "profiles.toml"}, "--from-file", "servicios --from-file"},
+		{[]string{"cita", "servicios", "--time", "09:00"}, "--time", "servicios --time"},
+		{[]string{"cita", "servicios", "--confirm"}, "--confirm", "servicios --confirm"},
+		{[]string{"cita", "dias", "R-A", "--confirm"}, "--confirm", "dias --confirm"},
+		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--profile", "ana"}, "--profile", "horas --profile"},
+		{[]string{"cita", "proxima", "R-A", "--document-type", "NIF"}, "--document-type", "proxima --document-type"},
+		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--code", "X1"}, "--code", "horas --code"},
+		{[]string{"cita", "dias", "R-A", "--from-file", "profiles.toml"}, "--from-file", "dias --from-file"},
+		{[]string{"cita", "proxima", "R-A", "--time", "09:00"}, "--time", "proxima --time"},
+	} {
+		_, stderr, code := runMain(tc.args...)
+		if code != 2 {
+			t.Errorf("alicante %v (%s): exit code %d, want 2 (usage)", tc.args, tc.context, code)
+		}
+		if !strings.Contains(stderr, tc.wantIn) {
+			t.Errorf("alicante %v (%s): stderr %q does not say %q", tc.args, tc.context, stderr, tc.wantIn)
+		}
 	}
 }

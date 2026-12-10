@@ -611,3 +611,26 @@ var sampleBuilders = map[string]func(full bool) Entity{
 	"housing_promotion":   func(full bool) Entity { return sampleHousingPromotion(full) },
 	"facility":            func(full bool) Entity { return sampleFacility(full) },
 }
+
+// TestMaskDocumentFiltersToAlphanumerics (review CITA-03, JD-B-010): the mask
+// keeps the last four ALPHANUMERIC characters, so a document with blanks
+// ("12 34") or separators ("1234-5678-Z") never produces a mask the
+// appointment schema refuses (*** + exactly four alphanumerics + *). A
+// document with fewer than four alphanumeric characters keeps what it has:
+// documented decision — the schema pattern describes real documents, which
+// always carry at least four, and a shorter mask still says "masked".
+func TestMaskDocumentFiltersToAlphanumerics(t *testing.T) {
+	for _, tc := range []struct {
+		document string
+		want     string
+	}{
+		{"12 34", "***1234*"},
+		{"1234-5678-Z", "***678Z*"},
+		{"12", "***12*"},
+		{"12345678Z", "***678Z*"},
+	} {
+		if got := MaskDocument(tc.document); got != tc.want {
+			t.Errorf("MaskDocument(%q) = %q, want %q", tc.document, got, tc.want)
+		}
+	}
+}
