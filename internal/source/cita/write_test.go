@@ -171,6 +171,109 @@ func TestShowSendsTheDocumentInTheQueryAndMasksTheAnswer(t *testing.T) {
 	}
 }
 
+// TestConfirmedBookingWithUnreadableBodySaysItWasSent (review CITA-03,
+// JD-B-005): once the POST was sent, an answer nobody can read — empty or
+// not an object — can never read as a silent success: the error says the
+// write left the process, that --confirm must not be repeated (a second
+// booking could double), and that `cita ver` tells the result.
+func TestConfirmedBookingWithUnreadableBodySaysItWasSent(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body []byte
+	}{
+		{name: "empty body", body: nil},
+		{name: "blank body", body: []byte("   ")},
+		{name: "not an object", body: []byte(`<html>sala de espera</html>`)},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write(tc.body)
+		}))
+		t.Cleanup(srv.Close)
+		c := newTestClient(t, srv.URL)
+		_, err := c.Booking(context.Background(), BookingRequest{
+			AreaID: "R", QueueID: "A", Date: model.NewDate(2026, 12, 12), Time: "09:00",
+			Person: Person{Document: "12345678Z", DocumentType: DocumentNIF, GivenName: "Ana", FamilyName: "Pérez"},
+		}, ConfirmQuery{Confirm: true})
+		if err == nil {
+			t.Fatalf("%s: a confirmed booking with an unreadable answer succeeded silently", tc.name)
+		}
+		var e *errs.Error
+		if !errors.As(err, &e) {
+			t.Fatalf("%s: error %v is not a typed error", tc.name, err)
+		}
+		for _, want := range []string{"se envió", "no repitas", "cita ver"} {
+			if !strings.Contains(e.Message, want) {
+				t.Errorf("%s: message %q does not say %q", tc.name, e.Message, want)
+			}
+		}
+	}
+}
+
+// TestConfirmedCancellationWithUnreadableBodySaysItWasSent: the same rule for
+// the cancellation.
+func TestConfirmedCancellationWithUnreadableBodySaysItWasSent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(nil)
+	}))
+	t.Cleanup(srv.Close)
+	c := newTestClient(t, srv.URL)
+	_, err := c.Cancellation(context.Background(), CancelRequest{Code: "X1", Document: "12345678Z", Type: DocumentNIF}, ConfirmQuery{Confirm: true})
+	if err == nil {
+		t.Fatal("a confirmed cancellation with an empty answer succeeded silently")
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v is not a typed error", err)
+	}
+	if !strings.Contains(e.Message, "no repitas") {
+		t.Errorf("message %q does not warn against repeating --confirm", e.Message)
+	}
+}
+
+// TestWriteRefusalDetailMasksPersonalValues (review CITA-03, JD-B-012): the
+// detail of a refused write carries the source's body, and the source may
+// echo the personal data of the request in it; the same masking the httpx
+// queries apply keeps the values out of stderr while the names stay visible.
+func TestWriteRefusalDetailMasksPersonalValues(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"status":400,"message":"datos no válidos","documentoIdentidad":"12345678Z","documento":"12345678Z","telefono":"965123123"}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newTestClient(t, srv.URL)
+	_, err := c.Booking(context.Background(), BookingRequest{
+		AreaID: "R", QueueID: "A", Date: model.NewDate(2026, 12, 12), Time: "09:00",
+		Person: Person{Document: "12345678Z", DocumentType: DocumentNIF, GivenName: "Ana", FamilyName: "Pérez"},
+	}, ConfirmQuery{Confirm: true})
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v is not a typed error", err)
+	}
+	for _, where := range []string{e.Message, e.Detail} {
+		if strings.Contains(where, "12345678Z") || strings.Contains(where, "965123123") {
+			t.Errorf("the error echoes personal data in clear: message %q detail %q", e.Message, e.Detail)
+		}
+	}
+	if !strings.Contains(e.Detail, "documentoIdentidad") {
+		t.Errorf("the detail should keep the field names visible: %q", e.Detail)
+	}
+}
+
+// TestParseAppointmentNormalizesTheHour (review CITA-03, JD-B-008): the hora
+// the body gives is normalized to the zero-padded HH:MM the contract uses,
+// the same rule parseSlots applies to the availability hours.
+func TestParseAppointmentNormalizesTheHour(t *testing.T) {
+	cita, err := parseAppointment([]byte(`{"codCita":"X1","hora":"09:00:00"}`),
+		model.Date{}, "", "R", "A", fixedTestTime(t))
+	if err != nil {
+		t.Fatalf("parseAppointment: %v", err)
+	}
+	if cita.Time == nil || *cita.Time != model.Clock("09:00") {
+		t.Errorf("hora %v, want 09:00 normalized, not the raw 09:00:00", cita.Time)
+	}
+}
+
 // TestParseAppointmentKeepsWhatTheBodyGives: the answers of the three write
 // endpoints are unobserved, so the parse keeps what the body names under
 // either documented spelling and leaves the rest null (P-04), and a body that

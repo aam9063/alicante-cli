@@ -9,6 +9,20 @@ los días con hueco con `cita dias SERVICIO [--from AAAA-MM-DD]`,
 las horas libres de un día con `cita horas SERVICIO --date AAAA-MM-DD`
 y el primer hueco que encaja con `cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon]`.
 
+La cita reservada se consulta con `cita ver --code CODIGO --document DOCUMENTO
+[--document-type NIF|NIE|PASAPORTE|CIF]`, se reserva con `cita reservar SERVICIO
+--date AAAA-MM-DD --time HH:MM --profile NOMBRE|--from-file F [--confirm]`
+y se anula con `cita anular --code CODIGO --document DOCUMENTO [--confirm]`.
+
+Reservar y anular nunca envían nada sin --confirm: sin él son una simulación
+que muestra lo que se enviaría, con el documento, el teléfono y el correo
+enmascarados, y termina sin tocar la red. Con --confirm se envía exactamente
+una petición, sin reintentos. `cita ver` solo consulta: no envía nada.
+--from-file F es un fichero TOML con una tabla [[profiles]] y los mismos
+campos que un perfil guardado (name, document, document_type, given_name,
+family_name, second_family_name, phone, email, reason); sirve para un
+perfil único.
+
 `cita proxima` entiende por mañana las horas anteriores a las 14:00 y por
 tarde las de las 14:00 en adelante. Sin `--from`, `cita dias` empieza mañana;
 las dos recorren el horizonte que la propia gestión publica (su maxCitas),
@@ -18,6 +32,3 @@ SERVICIO se escribe ÁREA-COLA, por ejemplo R-A (Sanciones de Tráfico).
 Esa forma compuesta es una unión de alicante-cli: la fuente no tiene ese
 código; una cita se identifica con el par (idServicio, idCola), dos letras
 separadas, y el id de la cola es local a su área.
-
-Reservar y anular no se hacen aquí: llegan con su propia ola y exigen
---confirm tras tu sí.

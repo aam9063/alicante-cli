@@ -1,10 +1,12 @@
 package cita
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -219,7 +221,7 @@ func (c *Client) Booking(ctx context.Context, req BookingRequest, q ConfirmQuery
 	if err != nil {
 		return BookingResponse{}, err
 	}
-	cita, err := parseAppointment(raw.Body, req.Date, req.Time, req.AreaID, req.QueueID, raw.RetrievedAt)
+	cita, err := readWriteAnswer("/crear-cita-previa", raw)
 	if err != nil {
 		return BookingResponse{}, err
 	}
@@ -277,7 +279,7 @@ func (c *Client) Cancellation(ctx context.Context, req CancelRequest, q ConfirmQ
 	if err != nil {
 		return CancelResponse{}, err
 	}
-	cita, err := parseAppointment(raw.Body, model.Date{}, "", "", "", raw.RetrievedAt)
+	cita, err := readWriteAnswer("/cancelar-cita-previa", raw)
 	if err != nil {
 		return CancelResponse{}, err
 	}
@@ -319,6 +321,35 @@ func (c *Client) post(ctx context.Context, path string, body WriteBody, offline 
 	return res, nil
 }
 
+// sentButUnreadable is the answer for a confirmed write whose response the
+// CLI cannot read: the write DID leave the process, so the person must know
+// it was sent, must not repeat --confirm (a second booking or cancellation
+// could double), and must ask for the result with `cita ver` (review
+// CITA-03, JD-B-005). The type is source_changed (exit 7): an unreadable
+// answer of the source is a changed web the operator must hear about, and
+// the message above it is what the person reads.
+func sentButUnreadable(path string, res httpx.Result, cause string) *errs.Error {
+	e := errs.New(errs.TypeSourceChanged,
+		"La cita previa no devolvió una respuesta legible, pero la escritura SÍ se envió: no repitas el comando con --confirm (una segunda reserva o anulación podría duplicarse). Comprueba el resultado con `cita ver --code CODIGO --document DOCUMENTO`.")
+	e.Detail = fmt.Sprintf("POST %s (HTTP %d): %s", path, res.StatusCode, cause)
+	return e
+}
+
+// readWriteAnswer reads the answer of a confirmed write: the same defensive
+// parse the consultation uses, but a body that is empty or unreadable after
+// the POST was sent is sentButUnreadable, never a silent success and never
+// an error that forgets the write was sent (review CITA-03, JD-B-005).
+func readWriteAnswer(path string, res httpx.Result) (model.Appointment, error) {
+	if len(bytes.TrimSpace(res.Body)) == 0 {
+		return model.Appointment{}, sentButUnreadable(path, res, "el cuerpo de la respuesta está vacío")
+	}
+	cita, err := parseAppointment(res.Body, model.Date{}, "", "", "", res.RetrievedAt)
+	if err != nil {
+		return model.Appointment{}, sentButUnreadable(path, res, err.Error())
+	}
+	return cita, nil
+}
+
 // isRefusal reports whether a status code is the source refusing the request
 // it was given (a 4xx of its own) instead of the page having changed. The
 // three endpoints of CITA-03 can refuse data — a code that does not exist, a
@@ -339,17 +370,30 @@ func isRefusal(status int) bool {
 // `{"status":400,"error":"Bad Request","message":"Código de cita inválido",...}`
 // on the real API (read of 2026-12-10, no write).
 func writeStatusError(status int, path string, body []byte) error {
-	message := jsonMessage(body)
+	message := redactPersonalValues(jsonMessage(body))
 	if isRefusal(status) {
 		text := "La cita previa no reconoce esos datos."
 		if message != "" {
 			text = "La cita previa no reconoce esos datos: " + message + "."
 		}
 		e := errs.New(errs.TypeNotFound, text)
-		e.Detail = fmt.Sprintf("HTTP %d en %s (cuerpo: %s)", status, path, compact(body))
+		e.Detail = fmt.Sprintf("HTTP %d en %s (cuerpo: %s)", status, path, redactPersonalValues(compact(body)))
 		return e
 	}
-	return changed(fmt.Sprintf("HTTP %d en %s (cuerpo: %s)", status, path, compact(body)))
+	return changed(fmt.Sprintf("HTTP %d en %s (cuerpo: %s)", status, path, redactPersonalValues(compact(body))))
+}
+
+// sensitivePersonalJSONValue matches the personal-data fields of a write body
+// when a source answer or error echo them: the same idea as the sensitive
+// query parameters of internal/httpx (review CITA-03, JD-B-012). The names
+// stay visible, the values never reach stderr in clear.
+var sensitivePersonalJSONValue = regexp.MustCompile(
+	`("(?:documentoIdentidad|documento|telefono|correo)"\s*:\s*")[^"]*(")`)
+
+// redactPersonalValues masks the values of the personal-data fields inside a
+// body or message that goes into an error detail.
+func redactPersonalValues(s string) string {
+	return sensitivePersonalJSONValue.ReplaceAllString(s, "${1}[[DATO_OCULTO]]${2}")
 }
 
 // jsonMessage reads the `message` field of the JSON error body of the source,

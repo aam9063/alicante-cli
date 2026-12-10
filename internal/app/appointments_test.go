@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -983,5 +984,111 @@ func TestAppointmentShowMasksTheDocument(t *testing.T) {
 	}
 	if res.Cita.DocumentMasked == nil || *res.Cita.DocumentMasked != "***678Z*" {
 		t.Errorf("the answer carries %v, want the mask", res.Cita.DocumentMasked)
+	}
+}
+
+// The tests of the adversarial review of CITA-03: every one pins a rule the
+// reviewer saw broken, before the fix (RED).
+
+// TestAppointmentBookDocumentTypeFlagWins (JD-B-002): --document-type given
+// to `cita reservar` wins over the kind the document's shape implies.
+func TestAppointmentBookDocumentTypeFlagWins(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	a, _ := newBookApp(t, src, &now)
+	q := bookQueryFor()
+	q.Time = mustClock(t, "09:00")
+	q.Type = "PASAPORTE"
+	q.Confirm = true
+	if _, err := a.AppointmentBook(context.Background(), q); err != nil {
+		t.Fatalf("AppointmentBook with --document-type: %v", err)
+	}
+	if len(src.bookSent) != 1 {
+		t.Fatalf("the confirmed booking sent %d times, want one", len(src.bookSent))
+	}
+	if got := src.bookSent[0].Person.DocumentType; got != cita.DocumentPassport {
+		t.Errorf("document kind %q, want PASAPORTE: the flag wins over the inference", got)
+	}
+}
+
+// TestAppointmentBookNeedsReasonIsUsageBeforeSending (JD-B-009): a gestión
+// with NeedsReason and a profile without reason is a usage error that names
+// it, refused before anything is sent.
+func TestAppointmentBookNeedsReasonIsUsageBeforeSending(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	src.gestiones["R"][0].NeedsReason = true
+	path := filepath.Join(t.TempDir(), "profiles.toml")
+	noReason := config.Profile{Name: "sin motivo", Document: "12345678Z", GivenName: "Ana", FamilyName: "Pérez"}
+	if err := config.SaveProfiles(path, []config.Profile{noReason}); err != nil {
+		t.Fatalf("saving the profiles file: %v", err)
+	}
+	a := New("test", WithCitaSource(src), WithProfilesPath(path))
+	a.now = func() time.Time { return now }
+	q := bookQueryFor()
+	q.Profile = "sin motivo"
+	_, err := a.AppointmentBook(context.Background(), q)
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Fatalf("error %v, want usage", err)
+	}
+	if !strings.Contains(e.Message, "motivo") {
+		t.Errorf("message %q does not name the missing motive", e.Message)
+	}
+	if len(src.bookAsked) != 0 {
+		t.Errorf("the booking was asked %d times before the profile was validated", len(src.bookAsked))
+	}
+}
+
+// TestAppointmentBookFromFileWithTwoProfilesIsUsage (JD-B-014): --from-file
+// is for a file holding exactly one profile; more than one is a usage error,
+// never a silent booking with the first.
+func TestAppointmentBookFromFileWithTwoProfilesIsUsage(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	path := filepath.Join(t.TempDir(), "profiles.toml")
+	two := []config.Profile{bookProfile(), {Name: "otra", Document: "87654321X", GivenName: "Otra", FamilyName: "Persona"}}
+	if err := config.SaveProfiles(path, two); err != nil {
+		t.Fatalf("saving the profiles file: %v", err)
+	}
+	a := New("test", WithCitaSource(src), WithProfilesPath(path))
+	a.now = func() time.Time { return now }
+	q := bookQueryFor()
+	q.Profile = ""
+	q.FromFile = path
+	_, err := a.AppointmentBook(context.Background(), q)
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Fatalf("error %v, want usage", err)
+	}
+	if len(src.bookAsked) != 0 {
+		t.Errorf("a two-profile file booked with the first one silently")
+	}
+}
+
+// TestAppointmentBookProfileFileErrorHidesContents (JD-B-016): the detail of
+// a profiles-file failure never carries the contents of the file (it holds
+// personal data): at most the position the decoder reported.
+func TestAppointmentBookProfileFileErrorHidesContents(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	path := filepath.Join(t.TempDir(), "profiles.toml")
+	// A profile whose name alone is personal data, with no document, phone or
+	// email: LoadProfiles refuses it and today names the name in the detail.
+	broken := "[[profiles]]\nname = \"Juan Pérez 12345678Z\"\n"
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
+		t.Fatalf("writing the broken profiles file: %v", err)
+	}
+	a := New("test", WithCitaSource(src), WithProfilesPath(path))
+	a.now = func() time.Time { return now }
+	q := bookQueryFor()
+	q.Profile = "Juan Pérez 12345678Z"
+	_, err := a.AppointmentBook(context.Background(), q)
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Fatalf("error %v, want usage", err)
+	}
+	if strings.Contains(e.Detail, "12345678Z") || strings.Contains(e.Detail, "Juan") {
+		t.Errorf("the detail leaks the contents of the profiles file: %q", e.Detail)
 	}
 }

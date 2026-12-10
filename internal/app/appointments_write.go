@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -31,6 +32,10 @@ type BookQuery struct {
 	Queue string
 	Date  model.Date
 	Time  model.Clock
+	// Type is --document-type: the explicit kind the person gave for the
+	// document. When it is set it wins over the kind the document's shape
+	// implies (review CITA-03, JD-B-002).
+	Type string
 	// Profile is --profile NAME: the profile of the person in the profiles
 	// file (0600). Profile and FromFile are exclusive.
 	Profile string
@@ -124,6 +129,9 @@ func WithProfilesPath(path string) Option {
 // the profiles file, --from-file reads it from a file of its own. Both are
 // exclusive, and a profile that does not exist is a usage error that names
 // the ones that do, never a silent booking with an empty person (P-04).
+// --from-file is for a file holding exactly one profile: a file with more
+// than one is a usage error, never a silent booking with the first (review
+// CITA-03, JD-B-014).
 func (a *App) profileFor(q BookQuery) (config.Profile, error) {
 	switch {
 	case q.Profile != "" && q.FromFile != "":
@@ -156,6 +164,10 @@ func (a *App) profileFor(q BookQuery) (config.Profile, error) {
 		if len(profiles) == 0 {
 			return config.Profile{}, errs.Newf(errs.TypeUsage, "El fichero %s no tiene ningún perfil.", q.FromFile)
 		}
+		if len(profiles) > 1 {
+			return config.Profile{}, errs.Newf(errs.TypeUsage,
+				"El fichero %s tiene %d perfiles: --from-file sirve para un fichero con un único perfil. Guarda cada perfil en su propio fichero o usa --profile NOMBRE con los perfiles guardados.", q.FromFile, len(profiles))
+		}
 		return profiles[0], nil
 	default:
 		return config.Profile{}, errs.New(errs.TypeUsage,
@@ -164,12 +176,26 @@ func (a *App) profileFor(q BookQuery) (config.Profile, error) {
 }
 
 // profileFileError is the honest answer when the profiles file cannot be
-// read: the path is named, the contents never are (it holds personal data).
+// read: the path is named and the contents never are (the file holds
+// personal data, P-07). The detail keeps at most the position the decoder
+// reported, never a line of the file (review CITA-03, JD-B-016).
 func profileFileError(path string, err error) *errs.Error {
 	e := errs.Newf(errs.TypeUsage, "No se pudo leer el fichero de perfiles %s.", path)
-	e.Detail = err.Error()
+	// The format is documented on the help of the row: an array of tables
+	// [[profiles]] with the fields of a saved profile.
+	detail := "el fichero de perfiles no es válido: revisa su formato (tablas [[profiles]] con name, document, document_type, given_name, family_name, second_family_name, phone, email y reason) y sus permisos (0600)"
+	if m := profilePositionRe.FindStringSubmatch(err.Error()); m != nil {
+		detail = fmt.Sprintf("el fichero de perfiles no es válido: problema en la línea %s", m[1])
+	}
+	e.Detail = detail
 	return e
 }
+
+// profilePositionRe matches the line a decoder may report in the text of a
+// wrapped error ("toml: line 3: ...", or a Spanish wording), so the detail
+// of a profiles-file failure can name the position without ever quoting the
+// contents of the file.
+var profilePositionRe = regexp.MustCompile(`(?i)(?:line|línea|línia)\s+(\d+)`)
 
 // maskPhone keeps the last three digits of a phone: enough for the person to
 // recognize it, not enough to call it.
@@ -244,7 +270,7 @@ func (a *App) AppointmentBook(ctx context.Context, q BookQuery) (BookResult, err
 	if err != nil {
 		return BookResult{}, err
 	}
-	person, err := personOf(profile)
+	person, err := personOf(profile, q.Type)
 	if err != nil {
 		return BookResult{}, err
 	}
@@ -267,6 +293,13 @@ func (a *App) AppointmentBook(ctx context.Context, q BookQuery) (BookResult, err
 		return BookResult{}, errs.Newf(errs.TypePhoneOnly,
 			"La gestión %s-%s solo se pide por teléfono: no se reserva por aquí.", q.Area, q.Queue)
 	}
+	if g.NeedsReason && strings.TrimSpace(person.Reason) == "" {
+		// The booking form demands a motive (motivo of /cola) and the profile
+		// has none: a usage error before anything is sent, never a request
+		// with a hole (review CITA-03, JD-B-009).
+		return BookResult{}, errs.Newf(errs.TypeUsage,
+			"La gestión %s-%s pide motivo para reservar (needs_reason) y el perfil %q no trae reason: añade reason al perfil antes de reservar.", q.Area, q.Queue, profile.Name)
+	}
 	res, err := a.cita.Booking(ctx, cita.BookingRequest{
 		AreaID: q.Area, QueueID: q.Queue, Date: q.Date, Time: q.Time, Person: person,
 	}, cita.ConfirmQuery{Confirm: q.Confirm, Offline: q.Offline})
@@ -283,7 +316,7 @@ func (a *App) AppointmentBook(ctx context.Context, q BookQuery) (BookResult, err
 	// "what it would send" is the row's own entity in every output (§5.1).
 	citaValue := res.Cita
 	if !res.Sent {
-		citaValue = previewAppointment(q.Area, q.Queue, q.Date, q.Time, parallelMask(person.Document))
+		citaValue = previewAppointment(q.Area, q.Queue, q.Date, q.Time, parallelMask(person.Document), a.now())
 	}
 	out.Cita = &citaValue
 	var notice *string
@@ -307,8 +340,10 @@ func retrievedOr(at, now time.Time) time.Time {
 // personOf validates the profile into the person a booking sends: the four
 // fields the source needs for a cita. Anything missing is a usage error that
 // says which field of the profile is absent, never a request with a hole.
-func personOf(p config.Profile) (cita.Person, error) {
-	kind, err := documentKindOf(p)
+// typeFlag is --document-type: when the person gave one, it wins over the
+// kind the document's shape implies (review CITA-03, JD-B-002).
+func personOf(p config.Profile, typeFlag string) (cita.Person, error) {
+	kind, err := documentKindOf(p, typeFlag)
 	if err != nil {
 		return cita.Person{}, err
 	}
@@ -339,12 +374,21 @@ func personOf(p config.Profile) (cita.Person, error) {
 	}, nil
 }
 
-// documentKindOf reads the document kind of a profile: the explicit
-// document_type when it is set, and otherwise the kind the document's shape
-// implies (a DNI ends in a letter, a NIE starts with X, Y or Z, a CIF starts
-// with a letter and a passport is anything else). The inference is stated in
-// the feature map, and an explicit document_type always wins.
-func documentKindOf(p config.Profile) (cita.DocumentType, error) {
+// documentKindOf reads the document kind of a booking: typeFlag
+// (--document-type) when the person gave one — it wins over anything the
+// profile or the shape could say (review CITA-03, JD-B-002) — and otherwise
+// the explicit document_type of the profile, and otherwise the kind the
+// document's shape implies (a DNI ends in a letter, a NIE starts with X, Y
+// or Z, a CIF starts with a letter and a passport is anything else). The
+// inference is stated in the feature map.
+func documentKindOf(p config.Profile, typeFlag string) (cita.DocumentType, error) {
+	if strings.TrimSpace(typeFlag) != "" {
+		kind, err := cita.ParseDocumentType(typeFlag)
+		if err != nil {
+			return "", errs.Newf(errs.TypeUsage, "El tipo de documento --document-type %q no vale: %v.", typeFlag, err)
+		}
+		return kind, nil
+	}
 	if strings.TrimSpace(p.DocumentType) != "" {
 		kind, err := cita.ParseDocumentType(p.DocumentType)
 		if err != nil {
@@ -386,7 +430,7 @@ func (a *App) AppointmentShow(ctx context.Context, q ShowQuery) (ShowResult, err
 	if strings.TrimSpace(q.Document) == "" {
 		return ShowResult{}, errs.New(errs.TypeUsage, "Indica el documento con el que se reservó: alicante cita ver --code CODIGO --document DOCUMENTO.")
 	}
-	kind, err := documentKindOf(config.Profile{Document: q.Document, DocumentType: q.Type})
+	kind, err := documentKindOf(config.Profile{Document: q.Document, DocumentType: q.Type}, "")
 	if err != nil {
 		return ShowResult{}, err
 	}
@@ -411,7 +455,7 @@ func (a *App) AppointmentCancel(ctx context.Context, q CancelQuery) (CancelResul
 	if strings.TrimSpace(q.Document) == "" {
 		return CancelResult{}, errs.New(errs.TypeUsage, "Indica el documento con el que se reservó: alicante cita anular --code CODIGO --document DOCUMENTO [--confirm].")
 	}
-	kind, err := documentKindOf(config.Profile{Document: q.Document, DocumentType: q.Type})
+	kind, err := documentKindOf(config.Profile{Document: q.Document, DocumentType: q.Type}, "")
 	if err != nil {
 		return CancelResult{}, err
 	}
@@ -462,13 +506,16 @@ func strPtr(s string) *string {
 // previewAppointment is the cita a simulation would book: the request in the
 // shape of the source's answer, with the document masked and nothing else
 // invented (P-04: status and office stay null because nobody said them).
-func previewAppointment(area, queue string, date model.Date, clock model.Clock, documentMasked string) model.Appointment {
+func previewAppointment(area, queue string, date model.Date, clock model.Clock, documentMasked string, now time.Time) model.Appointment {
 	return model.Appointment{
 		Base: model.Base{
-			ID:          "cita-" + area + "-" + queue + "-" + date.String(),
-			Source:      cita.SourceID,
-			SourceURL:   cita.APIURL,
-			RetrievedAt: time.Now(),
+			ID:        "cita-" + area + "-" + queue + "-" + date.String(),
+			Source:    cita.SourceID,
+			SourceURL: cita.APIURL,
+			// The clock of the app, never the wall clock, so the simulation
+			// output is deterministic under the injected clock (review
+			// CITA-03, JD-B-003).
+			RetrievedAt: now,
 		},
 		AreaID:         strPtr(area),
 		QueueID:        strPtr(queue),

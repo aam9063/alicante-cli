@@ -165,7 +165,7 @@ Las capas 1 y 2 ponen el CI en **rojo**. Las 3 a 5 son blandas: se olvidan. Nada
 | La pantalla de entrada de `w2.alicante.es/ciudadano/` es dominio de identificación en `internal/tramitar`; ninguna vigilancia de deportes preinscribe, matricula ni reserva; el Deporte Escolar nunca guarda ni muestra nombres de deportistas | `internal/tramitar/policy_test.go`, `internal/watch/sports_test.go`, `scripts/scan_pii.sh` |
 | `housing` no acepta ni guarda ingresos, unidad de convivencia ni situación de la persona; ninguna salida dice "cumples" o "tienes derecho"; cada estado de promoción lleva `status_date` y al menos una evidencia con URL | `internal/app/housing_test.go` + golden |
 | Solicitudes a concesionarias (enseres, incidencias, alertas de agua) solo como handoff: ningún paquete hace POST a esos servicios | `internal/archtest` (lista de hosts de solo lectura) |
-| Reservar o anular sin `--confirm` no envía nada y sale con código 2 `confirmation_required` | `internal/cli/appointments_test.go` |
+| Reservar o anular sin `--confirm` no envía nada: es simulación (exit 0, con lo que enviaría y los datos personales enmascarados); con `--confirm` se envía una única petición, sin reintentos | `internal/cli/appointments_test.go` |
 | Ningún test de PR toca la red | `httpx` en modo test falla si el host no es `127.0.0.1` |
 | `testdata/` no contiene DNI, NIE, teléfonos ni correos reales | `scripts/scan_pii.sh` en `make check` |
 | La salida de cada comando valida contra su JSON Schema; los golden files están al día | `make golden` en `make check` |

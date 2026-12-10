@@ -366,7 +366,7 @@ func (c *Client) doOnce(ctx context.Context, req Request, method, hostname strin
 		httpReq.Header.Set("Content-Type", req.ContentType)
 	}
 
-	resp, err := c.attemptClient(held).Do(httpReq)
+	resp, err := c.attemptClient(held, method).Do(httpReq)
 	if err != nil {
 		return Result{}, c.classifyDoError(ctx, req.URL, err)
 	}
@@ -468,11 +468,20 @@ func (c *Client) classifyDoError(ctx context.Context, rawURL string, err error) 
 // timeout and a redirect policy that revalidates every hop — the allowlist of
 // the request, the test-mode guard of ARRANQUE §10 and the per-host slot,
 // which moves along with the redirect chain.
-func (c *Client) attemptClient(held *slotHold) *http.Client {
+//
+// A non-GET request never follows a redirect: 307 and 308 tell net/http to
+// repeat the request with the same method and body, so a redirect loop would
+// put one write after another on the wire (review CITA-03, JD-B-005). The 3xx
+// comes back as a Result with its status code and the source layer decides
+// what it means for its own contract.
+func (c *Client) attemptClient(held *slotHold, method string) *http.Client {
 	return &http.Client{
 		Timeout:   c.timeout,
 		Transport: c.transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if method != http.MethodGet {
+				return http.ErrUseLastResponse
+			}
 			if len(via) >= maxRedirects {
 				// Keep the standard redirect cap: hand back the last
 				// redirect response, which the caller reads like any other
