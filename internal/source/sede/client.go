@@ -22,7 +22,7 @@ const SourceID = "SRC-SEDE"
 const InhabilesURL = "https://sedeelectronica.alicante.es/inhabiles.php"
 
 // TTL is the cache freshness window of the page (docs/feature-map.md:
-// caché 7 días de los inhábiles).
+// caché de 7 días dentro del proceso, sin caché persistente).
 const TTL = 7 * 24 * time.Hour
 
 // cacheNamespace is the cache namespace of the page inside internal/httpx.
@@ -157,6 +157,7 @@ var fetchMessages = map[string]string{
 	httpx.ErrTypeTestRefused:         "No hay conexión con la Sede Electrónica ahora mismo.",
 	httpx.ErrTypeSourceUnavailable:   "El modo sin red no tiene datos del calendario de días inhábiles en caché.",
 	httpx.ErrTypeCanceled:            "La consulta del calendario de días inhábiles se canceló.",
+	httpx.ErrTypeOutsideSede:         "La consulta se detuvo: la Sede redirigió a un host que este programa no consulta.",
 }
 
 // mapFetchError translates the classified HTTP failures of internal/httpx
@@ -186,6 +187,8 @@ func mapFetchError(err error) error {
 		t = errs.TypeNetwork
 	case httpx.ErrTypeSourceUnavailable:
 		t = errs.TypeSourceUnavailable
+	case httpx.ErrTypeOutsideSede:
+		t = errs.TypeOutsideSede
 	case httpx.ErrTypeCanceled:
 		t = errs.TypeCancelled
 	default:

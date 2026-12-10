@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -114,24 +115,36 @@ func TestFetchOfflineWithoutCacheIsSourceUnavailable(t *testing.T) {
 	}
 }
 
-// TestFetchRefusesAForeignHost: the client reads one host, the one of its
-// base URL; any other host is refused before a socket is opened (AGENTS.md
-// §5.1, L3).
-func TestFetchRefusesAForeignHost(t *testing.T) {
-	c := NewClient("", "0.1.0")
+// TestFetchRefusesAForeignHostThroughARedirect is the real allowlist guard:
+// the allowlist holds on every hop, so a redirect towards a host outside it
+// is refused before any socket is opened (AGENTS.md §5.1), typed as
+// outside_sede (exit code 2), never degraded into a plain network failure.
+func TestFetchRefusesAForeignHostThroughARedirect(t *testing.T) {
+	var mu sync.Mutex
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		mu.Lock()
+		hits++
+		mu.Unlock()
+		http.Redirect(w, req, "https://www.alicante.es/", http.StatusMovedPermanently)
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClient(srv.URL, "0.1.0")
 	_, err := c.Fetch(context.Background(), Query{})
-	if err == nil {
-		t.Fatal("want an error when the calendar is fetched from a foreign host")
-	}
 	var e *errs.Error
 	if !errorsAs(err, &e) {
-		t.Fatalf("%v is not a typed error", err)
+		t.Fatalf("Fetch: %v is not a typed error", err)
 	}
-	// The canonical base is not the loopback, so under `go test` the
-	// test-mode guard of internal/httpx refuses it before dialling; the
-	// typed failure still reaches the caller.
-	if e.Type == errs.TypeInternal {
-		t.Errorf("the refusal came out as an internal error: %v", err)
+	if e.Type != errs.TypeOutsideSede {
+		t.Errorf("error type %q, want outside_sede: the redirect hop outside the allowlist was followed or degraded into network (detail: %s)", e.Type, e.Detail)
+	}
+	if errs.ExitCode(e.Type) != 2 {
+		t.Errorf("exit code %d, want 2 (outside_sede, ARRANQUE §6.3)", errs.ExitCode(e.Type))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if hits != 1 {
+		t.Errorf("the loopback server saw %d requests, want 1 (the page itself; the refused hop opens no socket)", hits)
 	}
 }
 

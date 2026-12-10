@@ -29,8 +29,10 @@ func (s *sedeStubSource) Fetch(_ context.Context, q sede.Query) (sede.Calendar, 
 	return s.calendar, nil
 }
 
-// sampleCalendar mirrors the committed capture: the whole published year of
-// 2026 with the days the trap needs.
+// sampleCalendar mirrors the committed capture plus the multi-year shape
+// the page may publish: 2026 whole (the capture year), 2028 with two listed
+// days, and a gap (2027) so the honest-range rule has a year the page does
+// not publish in the middle of its coverage.
 func sampleCalendar() sede.Calendar {
 	madrid := time.FixedZone("CET", 3600)
 	retrieved := time.Date(2026, 12, 10, 12, 49, 3, 0, madrid)
@@ -45,14 +47,16 @@ func sampleCalendar() sede.Calendar {
 	}
 	d := func(y int, m time.Month, day int) model.Date { return model.NewDate(y, m, day) }
 	return sede.Calendar{
-		Years: []int{2026},
 		Holidays: []model.Holiday{
 			{Base: base(d(2026, time.January, 1)), Date: d(2026, time.January, 1), Name: "AÑO NUEVO"},
 			{Base: base(d(2026, time.January, 6)), Date: d(2026, time.January, 6), Name: "REYES"},
 			{Base: base(d(2026, time.March, 19)), Date: d(2026, time.March, 19), Scope: sco(model.ScopeAutonomico), Name: "SAN JOSÉ (Fiesta Comunidad)"},
 			{Base: base(d(2026, time.June, 24)), Date: d(2026, time.June, 24), Scope: sco(model.ScopeLocal), Name: "SAN JUAN F. AUTONÓMICA (Fiesta Local)"},
 			{Base: base(d(2026, time.December, 25)), Date: d(2026, time.December, 25), Name: "NAVIDAD"},
+			{Base: base(d(2028, time.January, 6)), Date: d(2028, time.January, 6), Name: "REYES"},
+			{Base: base(d(2028, time.December, 25)), Date: d(2028, time.December, 25), Name: "NAVIDAD"},
 		},
+		Years:       []int{2026, 2028},
 		RetrievedAt: retrieved,
 	}
 }
@@ -77,11 +81,14 @@ func TestHolidaysReturnsAllWithMeta(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Holidays: %v", err)
 	}
-	if len(res.Holidays) != 5 {
-		t.Fatalf("got %d holidays, want 5 (the stub year)", len(res.Holidays))
+	if len(res.Holidays) != 7 {
+		t.Fatalf("got %d holidays, want 7 (the stub years)", len(res.Holidays))
 	}
-	if len(res.Years) != 1 || res.Years[0] != 2026 {
-		t.Errorf("years %v, want [2026]", res.Years)
+	if len(res.Years) != 2 || res.Years[0] != 2026 || res.Years[1] != 2028 {
+		t.Errorf("years %v, want [2026 2028]", res.Years)
+	}
+	if res.Meta.Notice == nil || *res.Meta.Notice != "años publicados: 2026, 2028" {
+		t.Errorf("meta notice %v, want the published years the calendar covers", res.Meta.Notice)
 	}
 	if res.Meta.Source != sede.SourceID {
 		t.Errorf("meta source %q, want %q", res.Meta.Source, sede.SourceID)
@@ -154,6 +161,24 @@ func TestHolidaysGrepFiltersByName(t *testing.T) {
 	}
 	if len(res.Holidays) != 1 || res.Holidays[0].Name != "AÑO NUEVO" {
 		t.Errorf("--grep año got %d holidays, want the AÑO NUEVO one", len(res.Holidays))
+	}
+}
+
+// TestHolidaysYearInTheGapIsNeverAList: a year inside the coverage gap (the
+// page publishes 2026 and 2028, not 2027) is answered honestly, and the
+// multi-year message names every published year, not a range (L3: a range
+// would lie about the gap).
+func TestHolidaysYearInTheGapIsNeverAList(t *testing.T) {
+	s := &sedeStubSource{calendar: sampleCalendar()}
+	app := newSedeStubApp(t, s, time.Date(2026, 12, 10, 12, 49, 3, 0, time.FixedZone("CET", 3600)))
+	_, err := app.Holidays(context.Background(), HolidaysQuery{Year: 2027})
+	assertNoCalendarError(t, err, 2027)
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatal("not a typed error")
+	}
+	if !strings.Contains(e.Message, "2028") {
+		t.Errorf("the multi-year coverage message %q does not name the second published year", e.Message)
 	}
 }
 

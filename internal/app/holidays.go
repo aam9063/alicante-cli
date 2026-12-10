@@ -112,6 +112,7 @@ func (a *App) Holidays(ctx context.Context, q HolidaysQuery) (HolidaysResult, er
 		RetrievedAt: cal.RetrievedAt.Format(time.RFC3339),
 		Stale:       cal.Stale,
 		Attribution: attribution,
+		Notice:      yearsNotice(cal.Years),
 	}
 	return HolidaysResult{Holidays: days, Years: cal.Years, Meta: meta.WithAge(a.now())}, nil
 }
@@ -140,6 +141,7 @@ func (a *App) HolidayCheck(ctx context.Context, q HolidayCheckQuery) (HolidayChe
 			RetrievedAt: cal.RetrievedAt.Format(time.RFC3339),
 			Stale:       cal.Stale,
 			Attribution: attribution,
+			Notice:      yearsNotice(cal.Years),
 		},
 	}
 	for i := range cal.Holidays {
@@ -183,6 +185,20 @@ func publishedCoverage(years []int) string {
 		parts = append(parts, fmt.Sprintf("%d", y))
 	}
 	return "los calendarios publicados son los de " + strings.Join(parts, ", ")
+}
+
+// yearsNotice is the machine-readable and readable signal of which years the
+// calendar covers (P-08): the meta notice of every `holidays` and
+// `holidays check` answer, and the footer of the readable output. It always
+// travels as an explicit list, never as a range: a range would lie when the
+// published years have gaps.
+func yearsNotice(years []int) *string {
+	parts := make([]string, 0, len(years))
+	for _, y := range years {
+		parts = append(parts, fmt.Sprintf("%d", y))
+	}
+	n := "años publicados: " + strings.Join(parts, ", ")
+	return &n
 }
 
 // hasYear reports whether the published calendar covers that year.

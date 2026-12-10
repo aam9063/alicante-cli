@@ -56,7 +56,7 @@ func loadSchemas() (map[string]*jsonschema.Schema, error) {
 			}
 			compiledSchemas[name] = sch
 		}
-		for _, name := range []string{"envelope", "handoff"} {
+		for _, name := range []string{"envelope", "handoff", "holiday-check"} {
 			sch, err := compiler.Compile(schemaIDPrefix + name + ".json")
 			if err != nil {
 				compileErr = err
@@ -71,7 +71,7 @@ func loadSchemas() (map[string]*jsonschema.Schema, error) {
 // schemaNames lists the schema files the contract must have: one per public
 // entity, plus the response envelope and the handoff object.
 func schemaNames() []string {
-	names := []string{"envelope", "handoff"}
+	names := []string{"envelope", "handoff", "holiday-check"}
 	for name := range sampleBuilders {
 		names = append(names, name)
 	}
@@ -187,6 +187,77 @@ func TestEnvelopeWithoutAgeSecondsValidates(t *testing.T) {
 	}
 }
 
+// TestHolidayCheckViewValidatesAgainstSchema validates the JSON shape of
+// `holidays check` (model.HolidayCheckView, rendered by internal/cli)
+// against schemas/holiday-check.json inside the real envelope, with the
+// listed day both filled and null (P-04): the verdict of a working day
+// carries no holiday.
+func TestHolidayCheckViewValidatesAgainstSchema(t *testing.T) {
+	schemas, err := loadSchemas()
+	if err != nil {
+		t.Fatalf("compiling schemas: %v", err)
+	}
+	checkSchema, ok := schemas["holiday-check"]
+	if !ok {
+		t.Fatal("schemas/holiday-check.json is missing")
+	}
+	envSchema, ok := schemas["envelope"]
+	if !ok {
+		t.Fatal("schemas/envelope.json is missing")
+	}
+	for _, full := range []bool{false, true} {
+		b, err := json.Marshal(sampleHolidayCheckView(full))
+		if err != nil {
+			t.Fatalf("holiday-check (full=%v): %v", full, err)
+		}
+		var buf bytes.Buffer
+		if err := output.JSON(&buf, output.Envelope{
+			Data: []json.RawMessage{b},
+			Meta: output.Meta{
+				Source:      "SRC-SEDE",
+				SourceURL:   "https://sedeelectronica.alicante.es/inhabiles.php",
+				RetrievedAt: "2026-12-10T12:49:03+01:00",
+				Attribution: "Ayuntamiento de Alicante",
+			},
+		}); err != nil {
+			t.Fatalf("holiday-check (full=%v): %v", full, err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(buf.Bytes()))
+		if err != nil {
+			t.Fatalf("holiday-check (full=%v): %v", full, err)
+		}
+		if verr := envSchema.Validate(doc); verr != nil {
+			t.Errorf("holiday-check (full=%v) does not validate against schemas/envelope.json: %v", full, verr)
+		}
+		var envelope map[string]json.RawMessage
+		if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+			t.Fatalf("holiday-check (full=%v): %v", full, err)
+		}
+		var data []json.RawMessage
+		if err := json.Unmarshal(envelope["data"], &data); err != nil {
+			t.Fatalf("holiday-check (full=%v): %v", full, err)
+		}
+		item, err := jsonschema.UnmarshalJSON(bytes.NewReader(data[0]))
+		if err != nil {
+			t.Fatalf("holiday-check (full=%v): %v", full, err)
+		}
+		if verr := checkSchema.Validate(item); verr != nil {
+			t.Errorf("holiday-check (full=%v) does not validate against schemas/holiday-check.json: %v", full, verr)
+		}
+	}
+}
+
+// sampleHolidayCheckView builds a realistic check answer: full carries the
+// listed day of the sample (the verdict inhabil with its holiday), the
+// plain one is a working day (verdict habil, holiday null, P-04).
+func sampleHolidayCheckView(full bool) HolidayCheckView {
+	if full {
+		h := sampleHoliday(true)
+		return HolidayCheckView{Date: h.Date.String(), Verdict: "inhabil", Weekend: false, Holiday: &h}
+	}
+	return HolidayCheckView{Date: "2026-01-02", Verdict: "habil", Weekend: false, Holiday: nil}
+}
+
 // TestSchemaRejectsInvalidDocuments proves the schemas bite: each bad
 // document must fail validation, so a model change that breaks the contract
 // cannot slip through CI.
@@ -229,6 +300,11 @@ func TestSchemaRejectsInvalidDocuments(t *testing.T) {
 			name:   "date in the zero Go year",
 			schema: "holiday",
 			doc:    `{"id":"1","source":"SRC-SEDE","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","date":"0001-01-01","scope":"nacional","name":"Natividad del Señor"}`,
+		},
+		{
+			name:   "holiday check with a verdict outside the vocabulary",
+			schema: "holiday-check",
+			doc:    `{"date":"2026-01-02","verdict":"quizas","weekend":false,"holiday":null}`,
 		},
 		{
 			name:   "appointment with an empty status",

@@ -23,6 +23,13 @@ var yearSection = regexp.MustCompile(`(?is)<h[23][^>]*>\s*a[ñn]o\s+(20\d{2})\s*
 // AÑO NUEVO</li>.
 var holidayEntry = regexp.MustCompile(`(?is)<li[^>]*>\s*<strong[^>]*>([^<]+)</strong>\s*:\s*(.*?)\s*</li>`)
 
+// entryStart matches the start of one listed row: `<li …><strong …>`. The
+// section may hold rows the entry regex does not read (a missing colon, a
+// nested tag inside the strong), and every one of them is a day the page
+// publishes that this parser would otherwise skip in silence; the parse
+// counts the starts and refuses to return fewer days than the page lists.
+var entryStart = regexp.MustCompile(`(?is)<li[^>]*>\s*<strong[^>]*>`)
+
 // dateText matches the Spanish prose date of an entry: «1 de enero de 2026».
 // The page carries no ISO dates and no data attributes (SPIKE-02 §5), so
 // this pattern plus the month map below is the only way from text to a
@@ -98,6 +105,7 @@ func parseInhabiles(body []byte, retrievedAt time.Time, sourceURL string) ([]int
 func parseSection(year int, section []byte, retrievedAt time.Time, sourceURL string) ([]model.Holiday, error) {
 	out := make([]model.Holiday, 0, 16)
 	seen := map[string]bool{}
+	starts := len(entryStart.FindAllIndex(section, -1))
 	for _, m := range holidayEntry.FindAllSubmatch(section, -1) {
 		rawDate := html.UnescapeString(string(m[1]))
 		rawName := html.UnescapeString(string(m[2]))
@@ -128,12 +136,22 @@ func parseSection(year int, section []byte, retrievedAt time.Time, sourceURL str
 			Name:  name,
 		})
 	}
+	// The worst failure direction this parser exists to prevent is a listed
+	// day skipped in silence: `holidays check` would answer «hábil» for a
+	// day the page publishes as non-working. Every `<li …><strong` start of
+	// the section must have yielded one parsed entry.
+	if starts > len(out) {
+		return nil, changed(fmt.Sprintf("la sección del año %d lista %d entradas y solo %d se pudieron leer: hay días publicados que este parser no entiende, y nunca se devuelven menos de los que la página lista", year, starts, len(out)))
+	}
 	return out, nil
 }
 
 // parseSpanishDate reads the prose date of an entry («1 de enero de 2026»)
 // through the month map. An unreadable date stops the parse instead of being
-// guessed (P-04).
+// guessed (P-04). The built day must round-trip to the day, month and year
+// the text names: the Go clock overflows impossible dates («30 de febrero de
+// 2026», «29 de febrero de 2027») into a real day, and a normalised day that
+// the page never published may never leave the parser.
 func parseSpanishDate(text string) (model.Date, error) {
 	m := dateText.FindStringSubmatch(text)
 	if m == nil {
@@ -151,7 +169,11 @@ func parseSpanishDate(text string) (model.Date, error) {
 	if err != nil {
 		return model.Date{}, err
 	}
-	return model.NewDate(year, month, day), nil
+	built := model.NewDate(year, month, day)
+	if want := fmt.Sprintf("%04d-%02d-%02d", year, int(month), day); built.String() != want {
+		return model.Date{}, fmt.Errorf("la fecha del texto %q no existe en el calendario: el día que el reloj construyó es %s", text, built)
+	}
+	return built, nil
 }
 
 // scopeOf maps the literal markers the page writes into the name onto the
