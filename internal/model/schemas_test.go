@@ -368,3 +368,31 @@ func TestSchemaRejectsInvalidDocuments(t *testing.T) {
 		})
 	}
 }
+
+// TestAccessHandoffValidatesAgainstHandoffSchema: the handoff SEDE-04 builds
+// inside the access answer is the handoff object of §6.4, validated against
+// its own schema, with the two shapes the task fixes (Cl@ve never consulted,
+// checked_at null) and the alternative filled (SEDE-04, T2).
+func TestAccessHandoffValidatesAgainstHandoffSchema(t *testing.T) {
+	schemas, err := loadSchemas()
+	if err != nil {
+		t.Fatalf("compiling schemas: %v", err)
+	}
+	schema, ok := schemas["handoff"]
+	if !ok {
+		t.Fatal("schemas/handoff.json is missing")
+	}
+	for _, full := range []bool{false, true} {
+		b, err := json.Marshal(sampleAccessLink(full).Handoff)
+		if err != nil {
+			t.Fatalf("marshal handoff (full=%v): %v", full, err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+		if err != nil {
+			t.Fatalf("unmarshal handoff (full=%v): %v", full, err)
+		}
+		if verr := schema.Validate(doc); verr != nil {
+			t.Errorf("the handoff of the access answer (full=%v) does not validate against schemas/handoff.json: %v", full, verr)
+		}
+	}
+}

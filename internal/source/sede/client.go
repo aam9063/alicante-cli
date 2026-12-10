@@ -127,7 +127,7 @@ func (c *Client) Fetch(ctx context.Context, q Query) (Calendar, error) {
 		AllowedHosts: c.allowed,
 	})
 	if err != nil {
-		return Calendar{}, mapFetchError(err)
+		return Calendar{}, mapFetchError(err, fetchMessages)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return Calendar{}, changed(fmt.Sprintf("HTTP %d en el calendario de días inhábiles (%s)", res.StatusCode, InhabilesURL))
@@ -163,8 +163,9 @@ var fetchMessages = map[string]string{
 // mapFetchError translates the classified HTTP failures of internal/httpx
 // into the typed errors of internal/errs: the Message is the Spanish sentence
 // the person reads and the Detail carries the technical cause for stderr, so
-// text mode never prints the same raw error twice.
-func mapFetchError(err error) error {
+// text mode never prints the same raw error twice. The messages come from the
+// page asking (the calendar and the carpeta ciudadana name themselves).
+func mapFetchError(err error, messages map[string]string) error {
 	var hxErr *httpx.Error
 	if !errors.As(err, &hxErr) {
 		var e *errs.Error
@@ -194,9 +195,9 @@ func mapFetchError(err error) error {
 	default:
 		t = errs.TypeNetwork
 	}
-	message, ok := fetchMessages[hxErr.Type]
+	message, ok := messages[hxErr.Type]
 	if !ok {
-		message = fetchMessages[httpx.ErrTypeNetwork]
+		message = messages[httpx.ErrTypeNetwork]
 	}
 	e := errs.New(t, message)
 	e.Detail = hxErr.Error()
