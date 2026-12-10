@@ -1,0 +1,15 @@
+Catálogo de trámites · 3 trámites
+
+ 1  Altas y modificaciones en el Padrón Municipal de Habitantes
+    Área: Padrón de habitantes
+    Ficha: https://www.alicante.es/es/node/1793
+
+ 2  Certificado de empadronamiento
+    Área: Padrón de habitantes
+    Ficha: https://www.alicante.es/es/node/1747
+
+ 3  Trámites Concejalía de Urbanismo
+    Área: Urbanismo
+    Trámite online: https://bpm.alicante.es/OAC/TramitadorExt.jsp?useClave=true&texpcod=URBA&idioma=es
+
+Fuente: SRC-TRAMITES · Ayuntamiento de Alicante · consultado hace menos de un minuto
