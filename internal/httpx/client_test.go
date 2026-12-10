@@ -43,16 +43,34 @@ type sleepRecorder struct {
 	waits []time.Duration
 }
 
-func (r *sleepRecorder) Sleep(d time.Duration) {
+func (r *sleepRecorder) Sleep(ctx context.Context, d time.Duration) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.waits = append(r.waits, d)
+	return nil
 }
 
 func (r *sleepRecorder) recorded() []time.Duration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]time.Duration(nil), r.waits...)
+}
+
+// gatedSleep blocks in Sleep until the gate is opened, so a test can act
+// (cancel a context) while the client is waiting out its backoff.
+type gatedSleep struct {
+	entered chan struct{}
+	gate    chan struct{}
+}
+
+func (g *gatedSleep) Sleep(ctx context.Context, d time.Duration) error {
+	g.entered <- struct{}{}
+	select {
+	case <-g.gate:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func newTestClient(t *testing.T, opts httpx.Options) (*httpx.Client, *fakeClock, *sleepRecorder) {
@@ -285,11 +303,13 @@ func TestNoRetryOn429(t *testing.T) {
 	}
 }
 
-// T2: an anti-bot page (200 with challenge markers) is never retried and is
-// classified for exit code 5.
+// T2: an anti-bot page is never retried and is classified for exit code 5.
+// The body marker counts only with the corroborating header of the challenge
+// infrastructure: a bare substring in a normal page is not a challenge.
 func TestNoRetryOnAntiBotPage(t *testing.T) {
 	hits, handler := hitCounter()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Server", "cloudflare")
 		handler(w, r)
 		fmt.Fprint(w, "<html><body>Attention Required! Please solve the captcha to continue.</body></html>")
 	}))
@@ -333,73 +353,460 @@ func TestNormal200Body(t *testing.T) {
 	}
 }
 
-// T1: only one request at a time per host.
-func TestOneRequestAtATimePerHost(t *testing.T) {
-	var active, maxActive int32
+// BLOCKER (ARRANQUE §10): the test-mode guard must revalidate every redirect
+// hop. A 302 to a host other than 127.0.0.1 must be refused before a socket
+// is opened, never dialed.
+func TestTestModeRefusesRedirectToNonLocalHost(t *testing.T) {
+	var hits int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		cur := atomic.AddInt32(&active, 1)
-		for {
-			m := atomic.LoadInt32(&maxActive)
-			if cur <= m || atomic.CompareAndSwapInt32(&maxActive, m, cur) {
-				break
-			}
+		atomic.AddInt32(&hits, 1)
+		http.Redirect(w, r, "http://localhost:1/x", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	c, _, _ := newTestClient(t, httpx.Options{TestMode: true})
+	_, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srv.URL})
+	if err == nil {
+		t.Fatal("want an error for a redirect hop to a non-127.0.0.1 host in test mode")
+	}
+	var hxErr *httpx.Error
+	if !errors.As(err, &hxErr) {
+		t.Fatalf("want a classified *httpx.Error, got %T: %v", err, err)
+	}
+	if hxErr.Type != httpx.ErrTypeTestRefused {
+		t.Fatalf("error type = %q (%v), want %q: the redirect hop was dialed instead of refused", hxErr.Type, err, httpx.ErrTypeTestRefused)
+	}
+	if got := atomic.LoadInt32(&hits); got != 1 {
+		t.Errorf("server hits = %d, want 1 (the redirect hop must never be dialed)", got)
+	}
+}
+
+// MAJOR 1 (P-06: three retries at most): a larger MaxRetries is clamped to 3,
+// so the number of attempts never exceeds 4 and the backoff shift never
+// overflows.
+func TestMaxRetriesClampedToThree(t *testing.T) {
+	hits, handler := hitCounter()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		handler(w, r)
+	}))
+	defer srv.Close()
+
+	c, _, rec := newTestClient(t, httpx.Options{MaxRetries: 10, BaseWait: time.Millisecond})
+	_, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srv.URL})
+	hxErr := wantHTTPError(t, err, httpx.ErrTypeUpstreamUnavailable, 5)
+	if got := atomic.LoadInt32(hits); got != 4 {
+		t.Errorf("server hits = %d, want 4 (first try + at most 3 retries)", got)
+	}
+	if got := len(rec.recorded()); got != 3 {
+		t.Errorf("recorded waits = %d, want 3", got)
+	}
+	if hxErr.Attempts != 4 {
+		t.Errorf("Attempts = %d, want 4", hxErr.Attempts)
+	}
+}
+
+// MAJOR 2: the error message never carries the userinfo of the URL; the raw
+// URL stays only in the structured field.
+func TestErrorRedactsUserinfo(t *testing.T) {
+	raw := "http://juan:contrasena123@127.0.0.1:1/x?token=abc123"
+	c, _, _ := newTestClient(t, httpx.Options{TestMode: true})
+	_, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: raw})
+	if err == nil {
+		t.Fatal("want the connection error of the closed port")
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "contrasena123") || strings.Contains(msg, "juan") {
+		t.Errorf("the error message leaks the userinfo: %q", msg)
+	}
+	var hxErr *httpx.Error
+	if !errors.As(err, &hxErr) {
+		t.Fatalf("want a classified *httpx.Error, got %T: %v", err, err)
+	}
+	if hxErr.URL != raw {
+		t.Errorf("structured Error.URL = %q, want the raw URL %q", hxErr.URL, raw)
+	}
+	// The query string is kept: it is part of the request identity and the
+	// sources of this CLI never carry credentials in it (docs/sources.md).
+	if !strings.Contains(msg, "token=abc123") {
+		t.Errorf("the error message dropped the query string: %q", msg)
+	}
+}
+
+// MAJOR 3 (P-06: one request at a time per host): the slot is keyed by
+// hostname, so two ports of the same server share it and never run in
+// parallel. Deterministic: the gate channel, not time.Sleep, decides when
+// each handler may finish.
+func TestSameHostnameAcrossPortsSharesOneSlot(t *testing.T) {
+	// The handlers announce which server they serve, so the test never
+	// assumes which fetch wins the race for the slot.
+	started := make(chan string, 4)
+	releaseA := make(chan struct{})
+	releaseB := make(chan struct{})
+	srvA := httptest.NewServer(labelledHandler(started, "A", releaseA))
+	srvB := httptest.NewServer(labelledHandler(started, "B", releaseB))
+	defer srvA.Close()
+	defer srvB.Close()
+	defer close(releaseA)
+	defer close(releaseB)
+
+	c, _, _ := newTestClient(t, httpx.Options{})
+	doneA := fetchAsync(t, c, srvA.URL)
+	doneB := fetchAsync(t, c, srvB.URL)
+
+	first := <-started // the first request entered its handler
+	secondEntered := ""
+	select {
+	case s := <-started:
+		secondEntered = s
+	case <-time.After(200 * time.Millisecond):
+	}
+	if secondEntered != "" {
+		t.Fatalf("request %s entered while request %s was still in flight: the slot must be keyed by hostname, not by host:port", secondEntered, first)
+	}
+	release := releaseA
+	if first == "B" {
+		release = releaseB
+	}
+	release <- struct{}{}
+	second := <-started
+	want := "B"
+	if first == "B" {
+		want = "A"
+	}
+	if second != want {
+		t.Fatalf("expected %s to enter the handler next, got %s", want, second)
+	}
+	rel := releaseA
+	if second == "B" {
+		rel = releaseB
+	}
+	rel <- struct{}{}
+	if err := <-doneA; err != nil {
+		t.Errorf("fetch A: %v", err)
+	}
+	if err := <-doneB; err != nil {
+		t.Errorf("fetch B: %v", err)
+	}
+}
+
+func gatedHandler(started chan<- struct{}, release <-chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		started <- struct{}{}
+		<-release
+		fmt.Fprint(w, "ok")
+	}
+}
+
+// labelledHandler is gatedHandler for two servers that share one started
+// channel: it announces which server served the request.
+func labelledHandler(started chan<- string, label string, release <-chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		started <- label
+		<-release
+		fmt.Fprint(w, "ok")
+	}
+}
+
+func fetchAsync(t *testing.T, c *httpx.Client, rawURL string) <-chan error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: rawURL})
+		done <- err
+	}()
+	return done
+}
+
+// MINOR 6: a canceled context is classified on its own and never retried.
+func TestCanceledContextIsNotRetried(t *testing.T) {
+	hits, handler := hitCounter()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		handler(w, r)
+	}))
+	defer srv.Close()
+
+	gate := make(chan struct{})
+	rec := &gatedSleep{entered: make(chan struct{}, 4), gate: gate}
+	clock := newFakeClock()
+	c := httpx.New(httpx.Options{Clock: clock, Sleep: rec.Sleep, MaxRetries: 3, BaseWait: time.Millisecond})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Fetch(ctx, httpx.Request{Source: "test", URL: srv.URL})
+		done <- err
+	}()
+	<-rec.entered // the first 500 was served and the client is waiting out the backoff
+	cancel()
+	close(gate)
+
+	err := <-done
+	var hxErr *httpx.Error
+	if !errors.As(err, &hxErr) {
+		t.Fatalf("want a classified *httpx.Error, got %T: %v", err, err)
+	}
+	if hxErr.Type != httpx.ErrTypeCanceled {
+		t.Errorf("error type = %q (%v), want %q: a canceled context is not a network error and must not be retried", hxErr.Type, err, httpx.ErrTypeCanceled)
+	}
+	if got := atomic.LoadInt32(hits); got != 1 {
+		t.Errorf("server hits = %d, want 1 (a canceled context is never retried)", got)
+	}
+}
+
+// MINOR 7: a legitimate page that merely mentions "captcha" is not an
+// anti-bot challenge; without corroborating header evidence it is served.
+func TestBareCaptchaMentionIsNotAntiBot(t *testing.T) {
+	hits, handler := hitCounter()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler(w, r)
+		fmt.Fprint(w, "<html><body>El captcha del formulario caduca a los cinco minutos.</body></html>")
+	}))
+	defer srv.Close()
+
+	c, _, rec := newTestClient(t, httpx.Options{})
+	res, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srv.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if got := atomic.LoadInt32(hits); got != 1 {
+		t.Errorf("server hits = %d, want 1", got)
+	}
+	if len(rec.recorded()) != 0 {
+		t.Errorf("recorded waits = %v, want none (a normal page is never blocked)", rec.recorded())
+	}
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("StatusCode = %d, want 200", res.StatusCode)
+	}
+}
+
+// MINOR 8: the User-Agent is set on every retry attempt, not only the first.
+func TestUserAgentOnEveryRetry(t *testing.T) {
+	var mu sync.Mutex
+	var uas []string
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		uas = append(uas, r.Header.Get("User-Agent"))
+		calls++
+		mu.Unlock()
+		if calls < 3 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
 		}
-		time.Sleep(100 * time.Millisecond)
-		atomic.AddInt32(&active, -1)
 		fmt.Fprint(w, "ok")
 	}))
 	defer srv.Close()
 
-	c, _, _ := newTestClient(t, httpx.Options{})
-	var wg sync.WaitGroup
-	for i := 0; i < 3; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if _, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srv.URL}); err != nil {
-				t.Errorf("Fetch: %v", err)
-			}
-		}()
+	c, _, _ := newTestClient(t, httpx.Options{Version: "0.1.0", MaxRetries: 3, BaseWait: time.Millisecond})
+	if _, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srv.URL}); err != nil {
+		t.Fatalf("Fetch: %v", err)
 	}
-	wg.Wait()
-	if got := atomic.LoadInt32(&maxActive); got != 1 {
-		t.Errorf("max concurrent requests on one host = %d, want 1", got)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(uas) != 3 {
+		t.Fatalf("requests seen = %d, want 3", len(uas))
+	}
+	want := "alicante-cli/0.1.0 (+https://github.com/aam9063/alicante-cli)"
+	for i, got := range uas {
+		if got != want {
+			t.Errorf("User-Agent on attempt %d = %q, want %q", i+1, got, want)
+		}
 	}
 }
 
-// T1: different hosts are not serialized against each other.
-func TestDifferentHostsRunInParallel(t *testing.T) {
-	var active, maxActive int32
-	handler := func(w http.ResponseWriter, r *http.Request) {
-		cur := atomic.AddInt32(&active, 1)
-		for {
-			m := atomic.LoadInt32(&maxActive)
-			if cur <= m || atomic.CompareAndSwapInt32(&maxActive, m, cur) {
-				break
-			}
-		}
-		time.Sleep(200 * time.Millisecond)
-		atomic.AddInt32(&active, -1)
+// MINOR 8: the per-host slot is released after a failed attempt, so a later
+// fetch against the same host is not stuck waiting forever.
+func TestSlotReleasedAfterError(t *testing.T) {
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer bad.Close()
+	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "ok")
+	}))
+	defer good.Close()
+
+	c, _, _ := newTestClient(t, httpx.Options{MaxRetries: 1, BaseWait: time.Millisecond})
+	if _, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: bad.URL}); err == nil {
+		t.Fatal("want the 5xx error")
 	}
-	srvA := httptest.NewServer(http.HandlerFunc(handler))
-	defer srvA.Close()
-	srvB := httptest.NewServer(http.HandlerFunc(handler))
-	defer srvB.Close()
+	// Both servers are 127.0.0.1, so they share one hostname slot. A leaked
+	// slot would block this fetch forever; the context turns it into a
+	// deterministic failure.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	res, err := c.Fetch(ctx, httpx.Request{Source: "test", URL: good.URL})
+	if err != nil {
+		t.Fatalf("fetch after an error on the same host: %v (slot leaked?)", err)
+	}
+	if string(res.Body) != "ok" {
+		t.Errorf("Body = %q, want %q", res.Body, "ok")
+	}
+}
+
+// T1: only one request at a time per host. Deterministic: the gate channel,
+// not time.Sleep, decides when each handler may finish, and the slot forces a
+// strict entry order.
+func TestOneRequestAtATimePerHost(t *testing.T) {
+	started := make(chan struct{}, 4)
+	release := make(chan struct{})
+	srv := httptest.NewServer(gatedHandler(started, release))
+	defer srv.Close()
+	defer close(release)
 
 	c, _, _ := newTestClient(t, httpx.Options{})
-	var wg sync.WaitGroup
-	for _, url := range []string{srvA.URL, srvB.URL} {
-		wg.Add(1)
-		go func(u string) {
-			defer wg.Done()
-			if _, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: u}); err != nil {
-				t.Errorf("Fetch %s: %v", u, err)
-			}
-		}(url)
+	done := make(chan error, 3)
+	for i := 0; i < 3; i++ {
+		go func() {
+			_, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srv.URL})
+			done <- err
+		}()
 	}
-	wg.Wait()
-	if got := atomic.LoadInt32(&maxActive); got != 2 {
-		t.Errorf("max concurrent requests across two hosts = %d, want 2", got)
+
+	for i := 0; i < 3; i++ {
+		<-started // request i entered the handler
+		if i < 2 {
+			select {
+			case <-started:
+				t.Fatalf("request %d entered while request %d was still in flight: the per-host slot was not held", i+2, i+1)
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		release <- struct{}{}
+	}
+	for i := 0; i < 3; i++ {
+		if err := <-done; err != nil {
+			t.Errorf("fetch %d: %v", i, err)
+		}
+	}
+}
+
+// MINOR 7: the Cf-Mitigated header alone marks a challenge page, whatever the
+// body says.
+func TestCfMitigatedHeaderIsAntiBot(t *testing.T) {
+	hits, handler := hitCounter()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cf-Mitigated", "challenge")
+		handler(w, r)
+		fmt.Fprint(w, "<html><body>hola</body></html>")
+	}))
+	defer srv.Close()
+
+	c, _, rec := newTestClient(t, httpx.Options{})
+	_, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srv.URL})
+	hxErr := wantHTTPError(t, err, httpx.ErrTypeBlocked, 5)
+	if got := atomic.LoadInt32(hits); got != 1 {
+		t.Errorf("server hits = %d, want 1 (challenges are never retried)", got)
+	}
+	if len(rec.recorded()) != 0 {
+		t.Errorf("recorded waits = %v, want none", rec.recorded())
+	}
+	if hxErr.StatusCode != http.StatusOK {
+		t.Errorf("StatusCode = %d, want 200 (the page pretends to be fine)", hxErr.StatusCode)
+	}
+}
+
+// BLOCKER: a redirect hop to another allowed host (127.0.0.1) is followed,
+// keeps the User-Agent and keeps the test-mode guard active for later hops.
+func TestRedirectHopToAllowedHostKeepsUserAgent(t *testing.T) {
+	var gotUA string
+	srvB := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		fmt.Fprint(w, "destino")
+	}))
+	defer srvB.Close()
+	srvA := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, srvB.URL+"/destino", http.StatusFound)
+	}))
+	defer srvA.Close()
+
+	c, _, _ := newTestClient(t, httpx.Options{Version: "0.1.0", TestMode: true})
+	res, err := c.Fetch(context.Background(), httpx.Request{Source: "test", URL: srvA.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if string(res.Body) != "destino" {
+		t.Errorf("Body = %q, want the body of the hop", res.Body)
+	}
+	want := "alicante-cli/0.1.0 (+https://github.com/aam9063/alicante-cli)"
+	if gotUA != want {
+		t.Errorf("User-Agent on the redirect hop = %q, want %q", gotUA, want)
+	}
+}
+
+// MINOR 6: the backoff wait ends early when the caller cancels the context:
+// the fetch returns promptly with the cancelled classification instead of
+// waiting out the backoff and reporting a network error.
+func TestBackoffWaitAbortsOnContextCancel(t *testing.T) {
+	hits, handler := hitCounter()
+	served := make(chan struct{}, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		served <- struct{}{}
+		w.WriteHeader(http.StatusInternalServerError)
+		handler(w, r)
+	}))
+	defer srv.Close()
+
+	c := httpx.New(httpx.Options{Clock: newFakeClock(), BaseWait: 10 * time.Second})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Fetch(ctx, httpx.Request{Source: "test", URL: srv.URL})
+		done <- err
+	}()
+	<-served // the first 500 is on its way and the client is about to sleep 10s
+	cancel()
+
+	err := <-done
+	hxErr := wantHTTPError(t, err, httpx.ErrTypeCanceled, 2)
+	if got := atomic.LoadInt32(hits); got != 1 {
+		t.Errorf("server hits = %d, want 1 (a canceled context is never retried)", got)
+	}
+	if hxErr.Attempts != 1 {
+		t.Errorf("Attempts = %d, want 1", hxErr.Attempts)
+	}
+}
+
+// MINOR 8: the per-host slot is released when a request is canceled in
+// flight, so a later fetch against the same host is not stuck forever.
+func TestSlotReleasedAfterCancellation(t *testing.T) {
+	started := make(chan struct{}, 4)
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started <- struct{}{}
+		<-release
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	c, _, _ := newTestClient(t, httpx.Options{MaxRetries: 1})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Fetch(ctx, httpx.Request{Source: "test", URL: srv.URL})
+		done <- err
+	}()
+	<-started // the request holds the slot, blocked in the handler
+	cancel()  // the context dies while the slot is held and the body unwritten
+	err := <-done
+	var hxErr *httpx.Error
+	if !errors.As(err, &hxErr) || hxErr.Type != httpx.ErrTypeCanceled {
+		t.Fatalf("error = %v (%T), want a cancelled *httpx.Error", err, err)
+	}
+
+	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "ok")
+	}))
+	defer good.Close()
+	wctx, wcancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer wcancel()
+	if _, err := c.Fetch(wctx, httpx.Request{Source: "test", URL: good.URL}); err != nil {
+		t.Fatalf("fetch after a cancellation on the same host: %v (slot leaked?)", err)
 	}
 }

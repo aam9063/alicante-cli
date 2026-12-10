@@ -110,6 +110,105 @@ func TestRefreshIgnoresCache(t *testing.T) {
 	}
 }
 
+// MINOR 4: a non-2xx response describes the fetch, not the data of the
+// source: it must never enter the cache.
+func TestNon2xxIsNotCached(t *testing.T) {
+	hits, handler := hitCounter()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		handler(w, r)
+	}))
+	defer srv.Close()
+
+	c, _, _ := newTestClient(t, httpx.Options{Cache: httpx.NewCache(nil)})
+	req := httpx.Request{Source: "test", URL: srv.URL, TTL: time.Hour}
+
+	first, err := c.Fetch(context.Background(), req)
+	if err != nil {
+		t.Fatalf("first Fetch (a 404 is handed back, not an error): %v", err)
+	}
+	if first.StatusCode != http.StatusNotFound {
+		t.Fatalf("StatusCode = %d, want 404", first.StatusCode)
+	}
+
+	second, err := c.Fetch(context.Background(), req)
+	if err != nil {
+		t.Fatalf("second Fetch: %v", err)
+	}
+	if got := atomic.LoadInt32(hits); got != 2 {
+		t.Errorf("server hits = %d, want 2 (a 404 must not be cached)", got)
+	}
+	if second.FromCache {
+		t.Error("a non-2xx response must not come from cache")
+	}
+}
+
+// MINOR 4: --offline must not serve a cached non-2xx page as if it were
+// source data with stale=false.
+func TestOfflineNeverServesNon2xx(t *testing.T) {
+	hits, handler := hitCounter()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		handler(w, r)
+	}))
+	defer srv.Close()
+
+	c, _, _ := newTestClient(t, httpx.Options{Cache: httpx.NewCache(nil)})
+	req := httpx.Request{Source: "test", URL: srv.URL, TTL: time.Hour}
+	if _, err := c.Fetch(context.Background(), req); err != nil {
+		t.Fatalf("first Fetch: %v", err)
+	}
+	res, err := c.Fetch(context.Background(), httpx.Request{
+		Source: "test", URL: srv.URL, TTL: time.Hour, Offline: true,
+	})
+	if err == nil {
+		t.Fatalf("--offline served a cached 404 (stale=%v) instead of failing", res.Stale)
+	}
+	if !isSourceUnavailable(t, err) {
+		t.Errorf("error = %v, want source_unavailable (exit code 6)", err)
+	}
+	if got := atomic.LoadInt32(hits); got != 1 {
+		t.Errorf("server hits = %d, want 1 (--offline must not dial)", got)
+	}
+}
+
+// MINOR 10: the cache serves a defensive copy of the body, so a caller that
+// mutates its result cannot corrupt the stored entry (in either direction).
+func TestCacheServesDefensiveCopy(t *testing.T) {
+	hits, handler := hitCounter()
+	srv := httptest.NewServer(http.HandlerFunc(handler))
+	defer srv.Close()
+
+	c, _, _ := newTestClient(t, httpx.Options{Cache: httpx.NewCache(nil)})
+	req := httpx.Request{Source: "test", URL: srv.URL, TTL: time.Hour}
+
+	first, err := c.Fetch(context.Background(), req)
+	if err != nil {
+		t.Fatalf("first Fetch: %v", err)
+	}
+	first.Body[0] = 'X' // caller mutates its copy
+
+	second, err := c.Fetch(context.Background(), req)
+	if err != nil {
+		t.Fatalf("second Fetch: %v", err)
+	}
+	if string(second.Body) != "ok" {
+		t.Errorf("cached Body = %q, want %q: the caller's mutation leaked into the cache", second.Body, "ok")
+	}
+
+	second.Body[0] = 'Y' // caller mutates the served copy too
+	third, err := c.Fetch(context.Background(), req)
+	if err != nil {
+		t.Fatalf("third Fetch: %v", err)
+	}
+	if string(third.Body) != "ok" {
+		t.Errorf("cached Body = %q, want %q: mutating a served copy corrupted the cache", third.Body, "ok")
+	}
+	if got := atomic.LoadInt32(hits); got != 1 {
+		t.Errorf("server hits = %d, want 1", got)
+	}
+}
+
 // T3: --offline serves the cached entry even when it is past its TTL, and it
 // says so with meta data (stale).
 func TestOfflineServesStaleCache(t *testing.T) {
