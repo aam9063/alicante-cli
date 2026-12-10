@@ -109,6 +109,17 @@ func sampleAppointmentSlot(full bool) AppointmentSlot {
 	return s
 }
 
+func sampleAppointmentDay(full bool) AppointmentDay {
+	d := AppointmentDay{
+		Base:      sampleBase("cita-dia-R-A-2026-12-12", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/api"),
+		AreaID:    "R",
+		QueueID:   "A",
+		Date:      NewDate(2026, 12, 12),
+		FreeCount: 8,
+	}
+	return d
+}
+
 func sampleAppointment(full bool) Appointment {
 	a := Appointment{
 		Base:        sampleBase("cita-20261215-1030-PAD-1", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/"),
@@ -557,6 +568,7 @@ func sampleFacility(full bool) Facility {
 var sampleBuilders = map[string]func(full bool) Entity{
 	"appointment_service": func(full bool) Entity { return sampleAppointmentService(full) },
 	"appointment_slot":    func(full bool) Entity { return sampleAppointmentSlot(full) },
+	"appointment_day":     func(full bool) Entity { return sampleAppointmentDay(full) },
 	"appointment":         func(full bool) Entity { return sampleAppointment(full) },
 	"procedure":           func(full bool) Entity { return sampleProcedure(full) },
 	"notice":              func(full bool) Entity { return sampleNotice(full) },
