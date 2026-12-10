@@ -25,6 +25,9 @@ type fakeCitaSource struct {
 	// slotsByDate lets a test answer a different day differently; when nil
 	// or without the asked date, the fake answers f.slots for every day.
 	slotsByDate map[string][]model.AppointmentSlot
+	// stale marks the availability answers stale, for the tests of the
+	// freshness a courtesy hit must keep.
+	stale bool
 }
 
 func (f *fakeCitaSource) Areas(ctx context.Context, q cita.Query) (cita.AreaList, error) {
@@ -40,10 +43,10 @@ func (f *fakeCitaSource) Slots(ctx context.Context, areaID, queueID string, date
 	f.slotsCalls = append(f.slotsCalls, areaID+"-"+queueID+"@"+date.String())
 	if f.slotsByDate != nil {
 		if slots, ok := f.slotsByDate[date.String()]; ok {
-			return cita.SlotList{Slots: slots, RetrievedAt: fixedNow}, nil
+			return cita.SlotList{Slots: slots, RetrievedAt: fixedNow, Stale: f.stale}, nil
 		}
 	}
-	return cita.SlotList{Slots: f.slots, RetrievedAt: fixedNow}, nil
+	return cita.SlotList{Slots: f.slots, RetrievedAt: fixedNow, Stale: f.stale}, nil
 }
 
 // fixedNow is the retrieved_at of every stubbed fetch.
@@ -319,6 +322,42 @@ func TestAppointmentSlotsRefreshStoresTheFreshAnswer(t *testing.T) {
 	}
 }
 
+// TestAppointmentSlotsMemoKeepsStale: the stored answer keeps the
+// staleness and the fetch instant of the original response, so a courtesy
+// hit reports the same freshness the request did instead of a freshly
+// minted one (review CITA-02).
+func TestAppointmentSlotsMemoKeepsStale(t *testing.T) {
+	src := newFakeSource()
+	src.stale = true
+	now := fixedNow
+	a := newCitaApp(src, &now)
+	q := SlotsQuery{Area: "R", Queue: "A", Date: mustAppDate(t, "2026-12-11")}
+	first, err := a.AppointmentSlots(context.Background(), q)
+	if err != nil {
+		t.Fatalf("first Slots: %v", err)
+	}
+	if !first.Meta.Stale {
+		t.Fatalf("the first answer did not report itself stale: %+v", first.Meta)
+	}
+	now = fixedNow.Add(30 * time.Second)
+	second, err := a.AppointmentSlots(context.Background(), q)
+	if err != nil {
+		t.Fatalf("memo Slots: %v", err)
+	}
+	if len(src.slotsCalls) != 1 {
+		t.Fatalf("the source was asked %d times, want 1: the second answer must come from the memo", len(src.slotsCalls))
+	}
+	if !second.Meta.Stale {
+		t.Errorf("the courtesy hit dropped the staleness of the stored answer: %+v", second.Meta)
+	}
+	if second.Meta.Notice == nil || !strings.Contains(*second.Meta.Notice, "Cortesía") {
+		t.Errorf("the courtesy hit lost its notice: %v", second.Meta.Notice)
+	}
+	if second.Meta.RetrievedAt != first.Meta.RetrievedAt {
+		t.Errorf("the courtesy hit minted a new retrieved_at (%q), want the stored %q", second.Meta.RetrievedAt, first.Meta.RetrievedAt)
+	}
+}
+
 // mustAppDate parses an ISO day for the app tests.
 func mustAppDate(t *testing.T, s string) model.Date {
 	t.Helper()
@@ -410,8 +449,11 @@ func TestAppointmentDaysWalksTheHorizonAndSkipsEmptyDays(t *testing.T) {
 	}
 }
 
-// TestAppointmentDaysHonorsFrom: --from moves the start of the walk.
-func TestAppointmentDaysHonorsFrom(t *testing.T) {
+// TestAppointmentDaysFromDoesNotMoveTheHorizonEnd: --from moves the start
+// of the walk, never its end: the last day a person can book is hoy +
+// maxCitas, so a --from close to the horizon only shortens the walk (review
+// CITA-02).
+func TestAppointmentDaysFromDoesNotMoveTheHorizonEnd(t *testing.T) {
 	now := fixedNow
 	src := newCita02Source()
 	a := newCitaApp(src, &now)
@@ -420,11 +462,55 @@ func TestAppointmentDaysHonorsFrom(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AppointmentDays(--from): %v", err)
 	}
-	if src.slotsCalls[0] != "R-A@2026-12-12" || len(src.slotsCalls) != 3 {
-		t.Fatalf("the walk started at %v (%d days), want --from first and the full horizon", src.slotsCalls, len(src.slotsCalls))
+	// hoy 2026-12-10 + horizonte 3 → the last consultable day is 2026-12-13:
+	// from --from 2026-12-12 the walk is two days, not three.
+	if len(src.slotsCalls) != 2 || src.slotsCalls[0] != "R-A@2026-12-12" || src.slotsCalls[1] != "R-A@2026-12-13" {
+		t.Fatalf("the walk asked %v, want 2026-12-12 and 2026-12-13 only: --from cannot move the end of the horizon", src.slotsCalls)
 	}
 	if res.From.String() != "2026-12-12" {
 		t.Errorf("from %v, want the --from given", res.From)
+	}
+}
+
+// TestAppointmentDaysFromInThePastIsUsage: a --from earlier than tomorrow
+// contradicts the question; the app refuses it as usage before the first
+// request, naming the date and the first consultable day.
+func TestAppointmentDaysFromInThePastIsUsage(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	a := newCitaApp(src, &now)
+	from := mustAppDate(t, "2026-12-10")
+	_, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A", From: &from})
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Fatalf("error %v, want usage", err)
+	}
+	if !strings.Contains(e.Message, "2026-12-10") || !strings.Contains(e.Message, "2026-12-11") {
+		t.Errorf("message %q must name the date and the first consultable day", e.Message)
+	}
+	if len(src.slotsCalls) != 0 {
+		t.Errorf("the walk made %d requests for an impossible range", len(src.slotsCalls))
+	}
+}
+
+// TestAppointmentDaysAreaWithoutGestionesIsNotFound: an área whose listing
+// carries no gestión cannot read as «son: .»: the error says the área has
+// none (review CITA-02).
+func TestAppointmentDaysAreaWithoutGestionesIsNotFound(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	src.gestiones["R"] = nil
+	a := newCitaApp(src, &now)
+	_, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A"})
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeNotFound {
+		t.Fatalf("error %v, want not_found", err)
+	}
+	if !strings.Contains(e.Message, "no tiene gestiones") {
+		t.Errorf("message %q must say the área has no gestiones", e.Message)
+	}
+	if strings.Contains(e.Message, "son: .") {
+		t.Errorf("message %q kept the empty-list phrasing", e.Message)
 	}
 }
 
