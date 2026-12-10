@@ -1,7 +1,11 @@
 name: ci
 
 on:
+  # Feature branches are checked through their pull request; running both push
+  # and pull_request fired two identical runs per commit. The macOS leg lives on
+  # the push to the integration branches, where it adds something.
   push:
+    branches: [main, dev]
   pull_request:
   schedule:
     - cron: "17 5 * * *" # nightly live check of every source
@@ -10,8 +14,11 @@ jobs:
   check:
     if: github.event_name != 'schedule'
     strategy:
+      # One system failing must not cancel the other: the report is worth the
+      # same either way.
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -30,6 +37,28 @@ jobs:
       - name: Check (bash, no make on Windows runners)
         if: runner.os == 'Windows'
         run: bash scripts/check.sh
+
+  # The free macOS runners queue for many minutes, which left every pull request
+  # waiting on a check that told the reviewer nothing new. macOS runs on every
+  # push to dev and main instead: the code that actually lands is verified on
+  # all three systems there, and a break that only shows on macOS is fixed
+  # forward on dev rather than blocking the review of the next change.
+  check-macos:
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+      - name: Install linters
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+      - name: Check (make)
+        run: make check
 
   # Review gate (docs/ARRANQUE.md §11, §12): a PR that names a task ID must
   # carry its review report. Informational for reviewers and blocking for the
