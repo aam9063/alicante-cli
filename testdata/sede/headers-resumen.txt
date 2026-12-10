@@ -1,0 +1,353 @@
+# Cabeceras HTTP observadas durante SPIKE-02 (2026-12-10, curl, UA "alicante-cli/0.0-spike (+https://github.com/aam9063/alicante-cli)").
+# Una petición a la vez por host; sin reintentos. Captura cruda recortada a las cabeceras.
+
+=== sedeelectronica.alicante.es/robots.txt
+HTTP/1.1 404 Not Found
+Date: Thu, 10 Dec 2026 11:47:20 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Content-Length: 196
+Content-Type: text/html; charset=iso-8859-1
+
+
+=== www.alicante.es/robots.txt
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:47:22 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+X-Content-Type-Options: nosniff
+Last-Modified: Fri, 21 Apr 2023 11:01:02 GMT
+ETag: "88d-5f9d692a29780"
+Accept-Ranges: bytes
+Content-Length: 2189
+Cache-Control: max-age=1209600
+Expires: Thu, 24 Dec 2026 11:47:22 GMT
+Content-Type: text/plain; charset=UTF-8
+Set-Cookie: cookiesession1=678A3F3C5D7DAF6330F7329085D76D50;Expires=Fri, 10 Dec 2027 11:47:22 GMT;Path=/;Secure;HttpOnly
+
+
+=== sedeelectronica.alicante.es/
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:47:30 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Vary: Accept-Encoding
+Transfer-Encoding: chunked
+Content-Type: text/html; charset=UTF-8
+
+
+=== sedeelectronica.alicante.es/aviso_legal.php
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:47:36 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Vary: Accept-Encoding
+Transfer-Encoding: chunked
+Content-Type: text/html; charset=UTF-8
+
+
+=== www.alicante.es/es/aviso-legal (404)
+HTTP/1.1 404 Not Found
+Date: Thu, 10 Dec 2026 11:47:44 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/aviso-legal
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Robots-Tag: noindex
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es>; rel="canonical",<https://www.alicante.es/es>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796903262-0"
+Last-Modified: Thu, 10 Dec 2026 11:47:42 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C9F9463337C8DA64348E458BA;Expires=Fri, 10 Dec 2027 11:47:44 GMT;Path=/;Secure;HttpOnly
+content-length: 57313
+
+
+=== www.alicante.es/es (home)
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:47:49 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es>; rel="canonical",<https://www.alicante.es/es>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796903058-0"
+Last-Modified: Thu, 10 Dec 2026 11:44:18 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3CA1E1960B6C5E06D1356F1AEB;Expires=Fri, 10 Dec 2027 11:47:49 GMT;Path=/;Secure;HttpOnly
+content-length: 119125
+
+
+=== www.alicante.es/es/contenidos/aviso-legal
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:47:52 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Content-Location: https://www.alicante.es/es/es/contenidos/aviso-legal
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/contenidos/aviso-legal>; rel="canonical",<https://www.alicante.es/es/node/1265>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Set-Cookie: device=3; expires=Thu, 10-Dec-2026 13:47:52 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Thu, 10-Dec-2026 13:47:52 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796903272-0"
+Last-Modified: Thu, 10 Dec 2026 11:47:52 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C5471BBA885488E03BA575B7C;Expires=Fri, 10 Dec 2027 11:47:53 GMT;Path=/;Secure;HttpOnly
+content-length: 67089
+
+
+=== sedeelectronica.alicante.es/rss/rss20/edictos.rss
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:48:02 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Last-Modified: Thu, 10 Dec 2026 11:00:01 GMT
+ETag: "10050-662457a21b15c"
+Accept-Ranges: bytes
+Content-Length: 65616
+Vary: Accept-Encoding
+Content-Type: application/rss+xml; charset=iso-8859-1
+
+
+=== sedeelectronica.alicante.es/servicios.php
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:48:46 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Vary: Accept-Encoding
+Transfer-Encoding: chunked
+Content-Type: text/html; charset=UTF-8
+
+
+=== sedeelectronica.alicante.es/inhabiles.php
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:49:03 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Vary: Accept-Encoding
+Transfer-Encoding: chunked
+Content-Type: text/html; charset=UTF-8
+
+
+=== www.alicante.es/es/node/1793 (301)
+HTTP/1.1 301 Moved Permanently
+Date: Thu, 10 Dec 2026 11:49:10 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Cache-Control: no-cache, must-revalidate
+X-Content-Type-Options: nosniff
+Set-Cookie: device=3; expires=Thu, 10-Dec-2026 13:49:10 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Thu, 10-Dec-2026 13:49:10 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Location: https://www.alicante.es/es/tramites/altas-y-cambios-domicilio-padron-municipal-habitantes
+Content-Length: 0
+Content-Type: text/html; charset=UTF-8
+Set-Cookie: cookiesession1=678A3F3CC4B45A126F2B4160E3525B4D;Expires=Fri, 10 Dec 2027 11:49:10 GMT;Path=/;Secure;HttpOnly
+
+
+=== www.alicante.es/es/tramites/altas-y-cambios-domicilio-padron-municipal-habitantes
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:49:14 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/tramites/altas-y-cambios-domicilio-padron-municipal-habitantes
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/tramites/altas-y-cambios-domicilio-padron-municipal-habitantes>; rel="canonical",<https://www.alicante.es/es/node/1793>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796901723-0"
+Last-Modified: Thu, 10 Dec 2026 11:22:03 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C3EF181594C0A598EEBD759B5;Expires=Fri, 10 Dec 2027 11:49:14 GMT;Path=/;Secure;HttpOnly
+content-length: 95031
+
+
+=== sedeelectronica.alicante.es/carpeta-ciudadana (301)
+HTTP/1.1 301 Moved Permanently
+Date: Thu, 10 Dec 2026 11:49:36 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Location: https://sedeelectronica.alicante.es/carpeta-ciudadana/
+Content-Length: 262
+Content-Type: text/html; charset=iso-8859-1
+
+
+=== sedeelectronica.alicante.es/carpeta-ciudadana/
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:49:39 GMT
+Server: Apache
+Expires: Thu, 19 Nov 1981 08:52:00 GMT
+Cache-Control: no-store, no-cache, must-revalidate
+Pragma: no-cache
+Set-Cookie: CARPETA_SID=[[SESION_OCULTA]]; path=/; secure; HttpOnly; SameSite=lax
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Vary: Accept-Encoding
+Transfer-Encoding: chunked
+Content-Type: text/html; charset=UTF-8
+
+
+=== www.alicante.es/es/noticias
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:49:45 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/noticias
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/noticias>; rel="canonical",<https://www.alicante.es/es/node/1180>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796901627-0"
+Last-Modified: Thu, 10 Dec 2026 11:20:27 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C7A99DABF4DBC26F0BA07DCD8;Expires=Fri, 10 Dec 2027 11:49:45 GMT;Path=/;Secure;HttpOnly
+content-length: 163759
+
+
+=== www.alicante.es/es/agenda
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:50:14 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/agenda
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/agenda>; rel="canonical",<https://www.alicante.es/es/node/1337>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796902212-0"
+Last-Modified: Thu, 10 Dec 2026 11:30:12 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C74EC7E39CFDC776E1F06E04C;Expires=Fri, 10 Dec 2027 11:50:14 GMT;Path=/;Secure;HttpOnly
+content-length: 165378
+
+
+=== www.alicante.es/agenda.xml (301)
+HTTP/1.1 301 Moved Permanently
+Date: Thu, 10 Dec 2026 11:50:35 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Cache-Control: no-cache, must-revalidate
+X-Content-Type-Options: nosniff
+Set-Cookie: device=3; expires=Thu, 10-Dec-2026 13:50:35 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Thu, 10-Dec-2026 13:50:35 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Location: https://www.alicante.es/es/agenda.xml
+Content-Length: 0
+Content-Type: text/html; charset=UTF-8
+Set-Cookie: cookiesession1=678A3F3C674F21D26F5623F29E49E439;Expires=Fri, 10 Dec 2027 11:50:35 GMT;Path=/;Secure;HttpOnly
+
+
+=== www.alicante.es/es/agenda.xml
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:50:38 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/agenda.xml
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796903408-0"
+Last-Modified: Thu, 10 Dec 2026 11:50:08 GMT
+Content-Type: application/rss+xml; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C7152C028814C7D70FA97FECB;Expires=Fri, 10 Dec 2027 11:50:38 GMT;Path=/;Secure;HttpOnly
+content-length: 125494
+
+
+=== www.alicante.es/es/noticias.xml (404)
+HTTP/1.1 404 Not Found
+Date: Thu, 10 Dec 2026 11:50:50 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Content-Location: https://www.alicante.es/es/es/noticias.xml
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Robots-Tag: noindex
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es>; rel="canonical",<https://www.alicante.es/es>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Set-Cookie: device=3; expires=Thu, 10-Dec-2026 13:50:50 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Thu, 10-Dec-2026 13:50:50 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796903450-0"
+Last-Modified: Thu, 10 Dec 2026 11:50:50 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3CA4532A73D8E098CDA549C0C0;Expires=Fri, 10 Dec 2027 11:50:50 GMT;Path=/;Secure;HttpOnly
+content-length: 57277
+
+
+=== www.alicante.es/noticias-destacadas.xml (301 -> /es/noticias-destacadas.xml)
+HTTP/1.1 301 Moved Permanently
+Date: Thu, 10 Dec 2026 11:54:26 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Cache-Control: no-cache, must-revalidate
+X-Content-Type-Options: nosniff
+Set-Cookie: device=3; expires=Thu, 10-Dec-2026 13:54:26 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Thu, 10-Dec-2026 13:54:26 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Location: https://www.alicante.es/es/noticias-destacadas.xml
+Content-Length: 0
+Content-Type: text/html; charset=UTF-8
+Set-Cookie: cookiesession1=678A3F3C004328753B09BD667E9E1837;Expires=Fri, 10 Dec 2027 11:54:26 GMT;Path=/;Secure;HttpOnly
+
+=== www.alicante.es/es/noticias-destacadas.xml
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 11:54:29 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/noticias-destacadas.xml
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796903046-0"
+Last-Modified: Thu, 10 Dec 2026 11:44:06 GMT
+Content-Type: application/rss+xml; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C3AFF4BFA4387EA79E7C4DCAF;Expires=Fri, 10 Dec 2027 11:54:29 GMT;Path=/;Secure;HttpOnly
+content-length: 124077
+

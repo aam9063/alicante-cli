@@ -1,0 +1,50 @@
+# Grupo ESPACIOS URBANOS del portal de datos abiertos
+# URL original: http://datosabiertos.alicante.es/?q=group/espacios-urbanos
+# Instantánea Wayback: 2020-08-03 09:20:28 (web.archive.org/web/20200803092028id_/...)
+# Capa de sesión (cobertura de corrección SPIKE-06, 2026-12-10): una petición a
+# web.archive.org con el User-Agent honesto del spike, bajada una vez y recortada.
+
+<link rel="canonical" href="/?q=group/espacios-urbanos" />
+<meta name="Generator" content="Drupal 7 (http://drupal.org)" />
+<link rel="shortlink" href="/?q=node/43" />
+  <title>ESPACIOS URBANOS | OpenData Alicante</title>
+...
+# Menú principal (enlaces y temas):
+<li class="leaf menu-link-datasets"><a href="/?q=search/type/dataset" title="">Datasets</a></li>
+<li class="expanded dropdown menu-link-temas-"><a href="/?q=topics" class="dropdown-toggle" data-toggle="dropdown" data-target="#">Temas <span class="fa fa-caret-down"></span></a><ul class="dropdown-menu"><li class="first leaf menu-link-transportes"><a href="/?q=taxonomy/term/1" title="Transportes">Transportes</a></li>
+<li class="leaf menu-link-educación"><a href="/?q=taxonomy/term/2" title="Educación">Educación</a></li>
+<li class="leaf menu-link-economía"><a href="/?q=taxonomy/term/3" title="Economía">Economía</a></li>
+<li class="leaf menu-link-salud"><a href="/?q=taxonomy/term/4" title="Salud">Salud</a></li>
+<li class="leaf menu-link-seguridad"><a href="/?q=taxonomy/term/5" title="Seguridad">Seguridad</a></li>
+<li class="last leaf menu-link-urbanismo"><a href="/?q=taxonomy/term/6" title="Urbanismo">Urbanismo</a></li>
+</ul></li>
+<li class="leaf menu-link-publicadores"><a href="/?q=groups" title="">Publicadores</a></li>
+<li class="last expanded dropdown menu-link-sobre-el-sitio-"><a href="/?q=about" class="dropdown-toggle" data-toggle="dropdown" data-target="#">Sobre el sitio <span class="fa fa-caret-down"></span></a><ul class="dropdown-menu"><li class="first leaf menu-link-normativa"><a href="/?q=normativa">Normativa</a></li>
+<li class="leaf menu-link-aviso-legal"><a href="/?q=aviso-legal">Aviso Legal</a></li>
+<li class="last leaf menu-link-licencias"><a href="/?q=licencias">Licencias</a></li>
+</ul></li>
+            </ul>
+          
+          <!-- user menu -->
+                  </div><!-- /.navbar-collapse -->
+      </nav><!-- /.navbar -->
+    </div><!-- /.container -->
+  </div> <!-- /.navigation -->
+</header>
+
+<div id="main-wrapper">
+  <div id="main" class="main container">
+
+...
+# Migas de pan y cuerpo del grupo (sin listado de conjuntos):
+    <ul class="breadcrumb"><li class="home-link"><a href="/"><i class="fa fa fa-home"></i><span> Home</span></a></li><li><a href="/">Home</a></li><li><a href="/?q=Groups">Groups</a></li><li class="active-trail">ESPACIOS URBANOS</li></ul>        
+  <article id="node-43" class="node node-group clearfix" about="/?q=group/espacios-urbanos" typeof="sioc:Item foaf:Document">
+        <header>
+                  <span property="dc:title" content="ESPACIOS URBANOS" class="rdf-meta element-hidden"></span>          </header>
+...
+                </footer>
+          </article>
+
+  </div>
+      </section>
+
