@@ -3,6 +3,7 @@ package store
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func seedRegulationWithArticles(t *testing.T, db *DB, id string, articles []ArticleRow) {
@@ -124,6 +125,132 @@ func TestSearchRespectsLimit(t *testing.T) {
 	}
 	if len(hits) != 2 {
 		t.Fatalf("len(hits) = %d, want 2", len(hits))
+	}
+}
+
+// BLOCKER: fragment() used to locate the match on the folded text and slice
+// the original text with those byte offsets, but folding shortens the text (a
+// precomposed `á` folds from 2 bytes to 1 and NFD combining marks disappear),
+// so with enough accents after the match `strings.IndexByte(folded[end:], ' ')`
+// sliced out of range and the panic escaped SearchArticles with no recovery.
+// This is the exact input that used to panic: a match followed by 100
+// decomposed `ó` (`o` + U+0301).
+func TestFragmentNFDBoundaryDoesNotPanic(t *testing.T) {
+	db := openTestDB(t)
+	nfdTail := strings.Repeat("o\u0301", 100) // 100 decomposed `ó`
+	seedRegulationWithArticles(t, db, "ord-nfd", []ArticleRow{
+		{Number: "1", Text: "El plazo se computa" + nfdTail, Path: "Artículo 1"},
+	})
+
+	hits, err := db.SearchArticles("plazo", 10)
+	if err != nil {
+		t.Fatalf("SearchArticles: %v", err)
+	}
+	if len(hits) != 1 {
+		t.Fatalf("len(hits) = %d, want 1", len(hits))
+	}
+	f := hits[0].Fragment
+	if !utf8.ValidString(f) {
+		t.Errorf("Fragment is not valid UTF-8 (a multi-byte rune was cut in half): %q", f)
+	}
+	if !strings.Contains(f, "plazo") {
+		t.Errorf("Fragment = %q, want it to contain the match %q", f, "plazo")
+	}
+	t.Logf("Fragment for the input that used to panic: %q", f)
+}
+
+// BLOCKER: the same offset mismatch used to cut multi-byte runes in half.
+// Here the match sits at the start and the rest of the body is accented
+// precomposed text, so the old byte-slicing landed inside a 2-byte rune.
+func TestFragmentKeepsOriginalTextOfAccentedDocument(t *testing.T) {
+	db := openTestDB(t)
+	seedRegulationWithArticles(t, db, "ord-nfd-2", []ArticleRow{
+		{Number: "1", Text: "Tasa por la ocupación de terreno con veladores y terrazas del municipio. " +
+			strings.Repeat("áñóüç", 40), Path: ""},
+	})
+
+	hits, err := db.SearchArticles("veladores", 10)
+	if err != nil {
+		t.Fatalf("SearchArticles: %v", err)
+	}
+	if len(hits) != 1 {
+		t.Fatalf("len(hits) = %d, want 1", len(hits))
+	}
+	frag := hits[0].Fragment
+	if !utf8.ValidString(frag) {
+		t.Errorf("Fragment is not valid UTF-8: %q", frag)
+	}
+	if !strings.Contains(frag, "veladores") || !strings.Contains(frag, "ocupación") {
+		t.Errorf("Fragment = %q, want the original accented words around the match", frag)
+	}
+}
+
+// BLOCKER: a match at the very end of the body must produce a fragment, not
+// an empty or truncated string.
+func TestFragmentMatchAtEndOfBody(t *testing.T) {
+	db := openTestDB(t)
+	seedRegulationWithArticles(t, db, "ord-end", []ArticleRow{
+		{Number: "1", Text: "Los plazos se interrumpen los días inhàbils", Path: ""},
+	})
+
+	hits, err := db.SearchArticles("inhabil", 10)
+	if err != nil {
+		t.Fatalf("SearchArticles: %v", err)
+	}
+	if len(hits) != 1 {
+		t.Fatalf("len(hits) = %d, want 1", len(hits))
+	}
+	frag := hits[0].Fragment
+	if !utf8.ValidString(frag) {
+		t.Errorf("Fragment is not valid UTF-8: %q", frag)
+	}
+	if !strings.Contains(frag, "inhàbils") {
+		t.Errorf("Fragment = %q, want it to contain the match at the end of the body", frag)
+	}
+}
+
+// MINOR: a match that exists only in the heading used to return an empty
+// fragment; fall back to the heading so the hit is never an empty snippet.
+func TestSearchFragmentFallsBackToHeading(t *testing.T) {
+	db := openTestDB(t)
+	seedRegulationWithArticles(t, db, "ord-heading", []ArticleRow{
+		{Number: "7", Heading: "Multas por incumplimiento",
+			Text: "El procedimiento se ajusta a lo dispuesto en la normativa general.", Path: ""},
+	})
+
+	hits, err := db.SearchArticles("multas", 10)
+	if err != nil {
+		t.Fatalf("SearchArticles: %v", err)
+	}
+	if len(hits) != 1 {
+		t.Fatalf("len(hits) = %d, want 1", len(hits))
+	}
+	if hits[0].Fragment == "" {
+		t.Errorf("Fragment = %q, want the heading fallback %q", hits[0].Fragment, "Multas por incumplimiento")
+	}
+	if !strings.Contains(hits[0].Fragment, "Multas") {
+		t.Errorf("Fragment = %q, want it to contain the heading", hits[0].Fragment)
+	}
+}
+
+// S7: the folding trade-off, pinned: `año` and `ano` fold to the same token,
+// so a query finds both spellings in either direction. The search folds; the
+// displayed fragment keeps the original text.
+func TestSearchFoldingTradeOffAno(t *testing.T) {
+	db := openTestDB(t)
+	seedRegulationWithArticles(t, db, "ord-ano", []ArticleRow{
+		{Number: "1", Text: "La tasa se revisa cada año presupuestario.", Path: ""},
+		{Number: "2", Text: "El expediente del ano anterior queda archivado.", Path: ""},
+	})
+
+	for _, query := range []string{"año", "ano"} {
+		hits, err := db.SearchArticles(query, 10)
+		if err != nil {
+			t.Fatalf("SearchArticles(%q): %v", query, err)
+		}
+		if len(hits) != 2 {
+			t.Errorf("SearchArticles(%q) = %d hits, want 2 (both spellings fold to the same token)", query, len(hits))
+		}
 	}
 }
 
