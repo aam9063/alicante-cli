@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -359,7 +360,19 @@ func TestAppointmentsUsageErrors(t *testing.T) {
 		{[]string{"cita", "dias"}, "--from", "the walk names its own usage"},
 		{[]string{"cita", "proxima"}, "--before", "the next names its own usage"},
 		{[]string{"cita", "dias", "R-A", "--date", "2026-12-11"}, "horas libres", "--date belongs to the slots"},
+		{[]string{"cita", "dias", "R-A", "--before", "2026-12-11"}, "proxima", "--before belongs to next"},
+		{[]string{"cita", "dias", "R-A", "--morning"}, "proxima", "--morning belongs to next"},
+		{[]string{"cita", "dias", "R-A", "--afternoon"}, "proxima", "--afternoon belongs to next"},
 		{[]string{"cita", "proxima", "R-A", "--from", "2026-12-11"}, "del recorrido de los días", "--from belongs to the days"},
+		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--from", "2026-12-11"}, "dias", "--from belongs to the days"},
+		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--before", "2026-12-11"}, "proxima", "--before belongs to next"},
+		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--morning"}, "proxima", "--morning belongs to next"},
+		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--afternoon"}, "proxima", "--afternoon belongs to next"},
+		{[]string{"cita", "servicios", "--from", "2026-12-11"}, "dias", "--from belongs to the days"},
+		{[]string{"cita", "servicios", "--before", "2026-12-11"}, "proxima", "--before belongs to next"},
+		{[]string{"cita", "servicios", "--morning"}, "proxima", "--morning belongs to next"},
+		{[]string{"cita", "servicios", "--afternoon"}, "proxima", "--afternoon belongs to next"},
+		{[]string{"cita", "dias", "R-A", "--from", "2020-01-01"}, "primer día consultable", "--from earlier than tomorrow is usage"},
 		{[]string{"cita", "proxima", "R-A", "--morning", "--afternoon"}, "excluyentes", "morning and afternoon exclude each other"},
 		{[]string{"cita", "dias", "R-A", "--offline"}, "caché persistente", "no persistent cache"},
 		{[]string{"cita", "proxima", "R-A", "--offline"}, "caché persistente", "no persistent cache"},
@@ -557,6 +570,53 @@ func TestGoldenAppointmentsNextJSONL(t *testing.T) {
 	checkGolden(t, "appointments-next.jsonl", buf.String())
 }
 
+// TestAppointmentsEmptyWalkJSONLKeepsTheNotice: a walk that ends empty owes
+// its --jsonl consumer one line with `data: []` and the meta, so the notice
+// that names the reason survives; zero bytes would drop it (review CITA-02).
+func TestAppointmentsEmptyWalkJSONLKeepsTheNotice(t *testing.T) {
+	notice := "Ningún día con hueco en el horizonte de la gestión (3 días desde el 2026-12-11)."
+	meta := output.Meta{Source: "SRC-CITA", Notice: &notice}
+	for name, render := range map[string]func(io.Writer) error{
+		"dias": func(w io.Writer) error {
+			return renderDaysJSONL(w, app.DaysResult{AreaID: "R", QueueID: "A", Meta: meta})
+		},
+		"proxima": func(w io.Writer) error {
+			return renderNextJSONL(w, app.NextResult{AreaID: "R", QueueID: "A", Meta: meta})
+		},
+	} {
+		var buf strings.Builder
+		if err := render(&buf); err != nil {
+			t.Fatalf("empty %s --jsonl: %v", name, err)
+		}
+		if strings.TrimSpace(buf.String()) == "" {
+			t.Fatalf("empty %s --jsonl wrote zero bytes; the notice is lost", name)
+		}
+		lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+		if len(lines) != 1 {
+			t.Fatalf("empty %s --jsonl wrote %d lines (%q), want exactly one envelope", name, len(lines), buf.String())
+		}
+		var envelope struct {
+			SchemaVersion string            `json:"schema_version"`
+			Data          []json.RawMessage `json:"data"`
+			Meta          struct {
+				Notice *string `json:"notice"`
+			} `json:"meta"`
+		}
+		if err := json.Unmarshal([]byte(lines[0]), &envelope); err != nil {
+			t.Fatalf("empty %s --jsonl: the line is not an envelope: %v\n%s", name, err, lines[0])
+		}
+		if envelope.SchemaVersion != "1" {
+			t.Errorf("empty %s --jsonl: schema_version %q", name, envelope.SchemaVersion)
+		}
+		if len(envelope.Data) != 0 {
+			t.Errorf("empty %s --jsonl: data holds %d items, want an empty array", name, len(envelope.Data))
+		}
+		if envelope.Meta.Notice == nil || !strings.Contains(*envelope.Meta.Notice, "Ningún día") {
+			t.Errorf("empty %s --jsonl: the line lost the notice: %s", name, lines[0])
+		}
+	}
+}
+
 // TestAppointmentsDaysEndToEnd: `cita dias R-A --from` walks the horizon of
 // the captures on loopback and answers only the days with hueco, both empty
 // days of SPIKE-01 removed; the readable output names them.
@@ -638,6 +698,17 @@ func TestAppointmentsNextEndToEnd(t *testing.T) {
 	}
 	if got.AreaID != "R" || got.QueueID != "A" {
 		t.Errorf("slot %+v does not carry the asked pair", got)
+	}
+	// --jsonl of an empty walk keeps the meta line: one line, data [].
+	stdout, _, code = runMain("cita", "proxima", "R-A", "--afternoon", "--jsonl")
+	if code != 0 {
+		t.Fatalf("cita proxima --afternoon --jsonl: exit code %d", code)
+	}
+	if n := strings.Count(strings.TrimSpace(stdout), "\n"); n != 0 {
+		t.Errorf("cita proxima --afternoon --jsonl wrote %d lines, want exactly one", n+1)
+	}
+	if !strings.Contains(stdout, `"data":[]`) || !strings.Contains(stdout, "tarde") {
+		t.Errorf("the empty --jsonl walk lost its notice line:\n%s", stdout)
 	}
 	// Every day of the fixture answers morning hours only: an afternoon
 	// walk finds nothing and is an empty success with its notice.

@@ -184,6 +184,14 @@ func servicesQuery(c *cobra.Command) (app.ServicesQuery, error) {
 	} else if dateFlag != "" {
 		return q, errs.New(errs.TypeUsage, "La opción --date es de las horas libres: `cita servicios` no la admite.")
 	}
+	if err := refuseForeignFlags(c, "servicios", map[string]string{
+		"from":      "--from es del recorrido de los días (`cita dias`)",
+		"before":    "--before es del primer hueco (`cita proxima`)",
+		"morning":   "--morning es del primer hueco (`cita proxima`)",
+		"afternoon": "--afternoon es del primer hueco (`cita proxima`)",
+	}); err != nil {
+		return q, err
+	}
 	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
 		return q, usageFlag(err)
 	}
@@ -238,6 +246,14 @@ func slotsQuery(c *cobra.Command, rest []string) (app.SlotsQuery, error) {
 	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
 		return q, usageFlag(err)
 	}
+	if err := refuseForeignFlags(c, "horas", map[string]string{
+		"from":      "--from es del recorrido de los días (`cita dias`)",
+		"before":    "--before es del primer hueco (`cita proxima`)",
+		"morning":   "--morning es del primer hueco (`cita proxima`)",
+		"afternoon": "--afternoon es del primer hueco (`cita proxima`)",
+	}); err != nil {
+		return q, err
+	}
 	if q.Offline {
 		return q, errs.New(errs.TypeUsage, "La cita previa no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
 	}
@@ -273,7 +289,10 @@ func daysQuery(c *cobra.Command, rest []string) (app.DaysQuery, error) {
 		return q, err
 	}
 	if err := refuseForeignFlags(c, "dias", map[string]string{
-		"date": "--date es de las horas libres",
+		"date":      "--date es de las horas libres",
+		"before":    "--before es del primer hueco (`cita proxima`)",
+		"morning":   "--morning es del primer hueco (`cita proxima`)",
+		"afternoon": "--afternoon es del primer hueco (`cita proxima`)",
 	}); err != nil {
 		return q, err
 	}
@@ -659,8 +678,29 @@ func renderDaysEnvelope(w io.Writer, res app.DaysResult) error {
 	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
 }
 
-// renderDaysJSONL writes one envelope per line (CORE-01).
+// writeEmptyJSONL writes the one line an empty walk still owes a --jsonl
+// consumer: an envelope with an empty data array and the meta, so the
+// notice that names the reason survives — output.JSONL writes nothing
+// without data, and zero bytes would drop the reason (review CITA-02).
+func writeEmptyJSONL(w io.Writer, meta output.Meta) error {
+	line := output.Envelope{SchemaVersion: output.SchemaVersion, Data: []json.RawMessage{}, Meta: meta}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(line); err != nil {
+		return err
+	}
+	_, err := w.Write(buf.Bytes())
+	return err
+}
+
+// renderDaysJSONL writes one envelope per line (CORE-01). A walk that ends
+// empty still writes one line — data: [] with the meta and its notice —
+// instead of zero bytes, so a JSONL consumer learns why.
 func renderDaysJSONL(w io.Writer, res app.DaysResult) error {
+	if len(res.Days) == 0 {
+		return writeEmptyJSONL(w, res.Meta)
+	}
 	for _, d := range res.Days {
 		b, err := marshalJSONEntity(d)
 		if err != nil {
@@ -687,11 +727,13 @@ func renderNextEnvelope(w io.Writer, res app.NextResult) error {
 	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
 }
 
-// renderNextJSONL writes one envelope per line (CORE-01): zero lines on an
-// empty walk, one on a match.
+// renderNextJSONL writes one envelope per line (CORE-01): a walk that ends
+// empty still writes one line — data: [] with the meta and its notice —
+// instead of zero bytes, so a JSONL consumer learns why; a match is one
+// line with the slot.
 func renderNextJSONL(w io.Writer, res app.NextResult) error {
 	if res.Slot == nil {
-		return nil
+		return writeEmptyJSONL(w, res.Meta)
 	}
 	b, err := marshalJSONEntity(*res.Slot)
 	if err != nil {

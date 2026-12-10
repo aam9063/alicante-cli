@@ -157,7 +157,7 @@ func (a *App) citaSlots(ctx context.Context, area, queue string, date model.Date
 		a.slotsMu.Unlock()
 		if ok && now.Sub(memo.at) < slotsCooldown {
 			notice := fmt.Sprintf("Cortesía: la consulta de esta gestión se hizo hace %s; se sirve esa respuesta y no se repite la petición antes de 2 minutos.", fmtDuration(now.Sub(memo.at)))
-			return citaSlotsAnswer{Slots: memo.res.Slots, RetrievedAt: memo.at, Courtesy: &notice}, nil
+			return citaSlotsAnswer{Slots: memo.res.Slots, RetrievedAt: memo.retrievedAt, Stale: memo.stale, Courtesy: &notice}, nil
 		}
 	}
 	list, err := a.cita.Slots(ctx, area, queue, date, cita.Query{Refresh: refresh, Offline: offline})
@@ -165,7 +165,7 @@ func (a *App) citaSlots(ctx context.Context, area, queue string, date model.Date
 		return citaSlotsAnswer{}, err
 	}
 	a.slotsMu.Lock()
-	a.slotsMemo[key] = slotsEntry{at: now, res: SlotsResult{Slots: list.Slots}}
+	a.slotsMemo[key] = slotsEntry{at: now, res: SlotsResult{Slots: list.Slots}, stale: list.Stale, retrievedAt: list.RetrievedAt}
 	a.slotsMu.Unlock()
 	return citaSlotsAnswer{Slots: list.Slots, RetrievedAt: list.RetrievedAt, Stale: list.Stale}, nil
 }
@@ -178,10 +178,14 @@ type walkDay struct {
 }
 
 // slotsEntry is the stored answer of one availability consultation, the
-// memory the courtesy of T5 serves from.
+// memory the courtesy of T5 serves from. It keeps the fetch instant and the
+// staleness of the original answer, so a courtesy hit reports the same
+// freshness the request did instead of a freshly minted one.
 type slotsEntry struct {
-	at  time.Time
-	res SlotsResult
+	at          time.Time
+	res         SlotsResult
+	retrievedAt time.Time
+	stale       bool
 }
 
 // citaWalk consults the days of one gestión from `from` to the end of the
@@ -214,9 +218,19 @@ func (a *App) citaWalk(ctx context.Context, area, queue string, from model.Date,
 		return 0, nil, retrieved, stale, nil, e
 	}
 	horizon = *g.DaysAhead
+	// The last day a person can book is the gestión's horizon from today,
+	// never from --from: a start moved forward cannot widen the window the
+	// source publishes (P-04), and it cannot make the walk ask days the
+	// source would answer with an empty list.
+	lastDay := a.now().AddDate(0, 0, horizon)
+	last := model.NewDate(lastDay.Year(), lastDay.Month(), lastDay.Day())
 	for i := 0; i < horizon; i++ {
 		t := from.Time().AddDate(0, 0, i)
 		date := model.NewDate(t.Year(), t.Month(), t.Day())
+		if date.Time().After(last.Time()) {
+			// --from cannot move the end of the horizon.
+			break
+		}
 		if until != nil && date.Time().After(until.Time()) {
 			// --before is inclusive: the walk stops after that day.
 			break
@@ -446,6 +460,13 @@ func gestionOf(list cita.GestionList, queueID string) (cita.Gestion, bool) {
 // unknown queue can never read as an empty walk (same rule the --area of
 // the listing follows).
 func unknownQueueError(area, queue string, gestiones []cita.Gestion) *errs.Error {
+	if len(gestiones) == 0 {
+		// An área whose own listing is empty cannot phrase «son: .»: the
+		// honest answer says the área carries no gestión at all.
+		return errs.Newf(errs.TypeNotFound,
+			"La gestión %s-%s de cita previa no existe. El área %s no tiene gestiones con cita previa (su listado /cola no devuelve ninguna).",
+			area, queue, area)
+	}
 	names := make([]string, 0, len(gestiones))
 	for _, g := range gestiones {
 		names = append(names, area+"-"+g.QueueID+" "+g.Name)
@@ -473,9 +494,18 @@ func (a *App) AppointmentDays(ctx context.Context, q DaysQuery) (DaysResult, err
 	if q.Limit < 0 {
 		return DaysResult{}, limitError()
 	}
+	tomorrow := tomorrowOf(a.now())
+	if q.From != nil && q.From.Time().Before(tomorrow.Time()) {
+		// Same rule the --before of `cita proxima` follows: a --from earlier
+		// than tomorrow contradicts the question and is refused as usage,
+		// before the first request, naming the date and the first day the
+		// walk could consult.
+		return DaysResult{}, errs.Newf(errs.TypeUsage,
+			"La fecha --from %s es anterior al primer día consultable (el %s): el recorrido de los días empieza mañana.",
+			q.From.String(), tomorrow.String())
+	}
 	start := q.From
 	if start == nil {
-		tomorrow := tomorrowOf(a.now())
 		start = &tomorrow
 	}
 	horizon, walked, retrieved, stale, courtesy, err := a.citaWalk(ctx, q.Area, q.Queue, *start, nil, q.Refresh, q.Offline, nil)
