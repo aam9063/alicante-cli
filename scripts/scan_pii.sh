@@ -32,6 +32,17 @@
 # as binary. The previous `grep -Iq` was replaced because its behaviour on
 # BSD grep and Git Bash was unproven.
 #
+# Captures keep their original bytes, whatever their encoding: the edicts
+# feed of the electronic office is ISO-8859-1 (XML declaration, HTTP header
+# and bytes agree), so `awk` runs with LC_ALL=C and scans BYTE-WISE. The four
+# patterns are pure ASCII, so a byte-wise scan finds exactly the same
+# ASCII-shaped DNI, NIE, phone or email inside a Latin-1, a UTF-8 or an ASCII
+# file, and the awk locale machinery never sees an invalid multibyte sequence
+# again (it used to emit «Invalid multibyte data», which the callers captured
+# and counted as a finding). The encoding trap stays DATA for the parser
+# (which honours the declaration and decodes Latin-1, see docs/sources.md);
+# nothing here transcodes a capture.
+#
 # Only `testdata/pii/bad` and `testdata/pii/scrubbed` are excluded from the
 # default scan: they hold the synthetic self-test fixtures, which
 # deliberately contain valid-shaped invented data. Every other file under a
@@ -41,9 +52,12 @@
 # fixtures and, in addition, fails when an unexpected file appears anywhere
 # else under `testdata/pii/`:
 #   - it fires on testdata/pii/bad (a valid-shaped DNI, NIE, phone and email);
-#   - it stays silent on testdata/pii/scrubbed (the placeholder shapes
-#     fixtures-scrub writes: bracketed tokens like [[DNI_OCULTO]] and zero
-#     placeholders like 000000000);
+#   - it fires on the byte-exact fixtures: latin1.txt (ISO-8859-1 accents plus
+#     a valid-shaped DNI and phone) and utf8.txt (the same document in UTF-8);
+#   - it stays silent on testdata/pii/bad/binary-nul.txt (a NUL byte marks the
+#     file as binary and the scan skips it) and on testdata/pii/scrubbed (the
+#     placeholder shapes fixtures-scrub writes: bracketed tokens like
+#     [[DNI_OCULTO]] and zero placeholders like 000000000);
 #   - it fails when a file sits anywhere else under testdata/pii (only
 #     testdata/pii/README.md and the two fixture directories are expected).
 #
@@ -59,8 +73,9 @@
 # script would walk an arbitrary tree that is not the project).
 #
 # Portability: bash 3.2 compatible; no GNU-only flags, no `grep -P`; the
-# detection logic is POSIX awk so it behaves the same on Linux, macOS runners
-# and Git Bash on Windows.
+# detection logic is POSIX awk run with LC_ALL=C so it scans bytes and behaves
+# the same on Linux, macOS runners and Git Bash on Windows, for captures in
+# any encoding.
 set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
@@ -201,7 +216,12 @@ scan_files() {
     if dd if="$file" bs=4096 count=2 2>/dev/null | od -An -tx1 | grep -q ' 00'; then
       continue
     fi
-    awk "$PII_AWK" "$file" || true
+    # LC_ALL=C makes awk treat every byte as one character: a capture in any
+    # encoding (the edicts feed is ISO-8859-1) is scanned without locale
+    # warnings or aborts, and the ASCII-only patterns lose nothing. UTF-8
+    # continuation bytes never fall inside the ASCII classes, so the scan of a
+    # UTF-8 file is unchanged too.
+    LC_ALL=C awk "$PII_AWK" "$file" || true
   done <<EOF
 $1
 EOF
@@ -228,7 +248,8 @@ self_test() {
 
   for bad in testdata/pii/bad/dni.txt testdata/pii/bad/dni-separators.txt \
              testdata/pii/bad/nie.txt testdata/pii/bad/phone.txt \
-             testdata/pii/bad/phone-groups.txt testdata/pii/bad/email.txt; do
+             testdata/pii/bad/phone-groups.txt testdata/pii/bad/email.txt \
+             testdata/pii/bad/latin1.txt testdata/pii/bad/utf8.txt; do
     out="$(scan_files "$bad" 2>&1 || true)"
     if [ -z "$out" ]; then
       echo "FALLO: el escáner no detectó el caso malo $bad" >&2
@@ -238,6 +259,17 @@ self_test() {
       printf '%s\n' "$out" | sed 's/^/    /'
     fi
   done
+
+  # A capture with a NUL byte is binary: the scan must SKIP it (no findings,
+  # no abort). If the skip ever broke, the DNI inside would surface here.
+  out="$(scan_files "testdata/pii/bad/binary-nul.txt" 2>&1 || true)"
+  if [ -n "$out" ]; then
+    echo "FALLO: el escáner no saltó la captura binaria testdata/pii/bad/binary-nul.txt:" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    status=1
+  else
+    echo "OK: salta la captura binaria (NUL) testdata/pii/bad/binary-nul.txt"
+  fi
 
   local scrubbed
   scrubbed="$(find testdata/pii/scrubbed -type f 2>/dev/null | sort)"
