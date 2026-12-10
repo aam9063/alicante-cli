@@ -494,6 +494,8 @@ Igual que trafico-cli: texto legible por defecto, `--json` para un único valor,
 }
 ```
 
+Con `--jsonl`, cada línea es un sobre completo de §6.1: `{"schema_version":"1","data":[<un elemento>],"meta":{...}}`. La repetición de `meta` en cada línea es deliberada (P-08): un agente que empieza a leer a mitad del flujo ve igualmente `source`, `retrieved_at`, `age_seconds` y `stale`, y las líneas de un mismo lote nunca se contradicen (la edad se calcula una vez). Un resultado vacío no emite ninguna línea y el comando sale 0.
+
 ### 6.2 `schema`
 
 `alicante schema <nombre>` imprime el JSON Schema. Los tests validan la salida real contra él.

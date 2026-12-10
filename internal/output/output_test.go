@@ -164,13 +164,18 @@ func TestEnvelopeNilDataIsArray(t *testing.T) {
 	}
 }
 
-func TestJSONL(t *testing.T) {
+// TestJSONLEachLineIsCompleteEnvelope pins the owner decision for CORE-01:
+// every line of --jsonl is a full §6.1 envelope
+// {"schema_version":"1","data":[<one item>],"meta":{...}}, so an agent that
+// starts reading mid-stream still sees source, retrieved_at, age_seconds and
+// stale (P-08). A line emitted without meta fails this test.
+func TestJSONLEachLineIsCompleteEnvelope(t *testing.T) {
 	env := output.Envelope{
 		Data: []json.RawMessage{
 			[]byte(`{"id":"a"}`),
 			[]byte(`{"id":"b"}`),
 		},
-		Meta: output.Meta{},
+		Meta: exampleMeta(),
 	}
 	var buf bytes.Buffer
 	if err := output.JSONL(&buf, env); err != nil {
@@ -180,8 +185,54 @@ func TestJSONL(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("JSONL produced %d lines, want 2: %q", len(lines), buf.String())
 	}
-	if lines[0] != `{"id":"a"}` || lines[1] != `{"id":"b"}` {
-		t.Errorf("lines = %q and %q", lines[0], lines[1])
+	want := []string{"a", "b"}
+	for i, line := range lines {
+		var top map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &top); err != nil {
+			t.Fatalf("line %d is not valid JSON: %v\nraw: %s", i, err, line)
+		}
+		for _, key := range []string{"schema_version", "data", "meta"} {
+			if _, ok := top[key]; !ok {
+				t.Errorf("line %d is missing %q; every line must be a complete envelope", i, key)
+			}
+		}
+		var envLine output.Envelope
+		if err := json.Unmarshal([]byte(line), &envLine); err != nil {
+			t.Fatalf("line %d does not decode as an Envelope: %v\nraw: %s", i, err, line)
+		}
+		if envLine.SchemaVersion != "1" {
+			t.Errorf("line %d schema_version = %q, want \"1\" (P-09)", i, envLine.SchemaVersion)
+		}
+		if len(envLine.Data) != 1 {
+			t.Errorf("line %d data has %d items, want exactly one", i, len(envLine.Data))
+			continue
+		}
+		if compactJSON(t, envLine.Data[0]) != fmt.Sprintf(`{"id":%q}`, want[i]) {
+			t.Errorf("line %d data = %s", i, envLine.Data[0])
+		}
+		// Presence via the raw map: a meta omitted from the line must fail,
+		// which a decoded zero-value struct could never detect.
+		var meta map[string]json.RawMessage
+		if err := json.Unmarshal(top["meta"], &meta); err != nil {
+			t.Fatalf("line %d meta does not decode as an object: %v", i, err)
+		}
+		for _, key := range []string{"source", "retrieved_at", "age_seconds", "stale"} {
+			if _, ok := meta[key]; !ok {
+				t.Errorf("line %d meta is missing %q; a line without meta must fail (P-08)", i, key)
+			}
+		}
+		if envLine.Meta.Source != "SRC-OPO" {
+			t.Errorf("line %d meta.source = %q", i, envLine.Meta.Source)
+		}
+		if envLine.Meta.RetrievedAt != "2026-12-10T09:12:03+01:00" {
+			t.Errorf("line %d meta.retrieved_at = %q", i, envLine.Meta.RetrievedAt)
+		}
+		if envLine.Meta.AgeSeconds == nil || *envLine.Meta.AgeSeconds != 0 {
+			t.Errorf("line %d meta.age_seconds = %v, want 0", i, envLine.Meta.AgeSeconds)
+		}
+		if envLine.Meta.Stale {
+			t.Errorf("line %d meta.stale = true, want false", i)
+		}
 	}
 }
 
