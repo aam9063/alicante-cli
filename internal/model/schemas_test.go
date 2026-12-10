@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -136,6 +137,56 @@ func TestRealOutputValidatesAgainstSchemas(t *testing.T) {
 	}
 }
 
+// TestHousingPromotionUnknownStateIsValid checks the conditional invariant of
+// AGENTS §5.1: when no state is published the promotion renders with status,
+// status_date and evidence null and the schema accepts it; a parser must never
+// have to invent a state to satisfy the contract (P-04).
+func TestHousingPromotionUnknownStateIsValid(t *testing.T) {
+	validateData(t, "housing_promotion", func(bool) Entity { return sampleHousingPromotion(false) })
+}
+
+// TestAppointmentDocumentMaskKeepsLetters checks that a real mask whose last
+// character is a letter still validates: DNI and NIE end in a letter. The
+// exact mask shape is not frozen yet.
+func TestAppointmentDocumentMaskKeepsLetters(t *testing.T) {
+	a := sampleAppointment(true)
+	a.DocumentMasked = ptr("***12A4*")
+	validateData(t, "appointment", func(bool) Entity { return a })
+}
+
+// TestEnvelopeWithoutAgeSecondsValidates checks the envelope contract when the
+// freshness is unknown: an AgeSeconds left nil renders as null (WithAge sets
+// it only when it can parse retrieved_at), and the schema accepts that null.
+func TestEnvelopeWithoutAgeSecondsValidates(t *testing.T) {
+	schemas, err := loadSchemas()
+	if err != nil {
+		t.Fatalf("compiling schemas: %v", err)
+	}
+	b, err := json.Marshal(sampleNotice(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := output.JSON(&buf, output.Envelope{
+		Data: []json.RawMessage{b},
+		Meta: output.Meta{
+			Source:      "SRC-OPO",
+			SourceURL:   "https://w3.alicante.es/rrhh/oposiciones/",
+			RetrievedAt: "2026-12-10T09:12:03+01:00",
+			Attribution: "Ayuntamiento de Alicante",
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verr := schemas["envelope"].Validate(doc); verr != nil {
+		t.Errorf("an envelope whose age is unknown does not validate against schemas/envelope.json: %v", verr)
+	}
+}
+
 // TestSchemaRejectsInvalidDocuments proves the schemas bite: each bad
 // document must fail validation, so a model change that breaks the contract
 // cannot slip through CI.
@@ -173,6 +224,31 @@ func TestSchemaRejectsInvalidDocuments(t *testing.T) {
 			name:   "date without ISO 8601 form",
 			schema: "holiday",
 			doc:    `{"id":"1","source":"SRC-SEDE","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","date":"10-12-2026","scope":"nacional","name":"Natividad del Señor"}`,
+		},
+		{
+			name:   "date in the zero Go year",
+			schema: "holiday",
+			doc:    `{"id":"1","source":"SRC-SEDE","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","date":"0001-01-01","scope":"nacional","name":"Natividad del Señor"}`,
+		},
+		{
+			name:   "appointment with an empty status",
+			schema: "appointment",
+			doc:    `{"id":"1","source":"SRC-CITA","source_url":"https://citaprevia.alicante.es/citaprevia/","retrieved_at":"2026-12-10T09:12:03+01:00","code":"1","service_code":"PAD-1","date":"2026-12-15","time":"10:30","office":"Casa de Mediodía","status":""}`,
+		},
+		{
+			name:   "job call with an empty status",
+			schema: "job_call",
+			doc:    `{"id":"1","source":"SRC-OPO","source_url":"https://w3.alicante.es/rrhh/oposiciones/","retrieved_at":"2026-12-10T09:12:03+01:00","year":2026,"title":"t","status":""}`,
+		},
+		{
+			name:   "job call history entry with an empty status",
+			schema: "job_call",
+			doc:    `{"id":"1","source":"SRC-OPO","source_url":"https://w3.alicante.es/rrhh/oposiciones/","retrieved_at":"2026-12-10T09:12:03+01:00","year":2026,"title":"t","status":"publicacion_bases","status_history":[{"status":"","date":"2026-10-02T09:00:00+01:00"}]}`,
+		},
+		{
+			name:   "deadline with an empty status",
+			schema: "deadline",
+			doc:    `{"id":"1","source":"SRC-SEDE","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","title":"Plazo de alegaciones","status":""}`,
 		},
 		{
 			name:   "envelope with a wrong schema_version",

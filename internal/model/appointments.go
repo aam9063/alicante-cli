@@ -28,8 +28,12 @@ type AppointmentSlot struct {
 func (AppointmentSlot) isEntity() {}
 
 // Appointment is a booked appointment (ARRANQUE §4, SRC-CITA). The document
-// the person identified with is never returned in full: it arrives masked
-// as ***1234*, which the schema enforces.
+// the person identified with is never returned in full: it arrives masked,
+// and the schema under schemas/appointment.json enforces that mask. This is
+// the single place that states the rule; TODO(MODEL-01): the exact mask shape
+// must be confirmed against an anonymised citaprevia capture before the
+// pattern is frozen, so for now it accepts four alphanumerics between the
+// asterisks (DNI and NIE end in a letter).
 type Appointment struct {
 	Base
 	Code           string  `json:"code"`

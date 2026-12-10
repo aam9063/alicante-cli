@@ -40,7 +40,8 @@
           "format": "date-time"
         },
         "age_seconds": {
-          "type": "integer"
+          "description": "Seconds between retrieved_at and the response; null means unknown (retrieved_at could not be parsed).",
+          "type": ["integer","null"]
         },
         "stale": {
           "type": "boolean"
