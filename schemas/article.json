@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/article.json",
+  "title": "Article",
+  "description": "Numbered article of a regulation, extracted from its PDF (ARRANQUE §4, SRC-NORMA).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","regulation_id","number","text"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "regulation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "number": {
+      "type": "string",
+      "minLength": 1
+    },
+    "heading": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "path": {
+      "description": "enclosing divisions (título, capítulo, sección), outermost first",
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
