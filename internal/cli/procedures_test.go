@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -40,15 +41,22 @@ func tramitesSheetFixture(t *testing.T) []byte {
 
 // tramitesE2E points the two bases of the tramites source at loopback servers
 // serving the committed captures: the catalog on one, the fichas on the other.
-func tramitesE2E(t *testing.T) {
+// It returns the total number of requests both servers received, so a test can
+// prove how much network a command used (ARRANQUE §10: no network beyond
+// 127.0.0.1).
+func tramitesE2E(t *testing.T) func() int {
 	t.Helper()
 	catalog := tramitesCatalogFixture(t)
 	sheet := tramitesSheetFixture(t)
-	catSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var hits int32
+	count := func() int { return int(atomic.LoadInt32(&hits)) }
+	catSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		atomic.AddInt32(&hits, 1)
 		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
 		_, _ = w.Write(catalog)
 	}))
 	portalSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		atomic.AddInt32(&hits, 1)
 		if req.URL.Path != "/es/node/1793" {
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -60,6 +68,7 @@ func tramitesE2E(t *testing.T) {
 	t.Cleanup(portalSrv.Close)
 	t.Setenv("ALICANTE_BASE_URL_TRAMITES", catSrv.URL)
 	t.Setenv("ALICANTE_BASE_URL_TRAMITES_PORTAL", portalSrv.URL)
+	return count
 }
 
 // sampleProcedures builds the deterministic result the goldens pin: three
@@ -148,6 +157,61 @@ func sampleProcedureShow() app.ProcedureResult {
 }
 
 func strPtr(s string) *string { return &s }
+
+// TestProceduresShowTramitadorEntryMakesZeroFichaRequests is the blocker
+// proof at the command surface: `tramites show` on the Urbanismo row, whose
+// id is the tramitador link itself, must succeed with the handoff built from
+// what the catalog already gives and must never request the ficha of it. The
+// only request the row needs is the catalog lookup that finds it; nothing is
+// sent to the tramitador or to any other host.
+func TestProceduresShowTramitadorEntryMakesZeroFichaRequests(t *testing.T) {
+	hits := tramitesE2E(t)
+	id := "https://bpm.alicante.es/OAC/TramitadorExt.jsp?useClave=true&texpcod=URBA&idioma=es"
+	stdout, stderr, code := runMain("tramites", "show", id, "--json")
+	if code != 0 {
+		t.Fatalf("tramites show on the tramitador row: exit code %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			ID        string  `json:"id"`
+			Title     string  `json:"title"`
+			OnlineURL *string `json:"online_url"`
+			Auth      *string `json:"auth"`
+			Handoff   *struct {
+				URL          string `json:"url"`
+				Instructions string `json:"instructions"`
+			} `json:"handoff"`
+		} `json:"data"`
+		Meta struct {
+			RetrievedAt string `json:"retrieved_at"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 1 {
+		t.Fatalf("data holds %d procedures, want the one row", len(envelope.Data))
+	}
+	p := envelope.Data[0]
+	if p.ID != id || p.OnlineURL == nil || *p.OnlineURL != id {
+		t.Errorf("row id/online_url %q / %v, want the tramitador link as data", p.ID, p.OnlineURL)
+	}
+	if p.Handoff == nil || p.Handoff.URL != id {
+		t.Errorf("handoff %v, want it built from the catalog row with its link", p.Handoff)
+	}
+	if p.Handoff != nil && p.Handoff.Instructions != "Abre este enlace e identifícate tú. Este programa no puede hacerlo por ti." {
+		t.Errorf("handoff instructions %q are not the verbatim §6.4 text", p.Handoff.Instructions)
+	}
+	if p.Auth == nil || *p.Auth != "clave" {
+		t.Errorf("auth %v, want clave for a tramitador row", p.Auth)
+	}
+	if envelope.Meta.RetrievedAt == "" || strings.HasPrefix(envelope.Meta.RetrievedAt, "0001-") {
+		t.Errorf("meta retrieved_at %q, want the catalog fetch time: a row the ficha never asked for is dated by the catalog", envelope.Meta.RetrievedAt)
+	}
+	if got := hits(); got != 1 {
+		t.Errorf("the show used %d requests, want 1 (the catalog lookup only): the ficha of a tramitador row is never fetched", got)
+	}
+}
 
 // TestProceduresAreaFlagRegistered: the --area flag of §5.1 exists on the row
 // so the body can read it.

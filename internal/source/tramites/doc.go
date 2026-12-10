@@ -12,5 +12,11 @@
 // The online link of a sheet goes to the tramitador of the sede
 // (bpm.alicante.es). This package classifies such links to let the use case
 // build the handoff of §6.4, but it never opens them: identification and
-// signature belong to the person (P-10, task log L3).
+// signature belong to the person (P-10, task log L3). The rule holds in
+// production, not only in tests: every request of this source carries an
+// allowlist with the hosts of its own bases, httpx refuses anything outside
+// it — in the initial URL and in every redirect hop — before a socket is
+// opened (outside_sede, exit code 2), and a catalog entry whose link lives
+// outside those hosts is never fetched at all: Sheet returns what the
+// catalog already gives for it.
 package tramites

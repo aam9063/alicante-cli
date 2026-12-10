@@ -36,12 +36,20 @@ const (
 	// §10). It exists so PR tests fail loudly; it never reaches the CLI in
 	// production. Exit code 6.
 	ErrTypeTestRefused = "test_refused"
+	// ErrTypeOutsideSede: the request (or a redirect hop) named a host outside
+	// the allowlist of the request and was refused before a socket was
+	// opened, test mode or production alike. Exit code 2 (ARRANQUE §6.3:
+	// outside_sede). It never reaches a server.
+	ErrTypeOutsideSede = "outside_sede"
 )
 
 // Exit codes of ARRANQUE §6.3 carried by *Error.
 const (
 	// exitCodeCanceled is the code of "cancelled".
 	exitCodeCanceled = 2
+	// exitCodeOutsideSede is the code of outside_sede (a refusal before any
+	// connection, like the other §6.3 rows with code 2).
+	exitCodeOutsideSede = 2
 	// exitCodeUpstream covers blocked, rate_limited and upstream_unavailable.
 	exitCodeUpstream = 5
 	// exitCodeNetwork covers network, source_unavailable and test_refused.
@@ -89,6 +97,8 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("petición cancelada a %s tras %d intentos", redactedURL(e.URL), e.Attempts)
 	case ErrTypeTestRefused:
 		return fmt.Sprintf("en modo test solo se permite el host %s, no %s", testModeHost, redactedURL(e.URL))
+	case ErrTypeOutsideSede:
+		return fmt.Sprintf("la petición a %s se rechazó antes de conectar: el host no está en la lista de hosts permitidos de esta fuente", redactedURL(e.URL))
 	default:
 		return fmt.Sprintf("error de %s (HTTP %d)", redactedURL(e.URL), e.StatusCode)
 	}

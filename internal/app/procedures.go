@@ -133,6 +133,12 @@ func (a *App) Procedure(ctx context.Context, q ProcedureQuery) (ProcedureResult,
 	if err != nil {
 		return ProcedureResult{}, err
 	}
+	if sheet.RetrievedAt.IsZero() {
+		// A ficha derived from the catalog row (the direct tramitador links
+		// the catalog gives, never fetched: L3) carries the data time of the
+		// catalog it came from, the only fetch this row needed.
+		sheet.RetrievedAt = cat.RetrievedAt
+	}
 	meta := output.Meta{
 		Source:      tramites.SourceID,
 		SourceURL:   sheet.URL,

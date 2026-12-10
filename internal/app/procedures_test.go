@@ -396,6 +396,47 @@ func TestProcedureShowNeverAsksForMoreThanCatalogAndSheet(t *testing.T) {
 	}
 }
 
+// TestProcedureShowTramitadorEntryIsCatalogOnly: a direct tramitador row of
+// the catalog is never fetched (L3): the source answers with what the catalog
+// row gives, the use case dates it with the catalog fetch and builds the
+// handoff of §6.4 from the row. Nothing here opens the tramitador.
+func TestProcedureShowTramitadorEntryIsCatalogOnly(t *testing.T) {
+	urb := sampleEntries()[3]
+	// The stub sheet is the derived sheet the source returns for this row:
+	// what the catalog row gives (its title, its link, its tramitador class)
+	// and nothing fetched, so a zero RetrievedAt.
+	online := urb.URL
+	s := &stubTramites{
+		cat:   sampleCatalog(),
+		sheet: tramites.Sheet{Title: urb.Title, URL: urb.URL, OnlineURL: &online, Tramitador: true},
+	}
+	a := newTramitesApp(t, s, tramitesMadrid(2026, 12, 10).Add(30*time.Second))
+	res, err := a.Procedure(context.Background(), ProcedureQuery{ID: urb.ID})
+	if err != nil {
+		t.Fatalf("Procedure on the tramitador row: %v", err)
+	}
+	if s.catalogCalls != 1 || s.sheetCalls != 1 {
+		t.Errorf("source calls: catalog %d, sheet %d, want exactly one of each (the row is found in the catalog, its ficha is not fetched)", s.catalogCalls, s.sheetCalls)
+	}
+	if res.Procedure.OnlineURL == nil || *res.Procedure.OnlineURL != urb.URL {
+		t.Errorf("online url %v, want the link of the catalog row", res.Procedure.OnlineURL)
+	}
+	if res.Procedure.Auth == nil || *res.Procedure.Auth != model.AuthClave {
+		t.Errorf("auth %v, want clave for a tramitador row", res.Procedure.Auth)
+	}
+	if res.Procedure.Handoff == nil {
+		t.Fatal("the tramitador row must carry the handoff of §6.4")
+	}
+	checkTramitadorHandoff(t, *res.Procedure.Handoff, urb.URL)
+	want := tramitesMadrid(2026, 12, 10).Format(time.RFC3339)
+	if res.Meta.RetrievedAt != want {
+		t.Errorf("meta retrieved_at %q, want the catalog fetch time %q: a row the ficha never asked for is dated by the catalog", res.Meta.RetrievedAt, want)
+	}
+	if !res.Procedure.Base.RetrievedAt.Equal(tramitesMadrid(2026, 12, 10)) {
+		t.Errorf("base retrieved_at %v, want the catalog fetch time", res.Procedure.Base.RetrievedAt)
+	}
+}
+
 // TestNoCodeOpensTheTramitador is the T6 scan over the two implementation
 // packages: no non-test file names the tramitador pages, so no code path of
 // the vertical slice can open one; the tramitador URL only travels as data
