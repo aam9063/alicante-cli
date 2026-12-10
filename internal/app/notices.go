@@ -61,6 +61,7 @@ type NoticesResult struct {
 // App is the use-case layer every presentation package talks to.
 type App struct {
 	edictos NoticesSource
+	jobs    JobsSource
 	now     func() time.Time
 }
 
@@ -77,11 +78,13 @@ func WithEdictosSource(s NoticesSource) Option {
 	return func(a *App) { a.edictos = s }
 }
 
-// New builds the app with its real sources: the edictos feed, over the base
-// URL of the environment when the fetch harness sets one.
+// New builds the app with its real sources: the edictos feed and the
+// oposiciones listing, each over the base URL of the environment when the
+// fetch harness sets one.
 func New(version string, opts ...Option) *App {
 	a := &App{
 		edictos: edictos.NewClient(os.Getenv(baseURLEnv), version),
+		jobs:    jobsClient(version),
 		now:     time.Now,
 	}
 	for _, o := range opts {

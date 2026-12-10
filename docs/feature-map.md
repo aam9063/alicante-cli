@@ -164,19 +164,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## jobs (alias: oposiciones)
 - Qué es (para la persona): Convocatorias, estados y listas.
-- Subcomandos y flags: `list [--year] [--status] [--group] [--shift] [--open]`, `show YEAR/NCONV`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante jobs list --json` (el cuerpo llega con la Ola 4).
-- Herramienta MCP: `jobs_list`, `job_show` (readOnlyHint: true).
+- Subcomandos y flags: `jobs list [--year] [--status] [--group] [--shift] [--open]` (más los comunes de §5.2); la fila responde en seco (`alicante oposiciones`) con el mismo listado; `jobs show YEAR/NCONV` llega con OPO-02.
+- Cómo reproducir: `ALICANTE_BASE_URL_OPOSICIONES=http://127.0.0.1:<puerto>/ bin/alicante oposiciones --json` contra la captura de `testdata/oposiciones/` servida en loopback (los tests de `internal/cli/jobs_test.go` la levantan; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `jobs_list`, `job_show` (readOnlyHint: true), llegan con MCP-02.
 - Grupo del índice: EMPLEO PÚBLICO · atajo 9.
 - Pantalla TUI: ninguna todavía (el detalle con historial llega con TUI-02).
-- Buscable con `search`: sí (índice jobs, el último listado en caché).
-- Código: pendiente → `internal/source/oposiciones/` (§8.3).
-- Fuente: SRC-OPO · `w3.alicante.es/rrhh/oposiciones/` · caché 1 h.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/job_call.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: las cabeceras de sección no siempre casan con sus entradas (ojo al parsear).
-- Estado: pendiente (Ola 4 · OPO-01, OPO-02). También es la raíz de familia de `jobs pools` (§5.1).
+- Buscable con `search`: sí (índice jobs, el último listado en caché) — pendiente (UX-03).
+- Código: `internal/app/jobs.go` → `internal/source/oposiciones/` (client.go, parse.go).
+- Fuente: SRC-OPO · `w3.alicante.es/rrhh/oposiciones/` · caché 1 h **dentro del proceso** (real en MCP y la TUI, que viven lo bastante: un test lo prueba en `internal/source/oposiciones/client_test.go`); sin caché persistente todavía.
+- Fila legal: docs/legal.md#SRC-OPO (firmada el 2026-12-11).
+- Esquema: `schemas/job_call.json` · goldens `internal/cli/testdata/golden/jobs-list.txt` y `jobs-list.json`.
+- Capturas: `testdata/oposiciones/` (SPIKE-04: el listado completo de 126 tarjetas con sus entradas derivadas, 8 fichas, índice de una lista de admitidos sin nombres, robots y aviso legal; las páginas de listas con nombres no están y no se descargarán).
+- Trampas conocidas: las cabeceras de sección no casan con sus entradas y están truncadas a 60 caracteres: el parser no las lee ni las guarda, el turno, el grupo, el acceso y el estado salen de cada tarjeta (SPIKE-04 §5, test en `internal/source/oposiciones/parse_test.go`); la identidad es la terna `(anyo, nconv, idconv)` del enlace porque `idconv` se reutiliza entre años y hasta dentro de un año; el vocabulario de estados es cerrado de ocho valores con la errata de la fuente «Fecha primer exámen», normalizado a tokens (`publicacion_bases`… `calificacion_global`) y `--status` filtra por token (un valor desconocido es error de uso que lista los válidos); el turno admite compuestos (`libre_diversidad_funcional`, `estabilizacion_diversidad_funcional`) que se quedan como un solo valor, y «Promoción Interadministrativa» es turno propio; `--open` significa que el plazo de instancias está abierto (`plazo_instancias`), el único estado en que se puede pedir plaza; `--year` es el `anyo` del enlace de la tarjeta, nunca el año del OEP de origen que imprime la ficha; `--json` y `--jsonl` juntas son error de uso, y `--limit` negativo también; **`--offline` es error de uso en este comando**: sin caché persistente no hay nada que servir (ejecuta la consulta sin `--offline`); un `--grep` sin resultados sale 0, no es error; las listas de admitidos y excluidos llevan nombres y documentos de personas: el paquete no tiene método que las pida ni acepta sus URL (test en `internal/source/oposiciones/parse_test.go`).
+- Estado: `jobs list` hecho (Ola 4 · OPO-01 · filtros y normalización de estados); `jobs show` y el historial de estados llegan con OPO-02; `jobs pools` con OPO-03. También es la raíz de familia de `jobs pools` (§5.1).
 
 ## pools (alias: bolsas)
 - Qué es (para la persona): Bolsas de empleo temporal.

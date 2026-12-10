@@ -1,0 +1,50 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "2025/18/37",
+      "source": "SRC-OPO",
+      "source_url": "https://w3.alicante.es/rrhh/oposiciones/",
+      "retrieved_at": "2026-12-10T09:12:03+01:00",
+      "year": 2025,
+      "nconv": "18",
+      "idconv": "37",
+      "title": "Intendente",
+      "group": "A2",
+      "shift": "promocion_interna",
+      "seats": 2,
+      "access": "concurso_oposicion",
+      "status": "publicacion_bases",
+      "status_history": null,
+      "documents": null
+    },
+    {
+      "id": "2024/27/25",
+      "source": "SRC-OPO",
+      "source_url": "https://w3.alicante.es/rrhh/oposiciones/",
+      "retrieved_at": "2026-12-10T09:12:03+01:00",
+      "year": 2024,
+      "nconv": "27",
+      "idconv": "25",
+      "title": "Aparejador/a",
+      "group": "A2",
+      "shift": "libre",
+      "seats": 1,
+      "access": "oposicion",
+      "status": "calificacion_oposicion",
+      "status_history": null,
+      "documents": null
+    }
+  ],
+  "meta": {
+    "source": "SRC-OPO",
+    "source_url": "https://w3.alicante.es/rrhh/oposiciones/",
+    "retrieved_at": "2026-12-10T09:12:03+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

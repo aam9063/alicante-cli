@@ -114,6 +114,7 @@ var commandSpecs = []cmdSpec{
 // not-implemented.
 var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"notices": registerNoticesBody,
+	"jobs":    registerJobsBody,
 }
 
 // annotationRouteOf marks a route command and names the top-level command

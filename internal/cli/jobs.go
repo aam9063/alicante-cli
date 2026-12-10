@@ -1,0 +1,308 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/spf13/cobra"
+)
+
+// This file holds the body of the `jobs` row (alias `oposiciones`, OPO-01):
+// the convocatorias of the listing of SRC-OPO. The row answers bare
+// (`alicante oposiciones`) and on the nested path of §5.1
+// (`alicante jobs list`); both run the same body. It reads its flags, asks
+// the use-case layer of internal/app (never the source packages, AGENTS
+// §5.1) and renders the result: readable fichas by default, the §6.1
+// envelope with --json, one envelope per line with --jsonl. `jobs show
+// YEAR/NCONV` and the fichas arrive with OPO-02.
+
+// registerJobsBody attaches the real body of the `jobs` row: the row-level
+// flags of §5.1 (persistent, so the nested `jobs list` path inherits them)
+// and the RunE that answers. The `list` subcommand is hidden: the index
+// presents the row `oposiciones` and this file's help, not a subcommand
+// tree.
+func registerJobsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	fs := cmd.PersistentFlags()
+	fs.Int("year", 0, "solo convocatorias de este año")
+	fs.String("status", "", "filtra por estado: publicacion_bases, plazo_instancias, fin_plazo_instancias, listas_provisionales, listas_definitivas, fecha_primer_examen, calificacion_oposicion, calificacion_global")
+	fs.String("group", "", "filtra por grupo: A1, A2, B, C1, C2, OAP")
+	fs.String("shift", "", "filtra por turno: libre, promocion_interna, promocion_interadministrativa, movilidad, estabilizacion, libre_diversidad_funcional, estabilizacion_diversidad_funcional")
+	fs.Bool("open", false, "solo convocatorias con el plazo de instancias abierto")
+	cmd.RunE = b.runJobsList
+	list := &cobra.Command{
+		Use:    "list",
+		Short:  "Listado de convocatorias de oposición",
+		Hidden: true,
+		RunE:   b.runJobsList,
+	}
+	cmd.AddCommand(list)
+}
+
+// runJobsList runs the body: query flags in, use case out, render to
+// stdout.
+func (b *builder) runJobsList(c *cobra.Command, _ []string) error {
+	q, err := jobsQuery(c)
+	if err != nil {
+		return err
+	}
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	a := app.New(b.version)
+	res, err := a.Jobs(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderJobsJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderJobsEnvelope(w, res)
+	}
+	return renderJobsText(w, res)
+}
+
+// jobsQuery reads the flags of the command into the use-case query.
+func jobsQuery(c *cobra.Command) (app.JobsQuery, error) {
+	q := app.JobsQuery{}
+	var err error
+	if q.Year, err = c.Flags().GetInt("year"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Status, err = c.Flags().GetString("status"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Group, err = c.Flags().GetString("group"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Shift, err = c.Flags().GetString("shift"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Open, err = c.Flags().GetBool("open"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Grep, err = c.Flags().GetString("grep"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Limit, err = c.Flags().GetInt("limit"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline {
+		// The oposiciones source has no persistent cache, so in a fresh CLI
+		// process --offline can never serve anything: the honest answer is a
+		// usage error that says so, not the misleading source_unavailable
+		// network failure.
+		return q, errs.New(errs.TypeUsage, "La lista de convocatorias de oposición no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	return q, nil
+}
+
+// spanishJobState is the Spanish phrase of each normalized publication
+// state, for the readable output.
+func spanishJobState(status string) string {
+	switch status {
+	case model.JobCallStatePublicacionBases:
+		return "publicación de bases"
+	case model.JobCallStatePlazoInstancias:
+		return "plazo de instancias abierto"
+	case model.JobCallStateFinPlazoInstancias:
+		return "plazo de instancias cerrado"
+	case model.JobCallStateListasProvisionales:
+		return "listas provisionales"
+	case model.JobCallStateListasDefinitivas:
+		return "listas definitivas"
+	case model.JobCallStateFechaPrimerExamen:
+		return "fecha del primer examen publicada"
+	case model.JobCallStateCalificacionOposicion:
+		return "calificación de la oposición publicada"
+	case model.JobCallStateCalificacionGlobal:
+		return "calificación global publicada"
+	default:
+		return status
+	}
+}
+
+// spanishJobShift is the Spanish phrase of each normalized shift, for the
+// readable output. The compound shifts keep both parts, as the source
+// publishes them.
+func spanishJobShift(shift model.JobCallShift) string {
+	switch shift {
+	case model.ShiftLibre:
+		return "libre"
+	case model.ShiftPromocionInterna:
+		return "promoción interna"
+	case model.ShiftPromocionInteradministrativa:
+		return "promoción interadministrativa"
+	case model.ShiftMovilidad:
+		return "movilidad"
+	case model.ShiftEstabilizacion:
+		return "estabilización"
+	case model.ShiftLibreDiversidadFuncional:
+		return "libre (diversidad funcional)"
+	case model.ShiftEstabilizacionDiversidadFuncional:
+		return "estabilización (diversidad funcional)"
+	case model.ShiftDiversidadFuncional:
+		return "diversidad funcional"
+	default:
+		return string(shift)
+	}
+}
+
+// spanishJobAccess is the Spanish phrase of each access type, for the
+// readable output.
+func spanishJobAccess(access model.JobCallAccess) string {
+	switch access {
+	case model.AccessConcursoOposicion:
+		return "concurso-oposición"
+	case model.AccessConcurso:
+		return "concurso"
+	default:
+		return "oposición"
+	}
+}
+
+// jobFichaURL builds the URL of the ficha of a call from its identity
+// triple, the link every card of the listing already carries (SPIKE-04 §2).
+func jobFichaURL(j model.JobCall) string {
+	if j.NConv == nil || j.IDConv == nil {
+		return ""
+	}
+	return fmt.Sprintf("https://w3.alicante.es/rrhh/oposiciones/oposicion.php?anyo=%d&nconv=%s&idconv=%s", j.Year, *j.NConv, *j.IDConv)
+}
+
+// jobCount is the count phrase of the header with Spanish agreement: one
+// call is «1 convocatoria», zero and more are «N convocatorias».
+func jobCount(n int) string {
+	if n == 1 {
+		return "1 convocatoria"
+	}
+	return fmt.Sprintf("%d convocatorias", n)
+}
+
+// renderJobsText writes the readable output of §5.4/UX-04: a one-line
+// header with what it is and how many there are, one block per call, and a
+// footer with the source and the freshness.
+func renderJobsText(w io.Writer, res app.JobsResult) error {
+	if _, err := fmt.Fprintf(w, "Convocatorias de oposición · %s\n\n", jobCount(len(res.Jobs))); err != nil {
+		return err
+	}
+	if len(res.Jobs) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin convocatorias con los filtros indicados."); err != nil {
+			return err
+		}
+	}
+	for i, j := range res.Jobs {
+		if _, err := fmt.Fprintf(w, "%2d  %s\n", i+1, j.Title); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    Convocatoria %s · Grupo %s · Turno %s\n", j.Base.ID, spanishGroup(j.Group), spanishShift(j.Shift)); err != nil {
+			return err
+		}
+		line := fmt.Sprintf("    %s · %s", spanishSeats(j.Seats), spanishAccess(j.Access))
+		if _, err := fmt.Fprintf(w, "%s · Estado: %s\n", line, spanishJobState(j.Status)); err != nil {
+			return err
+		}
+		if url := jobFichaURL(j); url != "" {
+			if _, err := fmt.Fprintf(w, "    Ficha: %s\n\n", url); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := fmt.Fprintf(w, "Fuente: %s · w3.alicante.es · %s\n", res.Meta.Attribution, freshness(res.Meta))
+	return err
+}
+
+// spanishGroup renders the group of the card, or a dash when the source
+// gave none (P-04).
+func spanishGroup(group *string) string {
+	if group == nil {
+		return "-"
+	}
+	return *group
+}
+
+// spanishShift renders the shift of the card, or a dash when the source gave
+// none (P-04).
+func spanishShift(shift *model.JobCallShift) string {
+	if shift == nil {
+		return "-"
+	}
+	return spanishJobShift(*shift)
+}
+
+// spanishAccess renders the access of the card, or a dash when the source
+// gave none (P-04).
+func spanishAccess(access *model.JobCallAccess) string {
+	if access == nil {
+		return "-"
+	}
+	return spanishJobAccess(*access)
+}
+
+// spanishSeats renders the seats of the card: one plaza in singular, N
+// plazas in plural; a dash when the source gave none (P-04).
+func spanishSeats(seats *int) string {
+	if seats == nil {
+		return "plazas: -"
+	}
+	if *seats == 1 {
+		return "1 plaza"
+	}
+	return fmt.Sprintf("%d plazas", *seats)
+}
+
+// marshalJobCall encodes one call without HTML escaping, so URLs and titles
+// with «&» stay readable in the JSON contract.
+func marshalJobCall(j model.JobCall) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(j); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderJobsEnvelope writes the §6.1 response: one envelope with the
+// normalized calls and the meta block.
+func renderJobsEnvelope(w io.Writer, res app.JobsResult) error {
+	items := make([]json.RawMessage, 0, len(res.Jobs))
+	for _, j := range res.Jobs {
+		b, err := marshalJobCall(j)
+		if err != nil {
+			return err
+		}
+		items = append(items, b)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderJobsJSONL writes one envelope per line (CORE-01): every line
+// carries one call and the meta of the batch.
+func renderJobsJSONL(w io.Writer, res app.JobsResult) error {
+	for _, j := range res.Jobs {
+		b, err := marshalJobCall(j)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
