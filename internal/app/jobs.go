@@ -102,10 +102,30 @@ func (q JobsQuery) validate() error {
 	if q.Status != "" && !jobCallStateKnown(q.Status) {
 		return errs.Newf(errs.TypeUsage, "El estado --status %q no es válido: usa uno de: %s.", q.Status, strings.Join(model.JobCallStates(), ", "))
 	}
+	if q.Group != "" && !jobCallGroupKnown(q.Group) {
+		return errs.Newf(errs.TypeUsage, "El grupo --group %q no es válido: usa uno de: %s.", q.Group, strings.Join(jobCallGroups(), ", "))
+	}
 	if q.Shift != "" && !jobCallShiftKnown(q.Shift) {
 		return errs.Newf(errs.TypeUsage, "El turno --shift %q no es válido: usa uno de: %s.", q.Shift, strings.Join(jobCallShifts(), ", "))
 	}
 	return nil
+}
+
+// jobCallGroups lists the groups the convocatorias listing publishes
+// (SPIKE-04 §7), for the filter messages that name the valid values. The
+// source publishes no other group, so nothing else filters here.
+func jobCallGroups() []string {
+	return []string{"A1", "A2", "B", "C1", "C2", "OAP"}
+}
+
+// jobCallGroupKnown reports whether the value is one of the groups above.
+func jobCallGroupKnown(group string) bool {
+	for _, g := range jobCallGroups() {
+		if g == group {
+			return true
+		}
+	}
+	return false
 }
 
 // jobCallStateKnown reports whether the token is one of the publication
@@ -119,8 +139,12 @@ func jobCallStateKnown(token string) bool {
 	return false
 }
 
-// jobCallShifts lists every shift token of the model, for the filter
-// messages that name the valid values.
+// jobCallShifts lists every shift token the convocatorias listing can
+// carry (SPIKE-04 §7), for the filter messages that name the valid values.
+// The model keeps the token diversidad_funcional for the future pools
+// source (bolsas, OPO-03), but no card of this listing can ever produce it,
+// so accepting it here could only return zero: it is not valid for this
+// filter (review round of OPO-01).
 func jobCallShifts() []string {
 	return []string{
 		string(model.ShiftLibre),
@@ -130,7 +154,6 @@ func jobCallShifts() []string {
 		string(model.ShiftEstabilizacion),
 		string(model.ShiftLibreDiversidadFuncional),
 		string(model.ShiftEstabilizacionDiversidadFuncional),
-		string(model.ShiftDiversidadFuncional),
 	}
 }
 

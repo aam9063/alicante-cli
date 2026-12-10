@@ -2,6 +2,7 @@ package oposiciones
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -439,6 +440,59 @@ func TestParseListingStopsWhenTheShapeChanges(t *testing.T) {
 			}
 			assertErrs(t, err, errs.TypeSourceChanged)
 		})
+	}
+}
+
+// TestParseListingStopsWhenACardLosesItsContainer pins the invariant of the
+// review round of OPO-01 (MAJOR): cardSplit splits the body only on the
+// container class of the card. If one card's opening tag stops matching,
+// its content merges into the previous segment, the broken card never
+// becomes a segment, and the split alone would return N-1 calls with exit
+// 0. The listing carries exactly one link triple per card, so the parse
+// counts the link triples of the whole body and aborts with source_changed
+// when the total does not equal the number of cards: the drift fails
+// loudly, it never shortens the list in silence.
+func TestParseListingStopsWhenACardLosesItsContainer(t *testing.T) {
+	needle := `<div class="convocatoria container">`
+	mutated := strings.Replace(string(listingFixture(t)), needle, `<div class="call container">`, 1)
+	if mutated == string(listingFixture(t)) {
+		t.Fatal("the mutation did not change the fixture")
+	}
+	calls, err := parseListing([]byte(mutated), madrid(2026, 12, 10), ListURL)
+	if err == nil {
+		t.Fatalf("the listing with a broken card container parsed %d calls without error, want source_changed (never N-1 calls and exit 0)", len(calls))
+	}
+	assertErrs(t, err, errs.TypeSourceChanged)
+}
+
+// TestParseListingStopsWhenTheListingRepeatsACall pins the decision of the
+// review round of OPO-01 (minor 3): a call repeated twice in the listing
+// aborts the whole command with source_changed (exit 7) instead of
+// deduplicating in silence. This test keeps that decision pinned so a
+// future change has to argue for it.
+func TestParseListingStopsWhenTheListingRepeatsACall(t *testing.T) {
+	body := string(listingFixture(t))
+	const cardOpen = `<div class="convocatoria container">`
+	first := strings.Index(body, cardOpen)
+	if first < 0 {
+		t.Fatal("the fixture does not hold a card container to duplicate")
+	}
+	next := strings.Index(body[first+1:], cardOpen)
+	if next < 0 {
+		t.Fatal("the fixture does not hold a second card container to bound the first card")
+	}
+	second := first + 1 + next
+	segment := body[first:second]
+	mutated := body[:second] + segment + body[second:]
+	_, err := parseListing([]byte(mutated), madrid(2026, 12, 10), ListURL)
+	if err == nil {
+		t.Fatal("a listing with a repeated call parsed without error, want source_changed")
+	}
+	assertErrs(t, err, errs.TypeSourceChanged)
+	var e *errs.Error
+	_ = errors.As(err, &e)
+	if !strings.Contains(e.Detail, "repite la convocatoria") {
+		t.Errorf("the detail %q does not name the repeated call", e.Detail)
 	}
 }
 

@@ -39,7 +39,7 @@
       "minLength": 1
     },
     "group": {
-      "description": "A1, A2, B, C1, C2, E, OAP...",
+      "description": "A1, A2, B, C1, C2, OAP: the groups the convocatorias listing publishes (the model allows others, e.g. E for future pool sources)",
       "type": ["string","null"]
     },
     "shift": {
