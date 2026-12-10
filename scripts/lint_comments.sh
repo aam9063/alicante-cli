@@ -5,16 +5,23 @@
 # // TODO(<ID>) con ID del backlog, //nolint con motivo, avisos de formato de
 # fuente con enlace a docs/sources.md».
 #
-# What it flags, in every comment of the Go sources and the shell scripts:
+# What it flags, in every comment of the Go sources and the shell scripts
+# (both // line comments and /* ... */ blocks, with block state across
+# lines):
 #   1. narrative comments: history, chat or decision narration ("dijo que",
 #      "decidimos", "en el chat", "as discussed", ...). The list is a curated
 #      heuristic, not a semantic parser: extend it instead of arguing with it,
-#      and put the context in the PR or an ADR, where it belongs.
-#   2. `//nolint` without a reason: `//nolint` must be followed by `:` and a
-#      non-empty reason (`//nolint:staticcheck // reason`); a bare `//nolint`
-#      is an unexplained escape hatch (S7).
-#   3. `TODO` without a backlog ID: only `// TODO(<ID>)` with an ID from
-#      docs/ARRANQUE.md §15 is allowed; `// TODO`, `// TODO:` and `// TODO fix`
+#      and put the context in the PR or an ADR, where it belongs. «chat con»
+#      is deliberately not a phrase: «integrar el chat con la sede» describes
+#      the product.
+#   2. `//nolint` without a reason: the marker is only the directive itself,
+#      which must start the comment (`//nolint` or `// nolint`), followed by
+#      `:` and a non-empty reason (`//nolint:staticcheck // reason`); a bare
+#      `//nolint` is an unexplained escape hatch (S7). A doc comment that
+#      mentions //nolint further in is documentation, not a marker.
+#   3. `TODO` without a backlog ID: only `// TODO(<ID>)` with an ID shaped
+#      LETRAS-número (`QA-01`, `MCP-01`) from docs/ARRANQUE.md §15 is
+#      allowed; `// TODO`, `// TODO:`, `// TODO fix` and `// TODO(arreglar)`
 #      are all violations.
 #
 # Doc comments, source-format notes with a link to docs/sources.md and ordinary
@@ -52,8 +59,10 @@ ROOT="${LINT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 readonly LINT_AWK='
 BEGIN {
   # Narrative phrases (lowercase). Curated list; extend it when a new shape of
-  # chat/history narration slips through review.
-  phrases = "dijo que|me dijo|nos dijo|se dijo|dijeron|pidió que|pidio que|pidieron|me pide que|nos pide que|decidimos|decidió|decidio|acordamos|se acordó|se acordo|hablamos|se habló|hablo con|se hablo|me comento|me comentó|nos comento|nos comentó|comentamos|según lo hablado|como se hablo|como se comentó|en la reunion|en la reunión|en el chat|por chat|chat con|en la llamada|as discussed|as per our|per our conversation|we decided|i decided|we agreed|as agreed|he said|she said|they said|in the meeting|in the chat|on the call"
+  # chat/history narration slips through review. «chat con» is deliberately
+  # NOT a phrase: «integrar el chat con la sede» describes the product, not a
+  # decision; «en el chat» and «por chat» stay.
+  phrases = "dijo que|me dijo|nos dijo|se dijo|dijeron|pidió que|pidio que|pidieron|me pide que|nos pide que|decidimos|decidió|decidio|acordamos|se acordó|se acordo|hablamos|se habló|hablo con|se hablo|me comento|me comentó|nos comento|nos comentó|comentamos|según lo hablado|como se hablo|como se comentó|en la reunion|en la reunión|en el chat|por chat|en la llamada|as discussed|as per our|per our conversation|we decided|i decided|we agreed|as agreed|he said|she said|they said|in the meeting|in the chat|on the call"
   n = split(phrases, P, "|")
 }
 function is_alnum(c) { return c ~ /[0-9A-Za-z]/ }
@@ -76,16 +85,21 @@ function narrative(cm,   low, i, pos, m, pre, post) {
     }
   }
 }
-function check_nolint(cm,   p, after, reason, end) {
-  p = index(cm, "nolint")
-  if (p == 0) return
-  if (substr(cm, p - 2, 2) != "//" && substr(cm, p - 3, 3) != "// ") return
-  after = substr(cm, p + 6, 1)
+function check_nolint(cm,   off, after, reason, end) {
+  # The marker is only the directive itself: it must start the comment (the
+  # text of a // comment always begins with //) — `//nolint` or `// nolint`.
+  # A doc comment that merely mentions //nolint further in carries no marker
+  # at the start, so it is documentation, not an escape hatch, and it stays
+  # silent.
+  if (substr(cm, 1, 8) == "//nolint") off = 8
+  else if (substr(cm, 1, 9) == "// nolint") off = 9
+  else return
+  after = substr(cm, off + 1, 1)
   if (after != ":") {
     fail("//nolint sin motivo: escribe //nolint:<checker> // <motivo> (AGENTS.md §5.1)")
     return
   }
-  reason = substr(cm, p + 7)
+  reason = substr(cm, off + 2)
   end = index(reason, "//")
   if (end > 1) reason = substr(reason, 1, end - 1)
   gsub(/^[ \t]+|[ \t]+$/, "", reason)
@@ -105,22 +119,72 @@ function check_todo(cm,   p, rest, id, c) {
     id = substr(rest, index(rest, "(") + 1)
     id = substr(id, 1, index(id, ")") - 1)
     gsub(/^[ \t]+|[ \t]+$/, "", id)
-    if (id == "") fail("// TODO() sin ID del backlog; escribe // TODO(<ID>) con el ID de docs/ARRANQUE.md §15")
+    if (id == "") {
+      fail("// TODO() sin ID del backlog; escribe // TODO(<ID>) con el ID de docs/ARRANQUE.md §15")
+      return
+    }
+    if (id !~ /^[A-Z]+-[0-9]+$/) {
+      fail("// TODO con ID «" id "» que no es del backlog: el ID debe tener el formato LETRAS-número (p. ej. TODO(QA-01), TODO(MCP-01) de docs/ARRANQUE.md §15)")
+      return
+    }
     return
   }
   fail("TODO sin ID del backlog; escribe // TODO(<ID>) con el ID de docs/ARRANQUE.md §15")
 }
+function comment_starts(s, p,   before, tmp) {
+  # A marker is a real comment start when it opens the line or follows
+  # whitespace, and the quotes before it are balanced (it is not inside a
+  # string literal).
+  if (p <= 1) return 1
+  before = substr(s, 1, p - 1)
+  if (before !~ /[ \t]$/) return 0
+  tmp = before
+  if (gsub(/"/, "", tmp) % 2 == 1) return 0
+  return 1
+}
 {
   line = $0
-  pos = 1
-  while ((p = index(substr(line, pos), "//")) > 0) {
-    p = p + pos - 1
-    before = substr(line, 1, p - 1)
-    if (p != 1 && before !~ /[ \t]$/) { pos = p + 2; continue }
-    # Odd number of quotes before the //: it sits inside a string literal.
-    tmp = before
-    if (gsub(/"/, "", tmp) % 2 == 1) { pos = p + 2; continue }
-    cm = substr(line, p)
+  # Continuation of a block comment opened on an earlier line: /* ... */
+  # blocks are scanned too, with block state across lines. The text before
+  # the closing */ is comment text; what follows it is code again.
+  if (inblock) {
+    cm = line
+    end = index(cm, "*/")
+    if (end > 0) {
+      cm = substr(cm, 1, end - 1)
+      inblock = 0
+      line = substr(line, end + 2)
+    } else {
+      line = ""
+    }
+    narrative(cm)
+    check_todo(cm)
+    if (inblock) next
+  }
+  while (length(line) > 0) {
+    hp = index(line, "//")
+    bp = index(line, "/*")
+    if (hp == 0 && bp == 0) break
+    if (hp == 0 || (bp > 0 && bp < hp)) {
+      # Block comment. A Go nolint directive only works in // comments, so
+      # check_nolint does not run here; narrative and TODO rules do.
+      if (!comment_starts(line, bp)) { line = substr(line, bp + 2); continue }
+      cm = substr(line, bp + 2)
+      end = index(cm, "*/")
+      if (end > 0) {
+        cm = substr(cm, 1, end - 1)
+        line = substr(line, bp + 2 + end + 1)
+      } else {
+        inblock = 1
+        line = ""
+      }
+      narrative(cm)
+      check_todo(cm)
+      continue
+    }
+    # Line comment: the rest of the line from the //.
+    if (!comment_starts(line, hp)) { line = substr(line, hp + 2); continue }
+    cm = substr(line, hp)
     narrative(cm)
     check_nolint(cm)
     check_todo(cm)
@@ -184,15 +248,32 @@ func bad() {
 	_ = 1 // TODO: explicar esto
 	_ = 2 //nolint
 	_ = 3 // hablamos en el chat y decidimos dejarlo
+	_ = 4 // TODO(arreglar) sin ID del backlog
 }
+
+/*
+ //nolint mencionado dentro de un bloque no es un marcador.
+ Y esto narra una decisión: decidimos dejarlo así.
+*/
+func blocked() {}
 EOF
   cat > "$tmp/good.go" <<'EOF'
 // Package good documents the command; this doc comment is allowed.
 package good
 
-// Get returns the notice list. Callers must check meta.stale before showing
-// data, y el formato de la fuente está documentado en docs/sources.md.
+// Para integrar el chat con la sede hace falta una pantalla de handoff:
+// describir la función no es narrar una decisión.
 func Get() {}
+
+// Esta regla admite //nolint con motivo; la mención en un doc comment no es
+// un marcador, porque el marcador tiene que encabezar el comentario.
+func rules() {}
+
+/*
+ El formato de la fuente está documentado en docs/sources.md.
+ TODO(QA-02) remove the temporary shim once MCP-01 lands.
+*/
+func documented() {}
 
 // TODO(QA-02) remove the temporary shim once MCP-01 lands.
 func shim() {}
@@ -213,6 +294,14 @@ EOF
   else
     echo "OK: detecta el caso malo del sandbox:"
     printf '%s\n' "$out" | sed 's/^/    /'
+    if printf '%s\n' "$out" | grep -q "TODO sin ID" \
+      && printf '%s\n' "$out" | grep -q "no es del backlog" \
+      && printf '%s\n' "$out" | grep -q "«decidimos»"; then
+      echo "OK: el bloque /* */ se escanea (narración detectada) y el ID TODO(arreglar) se rechaza"
+    else
+      echo "FALLO: en el caso malo faltaba el bloque /* */ narrado o el ID TODO inválido:" >&2
+      status=1
+    fi
   fi
 
   rm "$tmp/bad.go"
@@ -222,7 +311,7 @@ EOF
     printf '%s\n' "$out" | sed 's/^/    /' >&2
     status=1
   else
-    echo "OK: sin falsos positivos en el sandbox limpio (doc comments, TODO(QA-02), //nolint:staticcheck // motivo)"
+    echo "OK: sin falsos positivos en el sandbox limpio (doc comments, «integrar el chat con la sede», mención de //nolint en doc comment, bloques /* */, TODO(QA-02), //nolint:staticcheck // motivo)"
   fi
 
   return "$status"

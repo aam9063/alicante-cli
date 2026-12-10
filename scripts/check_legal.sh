@@ -64,7 +64,7 @@ run_check() {
   file="$(legal_file)"
 
   if [ ! -f "$file" ]; then
-    sources="$(list_sources "$(find "$(source_root)" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sort)")"
+    sources="$(list_sources "$(find "$(source_root)" -mindepth 1 -type d -print 2>/dev/null | sort)")"
     echo "FALLO: no existe docs/legal.md." >&2
     echo "check_legal: AGENTS.md §5.1 exige una fila legal firmada en docs/legal.md por cada fuente de internal/source/." >&2
     if [ -n "$sources" ]; then
@@ -76,18 +76,18 @@ run_check() {
     exit 1
   fi
 
-  sources="$(list_sources "$(find "$(source_root)" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sort)")"
+  sources="$(list_sources "$(find "$(source_root)" -mindepth 1 -type d -print 2>/dev/null | sort)")"
   if [ -z "$sources" ]; then
     echo "check_legal: OK (no hay fuentes todavía y docs/legal.md existe)"
     exit 0
   fi
 
   for src in $sources; do
-    # The row's first cell must name the source; a signed row says "firmada el"
-    # followed by a date.
-    signed="$(grep -E "^[|][[:space:]]*[^|]*${src}" "$file" | grep -E "firmada el[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}" || true)"
+    # The row's first cell must name the source EXACTLY (| <src> |, so a row
+    # for a superset name does not cover it) and the date must be plausible.
+    signed="$(grep -E "^[|][[:space:]]*${src}[[:space:]]*[|]" "$file" | grep -E "firmada el[[:space:]]+2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" || true)"
     if [ -z "$signed" ]; then
-      echo "FALLO: la fuente «$src» no tiene fila firmada en docs/legal.md." >&2
+      echo "FALLO: la fuente «$src» no tiene fila firmada en docs/legal.md (primera celda exactamente | $src | y fecha AAAA-MM-DD plausible)." >&2
       echo "check_legal: arreglo: añade en docs/legal.md una fila | $src | ... | firmada el AAAA-MM-DD | y pide al responsable que la firme; sin ella, $src no puede tener paquete en internal/source/ (AGENTS.md §5.1)." >&2
       status=1
     fi
@@ -139,6 +139,34 @@ self_test() {
     printf '%s\n' "$out" | sed 's/^/    /'
   else
     echo "FALLO: con fila firmada esperaba pase (rc=$rc):" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    status=1
+  fi
+
+  # Case 4: exact cell and plausible date. A row whose first cell is a
+  # superset («subedictos») does not cover «edictos», and an implausible date
+  # (month 13, day 45) does not count as a signature.
+  printf '# Legal\n\n| fuente | base | firmada el |\n|--------|------|------------|\n| subedictos | BOP | firmada el 2026-01-15 |\n| edictos | BOP | firmada el 2026-13-45 |\n' > "$tmp/docs/legal.md"
+  out="$(LEGAL_FILE="$tmp/docs/legal.md" SOURCE_ROOT="$tmp/internal/source" bash "$0" 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q "«edictos»"; then
+    echo "OK: una fila con primera celda superset y fecha implausible no firma la fuente:"
+    printf '%s\n' "$out" | sed 's/^/    /'
+  else
+    echo "FALLO: con fila superset y fecha 2026-13-45 esperaba fallo nombrando «edictos» (rc=$rc):" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    status=1
+  fi
+
+  # Case 5: packages in subdirectories are sources too: a package at
+  # internal/source/edictos/extra needs its own row.
+  mkdir -p "$tmp/internal/source/edictos/extra"
+  printf 'package extra\n' > "$tmp/internal/source/edictos/extra/extra.go"
+  out="$(LEGAL_FILE="$tmp/docs/legal.md" SOURCE_ROOT="$tmp/internal/source" bash "$0" 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q "«extra»"; then
+    echo "OK: un paquete en un subdirectorio también necesita fila firmada:"
+    printf '%s\n' "$out" | sed 's/^/    /'
+  else
+    echo "FALLO: con un paquete en internal/source/edictos/extra esperaba fallo nombrando «extra» (rc=$rc):" >&2
     printf '%s\n' "$out" | sed 's/^/    /' >&2
     status=1
   fi

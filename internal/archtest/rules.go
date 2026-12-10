@@ -295,23 +295,16 @@ func checkPureImports(own, imp string, v *[]Violation) {
 	}
 }
 
-// clockReads are the standard-library calls that read the global clock.
-// Constructing and parsing dates (time.Date, time.Unix, time.Parse,
-// time.LoadLocation) is pure arithmetic: it derives a time from components or
-// data, not from the wall clock, so it stays allowed. Any clockReads
-// occurrence in a non-test file of internal/deadline or internal/model is a
-// violation. Occurrences inside comments also count: a comment naming the
-// global clock in a package that must not read it is a maintenance trap worth
-// flagging.
-var clockReads = []string{
-	"time.Now(", "time.Since(", "time.Until(",
-}
-
 // checkNoGlobalClock enforces the call half of the deadline/model purity rule:
 // their non-test files must not read the global clock (time.Now, time.Since,
 // time.Until). It parses the real Go syntax (instead of grepping) so that a
 // "time.Now(" inside a string literal or a similar selector is not a false
-// positive.
+// positive. Comments are NOT inspected: the AST walk sees only real selector
+// and call expressions, so a comment that mentions time.Now inside a package
+// that must not read the clock is documentation, not a violation. The local
+// identifier of the time package is resolved through the file's real import
+// paths (importsFor), so an aliased import such as `import clock "time"`
+// cannot escape the rule.
 func checkNoGlobalClock(dir string, files []string) ([]string, error) {
 	var found []string
 	for _, name := range files {
@@ -321,26 +314,53 @@ func checkNoGlobalClock(dir string, files []string) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parse %s: %w", path, err)
 		}
+		// Map every local package identifier to the real import path it
+		// names: `import clock "time"` binds clock to "time", and a plain
+		// `import "time"` binds the identifier "time". Blank and dot imports
+		// bind no usable identifier and are skipped.
+		imports := importsFor(f)
 		ast.Inspect(f, func(n ast.Node) bool {
 			sel, ok := n.(*ast.SelectorExpr)
 			if !ok {
 				return true
 			}
 			ident, ok := sel.X.(*ast.Ident)
-			if !ok || ident.Name != "time" {
+			if !ok {
 				return true
 			}
-			for _, call := range clockReads {
-				// call is "time.Now(" etc.; compare the selector being called.
-				if strings.HasPrefix(call, "time."+sel.Sel.Name+"(") {
-					found = append(found, fmt.Sprintf(
-						"%s:%d: calls %s; internal/deadline and internal/model may construct and parse dates (time.Date, time.Unix, time.Parse, time.LoadLocation) but must not read the global clock (time.Now, time.Since, time.Until)",
-						name, fset.Position(sel.Pos()).Line, "time."+sel.Sel.Name))
-					return true
-				}
+			if imports[ident.Name] != "time" {
+				return true
+			}
+			switch sel.Sel.Name {
+			case "Now", "Since", "Until":
+				found = append(found, fmt.Sprintf(
+					"%s:%d: calls %s; internal/deadline and internal/model may construct and parse dates (time.Date, time.Unix, time.Parse, time.LoadLocation) but must not read the global clock (time.Now, time.Since, time.Until)",
+					name, fset.Position(sel.Pos()).Line, "time."+sel.Sel.Name))
 			}
 			return true
 		})
 	}
 	return found, nil
+}
+
+// importsFor maps the local package identifiers of a file to the import
+// paths they name. A named import (import clock "time") maps its alias; a
+// plain import maps the last element of the path; blank (_) and dot (.)
+// imports bind no usable identifier and are left out.
+func importsFor(f *ast.File) map[string]string {
+	imports := map[string]string{}
+	for _, imp := range f.Imports {
+		p := strings.Trim(imp.Path.Value, `"`)
+		name := ""
+		if imp.Name != nil {
+			name = imp.Name.Name
+		} else {
+			name = p[strings.LastIndex(p, "/")+1:]
+		}
+		if name == "" || name == "_" || name == "." {
+			continue
+		}
+		imports[name] = p
+	}
+	return imports
 }
