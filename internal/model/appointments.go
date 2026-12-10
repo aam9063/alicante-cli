@@ -39,6 +39,22 @@ type AppointmentSlot struct {
 
 func (AppointmentSlot) isEntity() {}
 
+// AppointmentDay is a day of one gestión that answers at least one free
+// slot (CITA-02). The source has no days endpoint (SPIKE-01 §3): alicante-cli
+// learns the days with hueco by walking the gestión's own booking horizon
+// one day at a time, and each walked day with hours becomes this entity.
+// FreeCount is the number of free hours the day answered, so a person can
+// see which day is emptiest without asking every day again.
+type AppointmentDay struct {
+	Base
+	AreaID    string `json:"area_id"`
+	QueueID   string `json:"queue_id"`
+	Date      Date   `json:"date"`
+	FreeCount int    `json:"free_count"`
+}
+
+func (AppointmentDay) isEntity() {}
+
 // Appointment is a booked appointment (ARRANQUE §4, SRC-CITA). The document
 // the person identified with is never returned in full: it arrives masked,
 // and the schema under schemas/appointment.json enforces that mask.
