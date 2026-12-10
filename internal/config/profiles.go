@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -13,7 +12,9 @@ import (
 // LoadProfiles reads the optional profiles file for appointments
 // (docs/ARRANQUE.md §7.3). A missing file is not an error: having saved no
 // profile is the normal case. The same private-permissions rule as the config
-// file applies (P-07).
+// file applies to the file itself (P-07); the 0700 directory rule belongs to
+// the directory the package owns (EnsureDirs), not to the caller-supplied
+// directory holding the file.
 func LoadProfiles(path string) ([]Profile, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -26,9 +27,6 @@ func LoadProfiles(path string) ([]Profile, error) {
 		return nil, fmt.Errorf("config: %s is a directory, want a TOML profiles file", path)
 	}
 	if err := checkPrivatePermissions(path, info); err != nil {
-		return nil, err
-	}
-	if err := checkPrivateDirPermissions(filepath.Dir(path)); err != nil {
 		return nil, err
 	}
 

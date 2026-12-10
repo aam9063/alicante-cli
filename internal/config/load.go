@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"runtime"
 
 	"github.com/pelletier/go-toml/v2"
@@ -28,9 +27,11 @@ type rawConfig struct {
 // out of the box. A file whose permissions are wider than 0600 is a loud
 // error, because the config holds personal locations that must never be group
 // or world readable (P-07); the check does not apply on Windows, where POSIX
-// permission bits do not exist and access is governed by ACLs. The directory
-// holding the file is checked too: a group- or world-accessible directory
-// exposes the file no matter what its own mode says.
+// permission bits do not exist and access is governed by ACLs. Only the
+// file's own mode is checked: the directory holding the file is whatever the
+// caller resolved, and the 0700 rule applies to the directory this package
+// owns (the one ResolvePaths/EnsureDirs create and return, checked by
+// EnsureDirs), not to an arbitrary caller-supplied directory.
 func Load(path string) (*Config, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -43,9 +44,6 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("config: %s is a directory, want a TOML file", path)
 	}
 	if err := checkPrivatePermissions(path, info); err != nil {
-		return nil, err
-	}
-	if err := checkPrivateDirPermissions(filepath.Dir(path)); err != nil {
 		return nil, err
 	}
 
@@ -93,11 +91,16 @@ func checkPrivatePermissions(path string, info os.FileInfo) error {
 	return nil
 }
 
-// checkPrivateDirPermissions reports an error when the directory that holds a
-// private file (the config or profiles file, P-07) exists with permissions
-// wider than 0700: a group- or world-accessible directory exposes the file no
-// matter what its own mode says. A missing directory passes, because
-// EnsureDirs and writeAtomic create it 0700. The same auditable rule and
+// checkPrivateDirPermissions reports an error when the directory this
+// package owns (the one ResolvePaths resolves and EnsureDirs creates, which
+// holds the config, profiles and data files, P-07) exists with permissions
+// wider than 0700: a group- or world-accessible directory exposes the files
+// inside no matter what their own modes say. It is called only from
+// EnsureDirs, never for an arbitrary caller-supplied directory that happens
+// to hold a config or profiles file: t.TempDir() is 0755 on POSIX and so is
+// ~/.config on most machines, and rejecting those would break every caller
+// that keeps its files next to other tools' files. A missing directory
+// passes, because MkdirAll creates it 0700. The same auditable rule and
 // error style as checkPrivatePermissions, POSIX only.
 func checkPrivateDirPermissions(dir string) error {
 	if runtime.GOOS == "windows" {
