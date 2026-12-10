@@ -321,3 +321,43 @@ func TestDateContract(t *testing.T) {
 		t.Errorf("zero Date marshals as %s (callers must use a pointer so it stays null)", b)
 	}
 }
+
+// TestAppointmentPairContract pins the shape SPIKE-01 observed: the source
+// has no compound AREA-GESTION code, so AppointmentService carries the real
+// (area_id, queue_id) pair and AppointmentSlot references that pair, never a
+// service_code. The fields the source may omit (office, phone, email,
+// description) stay optional so they marshal as explicit null (P-04).
+func TestAppointmentPairContract(t *testing.T) {
+	service, err := json.Marshal(sampleAppointmentService(true))
+	if err != nil {
+		t.Fatalf("marshal service: %v", err)
+	}
+	slot, err := json.Marshal(sampleAppointmentSlot(true))
+	if err != nil {
+		t.Fatalf("marshal slot: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		body []byte
+		want []string
+		miss []string
+	}{
+		{name: "service", body: service, want: []string{"area_id", "queue_id"}, miss: []string{"code"}},
+		{name: "slot", body: slot, want: []string{"area_id", "queue_id"}, miss: []string{"service_code"}},
+	} {
+		var keys map[string]json.RawMessage
+		if err := json.Unmarshal(tc.body, &keys); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		for _, k := range tc.want {
+			if _, ok := keys[k]; !ok {
+				t.Errorf("%s does not carry %q: the real identity is the (area_id, queue_id) pair (SPIKE-01)", tc.name, k)
+			}
+		}
+		for _, k := range tc.miss {
+			if _, ok := keys[k]; ok {
+				t.Errorf("%s still carries %q: the source has no such compound code (SPIKE-01)", tc.name, k)
+			}
+		}
+	}
+}
