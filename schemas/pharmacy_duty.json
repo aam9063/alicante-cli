@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/pharmacy_duty.json",
+  "title": "PharmacyDuty",
+  "description": "Night or holiday guard service of a pharmacy (ARRANQUE §4). The duty may cross midnight: to earlier than from means it ends the following day.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","date","from","to","zone","name"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "from": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$"
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$"
+    },
+    "zone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "address": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "phone": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "lat": {
+      "type": ["number","null"]
+    },
+    "lon": {
+      "type": ["number","null"]
+    }
+  }
+}

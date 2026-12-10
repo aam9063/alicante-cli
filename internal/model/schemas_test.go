@@ -1,0 +1,218 @@
+package model
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+// The schemas under schemas/ are the contract of the model (P-09). These
+// tests compile them once and validate real marshaled output against them;
+// this is the "Validación en CI" criterion of MODEL-01.
+
+const schemaIDPrefix = "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/"
+
+var (
+	compiledSchemas map[string]*jsonschema.Schema
+	compileOnce     sync.Once
+	compileErr      error
+)
+
+// loadSchemas compiles every schema file under schemas/ once. Each schema is
+// standalone: no cross-file references.
+func loadSchemas() (map[string]*jsonschema.Schema, error) {
+	compileOnce.Do(func() {
+		compiledSchemas = map[string]*jsonschema.Schema{}
+		compiler := jsonschema.NewCompiler()
+		compiler.AssertFormat()
+		for _, name := range schemaNames() {
+			f, err := os.Open(filepath.Join("..", "..", "schemas", name+".json"))
+			if err != nil {
+				compileErr = err
+				return
+			}
+			doc, err := jsonschema.UnmarshalJSON(f)
+			f.Close()
+			if err != nil {
+				compileErr = err
+				return
+			}
+			if err := compiler.AddResource(schemaIDPrefix+name+".json", doc); err != nil {
+				compileErr = err
+				return
+			}
+		}
+		for name := range sampleBuilders {
+			sch, err := compiler.Compile(schemaIDPrefix + name + ".json")
+			if err != nil {
+				compileErr = err
+				return
+			}
+			compiledSchemas[name] = sch
+		}
+		for _, name := range []string{"envelope", "handoff"} {
+			sch, err := compiler.Compile(schemaIDPrefix + name + ".json")
+			if err != nil {
+				compileErr = err
+				return
+			}
+			compiledSchemas[name] = sch
+		}
+	})
+	return compiledSchemas, compileErr
+}
+
+// schemaNames lists the schema files the contract must have: one per public
+// entity, plus the response envelope and the handoff object.
+func schemaNames() []string {
+	names := []string{"envelope", "handoff"}
+	for name := range sampleBuilders {
+		names = append(names, name)
+	}
+	return names
+}
+
+// validateData renders one entity inside the real response envelope (built
+// with internal/output, the single owner of the §6.1 contract) and validates
+// the rendered output against schemas/envelope.json and the entity itself
+// against schemas/<entity>.json.
+func validateData(t *testing.T, name string, build func(full bool) Entity) {
+	t.Helper()
+	schemas, err := loadSchemas()
+	if err != nil {
+		t.Fatalf("compiling schemas: %v", err)
+	}
+	envSchema, ok := schemas["envelope"]
+	if !ok {
+		t.Fatal("schemas/envelope.json is missing")
+	}
+	entitySchema, ok := schemas[name]
+	if !ok {
+		t.Fatalf("schema for %s is missing", name)
+	}
+	for _, full := range []bool{false, true} {
+		b := renderEnvelope(t, build(full))
+
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+		if err != nil {
+			t.Fatalf("%s (full=%v): %v", name, full, err)
+		}
+		if err := envSchema.Validate(doc); err != nil {
+			t.Errorf("%s (full=%v) does not validate against schemas/envelope.json: %v", name, full, err)
+		}
+
+		var envelope map[string]json.RawMessage
+		if err := json.Unmarshal(b, &envelope); err != nil {
+			t.Fatalf("%s (full=%v): %v", name, full, err)
+		}
+		var data []json.RawMessage
+		if err := json.Unmarshal(envelope["data"], &data); err != nil {
+			t.Fatalf("%s (full=%v): %v", name, full, err)
+		}
+		if len(data) != 1 {
+			t.Fatalf("%s (full=%v): envelope must carry exactly one entity", name, full)
+		}
+		item, err := jsonschema.UnmarshalJSON(bytes.NewReader(data[0]))
+		if err != nil {
+			t.Fatalf("%s (full=%v): %v", name, full, err)
+		}
+		if err := entitySchema.Validate(item); err != nil {
+			t.Errorf("%s (full=%v) does not validate against schemas/%s.json: %v", name, full, name, err)
+		}
+	}
+}
+
+// TestRealOutputValidatesAgainstSchemas validates the real marshaled output
+// of every public entity, with its optional fields both unset and filled,
+// against the JSON Schema files under schemas/.
+func TestRealOutputValidatesAgainstSchemas(t *testing.T) {
+	for name, build := range sampleBuilders {
+		validateData(t, name, build)
+	}
+}
+
+// TestSchemaRejectsInvalidDocuments proves the schemas bite: each bad
+// document must fail validation, so a model change that breaks the contract
+// cannot slip through CI.
+func TestSchemaRejectsInvalidDocuments(t *testing.T) {
+	schemas, err := loadSchemas()
+	if err != nil {
+		t.Fatalf("compiling schemas: %v", err)
+	}
+	cases := []struct {
+		name   string
+		schema string
+		doc    string
+	}{
+		{
+			name:   "entity without id",
+			schema: "notice",
+			doc:    `{"source":"SRC-EDICTOS","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","title":"t","category":"municipal","url":"https://sedeelectronica.alicante.es/es/edictos/1","raw_title":"t"}`,
+		},
+		{
+			name:   "category outside the enum",
+			schema: "notice",
+			doc:    `{"id":"1","source":"SRC-EDICTOS","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","title":"t","category":"boca","url":"https://sedeelectronica.alicante.es/es/edictos/1","raw_title":"t"}`,
+		},
+		{
+			name:   "invented field",
+			schema: "notice",
+			doc:    `{"id":"1","source":"SRC-EDICTOS","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","title":"t","category":"municipal","url":"https://sedeelectronica.alicante.es/es/edictos/1","raw_title":"t","conclusion":"cumple"}`,
+		},
+		{
+			name:   "document returned without the mask",
+			schema: "appointment",
+			doc:    `{"id":"1","source":"SRC-CITA","source_url":"https://citaprevia.alicante.es/citaprevia/","retrieved_at":"2026-12-10T09:12:03+01:00","code":"1","service_code":"PAD-1","date":"2026-12-15","time":"10:30","office":"Casa de Mediodía","status":"confirmada","document_masked":"12345678Z"}`,
+		},
+		{
+			name:   "date without ISO 8601 form",
+			schema: "holiday",
+			doc:    `{"id":"1","source":"SRC-SEDE","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","date":"10-12-2026","scope":"nacional","name":"Natividad del Señor"}`,
+		},
+		{
+			name:   "envelope with a wrong schema_version",
+			schema: "envelope",
+			doc:    `{"schema_version":"2","data":[{"id":"1","source":"SRC-EDICTOS","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","title":"t","category":"municipal","url":"https://sedeelectronica.alicante.es/es/edictos/1","raw_title":"t"}],"meta":{"source":"SRC-EDICTOS","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","published_at":null,"age_seconds":0,"stale":false,"license":null,"attribution":"Ayuntamiento de Alicante","notice":null}}`,
+		},
+		{
+			name:   "envelope data that is not an array",
+			schema: "envelope",
+			doc:    `{"schema_version":"1","data":{"id":"1"},"meta":{"source":"SRC-EDICTOS","source_url":"https://sedeelectronica.alicante.es/","retrieved_at":"2026-12-10T09:12:03+01:00","published_at":null,"age_seconds":0,"stale":false,"license":null,"attribution":"Ayuntamiento de Alicante","notice":null}}`,
+		},
+		{
+			name:   "promotion without status_date",
+			schema: "housing_promotion",
+			doc:    `{"id":"1","source":"SRC-PROMO","source_url":"https://www.alicante.es/es/noticias","retrieved_at":"2026-12-10T09:12:03+01:00","name":"San Gabriel","status":"en_obras","evidence":[{"url":"https://www.alicante.es/es/noticias/1","date":"2026-10-30","kind":"noticia"}]}`,
+		},
+		{
+			name:   "promotion without evidence",
+			schema: "housing_promotion",
+			doc:    `{"id":"1","source":"SRC-PROMO","source_url":"https://www.alicante.es/es/noticias","retrieved_at":"2026-12-10T09:12:03+01:00","name":"San Gabriel","status":"en_obras","status_date":"2026-11-01","evidence":[]}`,
+		},
+		{
+			name:   "regulation without the publication flag",
+			schema: "regulation",
+			doc:    `{"id":"1","source":"SRC-NORMA","source_url":"https://www.alicante.es/es/normativa/","retrieved_at":"2026-12-10T09:12:03+01:00","title":"Ordenanza fiscal","kind":"ordenanza_fiscal"}`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sch, ok := schemas[tc.schema]
+			if !ok {
+				t.Fatalf("schema %s is missing", tc.schema)
+			}
+			doc, err := jsonschema.UnmarshalJSON(bytes.NewReader([]byte(tc.doc)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if verr := sch.Validate(doc); verr == nil {
+				t.Errorf("schemas/%s.json accepted an invalid document: %s", tc.schema, tc.doc)
+			}
+		})
+	}
+}

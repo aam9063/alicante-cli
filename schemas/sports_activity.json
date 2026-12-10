@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports_activity.json",
+  "title": "SportsActivity",
+  "description": "Course or activity of the municipal sports program (ARRANQUE §4, SRC-DEP-WEB).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","name"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "season": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "family": {
+      "type": ["string","null"],
+      "enum": ["acuatica","sala","aire_libre","adaptada","mayores", null]
+    },
+    "min_age": {
+      "type": ["integer","null"]
+    },
+    "max_age": {
+      "type": ["integer","null"]
+    },
+    "level": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "facility": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "days": {
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "time": {
+      "description": "time of day or range as the source gives it, e.g. 19:00-20:00",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "price": {
+      "type": ["number","null"]
+    },
+    "price_ordinance": {
+      "description": "the ordinance that sets the price",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "bonus_note": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "enrolment": {
+      "type": ["string","null"],
+      "enum": ["sorteo","directa", null]
+    }
+  }
+}
