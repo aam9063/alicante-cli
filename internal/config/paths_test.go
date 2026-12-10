@@ -228,6 +228,35 @@ func TestEnsureDirsCreatesDirectories(t *testing.T) {
 	}
 }
 
+func TestEnsureDirsRejectsWideDirectoryPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX permission bits do not exist on Windows")
+	}
+	// MkdirAll neither checks nor corrects a directory that already exists
+	// with wider permissions: EnsureDirs must catch it with the same loud,
+	// auditable error as the file permission check in Load.
+	base := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(base, "config", AppDir), 0o755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	lookup := testLookup(map[string]string{
+		"XDG_CONFIG_HOME": filepath.Join(base, "config"),
+		"XDG_DATA_HOME":   filepath.Join(base, "data"),
+		"XDG_CACHE_HOME":  filepath.Join(base, "cache"),
+	})
+	paths, err := ResolvePaths(lookup)
+	if err != nil {
+		t.Fatalf("ResolvePaths() error = %v", err)
+	}
+	err = paths.EnsureDirs()
+	if err == nil {
+		t.Fatal("EnsureDirs() over an existing 0755 directory, want an error")
+	}
+	if !strings.Contains(err.Error(), "0700") {
+		t.Errorf("EnsureDirs() error = %q, want it to mention 0700", err.Error())
+	}
+}
+
 // TestUnixBaseFallback exercises the POSIX fallback directly, so the Linux
 // behaviour is covered even when the suite runs on Windows. Without this, a
 // POSIX-only regression is invisible locally and only CI can catch it.

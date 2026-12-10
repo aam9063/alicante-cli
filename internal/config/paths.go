@@ -64,7 +64,11 @@ type Paths struct {
 //     XDG-style dot directories under the home directory are never invented
 //     there.
 //   - Otherwise $HOME with the conventional suffixes .config, .local/share
-//     and .cache, which is what macOS uses too.
+//     and .cache. On Linux this is the XDG default; on macOS it is this
+//     tool's chosen convention, not a platform standard: macOS has no
+//     standard configuration location, so the tool honours the XDG variables
+//     when they are set and otherwise falls back to XDG-style directories
+//     under $HOME (the same choice trafico-cli makes, per ARRANQUE §7.1).
 //
 // ResolvePaths never touches the filesystem; use EnsureDirs to create the
 // directories.
@@ -148,7 +152,9 @@ func absolute(dir string) string {
 
 // EnsureDirs creates the directories behind every path (config, data and
 // cache) with permission 0700, because they hold personal data (P-07). It is
-// idempotent and does nothing when the directories already exist.
+// idempotent. An existing directory with wider permissions is a loud error,
+// the same auditable rule as the file permission check in Load: MkdirAll
+// neither checks nor corrects a directory that was created wider.
 func (p Paths) EnsureDirs() error {
 	dirs := []string{
 		filepath.Dir(p.ConfigPath),
@@ -158,6 +164,9 @@ func (p Paths) EnsureDirs() error {
 	for _, dir := range dirs {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fmt.Errorf("config: cannot create directory %s: %w", dir, err)
+		}
+		if err := checkPrivateDirPermissions(dir); err != nil {
+			return err
 		}
 	}
 	return nil

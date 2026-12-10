@@ -80,9 +80,13 @@ func TestSaveFailurePreservesPreviousContent(t *testing.T) {
 		t.Fatalf("reading the saved config: %v", err)
 	}
 
-	// A nil config fails before anything is written, the same shape as a
-	// failure mid-way: the previous file must survive untouched and no
-	// temporary file may remain.
+	// This covers the failure before anything is written: the nil config is
+	// rejected by validation and the read-only directory below rejects the
+	// creation of the temporary file. The failure paths after the temporary
+	// file exists (write, sync, close, chmod, rename) have no portable
+	// injection point without a production seam, so they are not covered
+	// here. In every covered case the previous file must survive untouched
+	// and no temporary file may remain.
 	if err := Save(path, nil); err == nil {
 		t.Fatal("Save(nil) = nil error, want an error")
 	}
@@ -109,6 +113,9 @@ func TestSaveFailurePreservesPreviousContent(t *testing.T) {
 }
 
 func TestSaveFailureOnReadOnlyDirectory(t *testing.T) {
+	// Covers the failure at the first step inside writeAtomic, the creation
+	// of the temporary file (see TestSaveFailurePreservesPreviousContent for
+	// what remains uncovered).
 	if runtime.GOOS == "windows" {
 		// On Windows a read-only directory does not stop a process with
 		// write access (ACLs govern it), so the POSIX failure path cannot be
@@ -163,5 +170,22 @@ func TestSaveCreatesParentDirectory(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("the saved config does not exist: %v", err)
+	}
+}
+
+func TestSaveDirectorySyncDoesNotFailTheWrite(t *testing.T) {
+	// The directory fsync after the rename is best effort: what is
+	// observable is that the write succeeds and, on POSIX, that a real
+	// directory sync reports no error. On Windows there is nothing to sync.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := Save(path, Default()); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("directories cannot be synced on Windows")
+	}
+	if err := syncDir(dir); err != nil {
+		t.Errorf("syncDir() error = %v, want nil (the directory sync must never fail the write)", err)
 	}
 }
