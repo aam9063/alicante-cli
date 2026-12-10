@@ -232,6 +232,32 @@ func TestProfilesFileNotReadableByOtherUsers(t *testing.T) {
 	}
 }
 
+func TestLoadProfilesAccepts0600FileIn0755Directory(t *testing.T) {
+	// Regression (PR #3 CI legs), same rule as the config file: LoadProfiles
+	// validates the file's own mode (0600); the 0700 rule belongs to the
+	// directory the package owns (EnsureDirs), not to the caller-supplied
+	// directory holding the profiles file. On POSIX this test fails if the
+	// directory overreach comes back; on Windows the permission assertions
+	// skip as before.
+	dir := t.TempDir()
+	if runtime.GOOS == "windows" {
+		t.Log("POSIX permission bits do not exist on Windows: the 0755 directory assertion is skipped and only LoadProfiles() success is observed")
+	} else if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatalf("chmod: %v", err)
+	}
+	path := filepath.Join(dir, ProfilesFileName)
+	if err := os.WriteFile(path, []byte("[[profiles]]\nname = 'personal'\ndocument = '12345678Z'\n"), 0o600); err != nil {
+		t.Fatalf("writing test profiles: %v", err)
+	}
+	got, err := LoadProfiles(path)
+	if err != nil {
+		t.Fatalf("LoadProfiles() of a 0600 profiles file inside a 0755 directory error = %v", err)
+	}
+	if len(got) != 1 || got[0].Name != "personal" {
+		t.Errorf("LoadProfiles() = %v, want the one saved profile", got)
+	}
+}
+
 func TestSaveProfilesRejectsWidePermissionsOnLoad(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX permission bits do not exist on Windows")
