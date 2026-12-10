@@ -5,22 +5,47 @@
 # Scans every directory named testdata in the repository for real-shaped:
 #   - DNI  (8 digits + check letter, letter verified against TRWAGMYFPDXBNJZSQVHLCKE)
 #   - NIE  (X/Y/Z + 7 digits + check letter, verified the same way)
-#   - Spanish phone numbers (9 digits starting 6-9, compact or spaced/grouped,
-#     with optional +34 prefix)
-#   - email addresses
+#   - Spanish phone numbers (9 digits starting 6-9, compact or grouped, with
+#     optional +34 prefix). The grouped form accepts groups of 1, 2 or 3
+#     digits separated by a single space, dot or dash (`612 34 56 78` and
+#     `965 12 34 56` are caught, not only 3-3-3). Phone numbers carry no
+#     checksum, so the pattern is intentionally broad; a captured fixture
+#     that trips it must be scrubbed before it is committed.
+#   - email addresses (TLD of at least two letters: no one-letter TLD exists,
+#     so the pattern does not widen to one; the narrow shape is deliberate).
 #
-# Phone numbers carry no checksum, so the pattern is intentionally broad; a
-# captured fixture that trips it must be scrubbed before it is committed.
-# Binary files (PDF captures, images) are skipped: `make fixtures-scrub` is the
-# tool that anonymizes those, and a text scan on them only produces noise.
+# DNI numbers tolerate the usual separators between the digit groups and
+# before the letter: `87.654.321-X`, `87-654-321-X` and `87654321 X` are all
+# caught, and the checksum is still verified on the digits (one separator
+# character between groups; `87654321 - X` with padding spaces is out of
+# shape and stays silent).
 #
-# Directories named `pii` (testdata/pii) hold the synthetic self-test fixtures
-# and are excluded from the default scan: they deliberately contain valid-shaped
-# invented data. `--self-test` proves the scanner against them:
+# The scan is LINE BY LINE: a document number split across two lines (for
+# example a PDF layout that breaks `8765432` / `1X` over a line break) is not
+# detected. Joining the last two lines before scanning is the known
+# alternative; it is not implemented now because it changes the boundary
+# semantics of every pattern and deserves its own change with its own
+# fixtures.
+#
+# Binary files (PDF captures, images) are skipped with a portable NUL-byte
+# check on the first 8 KiB (dd + od, both POSIX): a NUL byte marks the file
+# as binary. The previous `grep -Iq` was replaced because its behaviour on
+# BSD grep and Git Bash was unproven.
+#
+# Only `testdata/pii/bad` and `testdata/pii/scrubbed` are excluded from the
+# default scan: they hold the synthetic self-test fixtures, which
+# deliberately contain valid-shaped invented data. Every other file under a
+# testdata directory — including `testdata/pii/README.md` and any stray file
+# such as `testdata/pii/notas.txt` — is scanned, so a real document cannot
+# hide in a directory named pii. `--self-test` proves the scanner against the
+# fixtures and, in addition, fails when an unexpected file appears anywhere
+# else under `testdata/pii/`:
 #   - it fires on testdata/pii/bad (a valid-shaped DNI, NIE, phone and email);
 #   - it stays silent on testdata/pii/scrubbed (the placeholder shapes
 #     fixtures-scrub writes: bracketed tokens like [[DNI_OCULTO]] and zero
-#     placeholders like 000000000).
+#     placeholders like 000000000);
+#   - it fails when a file sits anywhere else under testdata/pii (only
+#     testdata/pii/README.md and the two fixture directories are expected).
 #
 # The fixtures are invented; no real document may ever be committed there.
 #
@@ -29,14 +54,21 @@
 #   scripts/scan_pii.sh --self-test  # prove the scanner on the fixtures
 #
 # Exit codes: 0 clean (or self-test passed), 1 PII found (or self-test failed),
-# 2 usage error.
+# 2 usage error (also when the script does not run from a repository root:
+# after changing to the parent of its directory, go.mod must be there, or the
+# script would walk an arbitrary tree that is not the project).
 #
 # Portability: bash 3.2 compatible; no GNU-only flags, no `grep -P`; the
 # detection logic is POSIX awk so it behaves the same on Linux, macOS runners
 # and Git Bash on Windows.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 2
+if [ ! -f go.mod ]; then
+  echo "scan_pii: tras el cambio a $(pwd) no hay go.mod: esto no es la raíz del repositorio." >&2
+  echo "scan_pii: ejecuta el script como <repo>/scripts/scan_pii.sh; sin go.mod no sé qué árbol escanear." >&2
+  exit 2
+fi
 
 usage() {
   echo "usage: scan_pii.sh [--self-test]" >&2
@@ -56,20 +88,34 @@ function boundary_ok(s, pos, len) {
   post = substr(s, pos + len, 1)
   return !alnum(pre) && !alnum(post)
 }
-function report(type, m) {
+function report(type, m,   key) {
+  # One finding per (file, line, type, match): the phone scan runs three
+  # passes over the same line, so the same span can be matched twice.
+  key = FILENAME ":" NR SUBSEP type SUBSEP m
+  if (key in seen) return
+  seen[key] = 1
   printf "%s:%d: %s: %s\n", FILENAME, NR, type, m
   findings++
 }
 function LETRAS() { return "TRWAGMYFPDXBNJZSQVHLCKE" }
-function scan_dni(s,    re, base, m, num, letra) {
-  re = "[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][A-Z]"
+function scan_dni(s,    re, base, m, digits, num, letra) {
+  # Separators between the digit groups and before the letter are tolerated
+  # (one character of [ .-]): `87.654.321-X`, `87-654-321-X` and `87654321 X`
+  # all match. The checksum runs on the stripped digits, and the boundary
+  # test uses the original coordinates of the match, so the words around the
+  # number still keep it honest.
+  re = "[0-9][ .-]?[0-9][ .-]?[0-9][ .-]?[0-9][ .-]?[0-9][ .-]?[0-9][ .-]?[0-9][ .-]?[0-9][ .-]?[A-Z]"
   base = 1
   while (match(substr(s, base), re)) {
     m = substr(s, base + RSTART - 1, RLENGTH)
     if (boundary_ok(s, base + RSTART - 1, RLENGTH)) {
-      num = substr(m, 1, 8) + 0
-      letra = substr(LETRAS(), num % 23 + 1, 1)
-      if (letra == substr(m, 9, 1)) report("DNI", m)
+      digits = m
+      gsub(/[ .-]/, "", digits)
+      if (length(digits) == 9) {
+        num = substr(digits, 1, 8) + 0
+        letra = substr(LETRAS(), num % 23 + 1, 1)
+        if (letra == substr(digits, 9, 1)) report("DNI", m)
+      }
     }
     base = base + RSTART + RLENGTH - 1
   }
@@ -88,9 +134,15 @@ function scan_nie(s,    re, base, m, num, letra, first) {
     base = base + RSTART + RLENGTH - 1
   }
 }
-function scan_phone(s,    re_spaced, re_compact, base, m) {
+function scan_phone(s,    re_spaced, re_compact, re_groups, base, m, digits) {
   re_spaced = "[6-9][0-9][0-9][ .-][0-9][0-9][0-9][ .-][0-9][0-9][0-9]"
   re_compact = "[6-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]"
+  # Groups of 1, 2 or 3 digits separated by a single space, dot or dash,
+  # first group of 1-3 digits starting 6-9: `612 34 56 78` is as real as
+  # `612 345 678`. The stripped match must total exactly 9 digits. The
+  # narrower scans above stay: the greedy interval here can swallow extra
+  # trailing groups, and the narrow scans still see the window it hides.
+  re_groups = "[6-9][0-9]{0,2}([ .-][0-9]{1,3}){2,8}"
   base = 1
   while (match(substr(s, base), re_spaced)) {
     m = substr(s, base + RSTART - 1, RLENGTH)
@@ -101,6 +153,16 @@ function scan_phone(s,    re_spaced, re_compact, base, m) {
   while (match(substr(s, base), re_compact)) {
     m = substr(s, base + RSTART - 1, RLENGTH)
     if (boundary_ok(s, base + RSTART - 1, RLENGTH)) report("TELEFONO", m)
+    base = base + RSTART + RLENGTH - 1
+  }
+  base = 1
+  while (match(substr(s, base), re_groups)) {
+    m = substr(s, base + RSTART - 1, RLENGTH)
+    if (boundary_ok(s, base + RSTART - 1, RLENGTH)) {
+      digits = m
+      gsub(/[ .-]/, "", digits)
+      if (length(digits) == 9 && m ~ /[ .-]/) report("TELEFONO", m)
+    }
     base = base + RSTART + RLENGTH - 1
   }
 }
@@ -133,8 +195,10 @@ scan_files() {
   local file
   while IFS= read -r file; do
     [ -n "$file" ] || continue
-    # Skip binary (or empty) files: grep -I selects text files only.
-    if ! grep -Iq . "$file" 2>/dev/null; then
+    # Skip binary (or empty) files: a NUL byte in the first 8 KiB marks the
+    # file as binary. dd and od are POSIX, and `od -An` prints no offset
+    # column, so the token ` 00` can only be a NUL byte.
+    if dd if="$file" bs=4096 count=2 2>/dev/null | od -An -tx1 | grep -q ' 00'; then
       continue
     fi
     awk "$PII_AWK" "$file" || true
@@ -143,12 +207,18 @@ $1
 EOF
 }
 
-# list_testdata_files prints every text file inside a directory named testdata,
-# excluding any `pii` directory (the synthetic self-test fixtures).
+# list_testdata_files prints every file inside a directory named testdata,
+# excluding exactly the two synthetic self-test fixture directories,
+# <testdata>/pii/bad and <testdata>/pii/scrubbed. Every other file under a
+# pii directory — the README and any stray file — is scanned by the default
+# gate, so a real document cannot hide in a directory named pii.
 list_testdata_files() {
   find . -type d -name testdata -not -path './.git/*' -print0 2>/dev/null |
     while IFS= read -r -d '' dir; do
-      find "$dir" -type f -not -path '*/pii/*' -print
+      find "$dir" -type f \
+        -not -path "$dir/pii/bad/*" \
+        -not -path "$dir/pii/scrubbed/*" \
+        -print
     done | sort
 }
 
@@ -156,8 +226,9 @@ self_test() {
   local status=0 out bad
   echo "scan_pii: self-test against testdata/pii fixtures"
 
-  for bad in testdata/pii/bad/dni.txt testdata/pii/bad/nie.txt \
-             testdata/pii/bad/phone.txt testdata/pii/bad/email.txt; do
+  for bad in testdata/pii/bad/dni.txt testdata/pii/bad/dni-separators.txt \
+             testdata/pii/bad/nie.txt testdata/pii/bad/phone.txt \
+             testdata/pii/bad/phone-groups.txt testdata/pii/bad/email.txt; do
     out="$(scan_files "$bad" 2>&1 || true)"
     if [ -z "$out" ]; then
       echo "FALLO: el escáner no detectó el caso malo $bad" >&2
@@ -182,6 +253,24 @@ self_test() {
     else
       echo "OK: sin falsos positivos en testdata/pii/scrubbed"
     fi
+  fi
+
+  # Only testdata/pii/README.md and the two fixture directories are expected
+  # under testdata/pii. Anything else — a stray notas.txt, a new subdirectory
+  # with captures — is unexpected: it is scanned by the default gate (only
+  # bad/ and scrubbed/ are excluded), and the self-test flags it so nobody
+  # adds a quiet corner to the fixture tree.
+  local extras
+  extras="$(find testdata/pii -type f \
+    -not -path 'testdata/pii/bad/*' \
+    -not -path 'testdata/pii/scrubbed/*' \
+    -not -path 'testdata/pii/README.md' 2>/dev/null | sort)"
+  if [ -n "$extras" ]; then
+    echo "FALLO: hay ficheros inesperados bajo testdata/pii (solo bad/, scrubbed/ y README.md están permitidos; el resto lo escanea la pasada por defecto):" >&2
+    printf '%s\n' "$extras" | sed 's/^/    /' >&2
+    status=1
+  else
+    echo "OK: testdata/pii solo contiene los ficheros permitidos (bad/, scrubbed/, README.md)"
   fi
 
   return "$status"

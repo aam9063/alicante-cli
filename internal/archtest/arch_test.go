@@ -77,6 +77,69 @@ func TestGoodTreeHasNoArchitectureViolations(t *testing.T) {
 	}
 }
 
+// TestPurityRuleResolvesAliasedTimeImport proves that the purity rule
+// resolves the real import path instead of the local identifier: an aliased
+// import (`import clock "time"`) calling clock.Now() is caught, the same
+// alias used only for pure date arithmetic is not, and a method call on a
+// local variable that happens to be reachable as a selector is not mistaken
+// for a clock read.
+func TestPurityRuleResolvesAliasedTimeImport(t *testing.T) {
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/model/clock.go", `package model
+
+import clock "time"
+
+// bad reads the global clock through the alias; the old check matched the
+// identifier ("time") and let this escape.
+func bad() clock.Time { return clock.Now() }
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleDeadlineAndModelArePure)
+	for _, v := range got {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want exactly 1 violation for the aliased import, got %d: %v", len(got), vs)
+	}
+	if !strings.Contains(got[0].Detail, "time.Now") {
+		t.Errorf("violation detail should name time.Now, got %q", got[0].Detail)
+	}
+
+	// The alias used only for pure date arithmetic stays allowed.
+	writeScratch(t, dir, "internal/deadline/pure.go", `package deadline
+
+import clock "time"
+
+// Date builds a date from components through the alias: pure arithmetic.
+func Date(y int, m clock.Month, d int) clock.Time {
+	return clock.Date(y, m, d, 0, 0, 0, 0, clock.UTC)
+}
+`)
+	vs = scratchScan(t, dir)
+	got = violationsOfRule(vs, RuleDeadlineAndModelArePure)
+	if len(got) != 1 {
+		t.Errorf("an alias used only for pure date arithmetic must not be flagged, got %v", got)
+	}
+
+	// A selector on a local variable (not an import) is not a clock read.
+	writeScratch(t, dir, "internal/model/local.go", `package model
+
+type localClock struct{}
+
+func (localClock) Now() localClock { return localClock{} }
+
+func use() localClock {
+	var x localClock
+	return x.Now()
+}
+`)
+	vs = scratchScan(t, dir)
+	got = violationsOfRule(vs, RuleDeadlineAndModelArePure)
+	if len(got) != 1 {
+		t.Errorf("a selector on a local variable must not be flagged as a clock read, got %v", got)
+	}
+}
+
 // TestOnlyHTTPXImportsNetHTTP proves both directions of rule
 // only-httpx-imports-net-http: the only allowed importer is internal/httpx, and
 // any other package importing net/http (the deliberate bad case) is caught.
