@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aam9063/alicante-cli/internal/config"
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
@@ -62,6 +63,18 @@ type NoticesResult struct {
 	Meta    output.Meta
 }
 
+// defaultProfilesPath is the profiles file of the citaprevia bookings
+// (CORE-02): the optional 0600 file that lives next to the config. A path
+// that cannot be resolved leaves it empty, which the booking reports as a
+// missing profile instead of guessing a location (P-04).
+func defaultProfilesPath() string {
+	paths, err := config.ResolvePaths(nil)
+	if err != nil {
+		return ""
+	}
+	return paths.ProfilesPath
+}
+
 // App is the use-case layer every presentation package talks to.
 type App struct {
 	edictos  NoticesSource
@@ -77,6 +90,11 @@ type App struct {
 	// a future vigilance), so the map needs its lock.
 	slotsMu   sync.Mutex
 	slotsMemo map[string]slotsEntry
+
+	// profilesPath is the optional profiles file of the citaprevia bookings
+	// (0600, CORE-02): where --profile NAME reads the person from. A profile
+	// is only ever read, never written here.
+	profilesPath string
 }
 
 // Option configures the app in tests and composition roots.
@@ -97,12 +115,13 @@ func WithEdictosSource(s NoticesSource) Option {
 // environment when the fetch harness sets one.
 func New(version string, opts ...Option) *App {
 	a := &App{
-		edictos:   edictos.NewClient(os.Getenv(baseURLEnv), version),
-		jobs:      jobsClient(version),
-		sede:      sede.NewClient(os.Getenv(sedeBaseEnv), version),
-		cita:      cita.NewClient(os.Getenv(citaBaseEnv), version),
-		now:       time.Now,
-		slotsMemo: map[string]slotsEntry{},
+		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
+		jobs:         jobsClient(version),
+		sede:         sede.NewClient(os.Getenv(sedeBaseEnv), version),
+		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
+		now:          time.Now,
+		slotsMemo:    map[string]slotsEntry{},
+		profilesPath: defaultProfilesPath(),
 	}
 	for _, o := range opts {
 		o(a)

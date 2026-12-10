@@ -3,9 +3,12 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aam9063/alicante-cli/internal/config"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
@@ -28,6 +31,22 @@ type fakeCitaSource struct {
 	// stale marks the availability answers stale, for the tests of the
 	// freshness a courtesy hit must keep.
 	stale bool
+
+	// The three ways of CITA-03: every call is recorded, so a test can prove
+	// that a simulation never reaches the source and that a confirmed write
+	// reaches it exactly once.
+	// bookAsked and cancelAsked record every ask the app makes (a simulation
+	// asks too); bookSent and cancelSent record only the ones whose query
+	// carried Confirm, the ones the real client would put on the wire. The
+	// split is the safety property of §5.1 in a single place: a simulation
+	// asks and nothing is sent.
+	bookAsked   []cita.BookingRequest
+	bookSent    []cita.BookingRequest
+	showCalls   []cita.ConsultRequest
+	cancelAsked []cita.CancelRequest
+	cancelSent  []cita.CancelRequest
+	// writeErr, when set, is the failure the stub answers to a write.
+	writeErr error
 }
 
 func (f *fakeCitaSource) Areas(ctx context.Context, q cita.Query) (cita.AreaList, error) {
@@ -49,6 +68,36 @@ func (f *fakeCitaSource) Slots(ctx context.Context, areaID, queueID string, date
 	return cita.SlotList{Slots: f.slots, RetrievedAt: fixedNow, Stale: f.stale}, nil
 }
 
+// Booking records a booking attempt and answers a cita when it was sent.
+func (f *fakeCitaSource) Booking(ctx context.Context, req cita.BookingRequest, q cita.ConfirmQuery) (cita.BookingResponse, error) {
+	f.bookAsked = append(f.bookAsked, req)
+	if q.Confirm {
+		f.bookSent = append(f.bookSent, req)
+	}
+	if f.writeErr != nil {
+		return cita.BookingResponse{}, f.writeErr
+	}
+	return cita.BookingResponse{Sent: q.Confirm, RetrievedAt: fixedNow}, nil
+}
+
+// Show records a consultation and answers the cita of the stub.
+func (f *fakeCitaSource) Show(ctx context.Context, req cita.ConsultRequest, q cita.Query) (cita.BookingResponse, error) {
+	f.showCalls = append(f.showCalls, req)
+	return cita.BookingResponse{RetrievedAt: fixedNow}, nil
+}
+
+// Cancellation records a cancellation attempt.
+func (f *fakeCitaSource) Cancellation(ctx context.Context, req cita.CancelRequest, q cita.ConfirmQuery) (cita.CancelResponse, error) {
+	f.cancelAsked = append(f.cancelAsked, req)
+	if q.Confirm {
+		f.cancelSent = append(f.cancelSent, req)
+	}
+	if f.writeErr != nil {
+		return cita.CancelResponse{}, f.writeErr
+	}
+	return cita.CancelResponse{Sent: q.Confirm, RetrievedAt: fixedNow}, nil
+}
+
 // fixedNow is the retrieved_at of every stubbed fetch.
 var fixedNow = time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
 
@@ -57,17 +106,17 @@ var fixedNow = time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
 func newFakeSource() *fakeCitaSource {
 	return &fakeCitaSource{
 		areas: []cita.Area{
-			{ID: "R", Name: "Tráfico", Office: strPtr("C/ Capitán Dema 2, 03012"), Phone: strPtr("965149300")},
+			{ID: "R", Name: "Tráfico", Office: appStrPtr("C/ Capitán Dema 2, 03012"), Phone: appStrPtr("965149300")},
 			{ID: "D", Name: "Deportes"},
 		},
 		gestiones: map[string][]cita.Gestion{
-			"R": {{AreaID: "R", QueueID: "A", Name: "SANCIONES", Description: strPtr("SANCIONES"), DaysAhead: intPtr(15)}},
+			"R": {{AreaID: "R", QueueID: "A", Name: "SANCIONES", Description: appStrPtr("SANCIONES"), DaysAhead: intPtr(15)}},
 		},
 	}
 }
 
-func strPtr(s string) *string { return &s }
-func intPtr(i int) *int       { return &i }
+func appStrPtr(s string) *string { return &s }
+func intPtr(i int) *int          { return &i }
 
 // newCitaApp builds an app whose cita source is the stub and whose clock the
 // test controls (T5: the courtesy runs on the injected clock).
@@ -360,9 +409,14 @@ func TestAppointmentSlotsMemoKeepsStale(t *testing.T) {
 
 // mustAppDate parses an ISO day for the app tests.
 func mustAppDate(t *testing.T, s string) model.Date {
-	t.Helper()
+	if t != nil {
+		t.Helper()
+	}
 	d, err := model.ParseDate(s)
 	if err != nil {
+		if t == nil {
+			panic(err)
+		}
 		t.Fatalf("ParseDate(%s): %v", s, err)
 	}
 	return d
@@ -691,5 +745,243 @@ func TestAppointmentNextReusesTheCourtesyMemo(t *testing.T) {
 	}
 	if len(src.slotsCalls) != first {
 		t.Errorf("the second walk made %d new requests, want the courtesy answers of T5", len(src.slotsCalls)-first)
+	}
+}
+
+// The tests of CITA-03: booking, consulting and cancelling. The safety rule
+// of §5.1 is the one to pin: without --confirm nothing leaves the process,
+// with it exactly one request, and no personal datum reaches an output in
+// clear.
+
+// bookProfile is the profile the booking tests use: complete enough for a
+// cita, with a document whose shape says NIF without an explicit kind.
+func bookProfile() config.Profile {
+	return config.Profile{
+		Name:       "ana",
+		Document:   "12345678Z",
+		GivenName:  "Ana",
+		FamilyName: "Pérez",
+		Phone:      "965123123",
+		Email:      "ana@ejemplo.es",
+		Reason:     "empadronamiento",
+	}
+}
+
+// newBookApp builds an app whose profiles file holds the test profile, in a
+// temporary file of the test (never the real one).
+func newBookApp(t *testing.T, src CitaSource, now *time.Time) (*App, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "profiles.toml")
+	if err := config.SaveProfiles(path, []config.Profile{bookProfile()}); err != nil {
+		t.Fatalf("saving the profiles file: %v", err)
+	}
+	a := New("test", WithCitaSource(src), WithProfilesPath(path))
+	a.now = func() time.Time { return *now }
+	return a, path
+}
+
+// bookQueryFor is the query of a booking of the test profile in R-A.
+func bookQueryFor() BookQuery {
+	return BookQuery{Area: "R", Queue: "A", Date: mustAppDate(nil, "2026-12-12"), Time: model.Clock("09:00"), Profile: "ana"}
+}
+
+// mustAppDate as used by the CITA-03 tests: no *testing.T needed to build a
+// fixed day, so the query helpers stay simple.
+func mustClock(t *testing.T, s string) model.Clock {
+	t.Helper()
+	c, err := model.ParseClock(s)
+	if err != nil {
+		t.Fatalf("ParseClock(%s): %v", s, err)
+	}
+	return c
+}
+
+// TestAppointmentBookSimulationSendsNothing: without --confirm the booking
+// never reaches the source, answers the cita it would book, and the document
+// it shows is masked (S2, T5).
+func TestAppointmentBookSimulationSendsNothing(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	a, _ := newBookApp(t, src, &now)
+	q := bookQueryFor()
+	q.Time = mustClock(t, "09:00")
+	res, err := a.AppointmentBook(context.Background(), q)
+	if err != nil {
+		t.Fatalf("AppointmentBook (simulation): %v", err)
+	}
+	if len(src.bookSent) != 0 {
+		t.Fatalf("the simulation sent %d bookings, want zero", len(src.bookSent))
+	}
+	if len(src.bookAsked) != 1 {
+		t.Fatalf("the simulation asked %d times, want the one ask the app makes", len(src.bookAsked))
+	}
+	if res.Sent {
+		t.Error("the simulation reported a sent booking")
+	}
+	if res.Cita == nil {
+		t.Fatal("the simulation answered no cita, want the one it would book")
+	}
+	if res.Cita.DocumentMasked == nil || *res.Cita.DocumentMasked != "***678Z*" {
+		t.Errorf("document %v, want the mask of the model", res.Cita.DocumentMasked)
+	}
+	if res.Person.Document != "***678Z*" {
+		t.Errorf("the masked person carries %q, want the masked document", res.Person.Document)
+	}
+	if res.Person.Phone != "***123" {
+		t.Errorf("phone %q, want only its last three digits", res.Person.Phone)
+	}
+	if res.Person.Email != "***@ejemplo.es" {
+		t.Errorf("email %q, want only its domain", res.Person.Email)
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "Simulación") {
+		t.Errorf("notice %v, want the simulation notice", res.Meta.Notice)
+	}
+}
+
+// TestAppointmentBookConfirmSendsOnce: with --confirm the booking reaches the
+// source exactly once and the answer carries the cita.
+func TestAppointmentBookConfirmSendsOnce(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	a, _ := newBookApp(t, src, &now)
+	q := bookQueryFor()
+	q.Time = mustClock(t, "09:00")
+	q.Confirm = true
+	res, err := a.AppointmentBook(context.Background(), q)
+	if err != nil {
+		t.Fatalf("AppointmentBook (confirm): %v", err)
+	}
+	if len(src.bookSent) != 1 {
+		t.Fatalf("the confirmed booking sent %d times, want exactly one", len(src.bookSent))
+	}
+	if !res.Sent {
+		t.Error("the confirmed booking did not report being sent")
+	}
+	if res.Meta.Notice != nil {
+		t.Errorf("notice %v, want none for a real booking", res.Meta.Notice)
+	}
+	sent := src.bookSent[0]
+	if sent.AreaID != "R" || sent.QueueID != "A" || sent.Time != model.Clock("09:00") {
+		t.Errorf("the booking carried %+v, want the asked pair and hour", sent)
+	}
+	if sent.Person.Document != "12345678Z" {
+		t.Errorf("the booking sent document %q: the real one must travel to the source", sent.Person.Document)
+	}
+	if sent.Person.DocumentType != cita.DocumentNIF {
+		t.Errorf("document kind %q, want the NIF its shape implies", sent.Person.DocumentType)
+	}
+}
+
+// TestAppointmentBookPhoneOnlyIsRefused: a gestión that only answers by phone
+// is never booked online (P-11): the answer is phone_only and nothing is sent.
+func TestAppointmentBookPhoneOnlyIsRefused(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	src.gestiones["R"][0].PhoneOnly = true
+	a, _ := newBookApp(t, src, &now)
+	q := bookQueryFor()
+	q.Confirm = true
+	_, err := a.AppointmentBook(context.Background(), q)
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypePhoneOnly {
+		t.Fatalf("error %v, want phone_only", err)
+	}
+	if len(src.bookSent) != 0 || len(src.bookAsked) != 0 {
+		t.Errorf("a phone-only gestión was asked %d times and sent %d", len(src.bookAsked), len(src.bookSent))
+	}
+}
+
+// TestAppointmentBookUnknownProfileIsUsage: a profile that does not exist
+// names the ones that do and books nothing.
+func TestAppointmentBookUnknownProfileIsUsage(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	a, _ := newBookApp(t, src, &now)
+	q := bookQueryFor()
+	q.Profile = "nadie"
+	_, err := a.AppointmentBook(context.Background(), q)
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Fatalf("error %v, want usage", err)
+	}
+	if !strings.Contains(e.Message, "ana") {
+		t.Errorf("message %q does not name the profile that does exist", e.Message)
+	}
+	if len(src.bookAsked) != 0 {
+		t.Errorf("an unknown profile asked the source %d times", len(src.bookAsked))
+	}
+}
+
+// TestAppointmentBookIncompleteProfileIsUsage: a profile without the fields
+// the source needs is a usage error that names them, never a request with a
+// hole in it.
+func TestAppointmentBookIncompleteProfileIsUsage(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	path := filepath.Join(t.TempDir(), "profiles.toml")
+	partial := config.Profile{Name: "a medias", Document: "12345678Z"}
+	if err := config.SaveProfiles(path, []config.Profile{partial}); err != nil {
+		t.Fatalf("saving the profiles file: %v", err)
+	}
+	a := New("test", WithCitaSource(src), WithProfilesPath(path))
+	a.now = func() time.Time { return now }
+	q := bookQueryFor()
+	q.Profile = "a medias"
+	_, err := a.AppointmentBook(context.Background(), q)
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Fatalf("error %v, want usage", err)
+	}
+	if !strings.Contains(e.Message, "given_name") || !strings.Contains(e.Message, "family_name") {
+		t.Errorf("message %q does not name the missing fields", e.Message)
+	}
+}
+
+// TestAppointmentCancelSimulationAndConfirm: the cancellation follows the
+// same rule, and the code it sends is the one given.
+func TestAppointmentCancelSimulationAndConfirm(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	a, _ := newBookApp(t, src, &now)
+	res, err := a.AppointmentCancel(context.Background(), CancelQuery{Code: "202612120900R1", Document: "12345678Z"})
+	if err != nil {
+		t.Fatalf("AppointmentCancel (simulation): %v", err)
+	}
+	if len(src.cancelSent) != 0 || res.Sent {
+		t.Fatalf("the simulation sent a cancellation (%d sent, sent %v)", len(src.cancelSent), res.Sent)
+	}
+	if res.DocumentMasked != "***678Z*" {
+		t.Errorf("document %q, want the mask", res.DocumentMasked)
+	}
+	res, err = a.AppointmentCancel(context.Background(), CancelQuery{Code: "202612120900R1", Document: "12345678Z", Confirm: true})
+	if err != nil {
+		t.Fatalf("AppointmentCancel (confirm): %v", err)
+	}
+	if len(src.cancelSent) != 1 || !res.Sent {
+		t.Fatalf("the confirmed cancellation: %d sent, sent %v; want exactly one and sent", len(src.cancelSent), res.Sent)
+	}
+	if src.cancelSent[0].Code != "202612120900R1" {
+		t.Errorf("the cancellation carried code %q", src.cancelSent[0].Code)
+	}
+}
+
+// TestAppointmentShowMasksTheDocument: the consultation asks for the document
+// and the answer never echoes it in clear.
+func TestAppointmentShowMasksTheDocument(t *testing.T) {
+	now := fixedNow
+	src := newFakeSource()
+	a, _ := newBookApp(t, src, &now)
+	res, err := a.AppointmentShow(context.Background(), ShowQuery{Code: "202612120900R1", Document: "12345678Z"})
+	if err != nil {
+		t.Fatalf("AppointmentShow: %v", err)
+	}
+	if len(src.showCalls) != 1 {
+		t.Fatalf("the consultation asked %d times, want one", len(src.showCalls))
+	}
+	if src.showCalls[0].Document != "12345678Z" {
+		t.Errorf("the consultation sent %q: the document must travel to the source", src.showCalls[0].Document)
+	}
+	if res.Cita.DocumentMasked == nil || *res.Cita.DocumentMasked != "***678Z*" {
+		t.Errorf("the answer carries %v, want the mask", res.Cita.DocumentMasked)
 	}
 }

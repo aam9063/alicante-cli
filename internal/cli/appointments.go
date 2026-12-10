@@ -13,6 +13,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // This file holds the body of the `appointments` row (alias `cita`,
@@ -58,6 +59,13 @@ func registerAppointmentsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	cmd.Flags().String("before", "", "no buscar más allá de este día con `cita proxima` (AAAA-MM-DD)")
 	cmd.Flags().Bool("morning", false, "solo horas de mañana (antes de las 14:00) con `cita proxima`")
 	cmd.Flags().Bool("afternoon", false, "solo horas de tarde (desde las 14:00) con `cita proxima`")
+	cmd.Flags().String("time", "", "la hora del hueco que se reserva (HH:MM)")
+	cmd.Flags().String("profile", "", "el perfil con los datos de la persona (un perfil guardado)")
+	cmd.Flags().String("from-file", "", "un fichero de perfil TOML con los datos de la persona")
+	cmd.Flags().String("code", "", "el código de la cita (lo dio la reserva)")
+	cmd.Flags().String("document", "", "el documento con el que se reservó la cita (DNI, NIE, pasaporte o CIF)")
+	cmd.Flags().String("document-type", "", "el tipo de documento: NIF, NIE, PASAPORTE o CIF")
+	cmd.Flags().Bool("confirm", false, "confirmar de verdad: sin esto, reservar y anular simulan")
 	cmd.RunE = b.runAppointments
 }
 
@@ -66,7 +74,10 @@ func registerAppointmentsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 const appointmentsUsage = "alicante cita servicios [--area LETRA] · " +
 	"alicante cita dias SERVICIO [--from AAAA-MM-DD] · " +
 	"alicante cita horas SERVICIO --date AAAA-MM-DD · " +
-	"alicante cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon]"
+	"alicante cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon] · " +
+	"alicante cita reservar SERVICIO --date AAAA-MM-DD --time HH:MM --profile NOMBRE [--confirm] · " +
+	"alicante cita ver --code CODIGO --document DOCUMENTO · " +
+	"alicante cita anular --code CODIGO --document DOCUMENTO [--confirm]"
 
 // runAppointments dispatches the row: `services` lists the gestiones,
 // `slots` answers the free times of a day, anything else is a usage error
@@ -138,6 +149,57 @@ func (b *builder) runAppointments(c *cobra.Command, args []string) error {
 			return renderNextEnvelope(w, res)
 		default:
 			return renderNextText(w, res)
+		}
+	case "book", "reservar":
+		q, err := bookQuery(c, rest)
+		if err != nil {
+			return err
+		}
+		res, err := a.AppointmentBook(ctx, q)
+		if err != nil {
+			return err
+		}
+		switch {
+		case jsonlRequested(c.Root()):
+			return renderBookJSONL(w, res)
+		case jsonRequested(c.Root()):
+			return renderBookEnvelope(w, res)
+		default:
+			return renderBookText(w, res)
+		}
+	case "show", "ver":
+		q, err := showQuery(c, rest)
+		if err != nil {
+			return err
+		}
+		res, err := a.AppointmentShow(ctx, q)
+		if err != nil {
+			return err
+		}
+		switch {
+		case jsonlRequested(c.Root()):
+			return renderShowJSONL(w, res)
+		case jsonRequested(c.Root()):
+			return renderShowEnvelope(w, res)
+		default:
+			return renderShowText(w, res)
+		}
+	case "cancel", "anular":
+		q, err := cancelQuery(c, rest)
+		if err != nil {
+			return err
+		}
+		res, err := a.AppointmentCancel(ctx, q)
+		if err != nil {
+			return err
+		}
+		switch {
+		case jsonlRequested(c.Root()):
+			return renderCancelJSONL(w, res)
+		case jsonRequested(c.Root()):
+			return renderCancelEnvelope(w, res)
+		default:
+			return renderCancelText(w, res)
 		}
 	case "slots", "horas":
 		q, err := slotsQuery(c, rest)
@@ -377,25 +439,45 @@ func readLimit(c *cobra.Command) (int, error) {
 // refuseForeignFlags turns a flag of another way of the row, given to this
 // one, into the usage error that names where it belongs (§5.2: the common
 // flags are accepted everywhere, the row ones are not silently ignored).
+//
+// The flag's own type decides how it is read — a string flag only counts when
+// it was given, a bool flag only when it was set — so adding a way of the row
+// never needs a new case here: the map names the flags and where they live,
+// and a flag the row does not register at all is a plain usage error instead
+// of a silent read.
 func refuseForeignFlags(c *cobra.Command, sub string, foreign map[string]string) error {
 	for flag, why := range foreign {
-		switch flag {
-		case "date", "from", "before":
-			value, err := c.Flags().GetString(flag)
-			if err != nil {
-				return usageFlag(err)
+		f := c.Flags().Lookup(flag)
+		if f == nil {
+			return errs.Newf(errs.TypeUsage, "La opción --%s no la admite `cita %s`: %s.", flag, sub, why)
+		}
+		given := false
+		if sv, ok := f.Value.(pflag.SliceValue); ok {
+			given = len(sv.GetSlice()) > 0
+		} else {
+			switch f.Value.Type() {
+			case "bool":
+				value, err := c.Flags().GetBool(flag)
+				if err != nil {
+					return usageFlag(err)
+				}
+				given = value
+			case "int":
+				value, err := c.Flags().GetInt(flag)
+				if err != nil {
+					return usageFlag(err)
+				}
+				given = value != 0
+			default:
+				value, err := c.Flags().GetString(flag)
+				if err != nil {
+					return usageFlag(err)
+				}
+				given = value != ""
 			}
-			if value != "" {
-				return errs.Newf(errs.TypeUsage, "La opción --%s no la admite `cita %s`: %s.", flag, sub, why)
-			}
-		case "morning", "afternoon":
-			value, err := c.Flags().GetBool(flag)
-			if err != nil {
-				return usageFlag(err)
-			}
-			if value {
-				return errs.Newf(errs.TypeUsage, "La opción --%s no la admite `cita %s`: %s.", flag, sub, why)
-			}
+		}
+		if given {
+			return errs.Newf(errs.TypeUsage, "La opción --%s no la admite `cita %s`: %s.", flag, sub, why)
 		}
 	}
 	return nil
@@ -736,6 +818,358 @@ func renderNextJSONL(w io.Writer, res app.NextResult) error {
 		return writeEmptyJSONL(w, res.Meta)
 	}
 	b, err := marshalJSONEntity(*res.Slot)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta})
+}
+
+// bookQuery reads the SERVICE token, the slot and the person of `cita
+// reservar` into the use-case query. The flags of the other ways are refused
+// with their home named, never ignored (§5.2).
+func bookQuery(c *cobra.Command, rest []string) (app.BookQuery, error) {
+	q := app.BookQuery{}
+	if len(rest) != 1 {
+		return q, errs.New(errs.TypeUsage, "Uso: alicante cita reservar SERVICIO --date AAAA-MM-DD --time HH:MM --profile NOMBRE [--confirm].")
+	}
+	area, queue, err := parseServiceToken(rest[0])
+	if err != nil {
+		return q, err
+	}
+	q.Area, q.Queue = area, queue
+	dateValue, err := c.Flags().GetString("date")
+	if err != nil {
+		return q, usageFlag(err)
+	}
+	if dateValue == "" {
+		return q, errs.New(errs.TypeUsage, "Indica el día del hueco: alicante cita reservar SERVICIO --date AAAA-MM-DD --time HH:MM.")
+	}
+	if q.Date, err = model.ParseDate(dateValue); err != nil {
+		return q, errs.Newf(errs.TypeUsage, "La fecha --date %q no es válida: usa el formato AAAA-MM-DD.", dateValue)
+	}
+	timeValue, err := c.Flags().GetString("time")
+	if err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Time, err = model.ParseClock(timeValue); err != nil {
+		return q, errs.Newf(errs.TypeUsage, "La hora --time %q no es válida: usa el formato HH:MM.", timeValue)
+	}
+	if q.Profile, err = c.Flags().GetString("profile"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.FromFile, err = c.Flags().GetString("from-file"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Confirm, err = c.Flags().GetBool("confirm"); err != nil {
+		return q, usageFlag(err)
+	}
+	if err := refuseForeignFlags(c, "reservar", map[string]string{
+		"from":      "--from es del recorrido de los días",
+		"before":    "--before es del primer hueco",
+		"morning":   "--morning es del primer hueco",
+		"afternoon": "--afternoon es del primer hueco",
+		"code":      "--code es de la cita ya reservada (`cita ver` y `cita anular`)",
+		"document":  "--document es de la cita ya reservada (`cita ver` y `cita anular`)",
+	}); err != nil {
+		return q, err
+	}
+	if err := finishWriteFlags(c, &q.Refresh, &q.Offline); err != nil {
+		return q, err
+	}
+	return q, nil
+}
+
+// showQuery reads --code and --document of `cita ver`.
+func showQuery(c *cobra.Command, rest []string) (app.ShowQuery, error) {
+	q := app.ShowQuery{}
+	if len(rest) != 0 {
+		return q, errs.New(errs.TypeUsage, "Uso: alicante cita ver --code CODIGO --document DOCUMENTO: este comando no lleva argumentos.")
+	}
+	if err := readCitaIdentity(c, &q.Code, &q.Document, &q.Type); err != nil {
+		return q, err
+	}
+	if err := refuseForeignFlags(c, "ver", map[string]string{
+		"date":      "--date es de las horas libres y de la reserva",
+		"from":      "--from es del recorrido de los días",
+		"before":    "--before es del primer hueco",
+		"morning":   "--morning es del primer hueco",
+		"afternoon": "--afternoon es del primer hueco",
+		"profile":   "--profile es de la reserva",
+		"time":      "--time es de la reserva",
+	}); err != nil {
+		return q, err
+	}
+	if confirm, err := c.Flags().GetBool("confirm"); err != nil {
+		return q, usageFlag(err)
+	} else if confirm {
+		return q, errs.New(errs.TypeUsage, "La opción --confirm no la admite `cita ver`: consultar una cita no envía nada.")
+	}
+	if err := finishWriteFlags(c, &q.Refresh, &q.Offline); err != nil {
+		return q, err
+	}
+	return q, nil
+}
+
+// cancelQuery reads --code, --document and --confirm of `cita anular`.
+func cancelQuery(c *cobra.Command, rest []string) (app.CancelQuery, error) {
+	q := app.CancelQuery{}
+	if len(rest) != 0 {
+		return q, errs.New(errs.TypeUsage, "Uso: alicante cita anular --code CODIGO --document DOCUMENTO [--confirm]: este comando no lleva argumentos.")
+	}
+	if err := readCitaIdentity(c, &q.Code, &q.Document, &q.Type); err != nil {
+		return q, err
+	}
+	var err error
+	if q.Confirm, err = c.Flags().GetBool("confirm"); err != nil {
+		return q, usageFlag(err)
+	}
+	if err := refuseForeignFlags(c, "anular", map[string]string{
+		"date":      "--date es de las horas libres y de la reserva",
+		"from":      "--from es del recorrido de los días",
+		"before":    "--before es del primer hueco",
+		"morning":   "--morning es del primer hueco",
+		"afternoon": "--afternoon es del primer hueco",
+		"profile":   "--profile es de la reserva",
+		"from-file": "--from-file es de la reserva",
+		"time":      "--time es de la reserva",
+	}); err != nil {
+		return q, err
+	}
+	var refresh bool
+	if err := finishWriteFlags(c, &refresh, &q.Offline); err != nil {
+		return q, err
+	}
+	return q, nil
+}
+
+// readCitaIdentity reads the code, the document and the optional kind that
+// name a booked cita.
+func readCitaIdentity(c *cobra.Command, code, document, kind *string) error {
+	var err error
+	if *code, err = c.Flags().GetString("code"); err != nil {
+		return usageFlag(err)
+	}
+	if *document, err = c.Flags().GetString("document"); err != nil {
+		return usageFlag(err)
+	}
+	if *kind, err = c.Flags().GetString("document-type"); err != nil {
+		return usageFlag(err)
+	}
+	return nil
+}
+
+// finishWriteFlags reads the two cache-policy flags shared by the three ways
+// of CITA-03 into the query they belong to. A write has no persistent cache
+// to serve, so --offline is the same usage error the rest of the row gives.
+func finishWriteFlags(c *cobra.Command, refresh, offline *bool) error {
+	var err error
+	if *refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if *offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	if *offline {
+		return errs.New(errs.TypeUsage, "La cita previa no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	return nil
+}
+
+// renderBookText writes the readable answer of `cita reservar`: the slot, the
+// person with every personal datum masked, what was sent (or would be), and
+// a footer that says in one sentence whether anything left the process (S2 of
+// the task: a simulation shows exactly what it would send).
+func renderBookText(w io.Writer, res app.BookResult) error {
+	if _, err := fmt.Fprintf(w, "Reserva de %s-%s · %s a las %s\n\n", res.AreaID, res.QueueID, res.Date.String(), res.Time); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "Persona: %s\n", app.ProfileSummary(res.Person)); err != nil {
+		return err
+	}
+	if res.ProfileName != "" {
+		if _, err := fmt.Fprintf(w, "Perfil: %s\n", res.ProfileName); err != nil {
+			return err
+		}
+	}
+	if res.Sent {
+		if _, err := fmt.Fprintln(w, "\nEnviado: sí."); err != nil {
+			return err
+		}
+		if res.Cita != nil {
+			if err := writeCitaLines(w, *res.Cita); err != nil {
+				return err
+			}
+		}
+	} else {
+		if _, err := fmt.Fprintln(w, "\nEnviado: no (simulación)."); err != nil {
+			return err
+		}
+	}
+	return writeRowFooter(w, res.Meta)
+}
+
+// renderCancelText writes the readable answer of `cita anular`.
+func renderCancelText(w io.Writer, res app.CancelResult) error {
+	if _, err := fmt.Fprintf(w, "Anulación de la cita %s · documento %s\n\n", res.Code, res.DocumentMasked); err != nil {
+		return err
+	}
+	if res.Sent {
+		if _, err := fmt.Fprintln(w, "Enviado: sí."); err != nil {
+			return err
+		}
+		if res.Cita != nil {
+			if err := writeCitaLines(w, *res.Cita); err != nil {
+				return err
+			}
+		}
+	} else {
+		if _, err := fmt.Fprintln(w, "Enviado: no (simulación)."); err != nil {
+			return err
+		}
+	}
+	return writeRowFooter(w, res.Meta)
+}
+
+// renderShowText writes the readable answer of `cita ver`.
+func renderShowText(w io.Writer, res app.ShowResult) error {
+	if _, err := fmt.Fprintln(w, "Cita reservada"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w); err != nil {
+		return err
+	}
+	if err := writeCitaLines(w, res.Cita); err != nil {
+		return err
+	}
+	return writeRowFooter(w, res.Meta)
+}
+
+// writeCitaLines writes the fields of a cita that the source actually gave:
+// an absent field is a dash, never an invented value (P-04).
+func writeCitaLines(w io.Writer, c model.Appointment) error {
+	rows := []struct {
+		label string
+		value *string
+	}{
+		{"Código", c.Code},
+		{"Gestión", pairOf(c.AreaID, c.QueueID)},
+		{"Día", datePtr(c.Date)},
+		{"Hora", clockPtr(c.Time)},
+		{"Oficina", c.Office},
+		{"Estado", c.Status},
+		{"Documento", c.DocumentMasked},
+	}
+	for _, row := range rows {
+		if _, err := fmt.Fprintf(w, "  %-10s %s\n", row.label+":", orDash(row.value)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// pairOf joins the two halves of a gestión, or gives nil when the answer did
+// not name them.
+func pairOf(area, queue *string) *string {
+	if area == nil || queue == nil {
+		return nil
+	}
+	joined := *area + "-" + *queue
+	return &joined
+}
+
+// datePtr renders an optional day.
+func datePtr(d *model.Date) *string {
+	if d == nil {
+		return nil
+	}
+	value := d.String()
+	return &value
+}
+
+// clockPtr renders an optional wall-clock time.
+func clockPtr(c *model.Clock) *string {
+	if c == nil {
+		return nil
+	}
+	value := string(*c)
+	return &value
+}
+
+// writeRowFooter writes the source, the freshness and the notice of a
+// response, the tail every way of the row shares.
+func writeRowFooter(w io.Writer, meta output.Meta) error {
+	footer := fmt.Sprintf("\nFuente: %s · citaprevia.alicante.es · %s", meta.Attribution, freshness(meta))
+	if meta.Notice != nil {
+		footer += " · " + *meta.Notice
+	}
+	_, err := fmt.Fprintln(w, footer)
+	return err
+}
+
+// renderBookEnvelope writes the §6.1 response of a booking: the cita when the
+// source answered one, and the masked person and the sent flag in the meta
+// notice, so a simulation and a real booking are distinguishable.
+func renderBookEnvelope(w io.Writer, res app.BookResult) error {
+	items := make([]json.RawMessage, 0, 1)
+	if res.Cita != nil {
+		b, err := marshalJSONEntity(*res.Cita)
+		if err != nil {
+			return err
+		}
+		items = append(items, b)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderBookJSONL writes one envelope per line (CORE-01).
+func renderBookJSONL(w io.Writer, res app.BookResult) error {
+	if res.Cita == nil {
+		return writeEmptyJSONL(w, res.Meta)
+	}
+	b, err := marshalJSONEntity(*res.Cita)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta})
+}
+
+// renderShowEnvelope writes the §6.1 response of the consultation.
+func renderShowEnvelope(w io.Writer, res app.ShowResult) error {
+	b, err := marshalJSONEntity(res.Cita)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta})
+}
+
+// renderShowJSONL writes one envelope per line (CORE-01).
+func renderShowJSONL(w io.Writer, res app.ShowResult) error {
+	b, err := marshalJSONEntity(res.Cita)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta})
+}
+
+// renderCancelEnvelope writes the §6.1 response of the cancellation.
+func renderCancelEnvelope(w io.Writer, res app.CancelResult) error {
+	items := make([]json.RawMessage, 0, 1)
+	if res.Cita != nil {
+		b, err := marshalJSONEntity(*res.Cita)
+		if err != nil {
+			return err
+		}
+		items = append(items, b)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderCancelJSONL writes one envelope per line (CORE-01).
+func renderCancelJSONL(w io.Writer, res app.CancelResult) error {
+	if res.Cita == nil {
+		return writeEmptyJSONL(w, res.Meta)
+	}
+	b, err := marshalJSONEntity(*res.Cita)
 	if err != nil {
 		return err
 	}

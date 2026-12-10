@@ -356,7 +356,14 @@ func TestAppointmentsUsageErrors(t *testing.T) {
 		context string
 	}{
 		{[]string{"cita"}, "servicios", "bare row names its ways"},
-		{[]string{"cita", "reservar"}, "desconocido", "a pending subcommand is a usage error"},
+		{[]string{"cita", "firmar"}, "desconocido", "a pending subcommand is a usage error"},
+		{[]string{"cita", "reservar"}, "--profile", "the booking names its own usage"},
+		{[]string{"cita", "ver"}, "--code", "the consultation names its own usage"},
+		{[]string{"cita", "anular"}, "--code", "the cancellation names its own usage"},
+		{[]string{"cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "09:00"}, "--profile", "the person is required"},
+		{[]string{"cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "25:99", "--profile", "ana"}, "HH:MM", "the hour format is named"},
+		{[]string{"cita", "ver", "--code", "X", "--document", "12345678Z", "--confirm"}, "--confirm", "ver never confirms"},
+		{[]string{"cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "09:00", "--profile", "ana", "--code", "X"}, "cita ver", "--code belongs to the booked cita"},
 		{[]string{"cita", "dias"}, "--from", "the walk names its own usage"},
 		{[]string{"cita", "proxima"}, "--before", "the next names its own usage"},
 		{[]string{"cita", "dias", "R-A", "--date", "2026-12-11"}, "horas libres", "--date belongs to the slots"},
@@ -760,5 +767,208 @@ func TestAppointmentsLimitIsHonoredOrRefused(t *testing.T) {
 	_, stderr, code = runMain("cita", "dias", "R-A", "--limit", "-1")
 	if code != 2 || !strings.Contains(stderr, "negativos") {
 		t.Errorf("cita dias --limit -1: exit %d, stderr %q, want a usage error", code, stderr)
+	}
+}
+
+// The goldens and the end-to-end tests of CITA-03. The fixture server of
+// CITA-01 stays read-only; the write fixture is a separate server that fails
+// the test if a write arrives without --confirm.
+
+// sampleAppointmentBook builds the deterministic simulation result of the
+// goldens: what a booking of R-A would send, with the person masked.
+func sampleAppointmentBook() app.BookResult {
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	day := model.NewDate(2026, 12, 12)
+	clock := model.Clock("09:00")
+	masked := "***678Z*"
+	code := "202612120900R1"
+	office := "C/ Capitán Dema 2, 03012"
+	cita := model.Appointment{
+		Base: model.Base{
+			ID:          "cita-" + code,
+			Source:      "SRC-CITA",
+			SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+			RetrievedAt: ret,
+		},
+		AreaID: strPtrCLI("R"), QueueID: strPtrCLI("A"), Code: &code,
+		Date: &day, Time: &clock, Office: &office, DocumentMasked: &masked,
+	}
+	notice := "Simulación: no se ha enviado nada. Repite el comando con --confirm cuando quieras reservar de verdad."
+	meta := output.Meta{
+		Source:      "SRC-CITA",
+		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+		Notice:      &notice,
+	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
+	return app.BookResult{
+		AreaID: "R", QueueID: "A", Date: day, Time: clock, ProfileName: "ana",
+		Person: app.MaskedPerson{
+			Document: "***678Z*", DocumentType: "NIF", GivenName: "Ana",
+			FamilyName: "Pérez", Phone: "***123", Email: "***@ejemplo.es",
+			Reason: "empadronamiento",
+		},
+		Sent: false, Cita: &cita, Meta: meta,
+	}
+}
+
+// strPtrCLI is a pointer to a string for the golden samples.
+func strPtrCLI(s string) *string { return &s }
+
+// sampleAppointmentShow builds the deterministic consultation result.
+func sampleAppointmentShow() app.ShowResult {
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	day := model.NewDate(2026, 12, 12)
+	clock := model.Clock("09:00")
+	code := "202612120900R1"
+	masked := "***678Z*"
+	status := "confirmada"
+	cita := model.Appointment{
+		Base: model.Base{
+			ID:          "cita-" + code,
+			Source:      "SRC-CITA",
+			SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+			RetrievedAt: ret,
+		},
+		AreaID: strPtrCLI("R"), QueueID: strPtrCLI("A"), Code: &code,
+		Date: &day, Time: &clock, Status: &status, DocumentMasked: &masked,
+	}
+	meta := output.Meta{
+		Source:      "SRC-CITA",
+		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
+	return app.ShowResult{Cita: cita, Meta: meta}
+}
+
+// sampleAppointmentCancel builds the deterministic cancellation simulation.
+func sampleAppointmentCancel() app.CancelResult {
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	code := "202612120900R1"
+	masked := "***678Z*"
+	cita := model.Appointment{
+		Base: model.Base{
+			ID:          "cita-" + code,
+			Source:      "SRC-CITA",
+			SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+			RetrievedAt: ret,
+		},
+		Code: &code, DocumentMasked: &masked,
+	}
+	notice := "Simulación: no se ha anulado nada. Repite el comando con --confirm cuando quieras anular de verdad."
+	meta := output.Meta{
+		Source:      "SRC-CITA",
+		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+		Notice:      &notice,
+	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
+	return app.CancelResult{Code: code, DocumentMasked: masked, Sent: false, Cita: &cita, Meta: meta}
+}
+
+// TestGoldenAppointmentsBookText pins the readable render of the booking.
+func TestGoldenAppointmentsBookText(t *testing.T) {
+	var buf strings.Builder
+	if err := renderBookText(&buf, sampleAppointmentBook()); err != nil {
+		t.Fatalf("renderBookText: %v", err)
+	}
+	checkGolden(t, "appointments-book.txt", buf.String())
+}
+
+// TestGoldenAppointmentsBookJSON pins the §6.1 envelope of the booking.
+func TestGoldenAppointmentsBookJSON(t *testing.T) {
+	var buf strings.Builder
+	if err := renderBookEnvelope(&buf, sampleAppointmentBook()); err != nil {
+		t.Fatalf("renderBookEnvelope: %v", err)
+	}
+	checkGolden(t, "appointments-book.json", buf.String())
+}
+
+// TestGoldenAppointmentsBookJSONL pins the one-envelope-per-line contract.
+func TestGoldenAppointmentsBookJSONL(t *testing.T) {
+	var buf strings.Builder
+	if err := renderBookJSONL(&buf, sampleAppointmentBook()); err != nil {
+		t.Fatalf("renderBookJSONL: %v", err)
+	}
+	checkGolden(t, "appointments-book.jsonl", buf.String())
+}
+
+// TestGoldenAppointmentsShowText pins the readable render of `cita ver`.
+func TestGoldenAppointmentsShowText(t *testing.T) {
+	var buf strings.Builder
+	if err := renderShowText(&buf, sampleAppointmentShow()); err != nil {
+		t.Fatalf("renderShowText: %v", err)
+	}
+	checkGolden(t, "appointments-show.txt", buf.String())
+}
+
+// TestGoldenAppointmentsShowJSON pins the §6.1 envelope of the consultation.
+func TestGoldenAppointmentsShowJSON(t *testing.T) {
+	var buf strings.Builder
+	if err := renderShowEnvelope(&buf, sampleAppointmentShow()); err != nil {
+		t.Fatalf("renderShowEnvelope: %v", err)
+	}
+	checkGolden(t, "appointments-show.json", buf.String())
+}
+
+// TestGoldenAppointmentsCancelText pins the readable render of `cita anular`.
+func TestGoldenAppointmentsCancelText(t *testing.T) {
+	var buf strings.Builder
+	if err := renderCancelText(&buf, sampleAppointmentCancel()); err != nil {
+		t.Fatalf("renderCancelText: %v", err)
+	}
+	checkGolden(t, "appointments-cancel.txt", buf.String())
+}
+
+// TestGoldenAppointmentsCancelJSON pins the §6.1 envelope of the cancellation.
+func TestGoldenAppointmentsCancelJSON(t *testing.T) {
+	var buf strings.Builder
+	if err := renderCancelEnvelope(&buf, sampleAppointmentCancel()); err != nil {
+		t.Fatalf("renderCancelEnvelope: %v", err)
+	}
+	checkGolden(t, "appointments-cancel.json", buf.String())
+}
+
+// TestAppointmentsBookSimulationEndToEnd: `cita reservar` without --confirm
+// answers what it would send, with the document masked and nothing on the
+// wire.
+func TestAppointmentsBookSimulationEndToEnd(t *testing.T) {
+	profiles := filepath.Join(t.TempDir(), "profiles.toml")
+	// The file shape is the one internal/config writes ([[profiles]]).
+	body := "[[profiles]]\nname = \"ana\"\ndocument = \"12345678Z\"\ngiven_name = \"Ana\"\nfamily_name = \"Pérez\"\nphone = \"965123123\"\nemail = \"ana@ejemplo.es\"\n"
+	if err := os.WriteFile(profiles, []byte(body), 0o600); err != nil {
+		t.Fatalf("writing the profiles file: %v", err)
+	}
+	t.Setenv("ALICANTE_PROFILES", profiles)
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	stdout, stderr, code := runMain("cita", "reservar", "R-A", "--date", "2026-12-12", "--time", "09:00", "--from-file", profiles, "--json")
+	if code != 0 {
+		t.Fatalf("cita reservar (simulation): exit %d, stderr %q", code, stderr)
+	}
+	if strings.Contains(stdout, "12345678Z") || strings.Contains(stderr, "12345678Z") {
+		t.Error("the document reached an output in clear (P-07)")
+	}
+	if !strings.Contains(stdout, "***678Z*") {
+		t.Errorf("the output does not show the documented mask:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "Simulación") {
+		t.Errorf("the output does not say it was a simulation:\n%s", stdout)
+	}
+}
+
+// TestAppointmentsCancelSimulationEndToEnd: `cita anular` without --confirm
+// never sends, and `cita ver` masks the document.
+func TestAppointmentsCancelSimulationEndToEnd(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	stdout, stderr, code := runMain("cita", "anular", "--code", "X1", "--document", "12345678Z")
+	if code != 0 {
+		t.Fatalf("cita anular (simulation): exit %d, stderr %q", code, stderr)
+	}
+	if strings.Contains(stdout, "12345678Z") {
+		t.Error("the document reached the output in clear")
+	}
+	if !strings.Contains(stdout, "Simulación") {
+		t.Errorf("the output does not say it was a simulation:\n%s", stdout)
 	}
 }

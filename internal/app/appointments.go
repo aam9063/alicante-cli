@@ -19,6 +19,12 @@ type CitaSource interface {
 	Areas(ctx context.Context, q cita.Query) (cita.AreaList, error)
 	Gestiones(ctx context.Context, areaID string, q cita.Query) (cita.GestionList, error)
 	Slots(ctx context.Context, areaID, queueID string, date model.Date, q cita.Query) (cita.SlotList, error)
+	// The three ways of CITA-03: a booking, the consultation of a booked cita
+	// and its cancellation. The two writes send only when their query carries
+	// Confirm, and never send twice.
+	Booking(ctx context.Context, req cita.BookingRequest, q cita.ConfirmQuery) (cita.BookingResponse, error)
+	Show(ctx context.Context, req cita.ConsultRequest, q cita.Query) (cita.BookingResponse, error)
+	Cancellation(ctx context.Context, req cita.CancelRequest, q cita.ConfirmQuery) (cita.CancelResponse, error)
 }
 
 // citaBaseEnv is the environment variable the fetch harness uses to point
