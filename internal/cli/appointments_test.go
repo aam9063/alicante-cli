@@ -355,7 +355,14 @@ func TestAppointmentsUsageErrors(t *testing.T) {
 		context string
 	}{
 		{[]string{"cita"}, "servicios", "bare row names its ways"},
-		{[]string{"cita", "dias"}, "desconocido", "a pending subcommand is a usage error"},
+		{[]string{"cita", "reservar"}, "desconocido", "a pending subcommand is a usage error"},
+		{[]string{"cita", "dias"}, "--from", "the walk names its own usage"},
+		{[]string{"cita", "proxima"}, "--before", "the next names its own usage"},
+		{[]string{"cita", "dias", "R-A", "--date", "2026-12-11"}, "horas libres", "--date belongs to the slots"},
+		{[]string{"cita", "proxima", "R-A", "--from", "2026-12-11"}, "del recorrido de los días", "--from belongs to the days"},
+		{[]string{"cita", "proxima", "R-A", "--morning", "--afternoon"}, "excluyentes", "morning and afternoon exclude each other"},
+		{[]string{"cita", "dias", "R-A", "--offline"}, "caché persistente", "no persistent cache"},
+		{[]string{"cita", "proxima", "R-A", "--offline"}, "caché persistente", "no persistent cache"},
 		{[]string{"cita", "horas", "RA", "--date", "2026-12-11"}, "ÁREA-COLA", "the token form is explained"},
 		{[]string{"cita", "horas", "R-A"}, "--date", "the date is required"},
 		{[]string{"cita", "horas", "R-A", "--date", "11/12/2026"}, "AAAA-MM-DD", "the date format is named"},
@@ -445,5 +452,242 @@ func TestAppointmentServicesEmptyIsASuccessContext(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "Sin gestiones con los filtros indicados.") {
 		t.Errorf("the empty listing lost its sentence:\n%s", buf.String())
+	}
+}
+
+// sampleAppointmentDays builds the deterministic days result of the goldens:
+// the walk of R-A from 2026-12-11 over its own horizon, as the captures
+// answer it (both empty days of SPIKE-01 removed, the rest with two hours).
+func sampleAppointmentDays() app.DaysResult {
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	days := make([]model.AppointmentDay, 0, 2)
+	for _, day := range []model.Date{model.NewDate(2026, 12, 12), model.NewDate(2026, 12, 14)} {
+		days = append(days, model.AppointmentDay{
+			Base: model.Base{
+				ID:          "cita-dia-R-A-" + day.String(),
+				Source:      "SRC-CITA",
+				SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+				RetrievedAt: ret,
+			},
+			AreaID:    "R",
+			QueueID:   "A",
+			Date:      day,
+			FreeCount: 8,
+		})
+	}
+	horizon := 15
+	meta := output.Meta{
+		Source:      "SRC-CITA",
+		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
+	return app.DaysResult{
+		AreaID: "R", QueueID: "A", From: model.NewDate(2026, 12, 11),
+		Horizon: &horizon, Days: days, Meta: meta,
+	}
+}
+
+// sampleAppointmentNext builds the deterministic next result of the
+// goldens: the first free hour of the walk.
+func sampleAppointmentNext() app.NextResult {
+	slots := sampleAppointmentSlots()
+	first := slots.Slots[0]
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	meta := output.Meta{
+		Source:      "SRC-CITA",
+		SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+	}.WithAge(time.Date(2026, 12, 10, 12, 10, 0, 0, time.UTC))
+	return app.NextResult{AreaID: "R", QueueID: "A", Slot: &first, Meta: meta}
+}
+
+// TestGoldenAppointmentsDaysText pins the readable render of `cita dias`.
+func TestGoldenAppointmentsDaysText(t *testing.T) {
+	var buf strings.Builder
+	if err := renderDaysText(&buf, sampleAppointmentDays()); err != nil {
+		t.Fatalf("renderDaysText: %v", err)
+	}
+	checkGolden(t, "appointments-days.txt", buf.String())
+}
+
+// TestGoldenAppointmentsDaysJSON pins the §6.1 envelope of the days.
+func TestGoldenAppointmentsDaysJSON(t *testing.T) {
+	var buf strings.Builder
+	if err := renderDaysEnvelope(&buf, sampleAppointmentDays()); err != nil {
+		t.Fatalf("renderDaysEnvelope: %v", err)
+	}
+	checkGolden(t, "appointments-days.json", buf.String())
+}
+
+// TestGoldenAppointmentsDaysJSONL pins the one-envelope-per-line contract.
+func TestGoldenAppointmentsDaysJSONL(t *testing.T) {
+	var buf strings.Builder
+	if err := renderDaysJSONL(&buf, sampleAppointmentDays()); err != nil {
+		t.Fatalf("renderDaysJSONL: %v", err)
+	}
+	checkGolden(t, "appointments-days.jsonl", buf.String())
+}
+
+// TestGoldenAppointmentsNextText pins the readable render of `cita proxima`.
+func TestGoldenAppointmentsNextText(t *testing.T) {
+	var buf strings.Builder
+	if err := renderNextText(&buf, sampleAppointmentNext()); err != nil {
+		t.Fatalf("renderNextText: %v", err)
+	}
+	checkGolden(t, "appointments-next.txt", buf.String())
+}
+
+// TestGoldenAppointmentsNextJSON pins the §6.1 envelope of the first hueco.
+func TestGoldenAppointmentsNextJSON(t *testing.T) {
+	var buf strings.Builder
+	if err := renderNextEnvelope(&buf, sampleAppointmentNext()); err != nil {
+		t.Fatalf("renderNextEnvelope: %v", err)
+	}
+	checkGolden(t, "appointments-next.json", buf.String())
+}
+
+// TestGoldenAppointmentsNextJSONL pins the one-envelope-per-line contract.
+func TestGoldenAppointmentsNextJSONL(t *testing.T) {
+	var buf strings.Builder
+	if err := renderNextJSONL(&buf, sampleAppointmentNext()); err != nil {
+		t.Fatalf("renderNextJSONL: %v", err)
+	}
+	checkGolden(t, "appointments-next.jsonl", buf.String())
+}
+
+// TestAppointmentsDaysEndToEnd: `cita dias R-A --from` walks the horizon of
+// the captures on loopback and answers only the days with hueco, both empty
+// days of SPIKE-01 removed; the readable output names them.
+func TestAppointmentsDaysEndToEnd(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	stdout, stderr, code := runMain("cita", "dias", "R-A", "--from", "2026-12-11", "--json")
+	if code != 0 {
+		t.Fatalf("cita dias: exit code %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		SchemaVersion string `json:"schema_version"`
+		Data          []struct {
+			AreaID    string `json:"area_id"`
+			QueueID   string `json:"queue_id"`
+			Date      string `json:"date"`
+			FreeCount int    `json:"free_count"`
+		} `json:"data"`
+		Meta struct {
+			Source string `json:"source"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("cita dias: stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if envelope.SchemaVersion != "1" || envelope.Meta.Source != "SRC-CITA" {
+		t.Fatalf("cita dias: envelope %+v", envelope)
+	}
+	// The horizon is 15 (maxCitas): 2026-12-11..2026-12-25, both empty days
+	// of the capture removed, so 13 days with the 8 morning hours.
+	if len(envelope.Data) != 13 {
+		t.Fatalf("cita dias: %d days with hueco, want 13 of the 15-day horizon", len(envelope.Data))
+	}
+	for _, d := range envelope.Data {
+		if d.AreaID != "R" || d.QueueID != "A" {
+			t.Errorf("day %+v does not carry the asked pair", d)
+		}
+		if d.Date == "2026-12-11" || d.Date == "2026-12-13" {
+			t.Errorf("the empty day %s of the capture became a day with hueco", d.Date)
+		}
+		if d.FreeCount != 8 {
+			t.Errorf("day %s: %d free hours, want the 8 of the day", d.Date, d.FreeCount)
+		}
+	}
+	stdout, _, code = runMain("cita", "dias", "R-A", "--from", "2026-12-11")
+	if code != 0 {
+		t.Fatalf("cita dias text: exit code %d", code)
+	}
+	if !strings.Contains(stdout, "2026-12-12") || !strings.Contains(stdout, "horas libres") {
+		t.Errorf("the readable output does not name the days with hueco:\n%s", stdout)
+	}
+}
+
+// TestAppointmentsNextEndToEnd: `cita proxima R-A --morning` answers the
+// first free hour of the walk; --afternoon finds none in a horizon whose
+// days are all morning, and says so without failing (T5).
+func TestAppointmentsNextEndToEnd(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	stdout, stderr, code := runMain("cita", "proxima", "R-A", "--morning", "--json")
+	if code != 0 {
+		t.Fatalf("cita proxima --morning: exit code %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			Date    string `json:"date"`
+			Time    string `json:"time"`
+			AreaID  string `json:"area_id"`
+			QueueID string `json:"queue_id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("cita proxima: stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 1 {
+		t.Fatalf("cita proxima --morning: %d slots, want the first one", len(envelope.Data))
+	}
+	got := envelope.Data[0]
+	if got.Time != "09:00" {
+		t.Errorf("first morning hour %q, want the earliest of the day", got.Time)
+	}
+	if got.AreaID != "R" || got.QueueID != "A" {
+		t.Errorf("slot %+v does not carry the asked pair", got)
+	}
+	// Every day of the fixture answers morning hours only: an afternoon
+	// walk finds nothing and is an empty success with its notice.
+	stdout, stderr, code = runMain("cita", "proxima", "R-A", "--afternoon", "--json")
+	if code != 0 {
+		t.Fatalf("cita proxima --afternoon: exit code %d, stderr %q", code, stderr)
+	}
+	var empty struct {
+		Data []json.RawMessage `json:"data"`
+		Meta struct {
+			Notice *string `json:"notice"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &empty); err != nil {
+		t.Fatalf("cita proxima --afternoon: stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(empty.Data) != 0 {
+		t.Errorf("cita proxima --afternoon answered %d slots on a morning-only fixture", len(empty.Data))
+	}
+	if empty.Meta.Notice == nil || !strings.Contains(*empty.Meta.Notice, "tarde") {
+		t.Errorf("notice %v, want it naming the afternoon filter", empty.Meta.Notice)
+	}
+}
+
+// TestAppointmentsLimitIsHonoredOrRefused: --limit is a common flag of §5.2,
+// so the row must apply it or refuse it, never ignore it silently.
+// `cita dias` and `cita servicios` cut their results; `cita proxima` answers
+// a single hueco, so a non-zero limit there is a usage error that says why;
+// a negative value is a usage error everywhere.
+func TestAppointmentsLimitIsHonoredOrRefused(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	stdout, stderr, code := runMain("cita", "dias", "R-A", "--from", "2026-12-11", "--limit", "2", "--json")
+	if code != 0 {
+		t.Fatalf("cita dias --limit 2: exit code %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("cita dias --limit 2: stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 2 {
+		t.Errorf("cita dias --limit 2 answered %d days, want 2", len(envelope.Data))
+	}
+	_, stderr, code = runMain("cita", "proxima", "R-A", "--limit", "3")
+	if code != 2 || !strings.Contains(stderr, "único hueco") {
+		t.Errorf("cita proxima --limit 3: exit %d, stderr %q, want a usage error that says why", code, stderr)
+	}
+	_, stderr, code = runMain("cita", "dias", "R-A", "--limit", "-1")
+	if code != 2 || !strings.Contains(stderr, "negativos") {
+		t.Errorf("cita dias --limit -1: exit %d, stderr %q, want a usage error", code, stderr)
 	}
 }

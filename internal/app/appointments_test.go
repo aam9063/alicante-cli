@@ -21,6 +21,10 @@ type fakeCitaSource struct {
 
 	gestionesCalls []string
 	slotsCalls     []string
+
+	// slotsByDate lets a test answer a different day differently; when nil
+	// or without the asked date, the fake answers f.slots for every day.
+	slotsByDate map[string][]model.AppointmentSlot
 }
 
 func (f *fakeCitaSource) Areas(ctx context.Context, q cita.Query) (cita.AreaList, error) {
@@ -34,6 +38,11 @@ func (f *fakeCitaSource) Gestiones(ctx context.Context, areaID string, q cita.Qu
 
 func (f *fakeCitaSource) Slots(ctx context.Context, areaID, queueID string, date model.Date, q cita.Query) (cita.SlotList, error) {
 	f.slotsCalls = append(f.slotsCalls, areaID+"-"+queueID+"@"+date.String())
+	if f.slotsByDate != nil {
+		if slots, ok := f.slotsByDate[date.String()]; ok {
+			return cita.SlotList{Slots: slots, RetrievedAt: fixedNow}, nil
+		}
+	}
 	return cita.SlotList{Slots: f.slots, RetrievedAt: fixedNow}, nil
 }
 
@@ -318,4 +327,283 @@ func mustAppDate(t *testing.T, s string) model.Date {
 		t.Fatalf("ParseDate(%s): %v", s, err)
 	}
 	return d
+}
+
+// The tests of CITA-02: `cita dias` (AppointmentDays) and `cita proxima`
+// (AppointmentNext). The source has no days endpoint (SPIKE-01 §3), so both
+// use cases walk the gestión's own horizon one polite day at a time.
+
+// newCita02Source builds the stub with a gestión of horizon 3 and the
+// days the walk tests ask for: 2026-12-11 and 2026-12-13 empty (the two
+// empty observations of SPIKE-01), the rest of the walk with two hours.
+func newCita02Source() *fakeCitaSource {
+	src := newFakeSource()
+	src.gestiones["R"][0].DaysAhead = intPtr(3)
+	src.slotsByDate = map[string][]model.AppointmentSlot{
+		"2026-12-11": nil,
+		"2026-12-13": nil,
+	}
+	return src
+}
+
+// slotAt builds one free slot of R-A at the given day and time.
+func slotAt(t *testing.T, date model.Date, time string) model.AppointmentSlot {
+	t.Helper()
+	return model.AppointmentSlot{
+		Base: model.Base{
+			ID:          "cita-hueco-R-A-" + date.String() + "-" + strings.Replace(time, ":", "", 1),
+			Source:      "SRC-CITA",
+			SourceURL:   "https://citaprevia.alicante.es/citaprevia/api",
+			RetrievedAt: fixedNow,
+		},
+		AreaID:  "R",
+		QueueID: "A",
+		Date:    date,
+		Time:    model.Clock(time),
+	}
+}
+
+// twoHours is the two free hours a walk day answers.
+func twoHours(t *testing.T, date model.Date) []model.AppointmentSlot {
+	return []model.AppointmentSlot{slotAt(t, date, "09:00"), slotAt(t, date, "16:30")}
+}
+
+// TestAppointmentDaysWalksTheHorizonAndSkipsEmptyDays: with no --from the
+// walk starts tomorrow (the injected clock), asks one day at a time until
+// the gestión's own horizon, and answers only the days that have at least
+// one free hour.
+func TestAppointmentDaysWalksTheHorizonAndSkipsEmptyDays(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	src.slotsByDate["2026-12-12"] = twoHours(t, mustAppDate(t, "2026-12-12"))
+	a := newCitaApp(src, &now)
+	res, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A"})
+	if err != nil {
+		t.Fatalf("AppointmentDays: %v", err)
+	}
+	// Tomorrow of the fixed clock (2026-12-10 12:08) is 2026-12-11; the
+	// horizon of 3 covers 12-11, 12-12 and 12-13, one request each.
+	if len(src.slotsCalls) != 3 {
+		t.Fatalf("the walk asked %d days (%v), want the 3 of the horizon", len(src.slotsCalls), src.slotsCalls)
+	}
+	if src.slotsCalls[0] != "R-A@2026-12-11" {
+		t.Errorf("first walk day %q, want tomorrow 2026-12-11 (the injected clock)", src.slotsCalls[0])
+	}
+	if len(res.Days) != 1 {
+		t.Fatalf("got %d days with hueco (%v), want only 2026-12-12", len(res.Days), res.Days)
+	}
+	d := res.Days[0]
+	if d.Date.String() != "2026-12-12" || d.FreeCount != 2 {
+		t.Errorf("day %+v, want 2026-12-12 with the two free hours", d)
+	}
+	if d.AreaID != "R" || d.QueueID != "A" {
+		t.Errorf("day identity (%s, %s), want the asked pair", d.AreaID, d.QueueID)
+	}
+	if d.Base.ID != "cita-dia-R-A-2026-12-12" {
+		t.Errorf("day id %q", d.Base.ID)
+	}
+	if res.Horizon == nil || *res.Horizon != 3 {
+		t.Errorf("horizon %v, want the gestión's 3", res.Horizon)
+	}
+	if res.From.String() != "2026-12-11" {
+		t.Errorf("from %v, want the default tomorrow", res.From)
+	}
+}
+
+// TestAppointmentDaysHonorsFrom: --from moves the start of the walk.
+func TestAppointmentDaysHonorsFrom(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	a := newCitaApp(src, &now)
+	from := mustAppDate(t, "2026-12-12")
+	res, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A", From: &from})
+	if err != nil {
+		t.Fatalf("AppointmentDays(--from): %v", err)
+	}
+	if src.slotsCalls[0] != "R-A@2026-12-12" || len(src.slotsCalls) != 3 {
+		t.Fatalf("the walk started at %v (%d days), want --from first and the full horizon", src.slotsCalls, len(src.slotsCalls))
+	}
+	if res.From.String() != "2026-12-12" {
+		t.Errorf("from %v, want the --from given", res.From)
+	}
+}
+
+// TestAppointmentDaysEmptyHorizonIsNoticeNotError: when no day of the
+// horizon has a free hour the answer is an empty success with a notice
+// that names the horizon and the start (T5: an empty day is not an error).
+func TestAppointmentDaysEmptyHorizonIsNoticeNotError(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	for date := range src.slotsByDate {
+		src.slotsByDate[date] = nil
+	}
+	src.slotsByDate["2026-12-12"] = nil
+	a := newCitaApp(src, &now)
+	res, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A"})
+	if err != nil {
+		t.Fatalf("AppointmentDays on an empty horizon: %v", err)
+	}
+	if len(res.Days) != 0 {
+		t.Fatalf("got %d days, want none", len(res.Days))
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "2026-12-11") {
+		t.Errorf("notice %v, want it naming the start of the walk", res.Meta.Notice)
+	}
+}
+
+// TestAppointmentDaysUnknownQueueIsNotFound: the walk needs the gestión's
+// horizon, so an unknown queue gets the not_found answer naming the valid
+// queues of the área, never a silent empty walk.
+func TestAppointmentDaysUnknownQueueIsNotFound(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	src.gestiones["Y"] = []cita.Gestion{{AreaID: "Y", QueueID: "K", DaysAhead: intPtr(15)}}
+	a := newCitaApp(src, &now)
+	_, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "Z"})
+	if err == nil {
+		t.Fatal("AppointmentDays with an unknown queue succeeded, want not_found")
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeNotFound {
+		t.Fatalf("error %v, want a typed not_found", err)
+	}
+	if !strings.Contains(e.Message, "Z") {
+		t.Errorf("message %q does not name the queue asked for", e.Message)
+	}
+	if !strings.Contains(e.Message, "A") {
+		t.Errorf("message %q does not name the valid queues", e.Message)
+	}
+	if len(src.slotsCalls) != 0 {
+		t.Errorf("the walk made %d availability requests, want none before the validation", len(src.slotsCalls))
+	}
+}
+
+// TestAppointmentDaysNilHorizonIsSourceChanged: the walk is bounded by the
+// gestión's own maxCitas; a gestión that gives no horizon cannot be walked
+// without inventing a limit (P-04), so the use case stops with
+// source_changed, the code a changed source shape deserves.
+func TestAppointmentDaysNilHorizonIsSourceChanged(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	src.gestiones["R"][0].DaysAhead = nil
+	a := newCitaApp(src, &now)
+	_, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A"})
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeSourceChanged {
+		t.Fatalf("error %v, want source_changed", err)
+	}
+	if len(src.slotsCalls) != 0 {
+		t.Errorf("the walk made %d requests with no horizon to stop at", len(src.slotsCalls))
+	}
+}
+
+// TestAppointmentNextStopsAtTheFirstMatch: the first day with hours and
+// the first hour that passes the filters wins; the walk does not continue.
+func TestAppointmentNextStopsAtTheFirstMatch(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	src.slotsByDate["2026-12-12"] = twoHours(t, mustAppDate(t, "2026-12-12"))
+	a := newCitaApp(src, &now)
+	res, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A"})
+	if err != nil {
+		t.Fatalf("AppointmentNext: %v", err)
+	}
+	if len(src.slotsCalls) != 2 {
+		t.Fatalf("the walk asked %v, want 2026-12-11 (empty) and 2026-12-12 (match, stop)", src.slotsCalls)
+	}
+	if res.Slot == nil {
+		t.Fatal("got no slot, want the first free hour of 2026-12-12")
+	}
+	if res.Slot.Date.String() != "2026-12-12" || res.Slot.Time != model.Clock("09:00") {
+		t.Errorf("slot %s %s, want 2026-12-12 09:00", res.Slot.Date, res.Slot.Time)
+	}
+	if res.Slot.AreaID != "R" || res.Slot.QueueID != "A" {
+		t.Errorf("slot identity (%s, %s)", res.Slot.AreaID, res.Slot.QueueID)
+	}
+}
+
+// TestAppointmentNextMorningAndAfternoonFilters: --morning takes hours
+// before 14:00 and --afternoon from 14:00 on; the app rejects both at once.
+func TestAppointmentNextMorningAndAfternoonFilters(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	src.slotsByDate["2026-12-12"] = twoHours(t, mustAppDate(t, "2026-12-12"))
+	a := newCitaApp(src, &now)
+	res, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A", Morning: true})
+	if err != nil {
+		t.Fatalf("AppointmentNext(--morning): %v", err)
+	}
+	if res.Slot == nil || res.Slot.Time != model.Clock("09:00") {
+		t.Errorf("morning slot %v, want 09:00", res.Slot)
+	}
+	res, err = a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A", Afternoon: true})
+	if err != nil {
+		t.Fatalf("AppointmentNext(--afternoon): %v", err)
+	}
+	if res.Slot == nil || res.Slot.Time != model.Clock("16:30") {
+		t.Errorf("afternoon slot %v, want 16:30", res.Slot)
+	}
+	if _, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A", Morning: true, Afternoon: true}); err == nil {
+		t.Fatal("the app accepted --morning and --afternoon together")
+	}
+}
+
+// TestAppointmentNextBeforeLimitsTheWalk: --before stops the walk and the
+// empty answer names the limit it died at.
+func TestAppointmentNextBeforeLimitsTheWalk(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	a := newCitaApp(src, &now)
+	before := mustAppDate(t, "2026-12-12")
+	res, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A", Before: &before})
+	if err != nil {
+		t.Fatalf("AppointmentNext(--before): %v", err)
+	}
+	// The walk covers 12-11 and 12-12 only: --before stops it before the
+	// horizon's last day.
+	if len(src.slotsCalls) != 2 {
+		t.Fatalf("the walk asked %v, want the two days --before allows", src.slotsCalls)
+	}
+	if res.Slot != nil {
+		t.Fatalf("got a slot on an empty walk: %+v", res.Slot)
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "2026-12-12") {
+		t.Errorf("notice %v, want it naming the --before limit", res.Meta.Notice)
+	}
+}
+
+// TestAppointmentNextBeforeInThePastIsUsage: a --before earlier than the
+// start of the walk contradicts the question; the app refuses it as usage.
+func TestAppointmentNextBeforeInThePastIsUsage(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	a := newCitaApp(src, &now)
+	before := mustAppDate(t, "2026-12-10")
+	_, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A", Before: &before})
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Fatalf("error %v, want usage", err)
+	}
+	if len(src.slotsCalls) != 0 {
+		t.Errorf("the walk made %d requests for an impossible range", len(src.slotsCalls))
+	}
+}
+
+// TestAppointmentNextReusesTheCourtesyMemo: a second walk of the same days
+// within the courtesy window serves the stored answers and asks nothing.
+func TestAppointmentNextReusesTheCourtesyMemo(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	a := newCitaApp(src, &now)
+	before := mustAppDate(t, "2026-12-12")
+	if _, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A", Before: &before}); err != nil {
+		t.Fatalf("first walk: %v", err)
+	}
+	first := len(src.slotsCalls)
+	if _, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A", Before: &before}); err != nil {
+		t.Fatalf("second walk: %v", err)
+	}
+	if len(src.slotsCalls) != first {
+		t.Errorf("the second walk made %d new requests, want the courtesy answers of T5", len(src.slotsCalls)-first)
+	}
 }
