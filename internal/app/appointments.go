@@ -206,8 +206,25 @@ func areaIDs(areas []cita.Area) []string {
 // and the availability of the same gestión and day is not asked again
 // within two minutes: the stored answer is served with a notice instead
 // (T5, the courtesy rides on the injected clock). --refresh is the explicit
-// will to reconsult, so it bypasses the memo.
+// will to reconsult, so it bypasses the memo, and the answer it fetches is
+// stored too, so the next courtesy call serves the fresh response and not
+// the older one the memo still held.
+//
+// Before the availability endpoint is asked, the área is validated against
+// the listing: an unknown pair gets the same not_found answer
+// AppointmentServices gives for an unknown --area, never a lookup miss
+// dressed as an empty day. The validation rides the listing's own 24 h
+// cache (it costs nothing for a process that already listed the gestiones)
+// and does not propagate --refresh: that flag is the will to reconsult the
+// availability, not the listing.
 func (a *App) AppointmentSlots(ctx context.Context, q SlotsQuery) (SlotsResult, error) {
+	areas, err := a.cita.Areas(ctx, cita.Query{Offline: q.Offline})
+	if err != nil {
+		return SlotsResult{}, err
+	}
+	if !hasArea(areas.Areas, q.Area) {
+		return SlotsResult{}, unknownAreaError(q.Area, areas.Areas)
+	}
 	key := q.Area + "/" + q.Queue + "/" + q.Date.String()
 	now := a.now()
 	if !q.Refresh {
@@ -239,11 +256,12 @@ func (a *App) AppointmentSlots(ctx context.Context, q SlotsQuery) (SlotsResult, 
 			Attribution: attribution,
 		}.WithAge(now),
 	}
-	if !q.Refresh {
-		a.slotsMu.Lock()
-		a.slotsMemo[key] = slotsEntry{at: now, res: res}
-		a.slotsMu.Unlock()
-	}
+	// The fresh answer is stored whatever the cache policy was: after
+	// --refresh the courtesy window must serve the fresh response, not
+	// the older entry the memo still held.
+	a.slotsMu.Lock()
+	a.slotsMemo[key] = slotsEntry{at: now, res: res}
+	a.slotsMu.Unlock()
 	return res, nil
 }
 

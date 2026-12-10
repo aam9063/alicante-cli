@@ -262,10 +262,12 @@ func cleanHTML(s string) string {
 }
 
 // cleanHTMLPointer cleans a descripcion and returns nil when nothing of the
-// text survives: the point the source uses for absence is absence (P-04).
+// text survives. The bare point the source uses for absence is absence too —
+// the same criterion absText applies to the /servicio fields — so one source
+// never carries two rules for absence (P-04).
 func cleanHTMLPointer(s string) *string {
 	cleaned := cleanHTML(s)
-	if cleaned == "" {
+	if cleaned == "" || cleaned == "." {
 		return nil
 	}
 	return &cleaned

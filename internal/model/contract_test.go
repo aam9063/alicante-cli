@@ -322,6 +322,28 @@ func TestDateContract(t *testing.T) {
 	}
 }
 
+// TestAppointmentOldShapeIsRetainedUntilCITA03 pins the deliberate
+// retention the doc comment of Appointment states: the type still carries
+// code and service_code — the shape ARRANQUE §4 drafted, which the source
+// has no equivalent for — because no command answers with it yet; the
+// correction to the real (area_id, queue_id) pair is CITA-03's, and until
+// then the old shape must not drift silently.
+func TestAppointmentOldShapeIsRetainedUntilCITA03(t *testing.T) {
+	appointment, err := json.Marshal(sampleAppointment(true))
+	if err != nil {
+		t.Fatalf("marshal appointment: %v", err)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(appointment, &keys); err != nil {
+		t.Fatalf("unmarshal appointment: %v", err)
+	}
+	for _, k := range []string{"code", "service_code"} {
+		if _, ok := keys[k]; !ok {
+			t.Errorf("appointment lost %q: the old shape is retained on purpose until CITA-03 corrects it", k)
+		}
+	}
+}
+
 // TestAppointmentPairContract pins the shape SPIKE-01 observed: the source
 // has no compound AREA-GESTION code, so AppointmentService carries the real
 // (area_id, queue_id) pair and AppointmentSlot references that pair, never a

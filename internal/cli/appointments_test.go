@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -49,6 +50,14 @@ func citaFixtureServer(t *testing.T) *httptest.Server {
 		case r.URL.Path == "/cola":
 			_, _ = w.Write([]byte(`[]`))
 		case r.URL.Path == "/citas-disponibles":
+			// The harness answers only its known pair (R, A): the capture
+			// exists for that gestión alone, so a test that asks any other
+			// pair is refused loudly instead of silently answered — a blind
+			// lookup must never be able to read as an empty day.
+			if r.URL.Query().Get("idServicio") != "R" || r.URL.Query().Get("idCola") != "A" {
+				http.NotFound(w, r)
+				return
+			}
 			// Both empty days are observations of SPIKE-01: 2026-12-11 is the
 			// committed capture, 2026-12-13 (a Sunday) was seen live.
 			if f := r.URL.Query().Get("fecha"); f == "2026-12-11" || f == "2026-12-13" {
@@ -64,33 +73,34 @@ func citaFixtureServer(t *testing.T) *httptest.Server {
 	return srv
 }
 
-// sampleAppointmentServices builds the deterministic result of the goldens:
-// the gestión of the R capture and one registro gestión of the Y capture,
-// with fixed freshness so the goldens never depend on the clock.
-func sampleAppointmentServices() app.ServicesResult {
-	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
-	base := func(id string) model.Base {
-		return model.Base{ID: id, Source: "SRC-CITA", SourceURL: "https://citaprevia.alicante.es/citaprevia/api", RetrievedAt: ret}
+// sampleAppointmentServices builds the deterministic result of the goldens
+// by running the real use case — the real parser included — over the
+// committed captures served on loopback, so the golden and the capture can
+// never disagree again (review CITA-01): the office/phone/email nulls of Y,
+// maxCitas 15 and the cleaned description of the registro gestión all come
+// from the captures now. It keeps the two entries the golden pins — the
+// gestión of the R capture and the first registro gestión of the Y capture
+// — and fixes the freshness so the goldens never depend on the clock.
+func sampleAppointmentServices(t *testing.T) app.ServicesResult {
+	t.Helper()
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	a := app.New("0.1.0")
+	res, err := a.AppointmentServices(context.Background(), app.ServicesQuery{})
+	if err != nil {
+		t.Fatalf("AppointmentServices over the captures: %v", err)
 	}
-	desc1 := "SANCIONES"
-	desc2 := "C/ Santos Médicos, 8 - 03002\nESTA CITA ES ÚNICAMENTE PARA PRESENTAR DOCUMENTACIÓN EN EL REGISTRO DE BIENESTAR SOCIAL"
-	office := "C/ Capitán Dema 2, 03012"
-	phone := "[[TELEFONO_OCULTO]]"
-	email := "[[CORREO_OCULTO]]"
-	days := 15
-	services := []model.AppointmentService{
-		{
-			Base: base("cita-R-A"), AreaID: "R", QueueID: "A",
-			Area: "Tráfico", Name: "SANCIONES",
-			Description: &desc1, Office: &office, Phone: &phone, Email: &email,
-			DaysAhead: &days,
-		},
-		{
-			Base: base("cita-Y-K"), AreaID: "Y", QueueID: "K",
-			Area: "Servicios Sociales", Name: "REGISTRO ZONA CENTRO - PLAYAS (C/ SANTOS MÉDICOS, 8)",
-			Description: &desc2,
-			NeedsReason: true,
-		},
+	ret := time.Date(2026, 12, 10, 12, 8, 0, 0, time.UTC)
+	keep := map[string]bool{"cita-R-A": true, "cita-Y-K": true}
+	services := make([]model.AppointmentService, 0, len(keep))
+	for _, s := range res.Services {
+		if !keep[s.Base.ID] {
+			continue
+		}
+		s.Base.RetrievedAt = ret
+		services = append(services, s)
+	}
+	if len(services) != 2 {
+		t.Fatalf("the captures built %d golden entries, want 2 (R-A and Y-K)", len(services))
 	}
 	meta := output.Meta{
 		Source:      "SRC-CITA",
@@ -136,7 +146,7 @@ func sampleAppointmentSlots() app.SlotsResult {
 // TestGoldenAppointmentsServicesText pins the readable render of §5.4/UX-04.
 func TestGoldenAppointmentsServicesText(t *testing.T) {
 	var buf strings.Builder
-	if err := renderServicesText(&buf, sampleAppointmentServices()); err != nil {
+	if err := renderServicesText(&buf, sampleAppointmentServices(t)); err != nil {
 		t.Fatalf("renderServicesText: %v", err)
 	}
 	checkGolden(t, "appointments-services.txt", buf.String())
@@ -145,10 +155,20 @@ func TestGoldenAppointmentsServicesText(t *testing.T) {
 // TestGoldenAppointmentsServicesJSON pins the §6.1 envelope.
 func TestGoldenAppointmentsServicesJSON(t *testing.T) {
 	var buf strings.Builder
-	if err := renderServicesEnvelope(&buf, sampleAppointmentServices()); err != nil {
+	if err := renderServicesEnvelope(&buf, sampleAppointmentServices(t)); err != nil {
 		t.Fatalf("renderServicesEnvelope: %v", err)
 	}
 	checkGolden(t, "appointments-services.json", buf.String())
+}
+
+// TestGoldenAppointmentsServicesJSONL pins the one-envelope-per-line
+// contract (CORE-01) of the listing, the one the feature map promises.
+func TestGoldenAppointmentsServicesJSONL(t *testing.T) {
+	var buf strings.Builder
+	if err := renderServicesJSONL(&buf, sampleAppointmentServices(t)); err != nil {
+		t.Fatalf("renderServicesJSONL: %v", err)
+	}
+	checkGolden(t, "appointments-services.jsonl", buf.String())
 }
 
 // TestGoldenAppointmentsSlotsText pins the readable render of the slots.
@@ -167,6 +187,16 @@ func TestGoldenAppointmentsSlotsJSON(t *testing.T) {
 		t.Fatalf("renderSlotsEnvelope: %v", err)
 	}
 	checkGolden(t, "appointments-slots.json", buf.String())
+}
+
+// TestGoldenAppointmentsSlotsJSONL pins the one-envelope-per-line contract
+// (CORE-01) of the free hours, the one the feature map promises.
+func TestGoldenAppointmentsSlotsJSONL(t *testing.T) {
+	var buf strings.Builder
+	if err := renderSlotsJSONL(&buf, sampleAppointmentSlots()); err != nil {
+		t.Fatalf("renderSlotsJSONL: %v", err)
+	}
+	checkGolden(t, "appointments-slots.jsonl", buf.String())
 }
 
 // TestAppointmentsServicesEndToEnd: `alicante cita servicios` and the
@@ -330,6 +360,7 @@ func TestAppointmentsUsageErrors(t *testing.T) {
 		{[]string{"cita", "horas", "R-A"}, "--date", "the date is required"},
 		{[]string{"cita", "horas", "R-A", "--date", "11/12/2026"}, "AAAA-MM-DD", "the date format is named"},
 		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--area", "R"}, "listado", "--area belongs to the listing"},
+		{[]string{"cita", "servicios", "--date", "2026-12-10"}, "horas libres", "--date belongs to the slots"},
 		{[]string{"cita", "servicios", "--offline"}, "caché persistente", "no persistent cache"},
 		{[]string{"cita", "horas", "R-A", "--date", "2026-12-11", "--offline"}, "caché persistente", "no persistent cache"},
 	} {
@@ -351,10 +382,68 @@ func TestAppointmentsSlotsJSONAndJSONLTogetherIsAUsageError(t *testing.T) {
 	}
 }
 
+// TestAppointmentsSlotsUnknownAreaIsRefused: `cita horas` validates the área
+// against the listing before the availability endpoint is asked, so an
+// unknown área gets the same answer `cita servicios --area` gives (exit 4,
+// the valid áreas named), never a lookup miss dressed as an empty day.
+func TestAppointmentsSlotsUnknownAreaIsRefused(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	_, stderr, code := runMain("cita", "horas", "Z-Q", "--date", "2026-12-10")
+	if code != 4 {
+		t.Fatalf("cita horas Z-Q: exit code %d, want 4 (not_found), stderr %q", code, stderr)
+	}
+	if !strings.Contains(stderr, "Z") || !strings.Contains(stderr, "no existe") {
+		t.Errorf("the error must name the área asked for: %q", stderr)
+	}
+}
+
+// TestAppointmentsServicesAreaIsNormalized: --area accepts the letter the
+// way the SERVICE token does — lower case is normalized, never a refusal
+// upper case would pass (§5.2: one trap, one rule).
+func TestAppointmentsServicesAreaIsNormalized(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	stdout, stderr, code := runMain("cita", "servicios", "--area", "r", "--json")
+	if code != 0 {
+		t.Fatalf("cita servicios --area r: exit code %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			AreaID string `json:"area_id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("--area r: stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 1 || envelope.Data[0].AreaID != "R" {
+		t.Fatalf("--area r gave %+v, want the single gestión of R", envelope.Data)
+	}
+}
+
+// TestAppointmentsSlotsTextPrintsTheCourtesyNotice: the footer is the only
+// place the courtesy memo of T5 reaches a person reading the terminal, so
+// the readable render must carry it, not just the meta of the envelope.
+func TestAppointmentsSlotsTextPrintsTheCourtesyNotice(t *testing.T) {
+	res := sampleAppointmentSlots()
+	notice := "Cortesía: la consulta de esta gestión se hizo hace 30 segundos; se sirve esa respuesta y no se repite la petición antes de 2 minutos."
+	res.Meta.Notice = &notice
+	var buf strings.Builder
+	if err := renderSlotsText(&buf, res); err != nil {
+		t.Fatalf("renderSlotsText: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Cortesía") {
+		t.Errorf("the slots footer lost the courtesy notice:\n%s", buf.String())
+	}
+}
+
 // TestAppointmentServicesEmptyIsASuccessContext keeps the renderer honest
-// when a filter leaves nothing: exit 0, the sentence of an empty list.
+// when a filter leaves nothing: exit 0, and the sentence of an empty list —
+// asserted, so the test fails without needing a panic if it disappears.
 func TestAppointmentServicesEmptyIsASuccessContext(t *testing.T) {
-	if err := renderServicesText(&strings.Builder{}, app.ServicesResult{Meta: output.Meta{}}); err != nil {
+	var buf strings.Builder
+	if err := renderServicesText(&buf, app.ServicesResult{Meta: output.Meta{}}); err != nil {
 		t.Fatalf("renderServicesText empty: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Sin gestiones con los filtros indicados.") {
+		t.Errorf("the empty listing lost its sentence:\n%s", buf.String())
 	}
 }

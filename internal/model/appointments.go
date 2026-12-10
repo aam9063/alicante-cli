@@ -41,7 +41,13 @@ func (AppointmentSlot) isEntity() {}
 
 // Appointment is a booked appointment (ARRANQUE §4, SRC-CITA). The document
 // the person identified with is never returned in full: it arrives masked,
-// and the schema under schemas/appointment.json enforces that mask. This is
+// and the schema under schemas/appointment.json enforces that mask.
+//
+// The type still carries code and service_code, the shape ARRANQUE §4
+// drafted, although the source has no compound code (SPIKE-01): no command
+// answers with this type yet, the retention is deliberate and pinned by
+// the contract test (TestAppointmentOldShapeIsRetainedUntilCITA03), and
+// correcting it to the real (area_id, queue_id) pair is CITA-03's. This is
 // the single place that states the rule; TODO(MODEL-01): the exact mask shape
 // must be confirmed against an anonymised citaprevia capture before the
 // pattern is frozen, so for now it accepts four alphanumerics between the

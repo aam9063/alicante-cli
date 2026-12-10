@@ -114,11 +114,21 @@ func (b *builder) runAppointments(c *cobra.Command, args []string) error {
 }
 
 // servicesQuery reads the flags of the listing into the use-case query.
+// The área is normalized the same way the SERVICE token is — lower case and
+// surrounding blanks reach the listing as the letter of the cita previa —
+// and --date belongs to the free hours: a silent ignore would answer a
+// different question than the one asked (§5.2).
 func servicesQuery(c *cobra.Command) (app.ServicesQuery, error) {
 	q := app.ServicesQuery{}
 	var err error
 	if q.Area, err = c.Flags().GetString("area"); err != nil {
 		return q, usageFlag(err)
+	}
+	q.Area = strings.ToUpper(strings.TrimSpace(q.Area))
+	if dateFlag, err := c.Flags().GetString("date"); err != nil {
+		return q, usageFlag(err)
+	} else if dateFlag != "" {
+		return q, errs.New(errs.TypeUsage, "La opción --date es de las horas libres: `cita servicios` no la admite.")
 	}
 	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
 		return q, usageFlag(err)
