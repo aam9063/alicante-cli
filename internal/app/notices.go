@@ -4,11 +4,13 @@ import (
 	"context"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
@@ -66,7 +68,15 @@ type App struct {
 	jobs     JobsSource
 	tramites ProceduresSource
 	sede     HolidaysSource
+	cita     CitaSource
 	now      func() time.Time
+
+	// slotsMu guards the courtesy memory of T5: the stored availability
+	// answers of the AppointmentSlots use case, keyed by
+	// "<área>/<cola>/<fecha>". One process serves several calls (tests, MCP,
+	// a future vigilance), so the map needs its lock.
+	slotsMu   sync.Mutex
+	slotsMemo map[string]slotsEntry
 }
 
 // Option configures the app in tests and composition roots.
@@ -87,10 +97,12 @@ func WithEdictosSource(s NoticesSource) Option {
 // environment when the fetch harness sets one.
 func New(version string, opts ...Option) *App {
 	a := &App{
-		edictos: edictos.NewClient(os.Getenv(baseURLEnv), version),
-		jobs:    jobsClient(version),
-		sede:    sede.NewClient(os.Getenv(sedeBaseEnv), version),
-		now:     time.Now,
+		edictos:   edictos.NewClient(os.Getenv(baseURLEnv), version),
+		jobs:      jobsClient(version),
+		sede:      sede.NewClient(os.Getenv(sedeBaseEnv), version),
+		cita:      cita.NewClient(os.Getenv(citaBaseEnv), version),
+		now:       time.Now,
+		slotsMemo: map[string]slotsEntry{},
 	}
 	for _, o := range opts {
 		o(a)

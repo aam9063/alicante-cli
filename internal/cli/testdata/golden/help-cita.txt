@@ -4,4 +4,13 @@ Uso:   alicante appointments [flags]
 Alias: cita
 Grupo: CITAS Y TRÁMITES
 
-Este comando todavía no está implementado.
+Las gestiones con cita se listan con `cita servicios [--area LETRA]`,
+las horas libres de un día con `cita horas SERVICIO --date AAAA-MM-DD`.
+
+SERVICIO se escribe ÁREA-COLA, por ejemplo R-A (Sanciones de Tráfico).
+Esa forma compuesta es una unión de alicante-cli: la fuente no tiene ese
+código; una cita se identifica con el par (idServicio, idCola), dos letras
+separadas, y el id de la cola es local a su área.
+
+Reservar y anular no se hacen aquí: llegan con su propia ola y exigen
+--confirm tras tu sí.

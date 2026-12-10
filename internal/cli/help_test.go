@@ -231,11 +231,13 @@ func TestUnknownCommandExits2(t *testing.T) {
 	}
 }
 
-// TestNotImplementedCommandExits2: every registered command of UX-02 answers
-// through the error envelope of internal/errs with the usage code, so the
-// index is real and the hole is visible.
+// TestNotImplementedCommandExits2: every registered command of UX-02 still
+// without a body answers through the error envelope of internal/errs with
+// the usage code, so the index is real and the hole is visible. The cita row
+// has a body since CITA-01, so its bare invocation is a usage error of its
+// own and lives in the appointments tests.
 func TestNotImplementedCommandExits2(t *testing.T) {
-	for _, args := range [][]string{{"cita"}, {"tramitar"}, {"normativa"}, {"farmacias"}} {
+	for _, args := range [][]string{{"tramitar"}, {"normativa"}, {"farmacias"}} {
 		stdout, stderr, code := runMain(args...)
 		if code != errs.ExitCode(errs.TypeUsage) {
 			t.Errorf("alicante %v: exit code %d, want %d", args, code, errs.ExitCode(errs.TypeUsage))
@@ -252,9 +254,9 @@ func TestNotImplementedCommandExits2(t *testing.T) {
 // TestNotImplementedCommandJSONEnvelope: with --json the same hole is the
 // §6.3 error envelope on stdout, with the usage type and its exit code.
 func TestNotImplementedCommandJSONEnvelope(t *testing.T) {
-	stdout, stderr, code := runMain("cita", "--json")
+	stdout, stderr, code := runMain("tramitar", "--json")
 	if code != errs.ExitCode(errs.TypeUsage) {
-		t.Fatalf("alicante cita --json: exit code %d, want %d", code, errs.ExitCode(errs.TypeUsage))
+		t.Fatalf("alicante tramitar --json: exit code %d, want %d", code, errs.ExitCode(errs.TypeUsage))
 	}
 	if stderr != "" {
 		t.Errorf("alicante cita --json: stderr is not empty: %q", stderr)
