@@ -1,0 +1,43 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "inhabil-2026-01-01",
+      "source": "SRC-SEDE",
+      "source_url": "https://sedeelectronica.alicante.es/inhabiles.php",
+      "retrieved_at": "2026-12-10T12:49:03+01:00",
+      "date": "2026-01-01",
+      "scope": null,
+      "name": "AÑO NUEVO"
+    },
+    {
+      "id": "inhabil-2026-03-19",
+      "source": "SRC-SEDE",
+      "source_url": "https://sedeelectronica.alicante.es/inhabiles.php",
+      "retrieved_at": "2026-12-10T12:49:03+01:00",
+      "date": "2026-03-19",
+      "scope": "autonomico",
+      "name": "SAN JOSÉ (Fiesta Comunidad)"
+    },
+    {
+      "id": "inhabil-2026-06-24",
+      "source": "SRC-SEDE",
+      "source_url": "https://sedeelectronica.alicante.es/inhabiles.php",
+      "retrieved_at": "2026-12-10T12:49:03+01:00",
+      "date": "2026-06-24",
+      "scope": "local",
+      "name": "SAN JUAN F. AUTONÓMICA (Fiesta Local)"
+    }
+  ],
+  "meta": {
+    "source": "SRC-SEDE",
+    "source_url": "https://sedeelectronica.alicante.es/inhabiles.php",
+    "retrieved_at": "2026-12-10T12:49:03+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

@@ -54,12 +54,15 @@ const (
 	ScopeLocal      HolidayScope = "local"
 )
 
-// Holiday is an official non-working day (ARRANQUE §4, SRC-SEDE).
+// Holiday is an official non-working day (ARRANQUE §4, SRC-SEDE). The page
+// publishes the date and the name in prose; the scope is only filled when
+// the page marks the day itself (T2), so it stays explicit null otherwise
+// (P-04).
 type Holiday struct {
 	Base
-	Date  Date         `json:"date"`
-	Scope HolidayScope `json:"scope"`
-	Name  string       `json:"name"`
+	Date  Date          `json:"date"`
+	Scope *HolidayScope `json:"scope"`
+	Name  string        `json:"name"`
 }
 
 func (Holiday) isEntity() {}

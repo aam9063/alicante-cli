@@ -312,12 +312,17 @@ func sampleTaxPeriod(full bool) TaxPeriod {
 }
 
 func sampleHoliday(full bool) Holiday {
-	return Holiday{
-		Base:  sampleBase("inhabil-2026-12-25", "SRC-SEDE", "https://sedeelectronica.alicante.es/inhabiles.php"),
-		Date:  NewDate(2026, 12, 25),
-		Scope: ScopeNacional,
-		Name:  "Natividad del Señor",
+	h := Holiday{
+		Base: sampleBase("inhabil-2026-12-25", "SRC-SEDE", "https://sedeelectronica.alicante.es/inhabiles.php"),
+		Date: NewDate(2026, 12, 25),
+		Name: "NAVIDAD",
 	}
+	if full {
+		// The scope only when the source marks the day: the plain sample
+		// keeps it null, the way the page leaves the unmarked days (P-04).
+		h.Scope = ptr(ScopeNacional)
+	}
+	return h
 }
 
 func sampleDeadline(full bool) Deadline {
