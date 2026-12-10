@@ -3,6 +3,8 @@ package httpx
 import (
 	"fmt"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -25,13 +27,24 @@ const (
 	// ErrTypeSourceUnavailable: --offline (or no cache) without a usable cache
 	// entry. Exit code 6: no network was even tried.
 	ErrTypeSourceUnavailable = "source_unavailable"
+	// ErrTypeCanceled: the caller canceled the context (or its deadline
+	// passed). ARRANQUE §6.3: "cancelled", exit code 2. Never retried: the
+	// caller asked to stop.
+	ErrTypeCanceled = "cancelled"
+	// ErrTypeTestRefused: in test mode the initial URL or a redirect hop named
+	// a host other than 127.0.0.1 and was refused before dialling (ARRANQUE
+	// §10). It exists so PR tests fail loudly; it never reaches the CLI in
+	// production. Exit code 6.
+	ErrTypeTestRefused = "test_refused"
 )
 
 // Exit codes of ARRANQUE §6.3 carried by *Error.
 const (
+	// exitCodeCanceled is the code of "cancelled".
+	exitCodeCanceled = 2
 	// exitCodeUpstream covers blocked, rate_limited and upstream_unavailable.
 	exitCodeUpstream = 5
-	// exitCodeNetwork covers network and source_unavailable.
+	// exitCodeNetwork covers network, source_unavailable and test_refused.
 	exitCodeNetwork = 6
 )
 
@@ -40,12 +53,13 @@ const (
 type Error struct {
 	// Type is one of the ErrType* constants above.
 	Type string
-	// ExitCode is the 6.3 exit code this error maps to (5 or 6).
+	// ExitCode is the 6.3 exit code this error maps to (2, 5 or 6).
 	ExitCode int
 	// StatusCode is the HTTP status behind the error, 0 when there was no
 	// response at all.
 	StatusCode int
-	// URL is the request that failed.
+	// URL is the request that failed, kept raw in the structured field for
+	// the caller. The human-readable message (Error) never carries userinfo.
 	URL string
 	// Attempts is the total number of attempts made (1 = no retry).
 	Attempts int
@@ -54,32 +68,82 @@ type Error struct {
 }
 
 // Error implements the error interface with a user-facing message in Spanish.
+// Every URL goes through redactedURL and the cause text through redactCause,
+// so no credential reaches the terminal or a log.
 func (e *Error) Error() string {
 	switch e.Type {
 	case ErrTypeBlocked:
-		return fmt.Sprintf("la fuente bloqueó la petición a %s (HTTP %d): no se reintenta", e.URL, e.StatusCode)
+		return fmt.Sprintf("la fuente bloqueó la petición a %s (HTTP %d): no se reintenta", redactedURL(e.URL), e.StatusCode)
 	case ErrTypeRateLimited:
-		return fmt.Sprintf("la fuente pide esperar a %s (HTTP 429): no se reintenta", e.URL)
+		return fmt.Sprintf("la fuente pide esperar a %s (HTTP 429): no se reintenta", redactedURL(e.URL))
 	case ErrTypeUpstreamUnavailable:
-		return fmt.Sprintf("la fuente no responde bien a %s tras %d intentos (HTTP %d)", e.URL, e.Attempts, e.StatusCode)
+		return fmt.Sprintf("la fuente no responde bien a %s tras %d intentos (HTTP %d)", redactedURL(e.URL), e.Attempts, e.StatusCode)
 	case ErrTypeNetwork:
 		if e.Err != nil {
-			return fmt.Sprintf("sin conexión con %s tras %d intentos: %v", e.URL, e.Attempts, e.Err)
+			return fmt.Sprintf("sin conexión con %s tras %d intentos: %s", redactedURL(e.URL), e.Attempts, redactCause(e.Err))
 		}
-		return fmt.Sprintf("sin conexión con %s tras %d intentos", e.URL, e.Attempts)
+		return fmt.Sprintf("sin conexión con %s tras %d intentos", redactedURL(e.URL), e.Attempts)
 	case ErrTypeSourceUnavailable:
-		return fmt.Sprintf("modo sin red y sin datos en caché para %s", e.URL)
+		return fmt.Sprintf("modo sin red y sin datos en caché para %s", redactedURL(e.URL))
+	case ErrTypeCanceled:
+		return fmt.Sprintf("petición cancelada a %s tras %d intentos", redactedURL(e.URL), e.Attempts)
+	case ErrTypeTestRefused:
+		return fmt.Sprintf("en modo test solo se permite el host %s, no %s", testModeHost, redactedURL(e.URL))
 	default:
-		return fmt.Sprintf("error de %s (HTTP %d)", e.URL, e.StatusCode)
+		return fmt.Sprintf("error de %s (HTTP %d)", redactedURL(e.URL), e.StatusCode)
 	}
 }
 
 // Unwrap exposes the underlying cause so errors.Is and errors.As keep working.
 func (e *Error) Unwrap() error { return e.Err }
 
+// canceledErr classifies a cancellation of the caller's context (ARRANQUE
+// §6.3: "cancelled", exit code 2). The caller asked to stop, so nothing is
+// retried.
+func canceledErr(rawURL string, attempts int, err error) *Error {
+	return &Error{
+		Type:     ErrTypeCanceled,
+		ExitCode: exitCodeCanceled,
+		URL:      rawURL,
+		Attempts: attempts,
+		Err:      err,
+	}
+}
+
+// redactedURL strips the userinfo from a URL before it goes into a
+// human-readable message: no credential reaches the terminal or a log. The
+// query string is kept on purpose: it is part of the request identity the
+// caller needs to reproduce the fetch, and the sources of this CLI never
+// carry credentials in the query (docs/sources.md). The raw URL stays
+// available in the structured Error.URL field.
+func redactedURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	clean := *u
+	clean.User = nil
+	return clean.String()
+}
+
+// userinfoRe matches `//user:password@` inside the text of a wrapped
+// net/http error (url.Error), whose URL may still name the userinfo even
+// after net/http masks the password.
+var userinfoRe = regexp.MustCompile(`//[^\s/:@]+:[^\s@]*@`)
+
+// redactCause scrubs any userinfo that the text of a wrapped error may still
+// carry.
+func redactCause(err error) string {
+	if err == nil {
+		return ""
+	}
+	return userinfoRe.ReplaceAllString(err.Error(), "//***@")
+}
+
 // retriable reports whether the failure kind deserves another attempt. Only
-// 5xx and dropped connections are retried; 403, 429 and anti-bot pages are
-// never retried (ARRANQUE §3 P-06).
+// 5xx and dropped connections are retried; 403, 429, anti-bot pages, a
+// canceled context and a test-mode refusal are never retried (ARRANQUE §3
+// P-06).
 func retriable(err error) bool {
 	hxErr, ok := err.(*Error)
 	if !ok {
@@ -88,18 +152,23 @@ func retriable(err error) bool {
 	return hxErr.Type == ErrTypeUpstreamUnavailable || hxErr.Type == ErrTypeNetwork
 }
 
-// antiBotMarkers are lowercase substrings that identify a bot-challenge page.
-// The list stays conservative to avoid false positives on normal municipal
-// pages; adjust it when a real capture is documented (docs/sources.md).
-var antiBotMarkers = []string{
-	"captcha",
-	"cf-mitigated",
-	"just a moment",
-	"attention required",
-	"ddos-guard",
-	"incapsula",
-	"perimeterx",
-	"datadome",
+// antiBotChallenges pairs each known challenge marker with the header
+// evidence that must corroborate it. A bare substring in the body is not
+// enough: normal municipal pages can mention "captcha" in prose. The
+// Cf-Mitigated header alone is enough: the edge only sets it on real
+// mitigation.
+var antiBotChallenges = []struct {
+	serverSubstr string // lowercase substring required in the Server header ("" = any)
+	headerName   string // a protection header whose presence is required ("" = none)
+	marker       string // lowercase substring required in the body
+}{
+	{serverSubstr: "cloudflare", marker: "just a moment"},
+	{serverSubstr: "cloudflare", marker: "attention required"},
+	{serverSubstr: "ddos-guard", marker: "ddos-guard"},
+	{serverSubstr: "ddos-guard", marker: "checking your browser"},
+	{headerName: "X-Iinfo", marker: "incapsula"},
+	{headerName: "X-DataDome", marker: "datadome"},
+	{headerName: "X-Perimeterx", marker: "perimeterx"},
 }
 
 // antiBotScanLimit bounds how much of the body is scanned for challenge
@@ -108,7 +177,10 @@ const antiBotScanLimit = 8 * 1024
 
 // isAntiBotPage detects bot-challenge pages that arrive with a success status.
 // They must never be retried: hammering the challenge is exactly what the
-// guard does not want from us.
+// guard does not want from us. A page is a challenge only when the
+// infrastructure says so: an explicit mitigation header (Cf-Mitigated), or a
+// known challenge marker in the body corroborated by the protection product's
+// own header.
 func isAntiBotPage(header http.Header, body []byte) bool {
 	if strings.TrimSpace(header.Get("Cf-Mitigated")) != "" {
 		return true
@@ -118,8 +190,15 @@ func isAntiBotPage(header http.Header, body []byte) bool {
 		scan = scan[:antiBotScanLimit]
 	}
 	lower := strings.ToLower(string(scan))
-	for _, marker := range antiBotMarkers {
-		if strings.Contains(lower, marker) {
+	server := strings.ToLower(header.Get("Server"))
+	for _, ch := range antiBotChallenges {
+		if ch.serverSubstr != "" && !strings.Contains(server, ch.serverSubstr) {
+			continue
+		}
+		if ch.headerName != "" && header.Get(ch.headerName) == "" {
+			continue
+		}
+		if strings.Contains(lower, ch.marker) {
 			return true
 		}
 	}

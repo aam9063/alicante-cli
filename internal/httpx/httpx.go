@@ -1,11 +1,8 @@
-// Package httpx is the only package in the module that speaks HTTP
-// (ARRANQUE §8.2): a single polite client with its own User-Agent, per-source
-// caching with TTL, retries only for 5xx and dropped connections, and one
-// request at a time per host.
 package httpx
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,10 +14,9 @@ import (
 
 // Defaults for Options zero values.
 const (
-	defaultTimeout   = 30 * time.Second
-	defaultMaxRetry  = 3
-	defaultBaseWait  = 500 * time.Millisecond
-	defaultUserAgent = "alicante-cli/dev (+https://github.com/aam9063/alicante-cli)"
+	defaultTimeout  = 30 * time.Second
+	defaultMaxRetry = 3
+	defaultBaseWait = 500 * time.Millisecond
 )
 
 // repoURL is the contact address of the operator inside the User-Agent.
@@ -34,6 +30,11 @@ const userAgentPrefix = "alicante-cli/"
 // touches the network).
 const testModeHost = "127.0.0.1"
 
+// maxRedirects caps the redirect chain of one attempt, like the default of
+// net/http. Passing the cap hands back the last redirect response instead of
+// inventing a new failure kind.
+const maxRedirects = 10
+
 // Request describes one polite GET against a source.
 type Request struct {
 	// Source is the cache namespace: the source identifier of ARRANQUE §2
@@ -42,7 +43,9 @@ type Request struct {
 	// URL is the document to fetch.
 	URL string
 	// TTL is the cache freshness window of this source (ARRANQUE §7.2). Zero
-	// disables caching for this request.
+	// disables caching for this request: nothing is stored, and under
+	// --offline it fails with source_unavailable because there is nothing to
+	// serve.
 	TTL time.Duration
 	// Refresh is --refresh: ignore the cache and refetch.
 	Refresh bool
@@ -77,21 +80,31 @@ type Result struct {
 type Options struct {
 	// Version goes into the User-Agent. Defaults to "dev".
 	Version string
-	// Timeout is the per-request timeout, including retries. Defaults to 30s.
+	// Timeout is the per-attempt timeout handed to http.Client; it covers one
+	// attempt including its redirect chain, not the whole Fetch. The worst
+	// case of one Fetch is therefore 1 + MaxRetries attempts, each up to
+	// Timeout, plus the growing backoff waits in between:
+	// (1 + MaxRetries) * Timeout + BaseWait * (2^MaxRetries - 1).
+	// Defaults to 30s.
 	Timeout time.Duration
 	// MaxRetries is the retry budget for 5xx and dropped connections
-	// (ARRANQUE §3 P-06: three at most). Defaults to 3.
+	// (ARRANQUE §3 P-06: three at most). Defaults to 3; values above 3 are
+	// clamped to 3.
 	MaxRetries int
 	// BaseWait is the first backoff wait; it doubles on every retry.
 	// Defaults to 500ms.
 	BaseWait time.Duration
 	// Clock is the explicit time dependency. Defaults to the system clock.
 	Clock Clock
-	// Sleep pauses between retries. Defaults to time.Sleep; tests inject a
-	// recorder instead of waiting.
-	Sleep func(time.Duration)
-	// TestMode refuses any host other than 127.0.0.1 before dialling. It is
-	// also active automatically whenever the code runs under `go test`.
+	// Sleep pauses between retries. It receives the request context and
+	// returns context.Canceled (or the context error) when the caller stops
+	// the fetch during the wait; the client then aborts without retrying.
+	// Defaults to a timer wait that ends early on cancellation. Tests inject
+	// a recorder instead of waiting.
+	Sleep func(ctx context.Context, d time.Duration) error
+	// TestMode refuses any host other than 127.0.0.1 — in the initial URL and
+	// in every redirect hop — before dialling. It is also active
+	// automatically whenever the code runs under `go test`.
 	TestMode bool
 	// Cache is the per-source cache. A nil cache disables caching.
 	Cache *Cache
@@ -99,9 +112,10 @@ type Options struct {
 
 // Client is the common HTTP client of every source package.
 type Client struct {
-	httpClient *http.Client
+	transport  http.RoundTripper
+	timeout    time.Duration
 	clock      Clock
-	sleep      func(time.Duration)
+	sleep      func(ctx context.Context, d time.Duration) error
 	userAgent  string
 	maxRetries int
 	baseWait   time.Duration
@@ -126,16 +140,22 @@ func New(opts Options) *Client {
 	if maxRetries <= 0 {
 		maxRetries = defaultMaxRetry
 	}
+	if maxRetries > defaultMaxRetry {
+		// P-06: three retries at most, whatever the caller asks for. It also
+		// keeps the backoff shift within integer range.
+		maxRetries = defaultMaxRetry
+	}
 	baseWait := opts.BaseWait
 	if baseWait <= 0 {
 		baseWait = defaultBaseWait
 	}
 	sleep := opts.Sleep
 	if sleep == nil {
-		sleep = time.Sleep
+		sleep = waitSleep
 	}
 	return &Client{
-		httpClient: &http.Client{Timeout: timeout},
+		transport:  nil, // nil Transport: net/http uses http.DefaultTransport.
+		timeout:    timeout,
 		clock:      normalizeClock(opts.Clock),
 		sleep:      sleep,
 		userAgent:  userAgentPrefix + version + " (" + repoURL + ")",
@@ -144,6 +164,19 @@ func New(opts Options) *Client {
 		cache:      opts.Cache,
 		testMode:   opts.TestMode,
 		slots:      make(map[string]chan struct{}),
+	}
+}
+
+// waitSleep is the default backoff wait: it ends early when the caller
+// cancels the context.
+func waitSleep(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -174,7 +207,9 @@ func (c *Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if req.TTL > 0 && c.cache != nil {
+	// Only a 2xx body is data of the source: a 404 or a 3xx describes the
+	// fetch, and caching it would let --offline serve an error page as data.
+	if req.TTL > 0 && c.cache != nil && res.StatusCode >= 200 && res.StatusCode < 300 {
 		c.cache.set(req.Source, req.URL, res)
 	}
 	return res, nil
@@ -182,7 +217,8 @@ func (c *Client) Fetch(ctx context.Context, req Request) (Result, error) {
 
 // fetchOffline serves the cache without touching the network: stale data with
 // the stale flag set, or a source_unavailable error (exit code 6) when there
-// is nothing cached.
+// is nothing cached. A request with TTL 0 never stored anything, so offline
+// it always fails with source_unavailable.
 func (c *Client) fetchOffline(req Request, now time.Time) (Result, error) {
 	if c.cache != nil {
 		if res, ok := c.cache.peek(req.Source, req.URL, req.TTL, now); ok {
@@ -199,23 +235,29 @@ func (c *Client) fetchOffline(req Request, now time.Time) (Result, error) {
 }
 
 // doWithRetries runs the attempt loop: at most MaxRetries retries, only for
-// 5xx and dropped connections, with a growing wait between attempts.
+// 5xx and dropped connections, with a growing wait between attempts. A
+// canceled context aborts the loop immediately, also in the middle of a wait.
 func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error) {
-	hostname, authority, err := hostParts(req.URL)
+	hostname, err := hostParts(req.URL)
 	if err != nil {
 		return Result{}, err
 	}
-	if err := c.checkTestMode(hostname); err != nil {
+	if err := c.checkTestMode(hostname, req.URL); err != nil {
 		return Result{}, err
 	}
 
 	attempts := 1 + c.maxRetries
 	var lastErr error
 	for attempt := 0; attempt < attempts; attempt++ {
-		if attempt > 0 {
-			c.sleep(c.baseWait << (attempt - 1))
+		if err := ctx.Err(); err != nil {
+			return Result{}, canceledErr(req.URL, attempt, err)
 		}
-		res, err := c.doOnce(ctx, req, authority)
+		if attempt > 0 {
+			if err := c.sleep(ctx, c.baseWait<<(attempt-1)); err != nil {
+				return Result{}, canceledErr(req.URL, attempt, err)
+			}
+		}
+		res, err := c.doOnce(ctx, req, hostname)
 		if err == nil {
 			return res, nil
 		}
@@ -230,35 +272,36 @@ func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error)
 	return Result{}, lastErr
 }
 
-// doOnce performs a single attempt: it takes the per-host slot, does the GET,
-// classifies the outcome and releases the slot.
-func (c *Client) doOnce(ctx context.Context, req Request, host string) (Result, error) {
-	release, err := c.acquire(ctx, host)
+// doOnce performs a single attempt: it takes the per-host slot, does the GET
+// (revalidating every redirect hop), classifies the outcome and releases the
+// slot.
+func (c *Client) doOnce(ctx context.Context, req Request, hostname string) (Result, error) {
+	held := &slotHold{client: c}
+	release, err := c.acquire(ctx, hostname)
 	if err != nil {
-		return Result{}, err
+		return Result{}, canceledErr(req.URL, 1, err)
 	}
-	defer release()
+	held.host = hostname
+	held.release = release
+	defer held.releaseSlot()
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, req.URL, nil)
 	if err != nil {
-		return Result{}, fmt.Errorf("httpx: no se pudo preparar la petición a %s: %w", req.URL, err)
+		return Result{}, fmt.Errorf("httpx: no se pudo preparar la petición a %s: %w", redactedURL(req.URL), err)
 	}
 	httpReq.Header.Set("User-Agent", c.userAgent)
 
-	resp, err := c.httpClient.Do(httpReq)
+	resp, err := c.attemptClient(held).Do(httpReq)
 	if err != nil {
-		return Result{}, &Error{
-			Type:     ErrTypeNetwork,
-			ExitCode: exitCodeNetwork,
-			URL:      req.URL,
-			Attempts: 1,
-			Err:      err,
-		}
+		return Result{}, c.classifyDoError(ctx, req.URL, err)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
+		if ctx.Err() != nil {
+			return Result{}, canceledErr(req.URL, 1, err)
+		}
 		return Result{}, &Error{
 			Type:       ErrTypeNetwork,
 			ExitCode:   exitCodeNetwork,
@@ -314,6 +357,7 @@ func (c *Client) doOnce(ctx context.Context, req Request, host string) (Result, 
 	default:
 		// Other statuses (404, 410, ...) are handed back untouched: the
 		// source knows whether that status means the web changed its shape.
+		// They are never cached (Fetch only stores 2xx).
 		return Result{
 			Body:        body,
 			ContentType: resp.Header.Get("Content-Type"),
@@ -324,15 +368,102 @@ func (c *Client) doOnce(ctx context.Context, req Request, host string) (Result, 
 	}
 }
 
+// classifyDoError turns an error of http.Client.Do into the classified form.
+// A canceled context is the caller's own decision and is never retried; a
+// redirect hop refused by the test-mode guard comes already classified;
+// anything else is a dropped or failed connection.
+func (c *Client) classifyDoError(ctx context.Context, rawURL string, err error) error {
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+		return canceledErr(rawURL, 1, err)
+	}
+	var hxErr *Error
+	if errors.As(err, &hxErr) {
+		return hxErr
+	}
+	return &Error{
+		Type:     ErrTypeNetwork,
+		ExitCode: exitCodeNetwork,
+		URL:      rawURL,
+		Attempts: 1,
+		Err:      err,
+	}
+}
+
+// attemptClient builds the client of one attempt: it carries the per-attempt
+// timeout and a redirect policy that revalidates every hop — the test-mode
+// guard of ARRANQUE §10 and the per-host slot, which moves along with the
+// redirect chain.
+func (c *Client) attemptClient(held *slotHold) *http.Client {
+	return &http.Client{
+		Timeout:   c.timeout,
+		Transport: c.transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= maxRedirects {
+				// Keep the standard redirect cap: hand back the last
+				// redirect response, which the caller reads like any other
+				// non-2xx.
+				return http.ErrUseLastResponse
+			}
+			host := req.URL.Hostname()
+			if err := c.checkTestMode(host, req.URL.String()); err != nil {
+				return err
+			}
+			if err := held.swapTo(req.Context(), host); err != nil {
+				return canceledErr(req.URL.String(), 1, err)
+			}
+			return nil
+		},
+	}
+}
+
+// slotHold is the per-host slot held during one attempt, including its
+// redirect hops: when a hop lands on another host the slot moves with it, so
+// there is never more than one request in flight per host (P-06).
+type slotHold struct {
+	client  *Client
+	host    string
+	release func()
+}
+
+// swapTo releases the slot of the previous host and takes the one of the new
+// hop host. A hop on the same host keeps the slot already held.
+func (h *slotHold) swapTo(ctx context.Context, host string) error {
+	if host == h.host {
+		return nil
+	}
+	h.releaseSlot()
+	release, err := h.client.acquire(ctx, host)
+	if err != nil {
+		return err
+	}
+	h.host = host
+	h.release = release
+	return nil
+}
+
+// releaseSlot frees the currently held slot, if any.
+func (h *slotHold) releaseSlot() {
+	if h.release != nil {
+		h.release()
+		h.release = nil
+	}
+}
+
 // checkTestMode enforces the PR-test rule (ARRANQUE §10): no test touches the
 // network, so under `go test` (or with the explicit option) any host other
-// than 127.0.0.1 fails before a socket is opened.
-func (c *Client) checkTestMode(host string) error {
+// than 127.0.0.1 — in the initial URL or in a redirect hop — is refused
+// before a socket is opened.
+func (c *Client) checkTestMode(host, rawURL string) error {
 	if !c.testMode && !testing.Testing() {
 		return nil
 	}
 	if host != testModeHost {
-		return fmt.Errorf("httpx: en modo test solo se permite el host %s, no %q", testModeHost, host)
+		return &Error{
+			Type:     ErrTypeTestRefused,
+			ExitCode: exitCodeNetwork,
+			URL:      rawURL,
+			Attempts: 0,
+		}
 	}
 	return nil
 }
@@ -349,7 +480,9 @@ func (c *Client) acquire(ctx context.Context, host string) (func(), error) {
 	}
 }
 
-// slotFor returns the buffered channel that serializes access to a host.
+// slotFor returns the buffered channel that serializes access to a host. The
+// key is the bare hostname (P-06: one request at a time per host), so two
+// ports of the same server share one slot.
 func (c *Client) slotFor(host string) chan struct{} {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -361,16 +494,15 @@ func (c *Client) slotFor(host string) chan struct{} {
 	return slot
 }
 
-// hostParts splits a URL into its bare hostname (for the test-mode guard)
-// and its host:port authority (for the per-host slot, so two ports of the
-// same host, as in test servers, do not block each other).
-func hostParts(rawURL string) (string, string, error) {
+// hostParts returns the bare hostname of the URL: the key of the test-mode
+// guard and of the per-host slot.
+func hostParts(rawURL string) (string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return "", "", fmt.Errorf("httpx: URL inválida %q: %w", rawURL, err)
+		return "", fmt.Errorf("httpx: URL inválida %s: %w", redactedURL(rawURL), err)
 	}
 	if u.Hostname() == "" {
-		return "", "", fmt.Errorf("httpx: la URL %q no tiene host", rawURL)
+		return "", fmt.Errorf("httpx: la URL %s no tiene host", redactedURL(rawURL))
 	}
-	return u.Hostname(), u.Host, nil
+	return u.Hostname(), nil
 }
