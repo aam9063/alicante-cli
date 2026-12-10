@@ -62,11 +62,13 @@ func sampleHolidaysResult() app.HolidaysResult {
 		{Base: base("2026-03-19"), Date: model.NewDate(2026, time.March, 19), Scope: &sco, Name: "SAN JOSÉ (Fiesta Comunidad)"},
 		{Base: base("2026-06-24"), Date: model.NewDate(2026, time.June, 24), Scope: &scl, Name: "SAN JUAN F. AUTONÓMICA (Fiesta Local)"},
 	}
+	notice := "años publicados: 2026"
 	meta := output.Meta{
 		Source:      "SRC-SEDE",
 		SourceURL:   "https://sedeelectronica.alicante.es/inhabiles.php",
 		RetrievedAt: ret.Format(time.RFC3339),
 		Attribution: "Ayuntamiento de Alicante",
+		Notice:      &notice,
 	}.WithAge(time.Date(2026, 12, 10, 12, 50, 3, 0, madrid))
 	return app.HolidaysResult{Holidays: holidays, Years: []int{2026}, Meta: meta}
 }
@@ -230,6 +232,26 @@ func TestHolidaysCheckEndToEnd(t *testing.T) {
 		}
 		if envelope.Data[0].Verdict != tc.verdict {
 			t.Errorf("check %s: verdict %q, want %q", tc.date, envelope.Data[0].Verdict, tc.verdict)
+		}
+	}
+}
+
+// TestHolidaysCheckRejectsListFlags: --year, --grep and --limit are of the
+// list, not of the check; the check honours none of them, so passing one is
+// a usage error, never a silent ignore (§5.2).
+func TestHolidaysCheckRejectsListFlags(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_SEDE", holidaysE2EServer(t).URL)
+	for _, args := range [][]string{
+		{"inhabiles", "check", "2026-01-02", "--year", "2025"},
+		{"inhabiles", "check", "2026-01-02", "--grep", "REYES"},
+		{"inhabiles", "check", "2026-01-02", "--limit", "1"},
+	} {
+		_, stderr, code := runMain(args...)
+		if code != 2 {
+			t.Errorf("alicante %v: exit code %d, want 2 (usage)", args, code)
+		}
+		if !strings.Contains(stderr, "son del listado") {
+			t.Errorf("alicante %v: stderr %q does not reject the list-only flag", args, stderr)
 		}
 	}
 }

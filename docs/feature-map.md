@@ -403,11 +403,11 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
 - Código: `internal/app/holidays.go` → `internal/source/sede/`.
-- Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché 7 días (inhábiles).
+- Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché de 7 días **dentro del proceso** (namespace `sede-inhabiles`); sin caché persistente.
 - Fila legal: SRC-SEDE (docs/legal.md, firmada el 2026-12-11).
-- Esquema: `schemas/holiday.json`.
+- Esquema: `schemas/holiday.json` (días) y `schemas/holiday-check.json` (veredicto de `check`).
 - Capturas: `testdata/sede/inhabiles.html` (página completa, SPIKE-02).
-- Trampas conocidas: la página publica solo el año en curso (2026 en la captura); una fecha fuera de los años publicados nunca sale como «hábil»: el comando avisa de que no tiene ese calendario y hasta qué año llega (exit 4). `scope` solo cuando la página lo marca («(Fiesta Comunidad)» → autonómico, «(Fiesta Local)» → local); si no lo marca, null. Los sábados y domingos del año son inhábiles por la regla que la propia página enuncia. Fechas en prosa castellana («1 de enero de 2026»), sin ISO en el HTML.
+- Trampas conocidas: la página publica solo el año en curso (2026 en la captura); una fecha fuera de los años publicados nunca sale como «hábil»: el comando avisa de que no tiene ese calendario y hasta qué año llega (exit 4), y los años cubiertos viajan en `meta.notice` («años publicados: 2026») y en el pie del texto. Una entrada de la lista que el parser no entiende (sin dos puntos tras `</strong>`, fecha imposible como «30 de febrero de 2026», mes desconocido) para el parse con `source_changed` (exit 7): nunca se devuelve menos de lo que la página lista. Una redirección a un host fuera de la lista de permitidos sale `outside_sede` (exit 2). `scope` solo cuando la página lo marca («(Fiesta Comunidad)» → autonómico, «(Fiesta Local)» → local); si no lo marca, null. Los sábados y domingos del año son inhábiles por la regla que la propia página enuncia. Fechas en prosa castellana («1 de enero de 2026»), sin ISO en el HTML. `holidays check` no admite `--year`, `--grep` ni `--limit` (error de uso).
 - Estado: implementado (Ola 2 · SEDE-02).
 
 ## deadline (alias: plazo)

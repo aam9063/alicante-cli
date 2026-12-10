@@ -67,6 +67,17 @@ type Holiday struct {
 
 func (Holiday) isEntity() {}
 
+// HolidayCheckView is the JSON shape of one `holidays check` answer
+// (SEDE-02): the checked date, the verdict the published calendar supports,
+// the weekend mark of the rule the page states and the listed day when the
+// date is one (null otherwise, P-04).
+type HolidayCheckView struct {
+	Date    string   `json:"date"`
+	Verdict string   `json:"verdict"`
+	Weekend bool     `json:"weekend"`
+	Holiday *Holiday `json:"holiday"`
+}
+
 // DeadlineStatus is the vocabulary of tramites-cli docs/plazos.md, shared so
 // both CLIs speak the same language (ARRANQUE §4): assumed, provisional,
 // pending_human_decision...

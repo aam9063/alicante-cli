@@ -85,6 +85,12 @@ func (b *builder) runHolidayCheck(c *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	// --year, --grep and --limit are inherited from the list body, but the
+	// check honours none of them: a silent ignore would answer a different
+	// question than the one asked (§5.2).
+	if q.Year != 0 || q.Grep != "" || q.Limit != 0 {
+		return errs.New(errs.TypeUsage, "Las opciones --year, --grep y --limit son del listado: `holidays check FECHA` comprueba una fecha y no las admite.")
+	}
 	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
 		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
 	}
@@ -190,8 +196,8 @@ func holidayCount(n int) string {
 }
 
 // renderHolidaysText writes the readable output of §5.4/UX-04: a one-line
-// header with the count, one line per day, and a footer with the source and
-// the freshness.
+// header with the count, one line per day, and a footer with the source, the
+// freshness and the years the calendar covers.
 func renderHolidaysText(w io.Writer, res app.HolidaysResult) error {
 	if _, err := fmt.Fprintf(w, "Calendario de días inhábiles · %s\n\n", holidayCount(len(res.Holidays))); err != nil {
 		return err
@@ -214,23 +220,20 @@ func renderHolidaysText(w io.Writer, res app.HolidaysResult) error {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(w, "\nFuente: %s · Sede electrónica · %s\n", res.Meta.Attribution, freshness(res.Meta))
+	footer := fmt.Sprintf("\nFuente: %s · Sede electrónica · %s", res.Meta.Attribution, freshness(res.Meta))
+	if res.Meta.Notice != nil {
+		footer += " · " + *res.Meta.Notice
+	}
+	_, err := fmt.Fprintln(w, footer)
 	return err
 }
 
-// holidayCheckView is the JSON shape of one check: the date, the verdict,
-// the weekend rule mark and the listed day when the date is one (null
-// otherwise, P-04).
-type holidayCheckView struct {
-	Date    string         `json:"date"`
-	Verdict string         `json:"verdict"`
-	Weekend bool           `json:"weekend"`
-	Holiday *model.Holiday `json:"holiday"`
-}
+// The JSON shape of one check is model.HolidayCheckView, the type the
+// schema schemas/holiday-check.json documents.
 
 // viewOf flattens one check result into its JSON shape.
-func viewOf(res app.HolidayCheckResult) holidayCheckView {
-	return holidayCheckView{
+func viewOf(res app.HolidayCheckResult) model.HolidayCheckView {
+	return model.HolidayCheckView{
 		Date:    res.Date.String(),
 		Verdict: string(res.Verdict),
 		Weekend: res.Weekend,
@@ -266,7 +269,11 @@ func renderHolidayCheckText(w io.Writer, res app.HolidayCheckResult) error {
 	if _, err := fmt.Fprintln(w); err != nil {
 		return err
 	}
-	_, err := fmt.Fprintf(w, "\nFuente: %s · Sede electrónica · %s\n", res.Meta.Attribution, freshness(res.Meta))
+	footer := fmt.Sprintf("\nFuente: %s · Sede electrónica · %s", res.Meta.Attribution, freshness(res.Meta))
+	if res.Meta.Notice != nil {
+		footer += " · " + *res.Meta.Notice
+	}
+	_, err := fmt.Fprintln(w, footer)
 	return err
 }
 

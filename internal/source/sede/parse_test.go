@@ -105,6 +105,50 @@ func TestParseInhabilesSortedByDate(t *testing.T) {
 	}
 }
 
+// TestParseInhabilesRejectsEntryWithoutColon is the worst-failure-direction
+// guard: a listed entry that slips even slightly (no colon after
+// `</strong>`) must stop the parse, never be skipped in silence; a silent
+// skip would make `holidays check` answer «hábil» for a day the source
+// lists as non-working. The count of `<li …><strong` starts of the section
+// must match the entries actually parsed.
+func TestParseInhabilesRejectsEntryWithoutColon(t *testing.T) {
+	body := captureBytes(t)
+	broken := replaceOnce(t, body, "<strong>1 de enero de 2026</strong>: AÑO NUEVO", "<strong>1 de enero de 2026</strong> AÑO NUEVO")
+	_, _, err := parseInhabiles(broken, retrieved, InhabilesURL)
+	assertSourceChanged(t, err)
+}
+
+// TestParseInhabilesRejectsUnknownMonth pins the month map: an unknown month
+// name («1 de enro de 2026») is a date the parser cannot read, so the parse
+// stops instead of guessing (P-04).
+func TestParseInhabilesRejectsUnknownMonth(t *testing.T) {
+	body := captureBytes(t)
+	broken := replaceOnce(t, body, "<strong>1 de enero de 2026</strong>", "<strong>1 de enro de 2026</strong>")
+	_, _, err := parseInhabiles(broken, retrieved, InhabilesURL)
+	assertSourceChanged(t, err)
+}
+
+// TestParseInhabilesRejectsImpossibleDate is the round-trip guard: a prose
+// date that does not exist («30 de febrero de 2026») must never be
+// normalised into a real day (the Go clock would overflow it into
+// 2026-03-02); the parse stops with source_changed.
+func TestParseInhabilesRejectsImpossibleDate(t *testing.T) {
+	body := captureBytes(t)
+	broken := replaceOnce(t, body, "<strong>1 de enero de 2026</strong>", "<strong>30 de febrero de 2026</strong>")
+	_, _, err := parseInhabiles(broken, retrieved, InhabilesURL)
+	assertSourceChanged(t, err)
+}
+
+// TestParseInhabilesRejectsImpossibleLeapDate is the leap-year half of the
+// round-trip guard: «29 de febrero de 2027» does not exist and must not be
+// overflowed into 2027-03-01 (its own year section, so the section-year
+// guard does not fire first).
+func TestParseInhabilesRejectsImpossibleLeapDate(t *testing.T) {
+	body := []byte("<html><body><h3>Año 2027</h3><ul><li><strong>29 de febrero de 2027</strong>: DÍA IMPOSIBLE</li></ul></body></html>")
+	_, _, err := parseInhabiles(body, retrieved, InhabilesURL)
+	assertSourceChanged(t, err)
+}
+
 // TestParseInhabilesRejectsDateOutsideItsSection: an entry whose date does
 // not belong to the year of its section is a page that changed shape, not
 // data to normalize: the parse stops with source_changed (exit code 7).
