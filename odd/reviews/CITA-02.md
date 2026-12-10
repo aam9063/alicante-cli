@@ -16,6 +16,12 @@
 | suggestion | `internal/app/appointments.go` (`unknownQueueError`) | **Mensaje degenerado con lista vacía**: si `/cola` responde `[]` para el área, el error leía «Las gestiones del área X son: .». | **Corregido.** Con lista vacía el mensaje dice que el área no publica hoy gestiones con cita previa, sin lista colgando. `TestAppointmentDaysAreaWithoutGestionesIsNotFound`. |
 | nit | `AGENTS.md` §2 y `docs/feature-map.md` (todas las filas) | **La receta `ALICANTE_FIXTURES=1` no existe en el código**: ningún fichero lee esa variable, así que un comando «contra capturas» va en vivo. Deuda previa de todo el repo, pero CITA-02 la encarece: una invocación mal usada lanza ~17 peticiones reales. | **Registrado, no corregido aquí.** Fuera de la superficie de este PR (es del arnés `make e2e`, tarea propia): el revisor lo detectó al lanzar sus propias pruebas y pasó a servidores loopback en cuanto lo vio. Va al backlog de QA. |
 
+## Veredicto
+
+Aprobar tras una ronda de correcciones → **cumplido**. Los dos majors eran reales y del tipo que envejece mal: una promesa del feature map (flags cruzados) que el código no cumplía, y un recorrido que podía preguntar días fuera de la ventana que la fuente publica. Ambos quedaron cerrados con test, no con prosa. Los medium y el low eran de la misma familia —una regla aplicada en un sitio y no en su vecino, y una frescura que se perdía en el camino corto— y también están fijados con test.
+
+Lo que la tarea existía para demostrar se verificó ejecutando: el recorrido no se pasa del horizonte `maxCitas`, no lanza bucles ni peticiones en paralelo, un fallo a mitad es un error honesto y no un resultado parcial, la cortesía de dos minutos se comparte de verdad entre `horas`, `dias` y `proxima`, la frontera de las 14:00 corta al carácter, `--before` es inclusivo, y ningún campo se inventa.
+
 ## Verificación
 
 Todo se comprobó **ejecutando**, no leyendo:
