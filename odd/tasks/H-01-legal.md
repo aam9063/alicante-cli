@@ -49,11 +49,11 @@ Dueño de superficie: `docs/legal.md`, `odd/tasks/H-01-legal.md`.
 
 | ID | Specs | Ruta | Commit |
 |---|---|---|---|
-| T1 | S2 | Una fila por cada fuente de §2.1 y §2.2 (las del inventario completo), en el orden del inventario, con las columnas que ya define el fichero | pendiente |
-| T2 | S3 | En cada fila, el punto concreto que H-01 exige mirar para esa fuente, copiado de la tabla de §13 cuando lo haya | pendiente |
-| T3 | S3, S4, S7 | Decisión **propuesta** por fuente con su motivo, distinguiendo lo que el ARRANQUE marca `[V]` de lo que marca `[A]` o `[S]`: en los dos últimos casos la decisión va marcada como «propuesta sin verificar en origen» y nombra el SPIKE que la confirma | pendiente |
-| T4 | S5, S6 | La columna de firma queda **vacía** en todas las filas, y el fichero explica en una línea qué falta para firmar (leer la URL, confirmar `robots.txt`, decidir) | pendiente |
-| T5 | S3 | Sección aparte para las fuentes que no son del Ayuntamiento (COF de farmacias, Aguas de Alicante, Generalitat, Diputación) y para el modo `tramitar` con navegador remoto, que tienen implicaciones propias | pendiente |
+| T1 | S2 | Una fila por cada fuente de §2.1 y §2.2 (las del inventario completo), en el orden del inventario, con las columnas que ya define el fichero | f37c0e4 · done |
+| T2 | S3 | En cada fila, el punto concreto que H-01 exige mirar para esa fuente, copiado de la tabla de §13 cuando lo haya | f37c0e4 · done |
+| T3 | S3, S4, S7 | Decisión **propuesta** por fuente con su motivo, distinguiendo lo que el ARRANQUE marca `[V]` de lo que marca `[A]` o `[S]`: en los dos últimos casos la decisión va marcada como «propuesta sin verificar en origen» y nombra el SPIKE que la confirma | f37c0e4 · done |
+| T4 | S5, S6 | La columna de firma queda **vacía** en todas las filas, y el fichero explica en una línea qué falta para firmar (leer la URL, confirmar `robots.txt`, decidir) | f37c0e4 · done |
+| T5 | S3 | Sección aparte para las fuentes que no son del Ayuntamiento (COF de farmacias, Aguas de Alicante, Generalitat, Diputación) y para el modo `tramitar` con navegador remoto, que tienen implicaciones propias | f37c0e4 · done |
 
 ## Log
 
@@ -62,3 +62,4 @@ Dueño de superficie: `docs/legal.md`, `odd/tasks/H-01-legal.md`.
 - **L3** (decisión): esta unidad **prepara** la tabla; no decide ni firma. El ARRANQUE lo dice expresamente: «Un agente puede preparar la tabla; no puede firmarla.»
 - **L4** (restricción de esta unidad, dura): no se inventa ninguna firma, ninguna fecha de firma y ninguna verificación. Lo que no se haya leído en origen se marca como no verificado y se nombra el SPIKE que lo confirmará. Una fila con «firmada el …» puesta por un agente es un fallo grave, no un atajo.
 - **L5** (restricción de superficie): solo `docs/legal.md` y este doc de tarea. No se toca `scripts/check_legal.sh` (es de QA-01) ni se crean paquetes en `internal/source/`.
+- **L6** (corrección de review, una ronda, dos majors y seis minors aprobados y aplicados): MAJOR 1, las 21 filas que decían `go` con solo la marca `[V]` pasan a `go condicionado` con la condición de §13 escrita en la fila (aviso legal, `robots.txt` y Ley 37/2007 confirmados antes de firmar); ninguna fila dice `go` a secas. MAJOR 2, primera columna = solo el ID (el gate compara la celda exacta) y columna nueva `Nombre` tras `Fuente`. Minors: sin fecha de lectura inventada en EXT-BOE ni EXT-EXTR, Ley 37/2007 añadida al `## Estado` y a «Cómo se firma», punto §13 de SRC-DEP-* añadido a SRC-DEP-PLAT y SRC-DEP-ESC, canales de SRC-INC según §2, aclaración de «pendiente de leer» en la cabecera, y tabla de tareas cerrada con el commit `f37c0e4`.
