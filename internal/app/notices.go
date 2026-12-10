@@ -81,6 +81,7 @@ type App struct {
 	jobs     JobsSource
 	tramites ProceduresSource
 	sede     HolidaysSource
+	carpeta  CarpetaSource
 	cita     CitaSource
 	now      func() time.Time
 
@@ -114,10 +115,15 @@ func WithEdictosSource(s NoticesSource) Option {
 // oposiciones listing and the sede calendar, each over the base URL of the
 // environment when the fetch harness sets one.
 func New(version string, opts ...Option) *App {
+	// One sede client serves both pages of the source: the calendar of
+	// non-working days and the carpeta ciudadana landing (SEDE-04), each
+	// with its own cache namespace.
+	sedeClient := sede.NewClient(os.Getenv(sedeBaseEnv), version)
 	a := &App{
 		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
 		jobs:         jobsClient(version),
-		sede:         sede.NewClient(os.Getenv(sedeBaseEnv), version),
+		sede:         sedeClient,
+		carpeta:      sedeClient,
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
 		now:          time.Now,
 		slotsMemo:    map[string]slotsEntry{},

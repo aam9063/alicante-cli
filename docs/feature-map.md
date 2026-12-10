@@ -79,20 +79,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 2B · TRAMITA-01..08). Ruta anidada de §5.1: `procedures do …`.
 
 ## access (alias: acceder)
-- Qué es (para la persona): Enlaces a tu carpeta ciudadana.
-- Subcomandos y flags: `access SECTION` (padrón, tributos, multas, expedientes, notificaciones).
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante access padrón --json` (el cuerpo llega con la Ola 2).
-- Herramienta MCP: `access_link` (readOnlyHint: true).
+- Qué es (para la persona): Enlace de la carpeta ciudadana para identificarte tú.
+- Subcomandos y flags: `access SECTION` (una palabra que identifique un solo contenido: `padron`, `tributos`, `multas`, `expedientes`; mayúsculas y tildes no importan).
+- Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante access padron --json`.
+- Herramienta MCP: `access_link` (readOnlyHint: true) — pendiente (MCP-01).
 - Grupo del índice: CITAS Y TRÁMITES · atajo 4.
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/sede/` (§8.3).
-- Fuente: SRC-SEDE · `sedeelectronica.alicante.es` · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/handoff.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: la carpeta ciudadana es handoff vía Cl@ve (SAML): solo se da el enlace.
-- Estado: pendiente (Ola 2 · SEDE-04).
+- Código: `internal/app/access.go` → `internal/source/sede/` (carpeta.go).
+- Fuente: SRC-SEDE (`/carpeta-ciudadana/`) · `sedeelectronica.alicante.es` · caché de 7 días **dentro del proceso** (namespace `sede-carpeta`); sin caché persistente.
+- Fila legal: docs/legal.md#SRC-SEDE (firmada el 2026-12-11).
+- Esquema: `schemas/access.json` (la entidad) y `schemas/handoff.json` (el handoff de §6.4, reutilizado).
+- Capturas: `testdata/sede/carpeta-ciudadana.html` (página completa, SPIKE-02).
+- Trampas conocidas: **desviación del charter (S6)**: ARRANQUE §5.1 lista cinco secciones (padrón, tributos, multas, expedientes, notificaciones), pero la landing capturada enumera **cuatro** («Tributos municipales», «Datos de empadronamiento», «Multas de tráfico», «Expedientes municipales y registro municipal de entrada y salida») y solo hay **una** URL de entrada: la página no ofrece un enlace por sección y no publica un apartado de notificaciones; mandan las cuatro secciones observadas, y `notificaciones` se rechaza con un aviso que lo dice (sin URL inventada). SECTION encaja por palabra con mayúsculas y tildes plegadas; un token que encaja con varios contenidos (p. ej. `municipales`) es error de uso que nombra los candidatos, y uno que encaja con ninguno lista los cuatro publicados (ambos exit 2). El enlace de la página (`identifica-clave.php`, resuelto a URL absoluta) va como dato en `handoff.url`: **nunca se pide esa ruta**, ni credenciales, ni `CARPETA_SID`; un test con servidor falso falla si el binario la pide. La landing fuera de la forma documentada (sin la lista de los cuatro, sin el enlace de acceso, contenido distinto) para con `source_changed` (exit 7): nunca sale una lista vacía que se leería como «la carpeta está vacía». `--offline` es error de uso (sin caché persistente no hay nada que servir) y `--json --jsonl` juntas también. La página enlaza además `https://tributos.alicante.es` (sitio propio de tributos), que esta tarea no consulta.
+- Estado: hecho (Ola 2 · SEDE-04 · texto, `--json`, `--jsonl`; la herramienta MCP llega con MCP-01).
 
 ## NORMATIVA Y PUBLICACIONES
 

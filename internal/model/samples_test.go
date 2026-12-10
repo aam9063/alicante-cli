@@ -352,6 +352,36 @@ func sampleHoliday(full bool) Holiday {
 	return h
 }
 
+func sampleAccessLink(full bool) AccessLink {
+	a := AccessLink{
+		Base:    sampleBase("carpeta-ciudadana", "SRC-SEDE", "https://sedeelectronica.alicante.es/carpeta-ciudadana/"),
+		Section: "Datos de empadronamiento",
+		Contents: []string{
+			"Tributos municipales",
+			"Datos de empadronamiento",
+			"Multas de tráfico",
+			"Expedientes municipales y registro municipal de entrada y salida",
+		},
+		// The handoff of §6.4 through its validating constructor: the shape
+		// SEDE-04 fixes (level high, both methods of the page, Cl@ve never
+		// consulted) is the same in the sample and in the real output.
+		Handoff: output.NewHandoff(
+			"https://sedeelectronica.alicante.es/carpeta-ciudadana/identifica-clave.php",
+			"Abre este enlace e identifícate tú. Este programa no puede hacerlo por ti.",
+			[]string{output.MethodClave, output.MethodCertificate},
+			output.LevelHigh,
+			output.ClaveUnknown,
+		),
+	}
+	if full {
+		a.Handoff.Alternatives = []output.Alternative{{
+			Method: "certificate",
+			URL:    "https://clave.gob.es/clave_Home/clave.html",
+		}}
+	}
+	return a
+}
+
 func sampleDeadline(full bool) Deadline {
 	d := Deadline{
 		Base:   sampleBase("plazo-alegaciones-padron", "SRC-SEDE", "https://sedeelectronica.alicante.es/"),
@@ -594,6 +624,7 @@ var sampleBuilders = map[string]func(full bool) Entity{
 	"grant":               func(full bool) Entity { return sampleGrant(full) },
 	"tax_period":          func(full bool) Entity { return sampleTaxPeriod(full) },
 	"holiday":             func(full bool) Entity { return sampleHoliday(full) },
+	"access":              func(full bool) Entity { return sampleAccessLink(full) },
 	"deadline":            func(full bool) Entity { return sampleDeadline(full) },
 	"stop":                func(full bool) Entity { return sampleStop(full) },
 	"arrival":             func(full bool) Entity { return sampleArrival(full) },
