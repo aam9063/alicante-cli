@@ -271,3 +271,22 @@ func TestLoadProfilesRejectsInvalidProfile(t *testing.T) {
 		t.Fatal("LoadProfiles() with a profile without data, want an error")
 	}
 }
+
+func TestLoadProfilesReportsDuplicateOfInvalidProfile(t *testing.T) {
+	// The first entry is invalid (no data) and the second repeats its name:
+	// the duplicate must be reported even though the repeated entry never
+	// validated, so a name cannot be reused by slipping an invalid profile
+	// in first.
+	path := profilePath(t)
+	content := "[[profiles]]\nname = 'a'\ndocument = '1'\n\n[[profiles]]\nname = 'a'\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("writing test profiles: %v", err)
+	}
+	_, err := LoadProfiles(path)
+	if err == nil {
+		t.Fatal("LoadProfiles() with a duplicate of an invalid profile, want an error")
+	}
+	if !strings.Contains(err.Error(), "duplicated") {
+		t.Errorf("LoadProfiles() error = %q, want it to report the duplicate", err.Error())
+	}
+}

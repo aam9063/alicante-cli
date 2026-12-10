@@ -116,6 +116,31 @@ func TestLoadRejectsDirectory(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsWideDirectoryPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX permission bits do not exist on Windows")
+	}
+	// The directory holding the config is checked as well as the file: a
+	// group- or world-accessible directory exposes the file regardless of
+	// its own 0600 mode.
+	dir := t.TempDir()
+	wide := filepath.Join(dir, "wide")
+	if err := os.MkdirAll(wide, 0o755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	path := filepath.Join(wide, "config.toml")
+	if err := os.WriteFile(path, []byte("lang = 'es'\n"), 0o600); err != nil {
+		t.Fatalf("writing test config: %v", err)
+	}
+	_, err := Load(path)
+	if err == nil {
+		t.Fatal("Load() inside a 0755 directory, want an error")
+	}
+	if !strings.Contains(err.Error(), "0700") {
+		t.Errorf("Load() error = %q, want it to mention 0700", err.Error())
+	}
+}
+
 func TestLoadMissingFileInMissingDirectoryReturnsDefaults(t *testing.T) {
 	// The file itself does not exist, so the defaults apply; the parent
 	// directory only gets created when something is saved.
