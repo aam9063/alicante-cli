@@ -1,0 +1,753 @@
+# Mapa de funcionalidades
+
+Dónde vive cada cosa y cómo reproducirla, para que un aviso vago («la búsqueda de ordenanzas no encuentra nada») se convierta en un camino de reproducción y un paquete. Lo describe `AGENTS.md` §3 y lo comprueba `scripts/check_feature_map.sh` contra el contrato real, el índice agrupado de §5.4 (`--help` ya no lista comandos: `internal/cli` la sustituyó por el índice, y el golden lo prueba): **todo nombre de fila del índice de `alicante` tiene aquí su entrada — cabecera «## <comando>» o «## <comando> (alias: <name>)», con el alias en cualquier posición de la lista — y se ejecuta**: el check corre `alicante <name>` y falla si responde «Comando desconocido» (P-14).
+
+El árbol de comandos ya existe (UX-02): un comando por fila del índice de `docs/ARRANQUE.md` §5.4, con nombre en inglés y alias en español (D-01). Los **cuerpos** todavía no: cada comando responde con el error de uso de §6.3 hasta que llegue su ola, y así lo dice el campo `Estado` de cada entrada. El PR que implementa un cuerpo actualiza su entrada **en el mismo PR**: si no está aquí, el check falla y el comando no está terminado.
+
+Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`, `--grep`, `--refresh`, `--offline`, `--lang`, `--quiet`) los acepta todo comando desde su registro; las entradas no los repiten. La raíz de familia `sports` (alias `deportes`) va oculta: el índice muestra sus filas y las rutas anidadas de §5.1 (`sports calendario`) reenvían al comando de fila, así que `sports` no es fila del índice y no lleva entrada propia.
+
+## Formato de cada entrada
+
+```markdown
+## <comando> (alias: <alias>)
+- Qué es (para la persona): <una línea>
+- Subcomandos y flags: <...>
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante <...> --json`
+- Herramienta MCP: <nombre> (readOnlyHint: true) | ninguna
+- Grupo del índice: <grupo> · número de atajo
+- Pantalla TUI: <ruta de teclas> | ninguna
+- Buscable con `search`: sí (índice <...>) | no
+- Código: internal/app/<archivo>.go → internal/source/<fuente>/
+- Fuente: <ID de ARRANQUE §2> · <URL> · caché <TTL>
+- Fila legal: docs/legal.md#<fuente> (firmada el <fecha>)
+- Esquema: schemas/<nombre>.json
+- Capturas: testdata/<fuente>/<archivos>
+- Trampas conocidas: <...>
+- Estado: <hecho | pendiente (Ola N · <ID>)>
+```
+
+---
+
+## CITAS Y TRÁMITES
+
+## appointments (alias: cita)
+- Qué es (para la persona): Cita previa: huecos, reservar, anular.
+- Subcomandos y flags: `services [--area]`, `days SERVICE [--from]`, `slots SERVICE --date`, `next SERVICE [--before] [--morning|--afternoon]`, `book SERVICE --date --time --profile NAME|--from-file F [--confirm]`, `show --code --document`, `cancel --code --document [--confirm]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante appointments services --json` (el cuerpo llega con la Ola 2; hoy responde con el error de uso).
+- Herramienta MCP: `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show` (readOnlyHint: true); `book`/`cancel` no se registran nunca (D-05).
+- Grupo del índice: CITAS Y TRÁMITES · atajo 1.
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/cita/` (§8.3).
+- Fuente: SRC-CITA · `citaprevia.alicante.es/citaprevia/` · caché 24 h (servicios) y 2 min (huecos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/appointment_service.json`, `schemas/appointment_slot.json`, `schemas/appointment.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: sin endpoint de días (se pregunta día a día); algunas colas son solo por teléfono (`colaRestringida`).
+- Estado: pendiente (Ola 2 · CITA-01, CITA-02, CITA-03).
+
+## procedures (alias: tramites)
+- Qué es (para la persona): Catálogo de trámites y fichas.
+- Subcomandos y flags: `search [TEXT] [--area]`, `show ID`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante procedures search --json` (el cuerpo llega con la Ola 2).
+- Herramienta MCP: `procedures_search`, `procedure_show` (readOnlyHint: true).
+- Grupo del índice: CITAS Y TRÁMITES · atajo 2.
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: sí (índice procedures, el catálogo local).
+- Código: pendiente → `internal/source/tramites/` (§8.3).
+- Fuente: SRC-TRAMITES · `www.alicante.es` · caché 24 h (catálogo).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/procedure.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 2 · SEDE-03). También es la raíz de familia de `procedures do …` (§5.1).
+
+## do (alias: tramitar)
+- Qué es (para la persona): Hacer un trámite con navegador (tú te identificas y firmas).
+- Subcomandos y flags: `list`, `plan ID [--browser none|agent|cli]`, `start ID [--provider local|cdp|browserbase]`, `status SESSION`, `fill SESSION --data JSON`, `click SESSION TEXT [--confirm]`, `shot SESSION`, `close SESSION`.
+- Cómo reproducir: sin implementar todavía; cuando llegue, `make browser-e2e` (sede falsa de `testdata/tramitar/`) y `go test ./internal/tramitar/...` para la política sin navegador.
+- Herramienta MCP: solo con `--allow-tramitar` (D-16): `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura); `tramitar_start`, `tramitar_fill`, `tramitar_click` (`destructiveHint: true`; el click que presenta exige elicitation).
+- Grupo del índice: CITAS Y TRÁMITES · atajo 3.
+- Pantalla TUI: ninguna todavía (la vista de sesión llega con TRAMITA-07).
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/tramitar/` (política y catálogo) y `internal/browser/` (chromedp, §8.2/§8.3).
+- Fuente: SRC-BPM · `bpm.alicante.es/OAC/TramitadorExt.jsp` · sesiones en vivo, sin caché.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente (sesiones y justificantes aún sin esquema en `schemas/`).
+- Capturas: ninguna todavía.
+- Trampas conocidas: detrás de Cl@ve no se puede mirar sin identificarse; la URL de conexión no sale nunca en la salida.
+- Estado: pendiente (Ola 2B · TRAMITA-01..08). Ruta anidada de §5.1: `procedures do …`.
+
+## access (alias: acceder)
+- Qué es (para la persona): Enlaces a tu carpeta ciudadana.
+- Subcomandos y flags: `access SECTION` (padrón, tributos, multas, expedientes, notificaciones).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante access padrón --json` (el cuerpo llega con la Ola 2).
+- Herramienta MCP: `access_link` (readOnlyHint: true).
+- Grupo del índice: CITAS Y TRÁMITES · atajo 4.
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/sede/` (§8.3).
+- Fuente: SRC-SEDE · `sedeelectronica.alicante.es` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/handoff.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la carpeta ciudadana es handoff vía Cl@ve (SAML): solo se da el enlace.
+- Estado: pendiente (Ola 2 · SEDE-04).
+
+## NORMATIVA Y PUBLICACIONES
+
+## regs (alias: normativa)
+- Qué es (para la persona): Ordenanzas, reglamentos y ordenanzas fiscales.
+- Subcomandos y flags: `list [--kind] [--area]`, `show ID [--article N]`, `search TEXT [--kind] [--area]`, `drafts`, `sync`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante regs list --json` (el cuerpo llega con la Ola 3).
+- Herramienta MCP: `regs_list`, `regs_search`, `reg_show`, `regs_drafts` (readOnlyHint: true).
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 5.
+- Pantalla TUI: ninguna todavía (el detalle de norma con artículos llega con TUI-02).
+- Buscable con `search`: sí (índice regs, FTS5 del índice local).
+- Código: pendiente → `internal/source/normativa/` y `internal/search/` (§8.3).
+- Fuente: SRC-NORMA (y SRC-PROY para `drafts`) · `www.alicante.es/es/normativa/<área>` · caché 24 h (índice).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/regulation.json`, `schemas/article.json`, `schemas/draft_regulation.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el sello vertical de validación (CSV) de los PDF sale como letras sueltas y hay que limpiarlo (SPIKE-03).
+- Estado: pendiente (Ola 3 · NORM-01..05).
+
+## urban (alias: urbanismo)
+- Qué es (para la persona): Normativa urbanística y criterios.
+- Subcomandos y flags: `urban regs list|show|search`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante urban regs list --json` (el cuerpo llega con la Ola 3).
+- Herramienta MCP: `urban_regs_search` (readOnlyHint: true).
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 6.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice regs, artículos de normativa urbanística).
+- Código: pendiente → `internal/source/urbanismo/` (§8.3).
+- Fuente: SRC-URB · `www.alicante.es/es/contenidos/normativa-urbanistica-municipal` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 3 · URB-01).
+
+## notices (alias: edictos)
+- Qué es (para la persona): Tablón de anuncios y edictos.
+- Subcomandos y flags: `notices [--municipal|--others] [--since] [--grep TEXT]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante notices --json` (el cuerpo llega con la Ola 2).
+- Herramienta MCP: `notices_list` (readOnlyHint: true).
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 7.
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: sí (índice notices, lo que está en caché).
+- Código: pendiente → `internal/source/edictos/` (§8.3).
+- Fuente: SRC-EDICTOS · `www.alicante.es/rss/rss20/edictos.rss` · caché 15 min.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/notice.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el RSS no es UTF-8 (ISO-8859-1); los edictos llevan nombres y documentos de terceros, que `make fixtures-scrub` anonimiza (P-07).
+- Estado: pendiente (Ola 2 · SEDE-01).
+
+## bulletin (alias: boletin)
+- Qué es (para la persona): BOP, BOE y DOGV del Ayuntamiento.
+- Subcomandos y flags: `bulletin bop|boe|dogv [--since] [--grep]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante bulletin bop --json` (el cuerpo llega con la Ola 4).
+- Herramienta MCP: `bulletin_list` (readOnlyHint: true).
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 8.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/bop/`, `internal/source/boe/`, `internal/source/dogv/` (§8.3).
+- Fuente: EXT-BOP, EXT-BOE y EXT-DOGV · webs de la Diputación, BOE (API) y DOGV · caché 6 h (boletines).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/bulletin_entry.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 4 · PUB-02, PUB-03, PUB-04).
+
+## EMPLEO PÚBLICO
+
+## jobs (alias: oposiciones)
+- Qué es (para la persona): Convocatorias, estados y listas.
+- Subcomandos y flags: `list [--year] [--status] [--group] [--shift] [--open]`, `show YEAR/NCONV`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante jobs list --json` (el cuerpo llega con la Ola 4).
+- Herramienta MCP: `jobs_list`, `job_show` (readOnlyHint: true).
+- Grupo del índice: EMPLEO PÚBLICO · atajo 9.
+- Pantalla TUI: ninguna todavía (el detalle con historial llega con TUI-02).
+- Buscable con `search`: sí (índice jobs, el último listado en caché).
+- Código: pendiente → `internal/source/oposiciones/` (§8.3).
+- Fuente: SRC-OPO · `w3.alicante.es/rrhh/oposiciones/` · caché 1 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/job_call.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: las cabeceras de sección no siempre casan con sus entradas (ojo al parsear).
+- Estado: pendiente (Ola 4 · OPO-01, OPO-02). También es la raíz de familia de `jobs pools` (§5.1).
+
+## pools (alias: bolsas)
+- Qué es (para la persona): Bolsas de empleo temporal.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `jobs pools` sin flags).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante pools --json` (el cuerpo llega con la Ola 4).
+- Herramienta MCP: ninguna.
+- Grupo del índice: EMPLEO PÚBLICO · atajo 10.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-BOLSAS · `www.alicante.es/es/contenidos/empleo-temporal-ayuntamiento` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 4 · OPO-03). Ruta anidada de §5.1: `jobs pools`.
+
+## VIVIENDA
+
+## housing (alias: vivienda)
+- Qué es (para la persona): Censo, programas, promociones y convocatorias.
+- Subcomandos y flags: `programs`, `promotions [--status] [--neighbourhood] [--regime]`, `calls [--open]`, `requirements PROGRAMA`, `census`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante housing programs --json` (el cuerpo llega con la Ola 5B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIVIENDA · atajo 11.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice vivienda: programas, promociones y convocatorias en caché).
+- Código: pendiente.
+- Fuente: SRC-PMVA, SRC-PROMO y SRC-BONO (con EXT-GVA-VIV para EVha y el Plan Vive) · webs del Patronato, la sede y la GVA · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/housing_program.json`, `schemas/housing_promotion.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: no hay un listado oficial único de promociones: cada estado lleva su fuente y su fecha; `housing` nunca decide si alguien cumple requisitos (§5.1).
+- Estado: pendiente (Ola 5B · VIV-01..04).
+
+## DEPORTES
+
+`calendar`, `courses`, `track`, `book`, `school` y `entities` son comandos de primer nivel y filas del índice; la raíz oculta `sports` (alias `deportes`) sostiene las rutas anidadas de §5.1 (`sports calendar`, …), que reenvían al mismo cuerpo.
+
+## calendar (alias: calendario)
+- Qué es (para la persona): Fechas de preinscripción, sorteo y matrícula.
+- Subcomandos y flags: `calendar [--season] [--for personas|menores|entidades]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante calendar --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 12.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: fechas y normas en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-WEB · `www.alicante.es` (área Deportes) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/sports_window.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 5C · DEP-01). Ruta anidada de §5.1: `sports calendar`.
+
+## courses (alias: cursos)
+- Qué es (para la persona): Natación y actividades por edad e instalación.
+- Subcomandos y flags: `courses [--age N] [--family] [--facility] [--level]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante courses --age 4 --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 13.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: cursos de la temporada en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-WEB · `www.alicante.es` (área Deportes) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/sports_activity.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 5C · DEP-02). Ruta anidada de §5.1: `sports courses`.
+
+## track (alias: pista, atletismo)
+- Qué es (para la persona): Pista de atletismo: abierta ahora, horario, abonos.
+- Subcomandos y flags: `track [status|hours|rules|tickets|closures]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante track status --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 14.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: instalaciones y normas en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-PISTA · `www.alicante.es/es/equipamientos/estadio-atletismo-joaquin-villar` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/track_status.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el PDF del protocolo vigente no se pudo abrir en la exploración; se lee en SPIKE-15.
+- Estado: pendiente (Ola 5C · DEP-09). Ruta anidada de §5.1: `sports track`.
+
+## book (alias: reservar)
+- Qué es (para la persona): Pistas, abonos e inscripciones (tu cuenta).
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `sports book` / `sports enrol` como handoff a la plataforma).
+- Cómo reproducir: sin implementar todavía; cuando llegue será handoff (y candidato a `tramitar` con navegador, D-21).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 15.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-DEP-PLAT · `w2.alicante.es/ciudadano/` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/handoff.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la plataforma solo admite personas dadas de alta en persona; su pantalla de entrada es dominio de identificación en `internal/tramitar`.
+- Estado: pendiente (Ola 5C · DEP-08). Ruta anidada de §5.1: `sports book`.
+
+## school (alias: deporte-escolar, escolar)
+- Qué es (para la persona): Deporte Escolar: calendarios y clasificaciones.
+- Subcomandos y flags: `school [calendars|standings|schedule|rules] [--sport] [--category]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante school calendars --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 16.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: calendarios en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-ESC · `deporte-escolar.alicante.es` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el Deporte Escolar nunca guarda ni muestra nombres de deportistas (menores).
+- Estado: pendiente (Ola 5C · DEP-05). Ruta anidada de §5.1: `sports school`.
+
+## entities (alias: entidades)
+- Qué es (para la persona): Reservas de temporada, eventos, campus, subvenciones.
+- Subcomandos y flags: `entities [reservations|events|campus|grants]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante entities reservations --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 17.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: fechas y normas en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-ENT y SRC-DEP-SUBV · sede electrónica y fichas de trámite · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la presentación es en la sede con firma: handoff, sin escritura desde aquí.
+- Estado: pendiente (Ola 5C · DEP-06). Ruta anidada de §5.1: `sports entities`.
+
+## AYUNTAMIENTO Y DINERO PÚBLICO
+
+## council (alias: pleno)
+- Qué es (para la persona): Próximo pleno y órdenes del día.
+- Subcomandos y flags: `next`, `sessions [--year]`, `show ID`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante council next --json` (el cuerpo llega con la Ola 4).
+- Herramienta MCP: `council_next`, `council_show` (readOnlyHint: true).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 18.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice council, órdenes del día en caché).
+- Código: pendiente → `internal/source/pleno/` (§8.3).
+- Fuente: SRC-PLENO · `www.alicante.es` (PDF del orden del día) · caché 6 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/council_session.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el PDF lleva el sello vertical CSV de validación; el DIR3 L01030149 aparece en los documentos firmados.
+- Estado: pendiente (Ola 4 · PLENO-01).
+
+## contracts (alias: contratos)
+- Qué es (para la persona): Licitaciones (PLACSP).
+- Subcomandos y flags: `contracts [--open] [--min-budget] [--type]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante contracts --open --json` (el cuerpo llega con la Ola 5).
+- Herramienta MCP: `contracts_list` (readOnlyHint: true).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 19.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/placsp/` (§8.3).
+- Fuente: EXT-PLACSP · `contrataciondelestado.es/sindicacion/...` (ATOM) · caché 6 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/tender.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: sindicación ATOM con 500 entradas por fichero encadenadas con `next`; filtro por órgano (DIR3 L01030149) en SPIKE-08.
+- Estado: pendiente (Ola 5 · CONT-01).
+
+## grants (alias: subvenciones)
+- Qué es (para la persona): Convocatorias (BDNS).
+- Subcomandos y flags: `grants [--open]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante grants --open --json` (el cuerpo llega con la Ola 5).
+- Herramienta MCP: `grants_list` (readOnlyHint: true).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 20.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/bdns/` (§8.3).
+- Fuente: EXT-BDNS · `infosubvenciones.es` (API REST JSON) · caché 6 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/grant.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el filtro por órgano del Ayuntamiento va en SPIKE-08.
+- Estado: pendiente (Ola 5 · SUBV-01).
+
+## budget (alias: presupuesto)
+- Qué es (para la persona): Presupuesto y modificaciones.
+- Subcomandos y flags: `budget [--year]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante budget --json` (el cuerpo llega con la Ola 5).
+- Herramienta MCP: `budget_show` (readOnlyHint: true).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 21.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/transparencia/` (§8.3).
+- Fuente: SRC-TRANSP · `www.alicante.es/es/gobierno-abierto` · caché 6 h (aplica la fila de «boletines, pleno, contratos, subvenciones» de §7.2 por ser portal de publicación).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 5 · TRIB-02).
+
+## taxes (alias: tributos)
+- Qué es (para la persona): Calendario del contribuyente.
+- Subcomandos y flags: `taxes calendar [--year]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante taxes calendar --json` (el cuerpo llega con la Ola 5).
+- Herramienta MCP: `taxes_calendar` (readOnlyHint: true).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 22.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/tributos/` (§8.3).
+- Fuente: SRC-TRIB · oficina virtual tributaria · caché 7 días (calendario fiscal).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/tax_period.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el pago y los recibos son handoff; rige la regla de traslado al hábil siguiente.
+- Estado: pendiente (Ola 5 · TRIB-01).
+
+## deadline (alias: plazo)
+- Qué es (para la persona): Días inhábiles y cómputo de plazos.
+- Subcomandos y flags: `deadline --from DATE --days N [--business|--natural]|--months N`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante deadline --from 2026-12-09 --days 10 --json` (el cuerpo llega con la Ola 3).
+- Herramienta MCP: `deadline_compute` y `holidays` (readOnlyHint: true).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 23.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/deadline/` (puro: sin red, sin reloj implícito, §8.2).
+- Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché 7 días (inhábiles).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/deadline.json`, `schemas/holiday.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: reutiliza el motor de tramites-cli con el calendario de Alicante (D-08); el motor recibe el calendario como dato.
+- Estado: pendiente (Ola 3 · PLZ-01).
+
+## CIUDAD
+
+## bus
+- Qué es (para la persona): Autobuses urbanos: paradas, llegadas y rutas.
+- Subcomandos y flags: `bus stops|arrivals|route`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante bus stops --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: `transit_arrivals` (readOnlyHint: true, Ola 6).
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/gtfs/` y `internal/source/movilidad/` (§8.3).
+- Fuente: EXT-GTFS-BUS y SRC-MOV · NAP de transporte y `movilidad.alicante.es` · caché 60 s (tiempos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; la licencia del GTFS la fija H-01).
+- Esquema: `schemas/stop.json`, `schemas/arrival.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el GTFS se descarga con registro en el NAP (cabecera de autenticación).
+- Estado: pendiente (Ola 6 · MOV-01).
+
+## tram
+- Qué es (para la persona): El TRAM: paradas y próximos tranvías.
+- Subcomandos y flags: `tram stops|next`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante tram stops --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: ninguna.
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/gtfs/` (§8.3).
+- Fuente: EXT-GTFS-TRAM · GTFS estático de FGV · caché 60 s (tiempos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; licencia y token en H-01).
+- Esquema: `schemas/stop.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la descarga lleva un token por parámetro.
+- Estado: pendiente (Ola 6 · MOV-02).
+
+## parking
+- Qué es (para la persona): Parkings públicos.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 lo condiciona a SPIKE-07 y H-01).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante parking --json` (el cuerpo llega con la Ola 6, si H-01 lo aprueba).
+- Herramienta MCP: ninguna.
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/movilidad/` (§8.3).
+- Fuente: SRC-MOV · `movilidad.alicante.es` · caché 60 s (parkings).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/parking.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el backend de «Alicante se mueve» es desconocido; API [S] en SPIKE-07.
+- Estado: pendiente (Ola 6 · MOV-03).
+
+## air (alias: aire)
+- Qué es (para la persona): Calidad del aire por estación.
+- Subcomandos y flags: `air [--station]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante air --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: `air` (readOnlyHint: true).
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/aire/` (§8.3).
+- Fuente: SRC-AIRE-M y EXT-AIRE · estaciones municipales y `rvvcca.pica.gva.es` · caché 60 s.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/air_reading.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la API de la red valenciana está [S] en SPIKE-07.
+- Estado: pendiente (Ola 6 · ENV-01).
+
+## beaches (alias: playas)
+- Qué es (para la persona): Estado de las playas.
+- Subcomandos y flags: sin subcomandos todavía.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante beaches --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: `beaches` (readOnlyHint: true).
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/playas/` (§8.3).
+- Fuente: SRC-PLAYAS · `www.alicante.es` (banderas azules e informes) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/beach.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el estado diario de bandera va en SPIKE-07.
+- Estado: pendiente (Ola 6 · ENV-02).
+
+## VIDA DIARIA
+
+## pharmacies (alias: farmacias)
+- Qué es (para la persona): Farmacias de guardia ahora.
+- Subcomandos y flags: `pharmacies [--now|--date D] [--zone Z] [--near CALLE]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante pharmacies --json` (el cuerpo llega con la Ola 2).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 25.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: EXT-FARMA · `cofalicante.com` (COF, teléfono 965 123 123) · caché hasta el próximo cambio de turno y nunca más de 6 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; **no es del Ayuntamiento**: fila legal propia).
+- Esquema: `schemas/pharmacy_duty.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: nunca sirve una caché de otro día ni más vieja que el cambio de turno; sin dato fresco, sale con el teléfono del COF y `meta.stale: true`.
+- Estado: pendiente (Ola 2 · FARMA-01).
+
+## recycling (alias: reciclaje)
+- Qué es (para la persona): Ecopuntos, ecoparques y enseres.
+- Subcomandos y flags: `recycling ecopoints [--date] [--district]`, `recycling ecoparks`, `recycling bulky`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante recycling ecopoints --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 26.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-ECO y SRC-ENSERES · `www.alicante.es/es/contenidos/ecoparque-y-ecopuntos` · caché 24 h (ecopuntos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/eco_point.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: los ecopuntos son móviles (calendario semanal); la recogida de enseres es escritura en la concesionaria: solo handoff.
+- Estado: pendiente (Ola 6B · DIA-01).
+
+## water (alias: agua)
+- Qué es (para la persona): Cortes de agua programados.
+- Subcomandos y flags: `water outages [--street]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante water outages --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 27.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: EXT-AGUA · web de Aguas de Alicante · caché 6 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/water_outage.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: las alertas del propio servicio se enlazan, no se replican.
+- Estado: pendiente (Ola 6B · DIA-04).
+
+## zbe (alias: zbe)
+- Qué es (para la persona): Zona de Bajas Emisiones.
+- Subcomandos y flags: `zbe [--label 0|ECO|C|B|none] [--resident]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante zbe --label C --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 28.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-ZBE · ordenanza (Pleno de 30-12-2024, BOP nº 5 de 9-1-2025) y FAQ · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: no interpreta: cita el artículo; el alta en la plataforma es handoff.
+- Estado: pendiente (Ola 6B · DIA-05).
+
+## towing (alias: grua)
+- Qué es (para la persona): Grúa y depósito de vehículos.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `towing` sin flags).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante towing --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 29.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-GRUA · fichas de trámite y ordenanza fiscal (tasas) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: no hay consulta por matrícula en línea («en breve» según la web): vigilancia `service-online` cuando aparezca.
+- Estado: pendiente (Ola 6B · DIA-06).
+
+## places (alias: equipamientos)
+- Qué es (para la persona): Bibliotecas, mercados, oficinas: horarios.
+- Subcomandos y flags: `places [--kind] [--open-now] [--grep]`, `places show ID`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante places --open-now --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 30.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice equipamientos).
+- Código: pendiente.
+- Fuente: SRC-EQUIP · `www.alicante.es/es/equipamientos/...` · caché 24 h (equipamientos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/facility.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 6B · DIA-02).
+
+## street (alias: calle)
+- Qué es (para la persona): Callejero oficial.
+- Subcomandos y flags: `street NOMBRE`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante street Explanada --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 31.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice del callejero oficial).
+- Código: pendiente → `internal/source/opendata/` (§8.3).
+- Fuente: SRC-OPEN y SRC-GUIA · `datosabiertos.alicante.es` (callejero CSV/XLS) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; la licencia de cada conjunto se copia en `meta.license`).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: los conjuntos de datos abiertos tienen licencias mezcladas (ODbL, CC BY, sin especificar).
+- Estado: pendiente (Ola 6B · DIA-03).
+
+## lost-found (alias: objetos-perdidos)
+- Qué es (para la persona): Oficina de objetos perdidos.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `lost-found` sin flags).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante lost-found --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 31.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-PERDIDOS · fichas de la Policía Local · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la consulta en línea anunciada («en breve») todavía no existe: vigilancia `service-online`.
+- Estado: pendiente (Ola 6B · DIA-06).
+
+## report-issue (alias: aviso)
+- Qué es (para la persona): Canales oficiales para avisar de incidencias.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `report-issue` sin flags).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante report-issue --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 31.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-INC · formulario SAIC y «Tú haces Alicante» · sin caché (solo canales).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/handoff.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: fuera de la v1 como escritura: solo se dan los canales (handoff).
+- Estado: pendiente (Ola 6 · ENV-03).
+
+## HERRAMIENTAS
+
+## search (alias: buscar)
+- Qué es (para la persona): Buscador universal: comandos, normativa, trámites y más.
+- Subcomandos y flags: `search TEXT [--in commands,regs,procedures,jobs,notices,council]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante search "terrazas ruido" --json` (el cuerpo llega con la Ola 2).
+- Herramienta MCP: `search` (readOnlyHint: true).
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía (el `/` de la TUI llega con TUI-03).
+- Buscable con `search`: no (es el propio buscador).
+- Código: pendiente → `internal/search/` (une el índice de comandos y los índices de contenido, §8.2).
+- Fuente: ninguna (índices locales: sin red; si el índice no está, lo dice y propone `regs sync`).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el pliegue de mayúsculas, tildes y valenciano propio (`inhabil` encuentra `inhàbils`) más FTS5 para contenido.
+- Estado: pendiente (Ola 2 · UX-03).
+
+## watch (alias: vigilar)
+- Qué es (para la persona): Vigilancias que avisan cuando algo cambia.
+- Subcomandos y flags: `watch add|list|run|rm`.
+- Cómo reproducir: sin implementar todavía; cuando llegue, vigilancias contra capturas (dos capturas consecutivas dan exactamente los eventos esperados).
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/watch/` (§8.3).
+- Fuente: ninguna (vigila las fuentes ya definidas por tipo, §5.3; sinks ntfy, Telegram, webhook, stdout).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: un aviso nunca incluye datos personales ni el texto completo de un edicto con nombres de terceros (P-07).
+- Estado: pendiente (Ola 7 · WATCH-01, WATCH-02).
+
+## doctor
+- Qué es (para la persona): Diagnóstico: fuentes, Cl@ve, caché y esquemas.
+- Subcomandos y flags: sin subcomandos todavía.
+- Cómo reproducir: sin implementar todavía.
+- Herramienta MCP: `doctor` (readOnlyHint: true).
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: ninguna (diagnóstico local; `doctor --clean` borra las sesiones de tramitar).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (ola sin fijar en el backlog de §15).
+
+## mcp
+- Qué es (para la persona): Servidor MCP para agentes.
+- Subcomandos y flags: `mcp [--http] [--bind] [--token] [--allow-tramitar]`.
+- Cómo reproducir: sin implementar todavía; cuando llegue, `make mcp-smoke` (cliente del SDK contra capturas).
+- Herramienta MCP: es el servidor entero (§9).
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/mcp/` (§8.3).
+- Fuente: ninguna (expone las herramientas de §9).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: sin `--allow-tramitar`, ninguna herramienta es mutante y `book`/`cancel` de cita no se registran nunca; transporte HTTP con token obligatorio fuera de loopback.
+- Estado: pendiente (Ola 8 · MCP-01..04).
+
+## skills
+- Qué es (para la persona): Skills para agentes.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `skills` sin flags).
+- Cómo reproducir: sin implementar todavía.
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/agentdocs/` (sirve `internal/agentdocs/SKILL.md`).
+- Fuente: ninguna (documentación embebida en el binario).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la rúbrica de `SKILL.md` incluye tramitar: permiso antes de empezar, nunca credenciales, `--confirm` solo tras el «sí».
+- Estado: pendiente (Ola 8 · AGENT-01).
+
+## schema
+- Qué es (para la persona): Esquemas JSON de la salida.
+- Subcomandos y flags: `schema NAME`.
+- Cómo reproducir: sin implementar todavía.
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `schemas/` (los ficheros ya existen de MODEL-01).
+- Fuente: ninguna (esquemas embebidos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/envelope.json` (y un esquema por salida; `make golden` los mantiene al día).
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (ola sin fijar en el backlog de §15).
+
+## help (alias: ayuda)
+- Qué es (para la persona): Índice agrupado y guías por tema.
+- Subcomandos y flags: `help [TEMA]` (temas: citas, normativa, empleo, vivienda, deportes, dinero, ciudad, vida-diaria, herramientas).
+- Cómo reproducir: `bin/alicante` o `bin/alicante help` (imprime el índice agrupado, golden en `internal/cli/testdata/golden/index.txt`); `bin/alicante help cita` imprime la guía del comando.
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía (la tecla `?` del índice llega con TUI-01).
+- Buscable con `search`: no todavía.
+- Código: `internal/cli/cli.go` (`registerHelp`, `helpFunc`) → hecho en UX-02.
+- Fuente: ninguna (nace del árbol de comandos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: hecho (Ola 1 · UX-02).
