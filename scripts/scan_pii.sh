@@ -27,10 +27,13 @@
 # semantics of every pattern and deserves its own change with its own
 # fixtures.
 #
-# Binary files (PDF captures, images) are skipped with a portable NUL-byte
-# check on the first 8 KiB (dd + od, both POSIX): a NUL byte marks the file
-# as binary. The previous `grep -Iq` was replaced because its behaviour on
-# BSD grep and Git Bash was unproven.
+# Binary files (PDF captures, images) are skipped by their extension, and the
+# rest by a portable NUL-byte check on the first 8 KiB (dd + od, both POSIX):
+# a NUL byte marks the file as binary. The extension list exists because a PDF
+# header is ASCII, so the first kilobytes of a real PDF carry no NUL and the
+# file would be read as text: the acoustic ordinance's numeric tables then
+# come out as phone numbers. The previous `grep -Iq` was replaced because its
+# behaviour on BSD grep and Git Bash was unproven.
 #
 # Captures keep their original bytes, whatever their encoding: the edicts
 # feed of the electronic office is ISO-8859-1 (XML declaration, HTTP header
@@ -210,6 +213,16 @@ scan_files() {
   local file
   while IFS= read -r file; do
     [ -n "$file" ] || continue
+    # Captured PDFs and images are binary: their streams are not text, so
+    # reading them as text only invents findings (an acoustic ordinance's
+    # numeric tables come out as phone numbers) while protecting nothing. The
+    # rule for these fixtures is that they are public documents, and the
+    # readable captures are what this scan guards.
+    case "${file##*.}" in
+      pdf|PDF|png|PNG|jpg|JPG|jpeg|JPEG|gif|GIF|webp|WEBP|gz|GZ|zip|ZIP|xls|XLS|xlsx|XLSX|doc|DOC|docx|DOCX)
+        continue
+        ;;
+    esac
     # Skip binary (or empty) files: a NUL byte in the first 8 KiB marks the
     # file as binary. dd and od are POSIX, and `od -An` prints no offset
     # column, so the token ` 00` can only be a NUL byte.
