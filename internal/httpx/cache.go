@@ -66,9 +66,15 @@ func (c *Cache) peek(source, url string, ttl time.Duration, now time.Time) (Resu
 	return res, true
 }
 
-// set stores a freshly fetched result. Cached metadata is reset so the stored
-// copy always describes the moment of the fetch.
+// set stores a freshly fetched result. The body is copied: the caller keeps
+// its own slice and must not be able to corrupt the stored entry by mutating
+// it. Cached metadata is reset so the stored copy always describes the moment
+// of the fetch.
+//
+// TODO(CORE-03): the map is unbounded; size limits and eviction are a later
+// task, not a policy invented here.
 func (c *Cache) set(source, url string, res Result) {
+	res.Body = append([]byte(nil), res.Body...)
 	res.FromCache = false
 	res.AgeSeconds = 0
 	res.Stale = false
@@ -78,8 +84,10 @@ func (c *Cache) set(source, url string, res Result) {
 }
 
 // withFreshness recomputes the freshness metadata of a cached copy against
-// now, without mutating the stored entry.
+// now and serves a defensive copy of the body, so a caller that mutates its
+// result cannot corrupt the stored entry.
 func (c *Cache) withFreshness(res Result, now time.Time) Result {
+	res.Body = append([]byte(nil), res.Body...)
 	res.FromCache = true
 	res.Stale = false
 	age := now.Sub(res.RetrievedAt)
