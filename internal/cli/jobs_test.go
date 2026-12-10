@@ -310,6 +310,36 @@ func TestJobsUnknownShiftExits2(t *testing.T) {
 	}
 }
 
+// TestJobsUnknownGroupExits2: an unknown --group value is a usage error
+// with exit code 2 that names the valid groups, never a silent zero
+// result.
+func TestJobsUnknownGroupExits2(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsE2EServer(t).URL)
+	_, stderr, code := runMain("oposiciones", "--group", "A9")
+	if code != 2 {
+		t.Fatalf("--group A9: exit code %d, want 2 (usage)", code)
+	}
+	if !strings.Contains(stderr, "OAP") {
+		t.Errorf("stderr %q does not name the valid groups", stderr)
+	}
+}
+
+// TestJobsDiversidadFuncionalShiftExits2: the model keeps the token
+// diversidad_funcional for the future pools source (bolsas, OPO-03), but
+// the convocatorias listing never publishes it, so --shift
+// diversidad_funcional is a usage error (exit 2), not a filter that can
+// only return zero.
+func TestJobsDiversidadFuncionalShiftExits2(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsE2EServer(t).URL)
+	_, stderr, code := runMain("oposiciones", "--shift", "diversidad_funcional")
+	if code != 2 {
+		t.Fatalf("--shift diversidad_funcional: exit code %d, want 2 (usage)", code)
+	}
+	if !strings.Contains(stderr, "libre_diversidad_funcional") {
+		t.Errorf("stderr %q does not name the valid shifts", stderr)
+	}
+}
+
 // TestJobsOfflineIsAUsageError: the oposiciones source has no persistent
 // cache, so --offline in a fresh CLI process can never serve anything. It
 // must fail as a usage error that says so, never with the misleading

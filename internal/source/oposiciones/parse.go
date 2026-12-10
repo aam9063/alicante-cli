@@ -62,6 +62,17 @@ func extractCards(body []byte) ([]rawCard, error) {
 		}
 		cards = append(cards, card)
 	}
+	// The split is only as good as the container class it matches on: if
+	// one card's opening tag stops matching, its content merges into the
+	// previous segment, the broken card never becomes a segment, and the
+	// split alone would return N-1 calls with exit 0 (review round of
+	// OPO-01). The listing carries exactly one link triple per card, so
+	// the counts must agree; any other balance is a shape change, never a
+	// silently shorter list.
+	links := len(linkTriple.FindAllString(string(body), -1))
+	if links != len(cards) {
+		return nil, changed(fmt.Sprintf("la lista de oposiciones contiene %d enlaces de convocatoria pero %d tarjetas: una tarjeta cambió de forma", links, len(cards)))
+	}
 	if len(cards) == 0 {
 		return nil, changed("la lista de oposiciones no contiene ninguna convocatoria")
 	}

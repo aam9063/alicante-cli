@@ -322,6 +322,43 @@ func TestJobsUnknownStatusAndShiftAreUsageErrors(t *testing.T) {
 	}
 }
 
+// TestJobsUnknownGroupIsAUsageError: an unknown --group value is a usage
+// error that lists the groups the source publishes (A1, A2, B, C1, C2,
+// OAP), never a silently empty answer. The «E» of the old schema note is
+// not published by the source, so it is not valid here either.
+func TestJobsUnknownGroupIsAUsageError(t *testing.T) {
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false)}
+	a := newStubJobsApp(t, s, madridTime(2026, 12, 10))
+	_, err := a.Jobs(context.Background(), JobsQuery{Group: "A9"})
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("--group A9: %v is not a typed error", err)
+	}
+	if e.Type != errs.TypeUsage {
+		t.Errorf("unknown --group type %q, want usage", e.Type)
+	}
+	if !strings.Contains(e.Message, "OAP") {
+		t.Errorf("the message %q does not name the valid groups", e.Message)
+	}
+}
+
+// TestJobsDiversidadFuncionalShiftIsAUsageError: the model keeps the token
+// diversidad_funcional for the future pools source (bolsas, OPO-03), but no
+// card of the convocatorias listing can ever produce it, so accepting it
+// here could only return zero. It is a usage error instead.
+func TestJobsDiversidadFuncionalShiftIsAUsageError(t *testing.T) {
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false)}
+	a := newStubJobsApp(t, s, madridTime(2026, 12, 10))
+	_, err := a.Jobs(context.Background(), JobsQuery{Shift: string(model.ShiftDiversidadFuncional)})
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("--shift diversidad_funcional: %v is not a typed error", err)
+	}
+	if e.Type != errs.TypeUsage {
+		t.Errorf("--shift diversidad_funcional type %q, want usage", e.Type)
+	}
+}
+
 // TestJobsNegativeLimitIsAUsageError: --limit -5 is a usage error, never a
 // silent unlimited answer.
 func TestJobsNegativeLimitIsAUsageError(t *testing.T) {
