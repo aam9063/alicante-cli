@@ -113,8 +113,9 @@ var commandSpecs = []cmdSpec{
 // body. The next waves add their rows here; an unlisted row stays
 // not-implemented.
 var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
-	"notices": registerNoticesBody,
-	"jobs":    registerJobsBody,
+	"notices":    registerNoticesBody,
+	"jobs":       registerJobsBody,
+	"procedures": registerProceduresBody,
 }
 
 // annotationRouteOf marks a route command and names the top-level command

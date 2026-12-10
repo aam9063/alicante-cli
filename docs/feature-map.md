@@ -48,19 +48,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## procedures (alias: tramites)
 - Qué es (para la persona): Catálogo de trámites y fichas.
-- Subcomandos y flags: `search [TEXT] [--area]`, `show ID`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante procedures search --json` (el cuerpo llega con la Ola 2).
-- Herramienta MCP: `procedures_search`, `procedure_show` (readOnlyHint: true).
+- Subcomandos y flags: `search [TEXT] [--area]`, `show ID`. Sin subcomando, `alicante tramites` lista el catálogo entero (es `search` sin texto). Los dos subcomandos se despachan dentro del comando de fila, así el árbol no añade comandos visibles fuera del índice (P-14) y la ruta `procedures do …` de la Ola 2B conserva su propio camino.
+- Cómo reproducir: `ALICANTE_BASE_URL_TRAMITES=http://127.0.0.1:<puerto>/ bin/alicante tramites search --json` y `ALICANTE_BASE_URL_TRAMITES_PORTAL=http://127.0.0.1:<puerto>/ bin/alicante tramites show 1793 --json` contra las capturas de `testdata/sede/` servidas en loopback (dos servidores: catálogo en uno, fichas en el otro; el arnés `make e2e` llega con su tarea). Los tests lo hacen en `internal/cli/procedures_test.go`.
+- Herramienta MCP: `procedures_search`, `procedure_show` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: CITAS Y TRÁMITES · atajo 2.
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
-- Buscable con `search`: sí (índice procedures, el catálogo local).
-- Código: pendiente → `internal/source/tramites/` (§8.3).
-- Fuente: SRC-TRAMITES · `www.alicante.es` · caché 24 h (catálogo).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/procedure.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 2 · SEDE-03). También es la raíz de familia de `procedures do …` (§5.1).
+- Buscable con `search`: sí (índice procedures, el catálogo local) — pendiente (UX-03).
+- Código: `internal/app/procedures.go` → `internal/source/tramites/` (client.go, parse.go).
+- Fuente: SRC-TRAMITES · catálogo `https://sedeelectronica.alicante.es/servicios.php` · fichas `www.alicante.es` · caché de 24 h **dentro del proceso** (catálogo y fichas, namespaces `tramites` y `tramites-ficha`); sin caché persistente.
+- Fila legal: docs/legal.md#SRC-TRAMITES (firmada el 2026-12-11).
+- Esquema: `schemas/procedure.json` · goldens `internal/cli/testdata/golden/procedures-search.txt`, `procedures-search.json`, `procedures-show.txt` y `procedures-show.json`.
+- Capturas: `testdata/sede/servicios.html` (catálogo recortado: 5 de los 35 epígrafes, con las cabeceras `h3[data-epigrafe]` conservadas aunque el `div.epigrafe` quedó en el recorte) y `testdata/sede/ficha-tramite-empadronamiento.html` (ficha Drupal node/1793).
+- Trampas conocidas: el área viene del agrupamiento del catálogo (`div.epigrafe` + su `h3` con `data-epigrafe`), nunca se adivina en el título (SPIKE-02); el recorte de la captura elimina el `div.epigrafe` de algunos grupos, así que el parser toma el `h3[data-epigrafe]` como frontera de grupo; la ficha es Drupal con campos `field-tramite-*` (descripción, documentación, con-certificado, enlace, lugar de presentación): lo que la página no da sale `null`, nunca inventado (P-04); **el enlace al tramitador observado del padrón lleva `texpcod=ES03`, no `ES02` como dice el ARRANQUE §2.1** (dato observado 10-12-2026, SPIKE-02): manda lo observado; corregir el ARRANQUE queda fuera de este PR; el título de la ficha puede no coincidir con el del catálogo (padrón: «Altas y modificaciones…» en el catálogo, «Altas y cambios de domicilio…» en la ficha): `search` enseña el del catálogo y `show` el de la ficha, que es el registro canónico; `auth` y `handoff` se derivan de lo que enseña la página: enlace al tramitador → `clave` + handoff con `methods: ["clave","certificate"]`, `instructions` literal de §6.4, `clave_status: unknown` y `checked_at: null` (este programa nunca consulta Cl@ve); sin enlace online → `auth: "none"` y sin handoff; enlace online que no es el tramitador → `auth: "certificate"` solo si el campo con-certificado dice «Sí», y sin handoff; **el tramitador `bpm.alicante.es` no se abre nunca**: el código solo compara el host para clasificar (test T6 en `internal/source/tramites/client_test.go` y `internal/app/procedures_test.go`), la identificación y la firma son de la persona (P-10); `documents[]` son los `<li>` del campo `field-tramite-documentacion` (prosa con requisitos: sus `url` salen `null` en esta captura; los PDF descargables de «Información complementaria» no son ese campo y no entran); el `id` es el número de node de Drupal, o la URL entera cuando el catálogo enlaza directo al servicio (Urbanismo), nada inventado; en `search` los `documents`, `places` y `auth` de las fichas no consultadas salen `null`, y `online_url` solo cuando el propio catálogo enlaza al tramitador; `source_url` del item es el enlace que el catálogo da para ese trámite y `meta.source_url` es el catálogo entero (en `show`, la dirección canónica de la ficha); `--json` y `--jsonl` juntas son error de uso, `--limit` negativo también, y **`--offline` es error de uso** (sin caché persistente no hay nada que servir: ejecuta sin `--offline`); `--refresh` ignora la caché del proceso, vacía de nacimiento en una invocación del CLI; un `search` sin resultados sale 0, no es error.
+- Estado: hecho (Ola 2 · SEDE-03 · `search`/`show` en texto, `--json` y `--jsonl`, `--area`, handoff §6.4; la herramienta MCP llega con MCP-01). También es la raíz de familia de `procedures do …` (§5.1).
 
 ## do (alias: tramitar)
 - Qué es (para la persona): Hacer un trámite con navegador (tú te identificas y firmas).
