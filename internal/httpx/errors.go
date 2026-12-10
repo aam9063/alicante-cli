@@ -128,12 +128,46 @@ func canceledErr(rawURL string, attempts int, err error) *Error {
 // available in the structured Error.URL field.
 func redactedURL(raw string) string {
 	u, err := url.Parse(raw)
-	if err != nil || u.User == nil {
+	if err != nil {
 		return raw
 	}
 	clean := *u
-	clean.User = nil
+	if clean.User != nil {
+		clean.User = nil
+	}
+	// The query of a URL can name a personal datum (P-07): the citaprevia
+	// consulta carries the document of the person in documentoIdentidad, and
+	// the classified errors carry their URL, so the sensitive values are
+	// masked everywhere an error text is rendered (CITA-03).
+	clean.RawQuery = redactedQuery(u.RawQuery)
 	return clean.String()
+}
+
+// redactedQuery masks the values of the sensitive query parameters (see
+// sensitiveQueryParameters), keeping the names so the shape stays readable.
+var sensitiveQueryParameters = []string{"documentoIdentidad", "documento"}
+
+// redactedQuery masks the values of the sensitive query parameters, keeping
+// the names so the shape stays readable.
+func redactedQuery(rawQuery string) string {
+	if rawQuery == "" {
+		return ""
+	}
+	values, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return rawQuery
+	}
+	changed := false
+	for _, name := range sensitiveQueryParameters {
+		if _, ok := values[name]; ok && len(values[name]) > 0 {
+			values[name] = []string{"[[DATO_OCULTO]]"}
+			changed = true
+		}
+	}
+	if !changed {
+		return rawQuery
+	}
+	return values.Encode()
 }
 
 // userinfoRe matches `//user:password@` inside the text of a wrapped
@@ -141,13 +175,21 @@ func redactedURL(raw string) string {
 // after net/http masks the password.
 var userinfoRe = regexp.MustCompile(`//[^\s/:@]+:[^\s@]*@`)
 
+// sensitiveQueryRe matches the sensitive query parameters inside the text of
+// a wrapped net/http error, which repeats the full URL of the request: a
+// citaprevia consulta error would otherwise carry the document of the person
+// in clear (P-07, CITA-03). The lookbehind keeps the prefix (`?` or `&`), so
+// `tipoDocumento=1` is never touched.
+var sensitiveQueryRe = regexp.MustCompile(`([?&])(documentoIdentidad|documento)=[^&\s"']+`)
+
 // redactCause scrubs any userinfo that the text of a wrapped error may still
-// carry.
+// carry, and the values of the sensitive query parameters of any URL it
+// repeats.
 func redactCause(err error) string {
 	if err == nil {
 		return ""
 	}
-	return userinfoRe.ReplaceAllString(err.Error(), "//***@")
+	return sensitiveQueryRe.ReplaceAllString(userinfoRe.ReplaceAllString(err.Error(), "//***@"), "$1$2=[[DATO_OCULTO]]")
 }
 
 // retriable reports whether the failure kind deserves another attempt. Only

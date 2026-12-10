@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -35,17 +36,39 @@ const testModeHost = "127.0.0.1"
 // inventing a new failure kind.
 const maxRedirects = 10
 
-// Request describes one polite GET against a source.
+// allowedMethods are the two methods a Request may carry (CITA-03: the reads
+// the sources already do, and the single write the citaprevia API needs).
+var allowedMethods = map[string]bool{
+	http.MethodGet:  true,
+	http.MethodPost: true,
+}
+
+// Request describes one polite request against a source: a GET read (the
+// default) or, since CITA-03, a POST write.
 type Request struct {
 	// Source is the cache namespace: the source identifier of ARRANQUE §2
 	// (for example "edictos" or "cita"). It is required.
 	Source string
 	// URL is the document to fetch.
 	URL string
+	// Method is the HTTP method: empty means GET (every read of every
+	// source). Only GET and POST are accepted (CITA-03: the only write the
+	// citaprevia API needs). Everything the GET path guarantees — the
+	// User-Agent, the allowlist, the test-mode guard, the per-host slot —
+	// applies to a POST unchanged; a POST is never cached and never retried
+	// (P-06/P-11: never two bookings).
+	Method string
+	// Body is the optional request body of a POST. It is required with a
+	// POST and forbidden with a GET.
+	Body []byte
+	// ContentType is the Content-Type header of Body, sent only when a body
+	// is set. Defaults to no header (a GET); the citaprevia writes set
+	// "application/json".
+	ContentType string
 	// TTL is the cache freshness window of this source (ARRANQUE §7.2). Zero
 	// disables caching for this request: nothing is stored, and under
 	// --offline it fails with source_unavailable because there is nothing to
-	// serve.
+	// serve. A non-GET request is never cached, whatever its TTL.
 	TTL time.Duration
 	// Refresh is --refresh: ignore the cache and refetch.
 	Refresh bool
@@ -187,11 +210,16 @@ func waitSleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Fetch performs one polite GET and returns the body with its freshness data.
-// Non-2xx statuses other than the classified ones (403, 429, 5xx, anti-bot
-// pages) come back as a Result with their status code so the source package
-// decides what they mean for its own contract (for example code 7 when a
-// known URL now answers 404).
+// Fetch performs one polite request and returns the body with its freshness
+// data. Non-2xx statuses other than the classified ones (403, 429, 5xx,
+// anti-bot pages) come back as a Result with their status code so the source
+// package decides what they mean for its own contract (for example code 7
+// when a known URL now answers 404).
+//
+// A POST write never touches the cache — nothing is stored, nothing is
+// served from it — and has no retry budget (CITA-03, P-06/P-11: never two
+// bookings). --offline never sends: a write asked in offline mode is
+// refused before any socket.
 func (c *Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	if req.Source == "" {
 		return Result{}, fmt.Errorf("httpx: falta el identificador de la fuente")
@@ -199,24 +227,43 @@ func (c *Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	if req.URL == "" {
 		return Result{}, fmt.Errorf("httpx: falta la URL para la fuente %s", req.Source)
 	}
+	method := req.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	if !allowedMethods[method] {
+		return Result{}, fmt.Errorf("httpx: el método %s no está permitido: solo GET y POST", method)
+	}
+	if method == http.MethodPost && len(req.Body) == 0 {
+		return Result{}, fmt.Errorf("httpx: una petición POST necesita cuerpo")
+	}
+	if method == http.MethodGet && len(req.Body) > 0 {
+		return Result{}, fmt.Errorf("httpx: una petición GET no lleva cuerpo")
+	}
+	isWrite := method != http.MethodGet
+	if isWrite && req.Offline {
+		return Result{}, fmt.Errorf("httpx: el modo sin red nunca envía: no se puede hacer un POST con --offline")
+	}
 	now := c.clock.Now()
 
 	if req.Offline {
 		return c.fetchOffline(req, now)
 	}
-	if !req.Refresh && req.TTL > 0 && c.cache != nil {
+	if !isWrite && !req.Refresh && req.TTL > 0 && c.cache != nil {
 		if res, ok := c.cache.get(req.Source, req.URL, req.TTL, now); ok {
 			return res, nil
 		}
 	}
 
-	res, err := c.doWithRetries(ctx, req)
+	res, err := c.doWithRetries(ctx, req, method, isWrite)
 	if err != nil {
 		return Result{}, err
 	}
 	// Only a 2xx body is data of the source: a 404 or a 3xx describes the
 	// fetch, and caching it would let --offline serve an error page as data.
-	if req.TTL > 0 && c.cache != nil && res.StatusCode >= 200 && res.StatusCode < 300 {
+	// A write is never cached either: a booking is a new state of the
+	// server, not a document of the source (CITA-03).
+	if !isWrite && req.TTL > 0 && c.cache != nil && res.StatusCode >= 200 && res.StatusCode < 300 {
 		c.cache.set(req.Source, req.URL, res)
 	}
 	return res, nil
@@ -244,7 +291,9 @@ func (c *Client) fetchOffline(req Request, now time.Time) (Result, error) {
 // doWithRetries runs the attempt loop: at most MaxRetries retries, only for
 // 5xx and dropped connections, with a growing wait between attempts. A
 // canceled context aborts the loop immediately, also in the middle of a wait.
-func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error) {
+// A write has a single attempt, no backoff: never two bookings (CITA-03,
+// P-06/P-11).
+func (c *Client) doWithRetries(ctx context.Context, req Request, method string, isWrite bool) (Result, error) {
 	hostname, hostPort, err := hostParts(req.URL)
 	if err != nil {
 		return Result{}, err
@@ -260,6 +309,9 @@ func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error)
 	}
 
 	attempts := 1 + c.maxRetries
+	if isWrite {
+		attempts = 1
+	}
 	var lastErr error
 	for attempt := 0; attempt < attempts; attempt++ {
 		if err := ctx.Err(); err != nil {
@@ -270,7 +322,7 @@ func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error)
 				return Result{}, canceledErr(req.URL, attempt, err)
 			}
 		}
-		res, err := c.doOnce(ctx, req, hostname)
+		res, err := c.doOnce(ctx, req, method, hostname)
 		if err == nil {
 			return res, nil
 		}
@@ -285,10 +337,10 @@ func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error)
 	return Result{}, lastErr
 }
 
-// doOnce performs a single attempt: it takes the per-host slot, does the GET
-// (revalidating every redirect hop), classifies the outcome and releases the
-// slot.
-func (c *Client) doOnce(ctx context.Context, req Request, hostname string) (Result, error) {
+// doOnce performs a single attempt: it takes the per-host slot, does the
+// request (revalidating every redirect hop), classifies the outcome and
+// releases the slot.
+func (c *Client) doOnce(ctx context.Context, req Request, method, hostname string) (Result, error) {
 	held := &slotHold{client: c, allowed: req.AllowedHosts}
 	release, err := c.acquire(ctx, hostname)
 	if err != nil {
@@ -298,11 +350,21 @@ func (c *Client) doOnce(ctx context.Context, req Request, hostname string) (Resu
 	held.release = release
 	defer held.releaseSlot()
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, req.URL, nil)
+	var reqBody io.Reader
+	if len(req.Body) > 0 {
+		// A fresh reader per attempt: a retry (only possible for a GET, which
+		// never carries one) and the single write attempt each read the body
+		// from the start.
+		reqBody = bytes.NewReader(req.Body)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, method, req.URL, reqBody)
 	if err != nil {
 		return Result{}, fmt.Errorf("httpx: no se pudo preparar la petición a %s: %w", redactedURL(req.URL), err)
 	}
 	httpReq.Header.Set("User-Agent", c.userAgent)
+	if len(req.Body) > 0 && req.ContentType != "" {
+		httpReq.Header.Set("Content-Type", req.ContentType)
+	}
 
 	resp, err := c.attemptClient(held).Do(httpReq)
 	if err != nil {
