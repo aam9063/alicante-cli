@@ -394,6 +394,22 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Trampas conocidas: el pago y los recibos son handoff; rige la regla de traslado al hábil siguiente.
 - Estado: pendiente (Ola 5 · TRIB-01).
 
+## holidays (alias: inhabiles)
+- Qué es (para la persona): Días inhábiles en Alicante y comprobación de una fecha.
+- Subcomandos y flags: `holidays [--year]` / `holidays check FECHA`.
+- Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante inhabiles --json` y `bin/alicante inhabiles check 2026-01-01 --json`.
+- Herramienta MCP: ninguna todavía (`holidays` readOnlyHint llega con MCP-01).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · fila sin número de atajo.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/holidays.go` → `internal/source/sede/`.
+- Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché 7 días (inhábiles).
+- Fila legal: SRC-SEDE (docs/legal.md, firmada el 2026-12-11).
+- Esquema: `schemas/holiday.json`.
+- Capturas: `testdata/sede/inhabiles.html` (página completa, SPIKE-02).
+- Trampas conocidas: la página publica solo el año en curso (2026 en la captura); una fecha fuera de los años publicados nunca sale como «hábil»: el comando avisa de que no tiene ese calendario y hasta qué año llega (exit 4). `scope` solo cuando la página lo marca («(Fiesta Comunidad)» → autonómico, «(Fiesta Local)» → local); si no lo marca, null. Los sábados y domingos del año son inhábiles por la regla que la propia página enuncia. Fechas en prosa castellana («1 de enero de 2026»), sin ISO en el HTML.
+- Estado: implementado (Ola 2 · SEDE-02).
+
 ## deadline (alias: plazo)
 - Qué es (para la persona): Días inhábiles y cómputo de plazos.
 - Subcomandos y flags: `deadline --from DATE --days N [--business|--natural]|--months N`.

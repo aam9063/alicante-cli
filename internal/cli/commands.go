@@ -81,6 +81,7 @@ var commandSpecs = []cmdSpec{
 	{name: "budget", aliases: []string{"presupuesto"}, short: "Presupuesto y modificaciones", group: "dinero"},
 	{name: "taxes", aliases: []string{"tributos"}, short: "Calendario del contribuyente", group: "dinero"},
 	{name: "deadline", aliases: []string{"plazo"}, short: "Días inhábiles y cómputo de plazos", group: "dinero"},
+	{name: "holidays", aliases: []string{"inhabiles"}, short: "Días inhábiles en Alicante", group: "dinero"},
 
 	// CIUDAD
 	{name: "bus", short: "Autobuses urbanos: paradas, llegadas y rutas", group: "ciudad"},
@@ -116,6 +117,7 @@ var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"notices":    registerNoticesBody,
 	"jobs":       registerJobsBody,
 	"procedures": registerProceduresBody,
+	"holidays":   registerHolidaysBody,
 }
 
 // annotationRouteOf marks a route command and names the top-level command

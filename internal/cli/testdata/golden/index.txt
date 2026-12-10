@@ -34,6 +34,7 @@ ALICANTE-CLI · el Ayuntamiento de Alicante desde la terminal       v0.1.0
    21  presupuesto Presupuesto y modificaciones
    22  tributos    Calendario del contribuyente
    23  plazo       Días inhábiles y cómputo de plazos
+       inhabiles   Días inhábiles en Alicante
 
   CIUDAD
    24  bus · tram · parking · aire · playas

@@ -10,6 +10,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
 )
 
@@ -64,6 +65,7 @@ type App struct {
 	edictos  NoticesSource
 	jobs     JobsSource
 	tramites ProceduresSource
+	sede     HolidaysSource
 	now      func() time.Time
 }
 
@@ -80,13 +82,14 @@ func WithEdictosSource(s NoticesSource) Option {
 	return func(a *App) { a.edictos = s }
 }
 
-// New builds the app with its real sources: the edictos feed and the
-// oposiciones listing, each over the base URL of the environment when the
-// fetch harness sets one.
+// New builds the app with its real sources: the edictos feed, the
+// oposiciones listing and the sede calendar, each over the base URL of the
+// environment when the fetch harness sets one.
 func New(version string, opts ...Option) *App {
 	a := &App{
 		edictos: edictos.NewClient(os.Getenv(baseURLEnv), version),
 		jobs:    jobsClient(version),
+		sede:    sede.NewClient(os.Getenv(sedeBaseEnv), version),
 		now:     time.Now,
 	}
 	for _, o := range opts {

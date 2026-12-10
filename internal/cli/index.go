@@ -89,6 +89,9 @@ var indexGroups = []group{
 			{number: 21, keys: []string{"presupuesto"}},
 			{number: 22, keys: []string{"tributos"}},
 			{number: 23, keys: []string{"plazo"}},
+			// The calendar row itself (SEDE-02): no TUI shortcut of its own,
+			// so the frozen shortcut numbers of the index never move.
+			{number: 0, keys: []string{"inhabiles"}},
 		},
 	},
 	{
