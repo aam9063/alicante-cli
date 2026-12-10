@@ -282,3 +282,20 @@ func mustDate(t *testing.T, s string) model.Date {
 func asErrs(err error, target **errs.Error) bool {
 	return errors.As(err, target)
 }
+
+// TestCleanHTMLPointerTreatsThePointAsAbsence: the bare point the source
+// uses for absence is absence in the descripcion too — the same criterion
+// absText applies to the /servicio fields, so one source never carries two
+// rules for absence (P-04, review CITA-01).
+func TestCleanHTMLPointerTreatsThePointAsAbsence(t *testing.T) {
+	if got := cleanHTMLPointer("."); got != nil {
+		t.Errorf("cleanHTMLPointer(\".\") = %v, want nil: the point is absence", got)
+	}
+	if got := cleanHTMLPointer("<p>.</p>"); got != nil {
+		t.Errorf("cleanHTMLPointer(\"<p>.</p>\") = %v, want nil", got)
+	}
+	got := cleanHTMLPointer("SANCIONES")
+	if got == nil || *got != "SANCIONES" {
+		t.Errorf("cleanHTMLPointer(\"SANCIONES\") = %v, want the text", got)
+	}
+}

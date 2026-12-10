@@ -251,6 +251,65 @@ func TestAppointmentSlotsRefreshBypassesTheCourtesyMemo(t *testing.T) {
 	}
 }
 
+// TestAppointmentSlotsUnknownAreaIsNotFound: the availability endpoint is
+// never asked blindly — the área is validated against the listing first, so
+// an unknown pair cannot dress a lookup miss as an empty day (the same rule
+// the unknown área of `services --area` gets).
+func TestAppointmentSlotsUnknownAreaIsNotFound(t *testing.T) {
+	src := newFakeSource()
+	a := newCitaApp(src, &fixedNow)
+	_, err := a.AppointmentSlots(context.Background(), SlotsQuery{Area: "Z", Queue: "A", Date: mustAppDate(t, "2026-12-11")})
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeNotFound {
+		t.Fatalf("unknown área in slots: %v, want not_found", err)
+	}
+	if !strings.Contains(e.Message, "Z") || !strings.Contains(e.Message, "Tráfico") {
+		t.Errorf("the error must name the área asked for and the valid ones: %q", e.Message)
+	}
+	if len(src.slotsCalls) != 0 {
+		t.Errorf("the availability endpoint was asked for an unknown área: %v", src.slotsCalls)
+	}
+}
+
+// TestAppointmentSlotsRefreshStoresTheFreshAnswer: --refresh bypasses the
+// courtesy memo, and the answer it fetches is stored too, so a normal call
+// thirty seconds later serves the fresh response instead of the older t=0
+// entry the memo still held (review CITA-01).
+func TestAppointmentSlotsRefreshStoresTheFreshAnswer(t *testing.T) {
+	src := newFakeSource()
+	src.slots = []model.AppointmentSlot{{Base: model.Base{ID: "cita-hueco-R-A-20261211-0900", Source: "SRC-CITA", SourceURL: cita.APIURL, RetrievedAt: fixedNow}, AreaID: "R", QueueID: "A", Date: mustAppDate(t, "2026-12-11"), Time: "09:00"}}
+	now := fixedNow
+	a := newCitaApp(src, &now)
+	q := SlotsQuery{Area: "R", Queue: "A", Date: mustAppDate(t, "2026-12-11")}
+	if _, err := a.AppointmentSlots(context.Background(), q); err != nil {
+		t.Fatalf("first Slots: %v", err)
+	}
+	// The source now answers a different availability, and --refresh asks
+	// for it explicitly.
+	src.slots = []model.AppointmentSlot{{Base: model.Base{ID: "cita-hueco-R-A-20261211-0930", Source: "SRC-CITA", SourceURL: cita.APIURL, RetrievedAt: fixedNow}, AreaID: "R", QueueID: "A", Date: mustAppDate(t, "2026-12-11"), Time: "09:30"}}
+	now = fixedNow.Add(30 * time.Second)
+	if _, err := a.AppointmentSlots(context.Background(), SlotsQuery{Area: "R", Queue: "A", Date: mustAppDate(t, "2026-12-11"), Refresh: true}); err != nil {
+		t.Fatalf("--refresh Slots: %v", err)
+	}
+	if len(src.slotsCalls) != 2 {
+		t.Fatalf("the source was asked %d times, want 2 (first + --refresh): %v", len(src.slotsCalls), src.slotsCalls)
+	}
+	now = fixedNow.Add(60 * time.Second)
+	second, err := a.AppointmentSlots(context.Background(), q)
+	if err != nil {
+		t.Fatalf("second normal Slots: %v", err)
+	}
+	if len(src.slotsCalls) != 2 {
+		t.Fatalf("the fresh answer was not stored: the source was asked %d times, want 2: %v", len(src.slotsCalls), src.slotsCalls)
+	}
+	if len(second.Slots) != 1 || second.Slots[0].Base.ID != "cita-hueco-R-A-20261211-0930" {
+		t.Errorf("a normal call 30 s after --refresh must serve the fresh answer, got %+v", second.Slots)
+	}
+	if second.Meta.Notice == nil || !strings.Contains(*second.Meta.Notice, "Cortesía") {
+		t.Errorf("the served fresh answer must carry the courtesy notice: %v", second.Meta.Notice)
+	}
+}
+
 // mustAppDate parses an ISO day for the app tests.
 func mustAppDate(t *testing.T, s string) model.Date {
 	t.Helper()
