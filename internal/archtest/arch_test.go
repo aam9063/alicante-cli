@@ -290,6 +290,44 @@ func bad() {
 	}
 }
 
+// TestCLIRuleCatchesBadTestImport proves that the cli-mcp-tui rule also sees
+// the test files of a package: a future internal/cli test importing
+// internal/source/edictos is a violation, exactly like the same import in a
+// non-test file. The net/http rule deliberately stays on non-test files: the
+// test suites use net/http/httptest against loopback servers (ARRANQUE §10)
+// and that exception is test-only by design.
+func TestCLIRuleCatchesBadTestImport(t *testing.T) {
+	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleCLIMCPAndTUIUseAppAndContract); len(vs) != 0 {
+		for _, v := range vs {
+			t.Errorf("good tree: unexpected violation in test imports: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/source/edictos/edictos.go", "package edictos\n")
+	writeScratch(t, dir, "internal/cli/bad_test.go", `package cli
+
+import _ "scratch.invalid/qa01/internal/source/edictos"
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleCLIMCPAndTUIUseAppAndContract)
+	for _, v := range got {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want exactly 1 violation for the bad test import, got %d: %v", len(got), vs)
+	}
+	if !strings.Contains(got[0].Package, "internal/cli") {
+		t.Errorf("violation should name internal/cli, got %q", got[0].Package)
+	}
+	if !strings.Contains(got[0].Detail, "internal/source/edictos") {
+		t.Errorf("violation detail should name the data-layer import, got %q", got[0].Detail)
+	}
+	if !strings.Contains(got[0].Detail, "test") {
+		t.Errorf("violation detail should say the import comes from a test file, got %q", got[0].Detail)
+	}
+}
+
 // TestDeadlineAndModelArePure proves rule deadline-model-pure: no os or network
 // imports, and no global-clock reads (time.Now, time.Since, time.Until) in
 // their files. Constructing and parsing dates (time.Date, time.Unix,

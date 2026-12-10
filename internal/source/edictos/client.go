@@ -103,23 +103,37 @@ func (c *Client) Fetch(ctx context.Context, q Query) (Feed, error) {
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return Feed{}, changed(fmt.Sprintf("HTTP %d en %s", res.StatusCode, FeedURL))
 	}
-	channel, notices, err := parseFeed(res.Body, res.RetrievedAt, FeedURL)
+	channel, notices, err := parseFeed(res.Body, res.RetrievedAt.Truncate(time.Second), FeedURL)
 	if err != nil {
 		return Feed{}, err
 	}
 	return Feed{
 		Channel:     channel,
 		Notices:     notices,
-		RetrievedAt: res.RetrievedAt,
+		RetrievedAt: res.RetrievedAt.Truncate(time.Second),
 		AgeSeconds:  res.AgeSeconds,
 		Stale:       res.Stale,
 		FromCache:   res.FromCache,
 	}, nil
 }
 
+// fetchMessages is the one-sentence Spanish message of each classified fetch
+// failure, for the person reading the terminal. The technical cause stays in
+// Detail only, so text mode never repeats itself and never shows English.
+var fetchMessages = map[string]string{
+	httpx.ErrTypeBlocked:             "La Sede Electrónica bloqueó la consulta del tablón de edictos.",
+	httpx.ErrTypeRateLimited:         "La Sede Electrónica pide esperar: el tablón de edictos recibió demasiadas peticiones.",
+	httpx.ErrTypeUpstreamUnavailable: "La Sede Electrónica no responde bien ahora mismo.",
+	httpx.ErrTypeNetwork:             "No hay conexión con la Sede Electrónica ahora mismo.",
+	httpx.ErrTypeTestRefused:         "No hay conexión con la Sede Electrónica ahora mismo.",
+	httpx.ErrTypeSourceUnavailable:   "El modo sin red no tiene datos del tablón de edictos en caché.",
+	httpx.ErrTypeCanceled:            "La consulta del tablón de edictos se canceló.",
+}
+
 // mapFetchError translates the classified HTTP failures of internal/httpx
-// into the typed errors of internal/errs, keeping their Spanish message for
-// the person and the exit code of §6.3.
+// into the typed errors of internal/errs: the Message is the Spanish sentence
+// the person reads and the Detail carries the technical cause for stderr, so
+// text mode never prints the same raw error twice.
 func mapFetchError(err error) error {
 	var hxErr *httpx.Error
 	if !errors.As(err, &hxErr) {
@@ -148,7 +162,11 @@ func mapFetchError(err error) error {
 	default:
 		t = errs.TypeNetwork
 	}
-	e := errs.New(t, hxErr.Error())
+	message, ok := fetchMessages[hxErr.Type]
+	if !ok {
+		message = fetchMessages[httpx.ErrTypeNetwork]
+	}
+	e := errs.New(t, message)
 	e.Detail = hxErr.Error()
 	return e
 }

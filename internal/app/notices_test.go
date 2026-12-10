@@ -3,10 +3,17 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,6 +94,47 @@ func sampleNotices() []model.Notice {
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
+
+// TestNoticesInProcessCacheServesSecondCallWithoutRefetch proves the cache
+// TTL of the edictos feed is real inside one process: an App built the way
+// MCP and the TUI build it (long lived) serves the second call from its
+// in-process cache and does not touch the source again (P-06). The CLI
+// process is fresh every invocation, so there the cache can never exist:
+// that honesty lives in the CLI layer, not here.
+func TestNoticesInProcessCacheServesSecondCallWithoutRefetch(t *testing.T) {
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits++
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "edictos", "edictos.rss"))
+		if err != nil {
+			t.Errorf("reading the committed capture: %v", err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/rss+xml; charset=iso-8859-1")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("ALICANTE_BASE_URL_EDICTOS", srv.URL)
+
+	a := New("0.1.0", WithClock(func() time.Time { return time.Now() }))
+	first, err := a.Notices(context.Background(), NoticesQuery{})
+	if err != nil {
+		t.Fatalf("first Notices: %v", err)
+	}
+	second, err := a.Notices(context.Background(), NoticesQuery{})
+	if err != nil {
+		t.Fatalf("second Notices: %v", err)
+	}
+	if hits != 1 {
+		t.Errorf("the source was hit %d times, want 1: the second call within the TTL refetched", hits)
+	}
+	if len(second.Notices) != len(first.Notices) {
+		t.Errorf("the cached answer carries %d notices, want %d", len(second.Notices), len(first.Notices))
+	}
+	if second.Meta.Stale {
+		t.Error("a cached answer within the TTL must not be marked stale")
+	}
+}
 
 // stubFeed builds a Feed whose channel header matches the capture.
 func stubFeed(notes []model.Notice, stale bool) edictos.Feed {
@@ -303,13 +351,31 @@ func TestNoticesLimit(t *testing.T) {
 // TestEdictoOutputHoldsOnlyModelFieldsAndStoresNothing is the P-07 rule of
 // ARRANQUE §3 as a test (T7): the JSON output of the use case carries exactly
 // the fields the model declares (no bodies, no extracted text, nothing
-// indexes the edicto), and running the use case leaves the working directory
-// untouched: nothing is persisted.
+// indexes the edicto), the model itself has no body field, and running the
+// use case leaves the working directory with exactly the tree it found:
+// nothing is persisted, byte for byte.
 func TestEdictoOutputHoldsOnlyModelFieldsAndStoresNothing(t *testing.T) {
 	s := &stubSource{feed: stubFeed(sampleNotices(), false)}
-	app := newStubApp(t, s, madrid(2026, 12, 10))
+	a := newStubApp(t, s, madrid(2026, 12, 10))
 
-	res, err := app.Notices(context.Background(), NoticesQuery{})
+	// The model has no field that could carry a body of the edicto, checked
+	// by reflection over the whole struct including embedded fields.
+	for _, name := range modelFieldNames(reflect.TypeOf(model.Notice{})) {
+		lower := strings.ToLower(name)
+		for _, forbidden := range []string{"body", "texto", "description", "content"} {
+			if strings.Contains(lower, forbidden) {
+				t.Errorf("model.Notice has a field %q that could carry the edicto body (P-07)", name)
+			}
+		}
+	}
+
+	// The run happens in a fresh empty directory, so anything the use case
+	// wrote would show up in the tree.
+	tmp := t.TempDir()
+	t.Chdir(tmp)
+	before := dirTree(t, ".")
+
+	res, err := a.Notices(context.Background(), NoticesQuery{})
 	if err != nil {
 		t.Fatalf("Notices: %v", err)
 	}
@@ -357,29 +423,62 @@ func TestEdictoOutputHoldsOnlyModelFieldsAndStoresNothing(t *testing.T) {
 		}
 	}
 
-	// Nothing is persisted: the use case leaves the working directory with
-	// exactly the files it found.
-	before := dirList(t, ".")
-	if _, err := app.Notices(context.Background(), NoticesQuery{}); err != nil {
+	// Nothing is persisted: a second run leaves the working directory with
+	// exactly the same files it found, names, sizes and contents.
+	if _, err := a.Notices(context.Background(), NoticesQuery{}); err != nil {
 		t.Fatalf("second Notices: %v", err)
 	}
-	after := dirList(t, ".")
-	if len(before) != len(after) {
+	after := dirTree(t, ".")
+	if fmt.Sprint(before) != fmt.Sprint(after) {
 		t.Errorf("the use case wrote files: before %v, after %v (P-07)", before, after)
+	}
+	for path := range after {
+		if _, existed := before[path]; !existed {
+			t.Errorf("the use case created %s (P-07)", path)
+		}
 	}
 }
 
-// dirList lists the entries of a directory, sorted, for the P-07 check.
-func dirList(t *testing.T, dir string) []string {
-	t.Helper()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("reading %s: %v", dir, err)
+// modelFieldNames walks a struct type collecting the name of every field,
+// descending into embedded structs, so the P-07 check sees the whole shape.
+func modelFieldNames(t reflect.Type) []string {
+	var names []string
+	var walk func(t reflect.Type)
+	walk = func(t reflect.Type) {
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			if f.Anonymous && f.Type.Kind() == reflect.Struct {
+				walk(f.Type)
+				continue
+			}
+			names = append(names, f.Name)
+		}
 	}
-	names := make([]string, 0, len(entries))
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-	sort.Strings(names)
+	walk(t)
 	return names
+}
+
+// dirTree snapshots a directory tree recursively: one entry per file with its
+// size and the SHA-256 of its contents, so a persisted byte shows up.
+func dirTree(t *testing.T, root string) map[string]string {
+	t.Helper()
+	tree := map[string]string{}
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		tree[filepath.ToSlash(path)] = fmt.Sprintf("%d:%x", info.Size(), sha256.Sum256(body))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walking %s: %v", root, err)
+	}
+	return tree
 }

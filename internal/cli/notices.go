@@ -36,6 +36,9 @@ func (b *builder) runNotices(c *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
 	a := app.New(b.version)
 	res, err := a.Notices(context.Background(), q)
 	if err != nil {
@@ -67,11 +70,21 @@ func noticesQuery(c *cobra.Command) (app.NoticesQuery, error) {
 	if q.Limit, err = c.Flags().GetInt("limit"); err != nil {
 		return q, usageFlag(err)
 	}
+	if q.Limit < 0 {
+		return q, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
+	}
 	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
 		return q, usageFlag(err)
 	}
 	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
 		return q, usageFlag(err)
+	}
+	if q.Offline {
+		// The edictos source has no persistent cache (P-07 forbids storing
+		// edict bodies), so in a fresh CLI process --offline can never serve
+		// anything: the honest answer is a usage error that says so, not the
+		// misleading source_unavailable network failure.
+		return q, errs.New(errs.TypeUsage, "El tablón de edictos no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
 	}
 	if q.Since, err = dateFlag(c, "since"); err != nil {
 		return q, err
