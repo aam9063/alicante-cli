@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/appointment_service.json",
+  "title": "AppointmentService",
+  "description": "Bookable service of the citaprevia system (ARRANQUE §4, SRC-CITA).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","code","area","name","phone_only","needs_reason"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "code": {
+      "description": "ÁREA-GESTIÓN code of the source",
+      "type": "string",
+      "minLength": 1
+    },
+    "area": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "office": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "phone_only": {
+      "type": "boolean"
+    },
+    "days_ahead": {
+      "type": ["integer","null"]
+    },
+    "needs_reason": {
+      "type": "boolean"
+    }
+  }
+}
