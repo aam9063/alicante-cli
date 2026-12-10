@@ -51,6 +51,13 @@ type Request struct {
 	Refresh bool
 	// Offline is --offline: serve the cache only, never the network.
 	Offline bool
+	// AllowedHosts is the opt-in allowlist of this request: when it is not
+	// empty, only the hosts named here are fetched — in the initial URL and
+	// in every redirect hop — and anything else is refused before a socket
+	// is opened, whatever the mode (test or production). An entry is a
+	// hostname ("www.alicante.es", any port of that host) or hostname:port
+	// ("127.0.0.1:8080", one port only). Empty disables the allowlist.
+	AllowedHosts []string
 }
 
 // Result is the outcome of a fetch together with the freshness data the
@@ -238,8 +245,14 @@ func (c *Client) fetchOffline(req Request, now time.Time) (Result, error) {
 // 5xx and dropped connections, with a growing wait between attempts. A
 // canceled context aborts the loop immediately, also in the middle of a wait.
 func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error) {
-	hostname, err := hostParts(req.URL)
+	hostname, hostPort, err := hostParts(req.URL)
 	if err != nil {
+		return Result{}, err
+	}
+	// The allowlist is checked before the test-mode guard on purpose: a
+	// refusal it owns (outside_sede, exit 2) must not be masked by the
+	// test-only guard, so its tests observe the allowlist, not the guard.
+	if err := c.checkAllowedHosts(hostname, hostPort, req.AllowedHosts, req.URL); err != nil {
 		return Result{}, err
 	}
 	if err := c.checkTestMode(hostname, req.URL); err != nil {
@@ -276,7 +289,7 @@ func (c *Client) doWithRetries(ctx context.Context, req Request) (Result, error)
 // (revalidating every redirect hop), classifies the outcome and releases the
 // slot.
 func (c *Client) doOnce(ctx context.Context, req Request, hostname string) (Result, error) {
-	held := &slotHold{client: c}
+	held := &slotHold{client: c, allowed: req.AllowedHosts}
 	release, err := c.acquire(ctx, hostname)
 	if err != nil {
 		return Result{}, canceledErr(req.URL, 1, err)
@@ -390,9 +403,9 @@ func (c *Client) classifyDoError(ctx context.Context, rawURL string, err error) 
 }
 
 // attemptClient builds the client of one attempt: it carries the per-attempt
-// timeout and a redirect policy that revalidates every hop — the test-mode
-// guard of ARRANQUE §10 and the per-host slot, which moves along with the
-// redirect chain.
+// timeout and a redirect policy that revalidates every hop — the allowlist of
+// the request, the test-mode guard of ARRANQUE §10 and the per-host slot,
+// which moves along with the redirect chain.
 func (c *Client) attemptClient(held *slotHold) *http.Client {
 	return &http.Client{
 		Timeout:   c.timeout,
@@ -404,7 +417,12 @@ func (c *Client) attemptClient(held *slotHold) *http.Client {
 				// non-2xx.
 				return http.ErrUseLastResponse
 			}
+			// net/http runs CheckRedirect before it dials the hop, so a
+			// host outside the allowlist is refused with no socket opened.
 			host := req.URL.Hostname()
+			if err := c.checkAllowedHosts(host, requestHostPort(req.URL), held.allowed, req.URL.String()); err != nil {
+				return err
+			}
 			if err := c.checkTestMode(host, req.URL.String()); err != nil {
 				return err
 			}
@@ -423,6 +441,7 @@ type slotHold struct {
 	client  *Client
 	host    string
 	release func()
+	allowed []string
 }
 
 // swapTo releases the slot of the previous host and takes the one of the new
@@ -468,6 +487,44 @@ func (c *Client) checkTestMode(host, rawURL string) error {
 	return nil
 }
 
+// checkAllowedHosts enforces the opt-in allowlist of the request (the L3
+// rule of SEDE-03 generalized): with a non-empty list, a host outside it —
+// in the initial URL or in a redirect hop — is refused before a socket is
+// opened, test mode and production alike. The refusal is outside_sede, exit
+// code 2: the destination is never reached. An entry is a bare hostname (any
+// port of that host) or hostname:port (one port only); the request side is
+// normalized by requestHostPort, so the default ports of a scheme never
+// distinguish an allowed host from itself.
+func (c *Client) checkAllowedHosts(hostname, hostPort string, allowed []string, rawURL string) error {
+	if len(allowed) == 0 {
+		return nil
+	}
+	for _, a := range allowed {
+		if a == hostPort || a == hostname {
+			return nil
+		}
+	}
+	return &Error{
+		Type:     ErrTypeOutsideSede,
+		ExitCode: exitCodeOutsideSede,
+		URL:      rawURL,
+		Attempts: 0,
+	}
+}
+
+// requestHostPort normalizes the host of a URL for the allowlist comparison:
+// hostname plus port, except when the port is the scheme's default (80 or
+// 443), which is dropped so "https://www.alicante.es" and
+// "https://www.alicante.es:443" are the same host.
+func requestHostPort(u *url.URL) string {
+	host := u.Hostname()
+	port := u.Port()
+	if port == "" || (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+		return host
+	}
+	return host + ":" + port
+}
+
 // acquire takes the one-request-at-a-time slot of a host. It blocks until the
 // slot is free or the context is done.
 func (c *Client) acquire(ctx context.Context, host string) (func(), error) {
@@ -494,15 +551,16 @@ func (c *Client) slotFor(host string) chan struct{} {
 	return slot
 }
 
-// hostParts returns the bare hostname of the URL: the key of the test-mode
-// guard and of the per-host slot.
-func hostParts(rawURL string) (string, error) {
+// hostParts returns the bare hostname of the URL and its normalized
+// host:port form: the keys of the test-mode guard, of the allowlist and of
+// the per-host slot.
+func hostParts(rawURL string) (string, string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return "", fmt.Errorf("httpx: URL inválida %s: %w", redactedURL(rawURL), err)
+		return "", "", fmt.Errorf("httpx: URL inválida %s: %w", redactedURL(rawURL), err)
 	}
 	if u.Hostname() == "" {
-		return "", fmt.Errorf("httpx: la URL %s no tiene host", redactedURL(rawURL))
+		return "", "", fmt.Errorf("httpx: la URL %s no tiene host", redactedURL(rawURL))
 	}
-	return u.Hostname(), nil
+	return u.Hostname(), requestHostPort(u), nil
 }

@@ -196,6 +196,98 @@ func TestNoRequestEverGoesToTheTramitador(t *testing.T) {
 	}
 }
 
+// TestClientSheetOutsideEntryIsNotFetched is the L3 rule for the entries the
+// catalog gives directly: a row whose id is not a node id and whose link does
+// not live inside the hosts this client reads (the tramitador row of
+// Urbanismo) is never fetched. Sheet returns what the catalog already gives
+// — its title, its link and its tramitador class — and the servers of the
+// test see zero requests for the ficha.
+func TestClientSheetOutsideEntryIsNotFetched(t *testing.T) {
+	catSrv, portalSrv := tramitesServers(t)
+	c := NewClient(catSrv.srv.URL, portalSrv.srv.URL, "test")
+	ctx := context.Background()
+	cat, err := c.Catalog(ctx, Query{})
+	if err != nil {
+		t.Fatalf("Catalog: %v", err)
+	}
+	var urb Entry
+	for _, e := range cat.Entries {
+		if e.Tramitador {
+			urb = e
+			break
+		}
+	}
+	if urb.ID == "" || urb.URL == "" {
+		t.Fatal("the catalog capture carries no tramitador entry")
+	}
+	sheet, err := c.Sheet(ctx, urb, Query{})
+	if err != nil {
+		var e *errs.Error
+		if errors.As(err, &e) {
+			t.Fatalf("Sheet of the tramitador entry: %v (detail: %s)", err, e.Detail)
+		}
+		t.Fatalf("Sheet of the tramitador entry: %v", err)
+	}
+	if sheet.Title != urb.Title {
+		t.Errorf("sheet title %q, want the title of the catalog row %q", sheet.Title, urb.Title)
+	}
+	if sheet.URL != urb.URL {
+		t.Errorf("sheet url %q, want the link of the catalog row %q", sheet.URL, urb.URL)
+	}
+	if sheet.OnlineURL == nil || *sheet.OnlineURL != urb.URL {
+		t.Errorf("sheet online url %v, want the link of the catalog row", sheet.OnlineURL)
+	}
+	if !sheet.Tramitador {
+		t.Error("the tramitador row must come back classified as tramitador")
+	}
+	if got := portalSrv.received(); len(got) != 0 {
+		t.Errorf("the ficha of a row outside the portal was fetched: the servers saw %v", got)
+	}
+	if got := catSrv.received(); len(got) != 1 {
+		t.Errorf("the catalog was hit %d times, want only the lookup itself: %v", len(got), got)
+	}
+}
+
+// TestClientSheetRedirectToTheTramitadorIsRefused is the L3 rule for the
+// redirects: a ficha answering 301 towards the tramitador host fails with the
+// typed outside_sede error (exit code 2) and opens no socket to it. The
+// loopback server records the hits: exactly one, the ficha request itself.
+func TestClientSheetRedirectToTheTramitadorIsRefused(t *testing.T) {
+	var mu sync.Mutex
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		mu.Lock()
+		hits++
+		mu.Unlock()
+		if req.URL.Path == "/es/node/1793" {
+			http.Redirect(w, req, "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES03&useClave=true", http.StatusMovedPermanently)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClient(srv.URL, srv.URL, "test")
+	_, err := c.Sheet(context.Background(), Entry{ID: "1793"}, Query{})
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("Sheet: %v is not a typed error", err)
+	}
+	if e.Type != errs.TypeOutsideSede {
+		t.Errorf("error type %q, want outside_sede: the redirect hop towards the tramitador was followed instead of refused (detail: %s)", e.Type, e.Detail)
+	}
+	if errs.ExitCode(e.Type) != 2 {
+		t.Errorf("exit code %d, want 2 (outside_sede, ARRANQUE §6.3)", errs.ExitCode(e.Type))
+	}
+	if e != nil {
+		t.Logf("typed error: %v (detail: %s)", e, e.Detail)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if hits != 1 {
+		t.Errorf("the loopback server saw %d requests, want 1 (the ficha; the refused hop opens no socket)", hits)
+	}
+}
+
 // TestNoCodeNamesTheTramitadorPages is the static half of T6: no non-test
 // source file of this package or of internal/app mentions the tramitador
 // pages (TramitadorExt, SegExpStandalone), and the only tramitador host in

@@ -50,7 +50,6 @@ func TestParseCatalogGroupsByEpigrafe(t *testing.T) {
 	wantAreas := map[string]int{
 		"Agencia Local de Desarrollo":       3,
 		"Padrón de habitantes":              10,
-		"Pagos y Recaudación":               0,
 		"Urbanismo":                         2,
 		"Otras solicitudes NO normalizadas": 2,
 	}
@@ -62,6 +61,13 @@ func TestParseCatalogGroupsByEpigrafe(t *testing.T) {
 		if gotAreas[area] != want {
 			t.Errorf("area %q holds %d procedures, want %d", area, gotAreas[area], want)
 		}
+	}
+	// The elided epigrafe «Pagos y Recaudación» (the capture keeps its h3 but
+	// no procedure under it) invents no rows: the absence of the key pins that
+	// (an entry set to 0 would prove nothing, because a missing map key reads
+	// as 0).
+	if _, ok := gotAreas["Pagos y Recaudación"]; ok {
+		t.Errorf("the elided epigrafe «Pagos y Recaudación» holds %d procedures, want none: an epigrafe with no procedures invents no rows", gotAreas["Pagos y Recaudación"])
 	}
 
 	// The empadronamiento entry: id from the node path, area from the
@@ -247,16 +253,17 @@ func TestParseSheetWithoutTitleIsSourceChanged(t *testing.T) {
 }
 
 // TestSheetDocumentsCarryModelRefs: the documentacion items travel as
-// model.DocumentRef, the shape ARRANQUE §4 gives documents[] (title, url).
+// model.DocumentRef, the shape ARRANQUE §4 gives documents[] (title, url),
+// and the first item keeps its full prose.
 func TestSheetDocumentsCarryModelRefs(t *testing.T) {
 	sheet, err := parseSheet(sheetFixture(t), "https://www.alicante.es/es/node/1793")
 	if err != nil {
 		t.Fatalf("parseSheet: %v", err)
 	}
-	var want model.DocumentRef
-	first := sheet.Documents[0]
-	if first.Title != want.Title && first.Title == "" {
-		t.Error("unreachable")
+	var first model.DocumentRef = sheet.Documents[0]
+	wantTitle := "Todos los documentos a presentar tienen que estar en vigor y deben ser originales, salvo que se indique lo contrario."
+	if first.Title != wantTitle {
+		t.Errorf("first document title %q, want the first li of the documentacion field", first.Title)
 	}
 	if first.URL != nil {
 		t.Errorf("first document url %v, want nil", first.URL)
