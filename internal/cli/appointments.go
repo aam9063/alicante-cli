@@ -33,7 +33,13 @@ import (
 // compound `ÁREA-COLA` form does not exist in the source (SPIKE-01 §4): it
 // is a union of alicante-cli over the real pair (idServicio, idCola).
 const appointmentsLong = "Las gestiones con cita se listan con `cita servicios [--area LETRA]`,\n" +
-	"las horas libres de un día con `cita horas SERVICIO --date AAAA-MM-DD`.\n\n" +
+	"los días con hueco con `cita dias SERVICIO [--from AAAA-MM-DD]`,\n" +
+	"las horas libres de un día con `cita horas SERVICIO --date AAAA-MM-DD`\n" +
+	"y el primer hueco que encaja con `cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon]`.\n\n" +
+	"`cita proxima` entiende por mañana las horas anteriores a las 14:00 y por\n" +
+	"tarde las de las 14:00 en adelante. Sin `--from`, `cita dias` empieza mañana;\n" +
+	"las dos recorren el horizonte que la propia gestión publica (su maxCitas),\n" +
+	"un día por petición, y sin hueco en todo el horizonte avisan de ello.\n\n" +
 	"SERVICIO se escribe ÁREA-COLA, por ejemplo R-A (Sanciones de Tráfico).\n" +
 	"Esa forma compuesta es una unión de alicante-cli: la fuente no tiene ese\n" +
 	"código; una cita se identifica con el par (idServicio, idCola), dos letras\n" +
@@ -48,8 +54,19 @@ func registerAppointmentsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	cmd.Long = appointmentsLong
 	cmd.Flags().String("area", "", "solo las gestiones de esta área (la letra de la cita previa, por ejemplo R)")
 	cmd.Flags().String("date", "", "el día de las horas libres (AAAA-MM-DD)")
+	cmd.Flags().String("from", "", "el primer día del recorrido de `cita dias` (AAAA-MM-DD; por defecto, mañana)")
+	cmd.Flags().String("before", "", "no buscar más allá de este día con `cita proxima` (AAAA-MM-DD)")
+	cmd.Flags().Bool("morning", false, "solo horas de mañana (antes de las 14:00) con `cita proxima`")
+	cmd.Flags().Bool("afternoon", false, "solo horas de tarde (desde las 14:00) con `cita proxima`")
 	cmd.RunE = b.runAppointments
 }
+
+// appointmentsUsage names the subcommands the row implements today, in the
+// order the feature map lists them.
+const appointmentsUsage = "alicante cita servicios [--area LETRA] · " +
+	"alicante cita dias SERVICIO [--from AAAA-MM-DD] · " +
+	"alicante cita horas SERVICIO --date AAAA-MM-DD · " +
+	"alicante cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon]"
 
 // runAppointments dispatches the row: `services` lists the gestiones,
 // `slots` answers the free times of a day, anything else is a usage error
@@ -88,6 +105,40 @@ func (b *builder) runAppointments(c *cobra.Command, args []string) error {
 		default:
 			return renderServicesText(w, res)
 		}
+	case "days", "dias", "días":
+		q, err := daysQuery(c, rest)
+		if err != nil {
+			return err
+		}
+		res, err := a.AppointmentDays(ctx, q)
+		if err != nil {
+			return err
+		}
+		switch {
+		case jsonlRequested(c.Root()):
+			return renderDaysJSONL(w, res)
+		case jsonRequested(c.Root()):
+			return renderDaysEnvelope(w, res)
+		default:
+			return renderDaysText(w, res)
+		}
+	case "next", "proxima", "próxima":
+		q, err := nextQuery(c, rest)
+		if err != nil {
+			return err
+		}
+		res, err := a.AppointmentNext(ctx, q)
+		if err != nil {
+			return err
+		}
+		switch {
+		case jsonlRequested(c.Root()):
+			return renderNextJSONL(w, res)
+		case jsonRequested(c.Root()):
+			return renderNextEnvelope(w, res)
+		default:
+			return renderNextText(w, res)
+		}
 	case "slots", "horas":
 		q, err := slotsQuery(c, rest)
 		if err != nil {
@@ -106,10 +157,10 @@ func (b *builder) runAppointments(c *cobra.Command, args []string) error {
 			return renderSlotsText(w, res)
 		}
 	case "":
-		return errs.New(errs.TypeUsage, "Uso: alicante cita servicios [--area LETRA] · alicante cita horas SERVICIO --date AAAA-MM-DD.")
+		return errs.New(errs.TypeUsage, "Uso: "+appointmentsUsage+".")
 	default:
 		return errs.Newf(errs.TypeUsage,
-			"Subcomando desconocido: «%s». Los subcomandos implementados hoy son: alicante cita servicios [--area LETRA] y alicante cita horas SERVICIO --date AAAA-MM-DD.", sub)
+			"Subcomando desconocido: «%s». Los subcomandos implementados hoy son: %s.", sub, appointmentsUsage)
 	}
 }
 
@@ -125,6 +176,9 @@ func servicesQuery(c *cobra.Command) (app.ServicesQuery, error) {
 		return q, usageFlag(err)
 	}
 	q.Area = strings.ToUpper(strings.TrimSpace(q.Area))
+	if q.Limit, err = readLimit(c); err != nil {
+		return q, err
+	}
 	if dateFlag, err := c.Flags().GetString("date"); err != nil {
 		return q, usageFlag(err)
 	} else if dateFlag != "" {
@@ -170,6 +224,9 @@ func slotsQuery(c *cobra.Command, rest []string) (app.SlotsQuery, error) {
 		return q, errs.Newf(errs.TypeUsage, "La fecha --date %q no es válida: usa el formato AAAA-MM-DD.", value)
 	}
 	q.Date = d
+	if q.Limit, err = readLimit(c); err != nil {
+		return q, err
+	}
 	if areaFlag, err := c.Flags().GetString("area"); err != nil {
 		return q, usageFlag(err)
 	} else if areaFlag != "" {
@@ -185,6 +242,144 @@ func slotsQuery(c *cobra.Command, rest []string) (app.SlotsQuery, error) {
 		return q, errs.New(errs.TypeUsage, "La cita previa no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
 	}
 	return q, nil
+}
+
+// daysQuery reads the SERVICE token and the --from flag into the use-case
+// query of `cita dias`. The flags of the other ways of the row are refused
+// loudly: a silent ignore would answer a different question than the one
+// asked (§5.2).
+func daysQuery(c *cobra.Command, rest []string) (app.DaysQuery, error) {
+	q := app.DaysQuery{}
+	if len(rest) != 1 {
+		return q, errs.New(errs.TypeUsage, "Uso: alicante cita dias SERVICIO [--from AAAA-MM-DD] (por ejemplo: alicante cita dias R-A).")
+	}
+	area, queue, err := parseServiceToken(rest[0])
+	if err != nil {
+		return q, err
+	}
+	q.Area, q.Queue = area, queue
+	value, err := c.Flags().GetString("from")
+	if err != nil {
+		return q, usageFlag(err)
+	}
+	if value != "" {
+		d, err := model.ParseDate(value)
+		if err != nil {
+			return q, errs.Newf(errs.TypeUsage, "La fecha --from %q no es válida: usa el formato AAAA-MM-DD.", value)
+		}
+		q.From = &d
+	}
+	if q.Limit, err = readLimit(c); err != nil {
+		return q, err
+	}
+	if err := refuseForeignFlags(c, "dias", map[string]string{
+		"date": "--date es de las horas libres",
+	}); err != nil {
+		return q, err
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline {
+		return q, errs.New(errs.TypeUsage, "La cita previa no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	return q, nil
+}
+
+// nextQuery reads the SERVICE token, --before and the --morning/--afternoon
+// pair into the use-case query of `cita proxima`.
+func nextQuery(c *cobra.Command, rest []string) (app.NextQuery, error) {
+	q := app.NextQuery{}
+	if len(rest) != 1 {
+		return q, errs.New(errs.TypeUsage, "Uso: alicante cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon] (por ejemplo: alicante cita proxima R-A --morning).")
+	}
+	area, queue, err := parseServiceToken(rest[0])
+	if err != nil {
+		return q, err
+	}
+	q.Area, q.Queue = area, queue
+	value, err := c.Flags().GetString("before")
+	if err != nil {
+		return q, usageFlag(err)
+	}
+	if value != "" {
+		d, err := model.ParseDate(value)
+		if err != nil {
+			return q, errs.Newf(errs.TypeUsage, "La fecha --before %q no es válida: usa el formato AAAA-MM-DD.", value)
+		}
+		q.Before = &d
+	}
+	if q.Morning, err = c.Flags().GetBool("morning"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Afternoon, err = c.Flags().GetBool("afternoon"); err != nil {
+		return q, usageFlag(err)
+	}
+	if limit, err := c.Flags().GetInt("limit"); err != nil {
+		return q, usageFlag(err)
+	} else if limit != 0 {
+		return q, errs.New(errs.TypeUsage, "La opción --limit no la admite `cita proxima`: la respuesta es un único hueco.")
+	}
+	if err := refuseForeignFlags(c, "proxima", map[string]string{
+		"date": "--date es de las horas libres",
+		"from": "--from es del recorrido de los días",
+	}); err != nil {
+		return q, err
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline {
+		return q, errs.New(errs.TypeUsage, "La cita previa no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	return q, nil
+}
+
+// readLimit reads the common --limit of the row and refuses a negative
+// value before any fetch (§5.2): a silently ignored limit answers a
+// different question than the one asked.
+func readLimit(c *cobra.Command) (int, error) {
+	limit, err := c.Flags().GetInt("limit")
+	if err != nil {
+		return 0, usageFlag(err)
+	}
+	if limit < 0 {
+		return 0, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
+	}
+	return limit, nil
+}
+
+// refuseForeignFlags turns a flag of another way of the row, given to this
+// one, into the usage error that names where it belongs (§5.2: the common
+// flags are accepted everywhere, the row ones are not silently ignored).
+func refuseForeignFlags(c *cobra.Command, sub string, foreign map[string]string) error {
+	for flag, why := range foreign {
+		switch flag {
+		case "date", "from", "before":
+			value, err := c.Flags().GetString(flag)
+			if err != nil {
+				return usageFlag(err)
+			}
+			if value != "" {
+				return errs.Newf(errs.TypeUsage, "La opción --%s no la admite `cita %s`: %s.", flag, sub, why)
+			}
+		case "morning", "afternoon":
+			value, err := c.Flags().GetBool(flag)
+			if err != nil {
+				return usageFlag(err)
+			}
+			if value {
+				return errs.Newf(errs.TypeUsage, "La opción --%s no la admite `cita %s`: %s.", flag, sub, why)
+			}
+		}
+	}
+	return nil
 }
 
 // parseServiceToken splits the SERVICE token `<área>-<cola>` into the real
@@ -380,4 +575,127 @@ func renderSlotsJSONL(w io.Writer, res app.SlotsResult) error {
 		}
 	}
 	return nil
+}
+
+// renderDaysText writes the readable answer of `cita dias`: header with the
+// gestión, the horizon and the start of the walk, one line per day with
+// hueco, the empty-walk sentence, and a footer with the source and the
+// freshness.
+func renderDaysText(w io.Writer, res app.DaysResult) error {
+	if _, err := fmt.Fprintf(w, "Días con hueco de %s-%s · %s\n\n",
+		res.AreaID, res.QueueID, dayCount(len(res.Days))); err != nil {
+		return err
+	}
+	for _, d := range res.Days {
+		if _, err := fmt.Fprintf(w, "  %s  %s\n", d.Date.String(), freeCountPhrase(d.FreeCount)); err != nil {
+			return err
+		}
+	}
+	if len(res.Days) > 0 {
+		if _, err := fmt.Fprintf(w, "\nDesde el %s · horizonte: %s\n", res.From.String(), horizonPhrase(res.Horizon)); err != nil {
+			return err
+		}
+	}
+	footer := fmt.Sprintf("\nFuente: %s · citaprevia.alicante.es · %s", res.Meta.Attribution, freshness(res.Meta))
+	if res.Meta.Notice != nil {
+		footer += " · " + *res.Meta.Notice
+	}
+	_, err := fmt.Fprintln(w, footer)
+	return err
+}
+
+// renderNextText writes the readable answer of `cita proxima`: header with
+// the gestión, the first hueco that fits, the no-match sentence, and a
+// footer with the source and the freshness.
+func renderNextText(w io.Writer, res app.NextResult) error {
+	if _, err := fmt.Fprintf(w, "Primer hueco de %s-%s\n\n", res.AreaID, res.QueueID); err != nil {
+		return err
+	}
+	if res.Slot == nil {
+		if _, err := fmt.Fprintln(w, "Ningún hueco con los filtros indicados."); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(w, "  %s a las %s\n", res.Slot.Date.String(), res.Slot.Time); err != nil {
+			return err
+		}
+	}
+	footer := fmt.Sprintf("\nFuente: %s · citaprevia.alicante.es · %s", res.Meta.Attribution, freshness(res.Meta))
+	if res.Meta.Notice != nil {
+		footer += " · " + *res.Meta.Notice
+	}
+	_, err := fmt.Fprintln(w, footer)
+	return err
+}
+
+// dayCount is the count phrase of the header with Spanish agreement: one
+// day is «1 día», zero and more are «N días».
+func dayCount(n int) string {
+	if n == 1 {
+		return "1 día"
+	}
+	return fmt.Sprintf("%d días", n)
+}
+
+// freeCountPhrase phrases the free hours of one day with agreement.
+func freeCountPhrase(n int) string {
+	if n == 1 {
+		return "1 hora libre"
+	}
+	return fmt.Sprintf("%d horas libres", n)
+}
+
+// renderDaysEnvelope writes the §6.1 response of the walk: one envelope with
+// the days with hueco and the meta block.
+func renderDaysEnvelope(w io.Writer, res app.DaysResult) error {
+	items := make([]json.RawMessage, 0, len(res.Days))
+	for _, d := range res.Days {
+		b, err := marshalJSONEntity(d)
+		if err != nil {
+			return err
+		}
+		items = append(items, b)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderDaysJSONL writes one envelope per line (CORE-01).
+func renderDaysJSONL(w io.Writer, res app.DaysResult) error {
+	for _, d := range res.Days {
+		b, err := marshalJSONEntity(d)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renderNextEnvelope writes the §6.1 response of `cita proxima`: the slot
+// found, or an empty data array with the notice of an empty walk.
+func renderNextEnvelope(w io.Writer, res app.NextResult) error {
+	items := make([]json.RawMessage, 0, 1)
+	if res.Slot != nil {
+		b, err := marshalJSONEntity(*res.Slot)
+		if err != nil {
+			return err
+		}
+		items = append(items, b)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderNextJSONL writes one envelope per line (CORE-01): zero lines on an
+// empty walk, one on a match.
+func renderNextJSONL(w io.Writer, res app.NextResult) error {
+	if res.Slot == nil {
+		return nil
+	}
+	b, err := marshalJSONEntity(*res.Slot)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta})
 }

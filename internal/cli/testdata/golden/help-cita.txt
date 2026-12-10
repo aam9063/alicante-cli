@@ -5,7 +5,14 @@ Alias: cita
 Grupo: CITAS Y TRÁMITES
 
 Las gestiones con cita se listan con `cita servicios [--area LETRA]`,
-las horas libres de un día con `cita horas SERVICIO --date AAAA-MM-DD`.
+los días con hueco con `cita dias SERVICIO [--from AAAA-MM-DD]`,
+las horas libres de un día con `cita horas SERVICIO --date AAAA-MM-DD`
+y el primer hueco que encaja con `cita proxima SERVICIO [--before AAAA-MM-DD] [--morning|--afternoon]`.
+
+`cita proxima` entiende por mañana las horas anteriores a las 14:00 y por
+tarde las de las 14:00 en adelante. Sin `--from`, `cita dias` empieza mañana;
+las dos recorren el horizonte que la propia gestión publica (su maxCitas),
+un día por petición, y sin hueco en todo el horizonte avisan de ello.
 
 SERVICIO se escribe ÁREA-COLA, por ejemplo R-A (Sanciones de Tráfico).
 Esa forma compuesta es una unión de alicante-cli: la fuente no tiene ese
