@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "2025/34",
+      "title": "Técnico de Informática",
+      "status": "listas_definitivas"
+    }
+  ],
+  "meta": {
+    "source": "SRC-OPO",
+    "source_url": "https://w3.alicante.es/rrhh/oposiciones/",
+    "retrieved_at": "2026-12-10T09:12:03+01:00",
+    "published_at": null,
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}
