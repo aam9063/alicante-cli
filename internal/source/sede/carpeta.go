@@ -42,6 +42,17 @@ var wantCarpetaContents = []string{
 	"Expedientes municipales y registro municipal de entrada y salida",
 }
 
+// CarpetaContents returns the contents the source documents, in the page's
+// own order. The presentation layer names them before a fetch (an empty or
+// too-short section is a usage error answered without asking the page), so it
+// needs the vocabulary the source promises and not only the one a response
+// happened to carry.
+func CarpetaContents() []string {
+	out := make([]string, len(wantCarpetaContents))
+	copy(out, wantCarpetaContents)
+	return out
+}
+
 // carpetaListSection matches the informative section of the landing and its
 // contents list (SPIKE-02 §6): the <h3> «¿Qué es la Carpeta Ciudadana?»,
 // whatever prose the page puts between the heading and the list, and the
@@ -156,6 +167,11 @@ func parseCarpetaContents(body []byte) ([]string, error) {
 	var contents []string
 	for _, li := range carpetaListItem.FindAllSubmatch(m[1], -1) {
 		text := strings.Join(strings.Fields(html.UnescapeString(string(li[1]))), " ")
+		// Each item of the page's list ends in a period ("Tributos
+		// municipales."). The period is punctuation of the list, not part of
+		// the content, so it is dropped and the rest is kept as the page
+		// writes it (S6 lists the contents without it). The comparison below
+		// still demands the exact text, so nothing else is normalized away.
 		text = strings.TrimSuffix(text, ".")
 		if text == "" {
 			return nil, changedCarpeta("un contenido de la lista está vacío")
@@ -188,6 +204,12 @@ func parseCarpetaAccessURL(body []byte, sourceURL string) (string, error) {
 	if start < 0 {
 		return "", changedCarpeta("el texto del enlace de acceso no está dentro de un enlace")
 	}
+	// The label must belong to that anchor and to no other: a `</a>` between
+	// the opening tag and the label would mean the text lives outside any
+	// link and the href paired with it belongs to some other navigation.
+	if bytes.Contains(body[start:i], []byte("</a>")) {
+		return "", changedCarpeta("el texto del enlace de acceso no está dentro del enlace que se le supone")
+	}
 	tag := anchorTag.Find(body[start:i])
 	h := hrefAttr.FindSubmatch(tag)
 	if h == nil || strings.TrimSpace(string(h[1])) == "" {
@@ -201,7 +223,16 @@ func parseCarpetaAccessURL(body []byte, sourceURL string) (string, error) {
 	if err != nil {
 		return "", changedCarpeta(fmt.Sprintf("el href del enlace de acceso no se puede leer: %v", err))
 	}
-	return base.ResolveReference(ref).String(), nil
+	resolved := base.ResolveReference(ref)
+	// A handoff is the one output where the program tells a person to trust a
+	// link with their identification: it must be https and it must live in
+	// the sede the source documents. Anything else — another host, a
+	// javascript: URL, plain http — stops with source_changed instead of
+	// being served as a high-level handoff (P-10).
+	if resolved.Scheme != "https" || resolved.Hostname() != base.Hostname() {
+		return "", changedCarpeta(fmt.Sprintf("el enlace de acceso apunta a %s, que no es la sede https %s", resolved.Redacted(), base.Hostname()))
+	}
+	return resolved.String(), nil
 }
 
 // changedCarpeta builds the typed error of a landing that no longer answers
