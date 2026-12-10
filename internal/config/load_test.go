@@ -116,28 +116,29 @@ func TestLoadRejectsDirectory(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsWideDirectoryPermissions(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX permission bits do not exist on Windows")
-	}
-	// The directory holding the config is checked as well as the file: a
-	// group- or world-accessible directory exposes the file regardless of
-	// its own 0600 mode.
+func TestLoadAccepts0600FileIn0755Directory(t *testing.T) {
+	// Regression (PR #3 CI legs): t.TempDir() is 0755 on Linux and macOS and
+	// so is ~/.config on most machines. Load validates the file's own mode
+	// (0600); the 0700 rule applies only to the directory the package owns
+	// (EnsureDirs), never to the caller-supplied directory holding the file.
+	// On POSIX this test is the one that fails if the directory overreach
+	// comes back; on Windows the permission assertions skip as before.
 	dir := t.TempDir()
-	wide := filepath.Join(dir, "wide")
-	if err := os.MkdirAll(wide, 0o755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
+	if runtime.GOOS == "windows" {
+		t.Log("POSIX permission bits do not exist on Windows: the 0755 directory assertion is skipped and only Load() success is observed")
+	} else if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatalf("chmod: %v", err)
 	}
-	path := filepath.Join(wide, "config.toml")
-	if err := os.WriteFile(path, []byte("lang = 'es'\n"), 0o600); err != nil {
+	path := filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(path, []byte("lang = 'va'\n"), 0o600); err != nil {
 		t.Fatalf("writing test config: %v", err)
 	}
-	_, err := Load(path)
-	if err == nil {
-		t.Fatal("Load() inside a 0755 directory, want an error")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() of a 0600 config inside a 0755 directory error = %v", err)
 	}
-	if !strings.Contains(err.Error(), "0700") {
-		t.Errorf("Load() error = %q, want it to mention 0700", err.Error())
+	if cfg.Lang != LangValencian {
+		t.Errorf("Load() Lang = %q, want %q", cfg.Lang, LangValencian)
 	}
 }
 
