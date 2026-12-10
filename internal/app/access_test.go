@@ -19,10 +19,12 @@ type carpetaStubSource struct {
 	carpeta sede.Carpeta
 	err     error
 	got     sede.Query
+	asked   bool
 }
 
 func (s *carpetaStubSource) FetchCarpeta(_ context.Context, q sede.Query) (sede.Carpeta, error) {
 	s.got = q
+	s.asked = true
 	if s.err != nil {
 		return sede.Carpeta{}, s.err
 	}
@@ -210,5 +212,24 @@ func TestAccessPropagatesSourceErrors(t *testing.T) {
 	var e *errs.Error
 	if !errors.As(err, &e) || e != want {
 		t.Fatalf("error %v is not the propagated source error", err)
+	}
+}
+
+// TestAccessShortOrEmptySectionIsRefusedBeforeTheFetch: a token too short to
+// identify a content is a usage error answered without asking the page, so a
+// typo never costs a request (JD-A-003, JD-A-004).
+func TestAccessShortOrEmptySectionIsRefusedBeforeTheFetch(t *testing.T) {
+	for _, token := range []string{"", " ", "y", "tra", "io"} {
+		src := &carpetaStubSource{carpeta: sampleCarpeta()}
+		a := New("test", WithCarpetaSource(src))
+		_, err := a.Access(context.Background(), AccessQuery{Section: token})
+		var e *errs.Error
+		if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+			t.Errorf("Access(%q): error %v, want usage", token, err)
+			continue
+		}
+		if src.asked {
+			t.Errorf("Access(%q) asked the page, want no request for an input already known to be wrong", token)
+		}
 	}
 }

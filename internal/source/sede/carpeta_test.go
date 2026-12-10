@@ -156,3 +156,37 @@ func TestCarpetaFetchURLPointsAtTheLanding(t *testing.T) {
 		t.Errorf("the client fetched %q, want the /carpeta-ciudadana/ landing", gotPath)
 	}
 }
+
+// TestCarpetaAccessURLMustBeTheSede: a handoff is the one output where the
+// program tells a person to trust a link with their identification, so the
+// resolved link must be https and must live in the sede. A page that keeps
+// the four contents but points the button elsewhere stops the parse instead of
+// being served as a high-level handoff (P-10).
+func TestCarpetaAccessURLMustBeTheSede(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		href string
+	}{
+		{"another host", "https://evil.example/login"},
+		{"protocol relative", "//evil.example/login"},
+		{"plain http", "http://sedeelectronica.alicante.es/identifica-clave.php"},
+		{"javascript", "javascript:alert(1)"},
+	} {
+		body := `<p>¿Qué es la Carpeta Ciudadana?</p><ul><li>Tributos municipales.</li><li>Datos de empadronamiento.</li><li>Multas de tráfico.</li><li>Expedientes municipales y registro municipal de entrada y salida.</li></ul>` +
+			`<a href="` + tc.href + `">Acceder a la Carpeta Ciudadana</a>`
+		if _, err := parseCarpetaAccessURL([]byte(body), CarpetaURL); err == nil {
+			t.Errorf("%s: the link was accepted as a handoff", tc.name)
+		}
+	}
+}
+
+// TestCarpetaAccessLabelOutsideAnAnchorIsRefused: the label must belong to the
+// anchor it is paired with; a `</a>` between them means the text lives outside
+// any link and the href belongs to some other navigation.
+func TestCarpetaAccessLabelOutsideAnAnchorIsRefused(t *testing.T) {
+	body := `<a href="https://sedeelectronica.alicante.es/servicios.php">Servicios</a>` +
+		`<p>Acceder a la Carpeta Ciudadana</p>`
+	if _, err := parseCarpetaAccessURL([]byte(body), CarpetaURL); err == nil {
+		t.Error("a label outside any anchor was paired with a neighbouring href")
+	}
+}

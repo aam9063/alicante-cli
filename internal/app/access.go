@@ -109,6 +109,11 @@ func matchCarpetaSection(input string, contents []string) (string, error) {
 		return "", errs.New(errs.TypeUsage,
 			"La página de la carpeta ciudadana no publica un apartado de notificaciones: solo enumera los cuatro contenidos que lista `alicante access` en su ayuda. No se inventa un enlace que la página no da.")
 	}
+	if len([]rune(normalized)) < minSectionToken {
+		return "", errs.Newf(errs.TypeUsage,
+			"«%s» es demasiado corto para identificar una sección: escribe una palabra del contenido (por ejemplo `acceder padron`). Los contenidos de la carpeta ciudadana son: %s.",
+			input, carpetaVocabulary(nil))
+	}
 	if contents == nil {
 		return "", nil
 	}
@@ -132,10 +137,23 @@ func matchCarpetaSection(input string, contents []string) (string, error) {
 	}
 }
 
+// minSectionToken is the shortest token that can identify a section. A
+// shorter one is a usage error before the fetch: `y`, `tra` or `io` are
+// substrings of the contents the page publishes and would otherwise answer as
+// if the command had understood a question nobody asked. The token is folded
+// (case and accents) before its length is measured.
+const minSectionToken = 4
+
 // carpetaVocabulary phrases the published contents for the error messages:
 // one line, joined with «; », so both the readable stderr and the JSON error
 // envelope carry the same list.
 func carpetaVocabulary(contents []string) string {
+	if len(contents) == 0 {
+		// Before the fetch the vocabulary is the one the source documents
+		// (SEDE-04 S6), so a too-short token can name the valid ones without
+		// spending a request on an input that is already wrong.
+		return strings.Join(sede.CarpetaContents(), "; ")
+	}
 	return strings.Join(contents, "; ")
 }
 
