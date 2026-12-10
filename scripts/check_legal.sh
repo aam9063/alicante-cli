@@ -5,11 +5,20 @@
 # For every package under internal/source/, docs/legal.md must carry a signed
 # row. The row format (docs/ARRANQUE.md §2 / docs/legal.md):
 #
-#   | <fuente> | ... | firmada el AAAA-MM-DD | ... |
+#   | <ID de inventario> | <nombre> | <paquete> | ... | firmada el AAAA-MM-DD | ... |
 #
-# A row is "signed" when its first cell names the source and the line contains
-# "firmada el" followed by a date. Only the repository owner signs rows; this
-# script never invents or edits docs/legal.md.
+# The first cell holds the inventory ID (SRC-EDICTOS, EXT-BOP, ...) and a
+# dedicated «Paquete» column holds the package path (internal/source/edictos/):
+# the ID is the inventory key and the package name is a code detail, so both
+# live in the table and neither is guessed. When docs/legal.md carries a
+# «Paquete» column, the gate matches each package directory against that cell
+# (either the full path internal/source/<pkg>/ or the bare <pkg>/). Older
+# tables without the column keep working: the gate falls back to comparing
+# the package name with the row's first cell exactly.
+#
+# A row is "signed" when the line that carries the match also contains
+# "firmada el" followed by a plausible date. Only the repository owner signs
+# rows; this script never invents or edits docs/legal.md.
 #
 # Today there are no source packages and docs/legal.md does not exist yet, so
 # the check fails loudly naming exactly what is missing and how to fix it; it
@@ -82,21 +91,79 @@ run_check() {
     exit 0
   fi
 
-  for src in $sources; do
-    # The row's first cell must name the source EXACTLY (| <src> |, so a row
-    # for a superset name does not cover it) and the date must be plausible.
-    signed="$(grep -E "^[|][[:space:]]*${src}[[:space:]]*[|]" "$file" | grep -E "firmada el[[:space:]]+2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" || true)"
-    if [ -z "$signed" ]; then
-      echo "FALLO: la fuente «$src» no tiene fila firmada en docs/legal.md (primera celda exactamente | $src | y fecha AAAA-MM-DD plausible)." >&2
-      echo "check_legal: arreglo: añade en docs/legal.md una fila | $src | ... | firmada el AAAA-MM-DD | y pide al responsable que la firme; sin ella, $src no puede tener paquete en internal/source/ (AGENTS.md §5.1)." >&2
-      status=1
-    fi
-  done
+  if [ -n "$(has_paquete_col "$file")" ]; then
+    # New format: the table says which package each row covers, so the gate
+    # compares the package directory against the «Paquete» cell. A row signed
+    # for another package (or with «por decidir») never covers this one.
+    for src in $sources; do
+      signed="$(signed_row_by_paquete "$file" "$src")"
+      if [ -z "$signed" ]; then
+        echo "FALLO: la fuente «$src» no tiene fila firmada en docs/legal.md (celda Paquete exactamente internal/source/$src/ y fecha AAAA-MM-DD plausible)." >&2
+        echo "check_legal: arreglo: añade en docs/legal.md una fila con celda Paquete internal/source/$src/ y pide al responsable que la firme (firmada el AAAA-MM-DD); sin ella, $src no puede tener paquete en internal/source/ (AGENTS.md §5.1)." >&2
+        status=1
+      fi
+    done
+  else
+    # Older table without a «Paquete» column: the row's first cell must name
+    # the package EXACTLY (| <src> |, so a row for a superset name does not
+    # cover it) and the date must be plausible.
+    for src in $sources; do
+      signed="$(grep -E "^[|][[:space:]]*${src}[[:space:]]*[|]" "$file" | grep -E "firmada el[[:space:]]+2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" || true)"
+      if [ -z "$signed" ]; then
+        echo "FALLO: la fuente «$src» no tiene fila firmada en docs/legal.md (primera celda exactamente | $src | y fecha AAAA-MM-DD plausible)." >&2
+        echo "check_legal: arreglo: añade en docs/legal.md una fila | $src | ... | firmada el AAAA-MM-DD | y pide al responsable que la firme; sin ella, $src no puede tener paquete en internal/source/ (AGENTS.md §5.1)." >&2
+        status=1
+      fi
+    done
+  fi
 
   if [ "$status" -eq 0 ]; then
     echo "check_legal: OK (cada fuente de internal/source/ tiene fila firmada en docs/legal.md)"
   fi
   exit "$status"
+}
+
+# has_paquete_col prints "yes" when the table carries a «Paquete» column (its
+# header or its column dictionary names one). POSIX awk only: no GNU flags.
+has_paquete_col() {
+  awk -F'|' '
+    /^[|]/ {
+      for (i = 1; i <= NF; i++) {
+        v = $i
+        gsub(/^[ \t]+/, "", v)
+        gsub(/[ \t]+$/, "", v)
+        if (v == "Paquete") { print "yes"; exit }
+      }
+    }
+  ' "$1"
+}
+
+# signed_row_by_paquete prints the signed row whose «Paquete» cell resolves to
+# the package directory named in $2 (full path internal/source/<pkg>/ or bare
+# <pkg>/), requiring the signature date on that same row. Header rows start
+# with «Fuente» in the second cell; the signature regex avoids awk intervals
+# for portability with old awks.
+signed_row_by_paquete() {
+  awk -v pkg="$2" '
+    function trim(s) { gsub(/^[ \t]+/, "", s); gsub(/[ \t]+$/, "", s); return s }
+    /^[|]/ {
+      n = split($0, c, "|")
+      if (n >= 2 && trim(c[2]) == "Fuente") {
+        pcol = 0
+        for (i = 3; i <= n; i++) if (trim(c[i]) == "Paquete") pcol = i
+        next
+      }
+      if (!pcol || n < pcol) next
+      cell = trim(c[pcol])
+      sub(/\/[ \t]*$/, "", cell)
+      sub(/^internal\/source\//, "", cell)
+      sub(/.*\//, "", cell)   # directory name, wherever the path points
+      if (cell == pkg && $0 ~ /firmada el[ \t]+2[0-9][0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])/) {
+        print $0
+        exit
+      }
+    }
+  ' "$1"
 }
 
 self_test() {
@@ -167,6 +234,49 @@ self_test() {
     printf '%s\n' "$out" | sed 's/^/    /'
   else
     echo "FALLO: con un paquete en internal/source/edictos/extra esperaba fallo nombrando «extra» (rc=$rc):" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    status=1
+  fi
+
+  # Case 6: new format with a «Paquete» column. A signed row whose Paquete
+  # cell names the package (full path) signs it, including a package in a
+  # subdirectory (internal/source/edictos/extra).
+  printf '# Legal\n\n| Fuente | Nombre | Paquete | Firma |\n|---|---|---|---|\n| SRC-EDICTOS | Tablón de anuncios y edictos | internal/source/edictos/ | firmada el 2026-12-15 |\n| SRC-EXTRA | Edictos publicados por otros organismos | internal/source/edictos/extra/ | firmada el 2026-12-15 |\n' > "$tmp/docs/legal.md"
+  out="$(LEGAL_FILE="$tmp/docs/legal.md" SOURCE_ROOT="$tmp/internal/source" bash "$0" 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    echo "OK: pasa con columna Paquete cuando la fila firmada nombra el paquete (también en subdirectorio):"
+    printf '%s\n' "$out" | sed 's/^/    /'
+  else
+    echo "FALLO: con fila firmada y celda Paquete internal/source/edictos/ esperaba pase (rc=$rc):" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    status=1
+  fi
+
+  # Case 7: mirrored — a package (cita) is present, but the only signed rows
+  # are for other packages: the gate must fail naming «cita». A cell that
+  # says «por decidir» never signs a package either.
+  mkdir -p "$tmp/internal/source/cita"
+  printf 'package cita\n' > "$tmp/internal/source/cita/cita.go"
+  out="$(LEGAL_FILE="$tmp/docs/legal.md" SOURCE_ROOT="$tmp/internal/source" bash "$0" 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q "«cita»"; then
+    echo "OK: falla cuando el paquete existe pero la fila firmada es de otro paquete (espejo):"
+    printf '%s\n' "$out" | sed 's/^/    /'
+  else
+    echo "FALLO: con paquete cita sin fila firmada esperaba fallo nombrando «cita» (rc=$rc):" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    status=1
+  fi
+
+  # Case 8: the mirror from the other side — the package edictos is present,
+  # the only signed row is SRC-CITA for internal/source/cita/: the gate must
+  # fail naming «edictos», and a bare cell (cita/) still matches cita.
+  printf '# Legal\n\n| Fuente | Nombre | Paquete | Firma |\n|---|---|---|---|\n| SRC-CITA | Cita previa | cita/ (por decidir) |  |\n| SRC-CITA2 | Cita previa | cita/ | firmada el 2026-12-15 |\n' > "$tmp/docs/legal.md"
+  out="$(LEGAL_FILE="$tmp/docs/legal.md" SOURCE_ROOT="$tmp/internal/source" bash "$0" 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q "«edictos»" && printf '%s' "$out" | grep -q "«extra»"; then
+    echo "OK: falla cuando la única fila firmada con columna Paquete es de otro paquete, y la celda cita/ (bare) firma cita:"
+    printf '%s\n' "$out" | sed 's/^/    /'
+  else
+    echo "FALLO: con fila firmada solo para cita esperaba fallo nombrando «edictos» y «extra» (rc=$rc):" >&2
     printf '%s\n' "$out" | sed 's/^/    /' >&2
     status=1
   fi
