@@ -1,0 +1,22 @@
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 16:18:12 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Content-Location: https://www.alicante.es/es/es/contenidos/pleno-del-ayuntamiento
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/contenidos/pleno-del-ayuntamiento>; rel="canonical",<https://www.alicante.es/es/node/1033>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Set-Cookie: device=3; expires=Thu, 10-Dec-2026 18:18:12 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Thu, 10-Dec-2026 18:18:12 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796919492-0"
+Last-Modified: Thu, 10 Dec 2026 16:18:12 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3CAA48F87E97A64D30C6CFFAFE;Expires=Fri, 10 Dec 2027 16:18:13 GMT;Path=/;Secure;HttpOnly
+content-length: 88707
+

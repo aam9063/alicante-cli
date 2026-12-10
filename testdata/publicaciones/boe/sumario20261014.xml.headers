@@ -1,0 +1,15 @@
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 16:44:48 GMT
+Content-Type: application/xml
+Vary: Accept
+X-Frame-Options: SAMEORIGIN
+Content-Security-Policy: frame-ancestors 'self'
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, OPTIONS
+Access-Control-Allow-Headers: DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range
+Access-Control-Expose-Headers: Content-Length,Content-Range
+Age: 0
+Accept-Ranges: bytes
+Transfer-Encoding: chunked
+Strict-Transport-Security: max-age=31536000
+
