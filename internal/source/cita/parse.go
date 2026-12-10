@@ -1,0 +1,291 @@
+package cita
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"html"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/model"
+)
+
+// Area is one área with citas of /servicio (SPIKE-01 §3.1), normalized: the
+// postal code is trimmed and joined to the address for the office, and the
+// fields the source leaves null or fills with the bare point "." stay nil
+// (P-04).
+type Area struct {
+	ID     string
+	Name   string
+	Office *string
+	Phone  *string
+	Email  *string
+}
+
+// Gestion is one gestión (a cola in the vocabulary of the source, SPIKE-01
+// §4) of an área. The queue id is local to its área: only the pair
+// (AreaID, QueueID) identifies a gestión.
+type Gestion struct {
+	AreaID      string
+	QueueID     string
+	Name        string
+	Description *string
+	// DaysAhead is the booking horizon in days: maxCitas of the source.
+	DaysAhead *int
+	// NeedsReason is motivo: the booking form demands a comment.
+	NeedsReason bool
+	// PhoneOnly is colaRestringida: the app hides the online booking panel,
+	// so the gestión answers only by phone.
+	PhoneOnly bool
+}
+
+// rawArea mirrors the field names /servicio actually answers (SPIKE-01
+// §3.1); pointers so JSON null stays nil instead of the empty string.
+type rawArea struct {
+	ID           *string `json:"id"`
+	Nombre       *string `json:"nombre"`
+	Direccion    *string `json:"direccion"`
+	CodigoPostal *string `json:"codigoPostal"`
+	Email        *string `json:"email"`
+	Telefono     *string `json:"telefono"`
+}
+
+// rawGestion mirrors the field names /cola?idServicio= actually answers
+// (SPIKE-01 §3.2).
+type rawGestion struct {
+	ID              *string `json:"id"`
+	IDServicio      *string `json:"idServicio"`
+	Nombre          *string `json:"nombre"`
+	Descripcion     *string `json:"descripcion"`
+	MaxCitas        *int    `json:"maxCitas"`
+	Motivo          *bool   `json:"motivo"`
+	Bono            *bool   `json:"bono"`
+	ColaRestringida *bool   `json:"colaRestringida"`
+}
+
+// absText normalizes a text the source may omit in two ways: JSON null, the
+// empty string, or the bare point "." (observed in email, telefono and
+// direccion, SPIKE-01 §3.1). All three mean absence.
+func absText(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	s := strings.TrimSpace(*p)
+	if s == "" || s == "." {
+		return nil
+	}
+	return &s
+}
+
+// parseAreas parses one /servicio body. A body that is no longer an array
+// of áreas stops with source_changed instead of being guessed (P-04).
+func parseAreas(body []byte) ([]Area, error) {
+	var raw []rawArea
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, changed(fmt.Sprintf("el cuerpo de /servicio no es una lista de áreas: %v", err))
+	}
+	areas := make([]Area, 0, len(raw))
+	seen := map[string]bool{}
+	for i, r := range raw {
+		id := ""
+		if r.ID != nil {
+			id = strings.TrimSpace(*r.ID)
+		}
+		if id == "" {
+			return nil, changed(fmt.Sprintf("el área %d de /servicio no tiene id", i))
+		}
+		if seen[id] {
+			return nil, changed(fmt.Sprintf("el id %q se repite en /servicio", id))
+		}
+		seen[id] = true
+		name := ""
+		if r.Nombre != nil {
+			name = strings.TrimSpace(*r.Nombre)
+		}
+		if name == "" {
+			return nil, changed(fmt.Sprintf("el área %s de /servicio no tiene nombre", id))
+		}
+		areas = append(areas, Area{
+			ID:     id,
+			Name:   name,
+			Office: areaOffice(r),
+			Phone:  absText(r.Telefono),
+			Email:  absText(r.Email),
+		})
+	}
+	return areas, nil
+}
+
+// areaOffice composes the office of an área from the address and the postal
+// code the /servicio record gives, both as the source publishes them: the
+// postal code arrives padded with spaces (SPIKE-01 §3.1) and is trimmed.
+// An address of "." (área Distritos) means no office (P-04: nothing is
+// invented, nothing is left over).
+func areaOffice(r rawArea) *string {
+	address := absText(r.Direccion)
+	if address == nil {
+		return nil
+	}
+	postal := ""
+	if r.CodigoPostal != nil {
+		postal = strings.TrimSpace(*r.CodigoPostal)
+	}
+	if postal == "" || postal == "." {
+		return address
+	}
+	office := *address + ", " + postal
+	return &office
+}
+
+// parseGestiones parses one /cola?idServicio=<areaID> body. The idServicio
+// the body carries is checked against the área asked for: gestiones of
+// another área mean the source changed its contract, and mislabelling them
+// would put the wrong pair in the model (P-04).
+func parseGestiones(body []byte, areaID string) ([]Gestion, error) {
+	var raw []rawGestion
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, changed(fmt.Sprintf("el cuerpo de /cola no es una lista de gestiones: %v", err))
+	}
+	gestiones := make([]Gestion, 0, len(raw))
+	for i, r := range raw {
+		id := ""
+		if r.ID != nil {
+			id = strings.TrimSpace(*r.ID)
+		}
+		if id == "" {
+			return nil, changed(fmt.Sprintf("la gestión %d de /cola no tiene id", i))
+		}
+		if r.IDServicio != nil && strings.TrimSpace(*r.IDServicio) != areaID {
+			return nil, changed(fmt.Sprintf("la gestión %q dice idServicio %q, no %q", id, *r.IDServicio, areaID))
+		}
+		name := ""
+		if r.Nombre != nil {
+			name = strings.TrimSpace(*r.Nombre)
+		}
+		if name == "" {
+			return nil, changed(fmt.Sprintf("la gestión %q no tiene nombre", id))
+		}
+		g := Gestion{
+			AreaID:  areaID,
+			QueueID: id,
+			Name:    name,
+		}
+		if r.Descripcion != nil {
+			g.Description = cleanHTMLPointer(*r.Descripcion)
+		}
+		if r.MaxCitas != nil {
+			days := *r.MaxCitas
+			g.DaysAhead = &days
+		}
+		if r.Motivo != nil {
+			g.NeedsReason = *r.Motivo
+		}
+		if r.ColaRestringida != nil {
+			g.PhoneOnly = *r.ColaRestringida
+		}
+		gestiones = append(gestiones, g)
+	}
+	return gestiones, nil
+}
+
+// timeLayout is the shape /citas-disponibles answers (SPIKE-01 §3.4). The
+// seconds are real data, but every time slot lives on a minute boundary in
+// the booking form of the app, which itself cuts them (map(n=>
+// n.substring(0,5)), verbatim in the captured chunk); the model Clock is
+// normalized to zero-padded HH:MM, so the parser cuts the same way.
+var timeLayout = regexp.MustCompile(`^([0-9]{2}):[0-9]{2}:[0-9]{2}$`)
+
+// parseSlots parses one /citas-disponibles body into the slots of one day
+// of one gestión. An empty day (the body answers 200 with [], SPIKE-01
+// §3.4) parses to zero slots and no error: it is data, never a failure (T5).
+func parseSlots(body []byte, areaID, queueID string, date model.Date, retrievedAt time.Time, sourceURL string) ([]model.AppointmentSlot, error) {
+	var times []string
+	if err := json.Unmarshal(body, &times); err != nil {
+		return nil, changed(fmt.Sprintf("el cuerpo de /citas-disponibles no es una lista de horas: %v", err))
+	}
+	slots := make([]model.AppointmentSlot, 0, len(times))
+	for _, raw := range times {
+		t := strings.TrimSpace(raw)
+		if !timeLayout.MatchString(t) {
+			return nil, changed(fmt.Sprintf("la hora %q de /citas-disponibles no tiene la forma HH:MM:SS", raw))
+		}
+		hm := t[:5]
+		day := date.String()
+		stamp := strings.ReplaceAll(day, "-", "") + "-" + strings.ReplaceAll(hm, ":", "")
+		slots = append(slots, model.AppointmentSlot{
+			Base: model.Base{
+				ID:          "cita-hueco-" + areaID + "-" + queueID + "-" + stamp,
+				Source:      SourceID,
+				SourceURL:   sourceURL,
+				RetrievedAt: retrievedAt,
+			},
+			AreaID:  areaID,
+			QueueID: queueID,
+			Date:    date,
+			Time:    model.Clock(hm),
+		})
+	}
+	return slots, nil
+}
+
+// lineBreakTags are the tags the descripcion uses to structure its text
+// (SPIKE-01 §3.2): they become line breaks instead of vanishing into the
+// text, so the cleaned text keeps its shape.
+var lineBreakTags = regexp.MustCompile(`(?i)<br\s*/?>|</p>|<p[^>]*>`)
+
+// anyTag is any other tag of the descripcion (FONT, STRONG, A...).
+var anyTag = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
+
+// cleanHTML strips the HTML of the descripcion keeping its text (T2): the
+// structural tags become line breaks, the rest disappear, the entities
+// decode and the whitespace collapses inside each line, so the text of the
+// source survives byte for byte where it matters (accents included).
+func cleanHTML(s string) string {
+	s = lineBreakTags.ReplaceAllString(s, "\n")
+	s = anyTag.ReplaceAllString(s, "")
+	s = html.UnescapeString(s)
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		lines[i] = strings.Join(strings.Fields(line), " ")
+	}
+	// Drop the empty lines the tags leave behind, keep the rest in order.
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if line != "" {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// cleanHTMLPointer cleans a descripcion and returns nil when nothing of the
+// text survives: the point the source uses for absence is absence (P-04).
+func cleanHTMLPointer(s string) *string {
+	cleaned := cleanHTML(s)
+	if cleaned == "" {
+		return nil
+	}
+	return &cleaned
+}
+
+// changed builds the typed error of a body that no longer answers with the
+// shape SPIKE-01 documents: the source_changed type, exit code 7 (AGENTS.md
+// §1: a changed web is stopped and reported, never patched blindly).
+func changed(detail string) *errs.Error {
+	e := errs.New(errs.TypeSourceChanged, "La web del Ayuntamiento ha cambiado: la API de cita previa ya no responde como antes.")
+	e.Detail = detail
+	return e
+}
+
+// compact renders a body for the error detail, bounded so a huge or binary
+// body never floods stderr.
+func compact(body []byte) string {
+	s := string(bytes.TrimSpace(body))
+	if len(s) > 200 {
+		s = s[:200] + "…"
+	}
+	return s
+}

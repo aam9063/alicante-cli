@@ -32,19 +32,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## appointments (alias: cita)
 - Qué es (para la persona): Cita previa: huecos, reservar, anular.
-- Subcomandos y flags: `services [--area]`, `days SERVICE [--from]`, `slots SERVICE --date`, `next SERVICE [--before] [--morning|--afternoon]`, `book SERVICE --date --time --profile NAME|--from-file F [--confirm]`, `show --code --document`, `cancel --code --document [--confirm]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante appointments services --json` (el cuerpo llega con la Ola 2; hoy responde con el error de uso).
-- Herramienta MCP: `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show` (readOnlyHint: true); `book`/`cancel` no se registran nunca (D-05).
+- Subcomandos y flags: `services [--area LETRA]` y `slots SERVICE --date AAAA-MM-DD` hechos (CITA-01). `days SERVICE [--from]`, `next SERVICE [--before] [--morning\|--afternoon]`, `book SERVICE --date --time --profile NAME\|--from-file F [--confirm]`, `show --code --document` y `cancel --code --document [--confirm]` siguen pendientes (CITA-02, CITA-03). Los dos subcomandos se despachan dentro del comando de fila (`alicante cita servicios`, `alicante cita horas`), así el árbol no añade comandos visibles fuera del índice (P-14).
+- Cómo reproducir: `ALICANTE_BASE_URL_CITA=http://127.0.0.1:<puerto>/ bin/alicante cita servicios --json` y `ALICANTE_BASE_URL_CITA=http://127.0.0.1:<puerto>/ bin/alicante cita horas R-A --date 2026-12-10 --json` contra las capturas de `testdata/cita/` servidas en loopback (los tests lo hacen en `internal/cli/appointments_test.go`; el arnés `make e2e` llega con su tarea). En la terminal `--offline` es error de uso y `--json --jsonl` también.
+- Herramienta MCP: `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show` (readOnlyHint: true); `book`/`cancel` no se registran nunca (D-05). Llega con MCP-01.
 - Grupo del índice: CITAS Y TRÁMITES · atajo 1.
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/cita/` (§8.3).
-- Fuente: SRC-CITA · `citaprevia.alicante.es/citaprevia/` · caché 24 h (servicios) y 2 min (huecos).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/appointment_service.json`, `schemas/appointment_slot.json`, `schemas/appointment.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: sin endpoint de días (se pregunta día a día); algunas colas son solo por teléfono (`colaRestringida`).
-- Estado: pendiente (Ola 2 · CITA-01, CITA-02, CITA-03).
+- Código: `internal/app/appointments.go` → `internal/source/cita/` (client.go, parse.go).
+- Fuente: SRC-CITA · `citaprevia.alicante.es/citaprevia/` · caché en proceso: 24 h (áreas y gestiones) y 2 min (huecos); además, cortesía de 2 min por gestión y día en la capa de app con el reloj inyectado (`--refresh` la reconsulta a propósito).
+- Fila legal: docs/legal.md#SRC-CITA (firmada el 2026-12-11).
+- Esquema: `schemas/appointment_service.json`, `schemas/appointment_slot.json` · goldens `internal/cli/testdata/golden/appointments-services.txt`, `appointments-services.json`, `appointments-slots.txt` y `appointments-slots.json`.
+- Capturas: `testdata/cita/servicio.json` (4 áreas elegidas para enseñar los email nulos, `"."` y el CP con relleno), `cola.json` (R íntegra), `cola-Y.json` (Y íntegra, con teléfonos y correos sustituidos), `citas-disponibles-2026-12-11.json` (día vacío: 200 con `[]`), `headers-resumen.txt`, `chunk-QQCODXCQ.js` y `chunk-BGAE7MYP-excerpt.js` (SPIKE-01).
+- Trampas conocidas: **el token `SERVICE` se escribe ÁREA-COLA (por ejemplo `R-A`) y es una unión de alicante-cli**: la fuente no tiene ningún código compuesto, la cita se identifica con el par (`idServicio`, `idCola`) y el id de la cola es **local a su área** (Y tiene su propia K), así que el par viaja siempre junto (el contrato del modelo lo dice en `schemas/appointment_service.json`); **la corrección del ARRANQUE §4 está aquí, no en docs/ARRANQUE.md** (L5): `AppointmentService` lleva `area_id` + `queue_id`, no `code`; `email` llega `null` **o `"."`** — ambos son ausencia; `codigoPostal` llega con relleno de espacios (se recorta y se une a la oficina); el teléfono a veces va dentro del texto de la dirección; `descripcion` trae HTML dentro (se limpia conservando el texto); un día sin huecos es **200 con `[]`**, no un error (T5); no hay endpoint de días (se pregunta día a día, horizonte `maxCitas`, 15 observado); `colaRestringida: true` = solo teléfono, hoy sin ningún valor observado: se trata como dato vivo por gestión, nunca como catálogo; las áreas sin gestiones hoy (D Deportes, X Sanidad) no aparecen en el listado, y un `--area` que `/servicio` no nombra sale exit 4 con la lista de áreas válidas; sin `--area` el listado hace una petición `/cola` por área (el slot por host de `internal/httpx` las serializa y la caché de 24 h las amortiza); `--offline` es error de uso (sin caché persistente no hay nada que servir); la consulta de huecos de la misma gestión y día no se repite antes de 2 min (capa de app, con el reloj inyectado y avisado en `meta.notice`); **solo consulta**: `crear-cita-previa` y `cancelar-cita-previa` no se llaman nunca desde este código (CITA-03, exige `--confirm` tras el «sí» de la persona).
+- Estado: parcialmente hecho (Ola 2 · CITA-01 · `services` y `slots` en texto, `--json` y `--jsonl`; `days` y `next` llegan con CITA-02, `book`/`show`/`cancel` con CITA-03).
 
 ## procedures (alias: tramites)
 - Qué es (para la persona): Catálogo de trámites y fichas.

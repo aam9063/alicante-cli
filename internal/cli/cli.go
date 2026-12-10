@@ -190,6 +190,13 @@ func helpFunc(b *builder) func(*cobra.Command, []string) {
 		if g, ok := groupByID(c.GroupID); ok {
 			_, _ = fmt.Fprintf(w, "Grupo: %s\n", g.title)
 		}
+		if c.Long != "" {
+			// A row with a body may need more than the one-line Short (for
+			// example the SERVICE token of the cita row, a union of our own):
+			// the Long of the command is its help text.
+			_, _ = fmt.Fprintln(w, "")
+			_, _ = fmt.Fprintln(w, c.Long)
+		}
 		if pending {
 			_, _ = fmt.Fprintln(w, "\nEste comando todavía no está implementado.")
 		}
