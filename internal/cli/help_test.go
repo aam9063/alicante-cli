@@ -59,9 +59,12 @@ func checkGolden(t *testing.T, name, got string) {
 // block and exit 0.
 func TestGoldenIndex(t *testing.T) {
 	for _, args := range [][]string{{}, {"--help"}, {"help"}} {
-		stdout, _, code := runMain(args...)
+		stdout, stderr, code := runMain(args...)
 		if code != 0 {
 			t.Errorf("alicante %v: exit code %d, want 0", args, code)
+		}
+		if stderr != "" {
+			t.Errorf("alicante %v: stderr is not empty: %q", args, stderr)
 		}
 		checkGolden(t, "index.txt", stdout)
 	}
@@ -169,22 +172,22 @@ func groupRegistered(root *cobra.Command, id string) bool {
 
 // TestFamilyRoutesRunTheRow: the nested paths that ARRANQUE §5.1 defines for
 // index rows (`deportes calendario`, `procedures do`, `jobs pools`) reach the
-// body of their row, not the family root. The detail line names the command
-// that ran, so it is the proof: the route path of the row, never the path of
-// the family root alone.
+// body of their row, not the family root. The route re-dispatches its
+// arguments to the canonical command, so the command that runs is the row
+// itself and the diagnostic names the row command path.
 func TestFamilyRoutesRunTheRow(t *testing.T) {
 	for _, tc := range []struct {
 		args   []string
 		detail string
 	}{
-		{[]string{"deportes", "calendario"}, "sports calendar"},
-		{[]string{"deportes", "cursos"}, "sports courses"},
-		{[]string{"deportes", "pista"}, "sports track"},
-		{[]string{"deportes", "reservar"}, "sports book"},
-		{[]string{"deportes", "escolar"}, "sports school"},
-		{[]string{"deportes", "entidades"}, "sports entities"},
-		{[]string{"procedures", "do"}, "procedures do"},
-		{[]string{"jobs", "pools"}, "jobs pools"},
+		{[]string{"deportes", "calendario"}, "alicante calendar"},
+		{[]string{"deportes", "cursos"}, "alicante courses"},
+		{[]string{"deportes", "pista"}, "alicante track"},
+		{[]string{"deportes", "reservar"}, "alicante book"},
+		{[]string{"deportes", "escolar"}, "alicante school"},
+		{[]string{"deportes", "entidades"}, "alicante entities"},
+		{[]string{"procedures", "do"}, "alicante do"},
+		{[]string{"jobs", "pools"}, "alicante pools"},
 	} {
 		_, stderr, code := runMain(tc.args...)
 		if code != errs.ExitCode(errs.TypeUsage) {
@@ -233,9 +236,12 @@ func TestUnknownCommandExits2(t *testing.T) {
 // index is real and the hole is visible.
 func TestNotImplementedCommandExits2(t *testing.T) {
 	for _, args := range [][]string{{"cita"}, {"tramitar"}, {"normativa"}, {"farmacias"}} {
-		_, stderr, code := runMain(args...)
+		stdout, stderr, code := runMain(args...)
 		if code != errs.ExitCode(errs.TypeUsage) {
 			t.Errorf("alicante %v: exit code %d, want %d", args, code, errs.ExitCode(errs.TypeUsage))
+		}
+		if stdout != "" {
+			t.Errorf("alicante %v: stdout is not empty: %q", args, stdout)
 		}
 		if !strings.Contains(stderr, "todavía no está implementado") {
 			t.Errorf("alicante %v: stderr %q does not say the command is not implemented", args, stderr)
@@ -246,9 +252,12 @@ func TestNotImplementedCommandExits2(t *testing.T) {
 // TestNotImplementedCommandJSONEnvelope: with --json the same hole is the
 // §6.3 error envelope on stdout, with the usage type and its exit code.
 func TestNotImplementedCommandJSONEnvelope(t *testing.T) {
-	stdout, _, code := runMain("cita", "--json")
+	stdout, stderr, code := runMain("cita", "--json")
 	if code != errs.ExitCode(errs.TypeUsage) {
 		t.Fatalf("alicante cita --json: exit code %d, want %d", code, errs.ExitCode(errs.TypeUsage))
+	}
+	if stderr != "" {
+		t.Errorf("alicante cita --json: stderr is not empty: %q", stderr)
 	}
 	var envelope struct {
 		Error struct {
@@ -276,5 +285,125 @@ func TestCommonFlagsRegistered(t *testing.T) {
 		if root.PersistentFlags().Lookup(name) == nil {
 			t.Errorf("common flag --%s is not registered", name)
 		}
+	}
+}
+
+// runRoot executes a tree that the test assembled itself, capturing both
+// streams the way Main runs the shipped tree. It exists to simulate what a
+// later wave does to a row (a row-level flag, a real body, subcommands)
+// before proving the route stays equivalent.
+func runRoot(root *cobra.Command, args ...string) (string, string, error) {
+	var stdout, stderr bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetArgs(args)
+	err := root.Execute()
+	return stdout.String(), stderr.String(), err
+}
+
+// TestRouteMatchesRow pins the equivalence of the family path and the bare
+// row: the route re-dispatches its arguments to the canonical command
+// instead of copying its body, so a flag added to a row later is accepted on
+// both paths, a row that becomes a parent command still dispatches its
+// subcommands from the family path, and nothing can return success by
+// falling through. If a route stops being an exact re-dispatch of its row,
+// one of these assertions fails.
+func TestRouteMatchesRow(t *testing.T) {
+	root := New("0.1.0")
+
+	// Simulate the wave that implements the calendar row: a row-level flag
+	// and a body that runs.
+	calendar := findByInvocation(root, "calendario")
+	calendar.Flags().String("temporada", "", "temporada de deportes")
+	runCalendar := func(c *cobra.Command, args []string) error {
+		fmt.Fprint(c.OutOrStdout(), "CALENDAR-RAN")
+		return nil
+	}
+	calendar.RunE = runCalendar
+
+	for _, args := range [][]string{{"calendario", "--temporada", "2024"}, {"deportes", "calendario", "--temporada", "2024"}} {
+		stdout, stderr, err := runRoot(root, args...)
+		if err != nil {
+			t.Errorf("alicante %v: unexpected error: %v (stderr %q)", args, err, stderr)
+			continue
+		}
+		if stderr != "" {
+			t.Errorf("alicante %v: stderr is not empty: %q", args, stderr)
+		}
+		if !strings.Contains(stdout, "CALENDAR-RAN") {
+			t.Errorf("alicante %v: stdout %q does not show the row body ran", args, stdout)
+		}
+	}
+	// The two paths produce the same output, byte for byte.
+	rowOut, _, _ := runRoot(root, "calendario", "--temporada", "2024")
+	routeOut, _, _ := runRoot(root, "deportes", "calendario", "--temporada", "2024")
+	if rowOut != routeOut {
+		t.Errorf("route output does not match row output:\n--- row ---\n%s\n--- route ---\n%s", rowOut, routeOut)
+	}
+
+	// The common flag --json reaches the result through the route too.
+	jsonOut, jsonStderr, err := runRoot(root, "deportes", "calendario", "--json")
+	if err != nil {
+		t.Errorf("alicante deportes calendario --json: unexpected error: %v", err)
+	}
+	if jsonStderr != "" {
+		t.Errorf("alicante deportes calendario --json: stderr is not empty: %q", jsonStderr)
+	}
+	if !strings.Contains(jsonOut, "CALENDAR-RAN") {
+		t.Errorf("alicante deportes calendario --json: stdout %q does not carry the result", jsonOut)
+	}
+
+	// Simulate a later wave turning the tramitar row into a parent command:
+	// no RunE of its own, only subcommands.
+	do := findByInvocation(root, "tramitar")
+	do.RunE = nil
+	do.AddCommand(&cobra.Command{
+		Use: "list",
+		RunE: func(c *cobra.Command, args []string) error {
+			fmt.Fprint(c.OutOrStdout(), "LIST-RAN")
+			return nil
+		},
+	})
+	for _, args := range [][]string{{"tramitar", "list"}, {"procedures", "do", "list"}} {
+		stdout, stderr, err := runRoot(root, args...)
+		if err != nil {
+			t.Errorf("alicante %v: unexpected error: %v (stderr %q)", args, err, stderr)
+			continue
+		}
+		if !strings.Contains(stdout, "LIST-RAN") {
+			t.Errorf("alicante %v: stdout %q does not show the subcommand ran", args, stdout)
+		}
+	}
+	// The bare family path shows the help of the row instead of exiting 0
+	// printing nothing.
+	helpOut, _, err := runRoot(root, "procedures", "do")
+	if err != nil {
+		t.Errorf("alicante procedures do: unexpected error: %v", err)
+	}
+	if helpOut == "" {
+		t.Error("alicante procedures do: exited 0 printing nothing; it must dispatch the row, which shows its help")
+	}
+}
+
+// TestHelpIndexRenderErrorGoesToStderr pins the stream split of the help
+// template: the diagnostic of a failed index render goes to stderr, and
+// stdout stays empty (AGENTS.md §5.1).
+func TestHelpIndexRenderErrorGoesToStderr(t *testing.T) {
+	root := New("0.1.0")
+	var stdout, stderr bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	// A builder whose display index is empty cannot resolve any row key, so
+	// the render of the index fails.
+	b := &builder{root: root, version: "0.1.0", byDisplay: map[string]*cobra.Command{}}
+	helpFunc(b)(root, nil)
+	// The render streams the index as it goes, so a failure mid-render can
+	// have left partial content on stdout; what must never happen is the
+	// diagnostic itself on stdout (AGENTS.md §5.1).
+	if strings.Contains(stdout.String(), "does not match any registered command") {
+		t.Errorf("stdout carries a diagnostic: %q", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "does not match any registered command") {
+		t.Errorf("stderr %q does not carry the render diagnostic", stderr.String())
 	}
 }

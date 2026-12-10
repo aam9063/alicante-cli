@@ -22,8 +22,9 @@ const annotationNotImplemented = "not-implemented"
 // nested path §5.1 also defines for the same thing (`sports calendar` next
 // to `calendario`, `procedures do` next to `tramitar`, `jobs pools` next to
 // `bolsas`); when it is set, the builder also hangs a route command under
-// the family root, and the route delegates to the body of the row, so the
-// two ways to reach it can never drift. hidden marks family roots that are
+// the family root, and the route re-dispatches its arguments to the row
+// command, so the two ways to reach the body are the same command by
+// construction. hidden marks family roots that are
 // not an index row because the index shows their subcommands instead.
 type cmdSpec struct {
 	name    string
@@ -36,7 +37,7 @@ type cmdSpec struct {
 
 // commandSpecs is the registration table, in index order. Every row is a
 // top-level command; a row that §5.1 also defines under a family carries
-// its family root here, and the family path is a route to the same body.
+// its family root here, and the family path re-dispatches to the row command.
 var commandSpecs = []cmdSpec{
 	// CITAS Y TRÁMITES
 	{name: "appointments", aliases: []string{"cita"}, short: "Cita previa: huecos, reservar, anular", group: "citas"},
@@ -177,24 +178,29 @@ func newBuilder(version string) *builder {
 
 // registerRoute hangs the nested path of §5.1 (`deportes calendario`) as a
 // child of the family root. The route carries the same name, aliases, short
-// description and group as the row, but its body is not a copy: RunE calls
-// the body of the top-level command, so the bare row and the family path
-// always run the same code and can never drift. The route passes itself to
-// the body, so a diagnostic of the body names the path the person used.
+// description and group as the row, but it copies nothing else of the row:
+// with flag parsing disabled it re-dispatches its arguments to the canonical
+// command, which runs the row with its own body, its own flags, its own Args
+// validation and its own subcommands. A flag added to the row by a later
+// wave is therefore accepted on both paths, a row that becomes a parent
+// command dispatches its subcommands from the family path too, and nothing
+// can return success by falling through: the route never runs a body of its
+// own (TestRouteMatchesRow pins this equivalence).
 func (b *builder) registerRoute(spec cmdSpec, canonical *cobra.Command, familyRoot *cobra.Command) {
 	route := &cobra.Command{
 		Use:     spec.name,
 		Aliases: spec.aliases,
 		Short:   spec.short,
 		GroupID: spec.group,
+		// The route does not parse flags or validate args of its own: the
+		// canonical command is the one that parses and validates, so the
+		// route cannot disagree with the row about what it accepts.
+		DisableFlagParsing: true,
 		Annotations: map[string]string{
 			annotationRouteOf: spec.name,
 		},
 		RunE: func(c *cobra.Command, args []string) error {
-			if canonical.RunE == nil {
-				return nil
-			}
-			return canonical.RunE(c, args)
+			return b.redispatch(canonical, args)
 		},
 	}
 	// Cobra resolves a command's group against its direct parent, so the
@@ -207,6 +213,20 @@ func (b *builder) registerRoute(spec cmdSpec, canonical *cobra.Command, familyRo
 		familyRoot.AddGroup(&cobra.Group{ID: spec.group, Title: title})
 	}
 	familyRoot.AddCommand(route)
+}
+
+// redispatch runs the canonical command with the arguments the route
+// collected, by re-executing the tree from the root with the name of the row
+// as the first word. Because the execution is the same one a person gets
+// when typing the row bare, every property of the row (body, flags, Args,
+// subcommands, help) applies to the family path by construction. The
+// diagnostic of the row names the row command, the one that actually ran.
+func (b *builder) redispatch(canonical *cobra.Command, args []string) error {
+	argv := make([]string, 0, len(args)+1)
+	argv = append(argv, canonical.Name())
+	argv = append(argv, args...)
+	b.root.SetArgs(argv)
+	return b.root.Execute()
 }
 
 // registerDisplay adds the English name and every Spanish alias of a command

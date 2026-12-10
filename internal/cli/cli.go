@@ -169,7 +169,9 @@ func helpFunc(b *builder) func(*cobra.Command, []string) {
 		w := c.OutOrStdout()
 		if c == b.root {
 			if err := b.renderIndex(w); err != nil {
-				_ = output.Warnf(w, "%v", err)
+				// stdout carries only the result (AGENTS.md §5.1): the
+				// diagnostic of a failed render goes to stderr.
+				_ = output.Warnf(c.ErrOrStderr(), "%v", err)
 			}
 			return
 		}
