@@ -10,6 +10,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/tramites"
 )
 
 // NoticesSource is the fetch interface of the edictos feed the use case
@@ -60,8 +61,9 @@ type NoticesResult struct {
 
 // App is the use-case layer every presentation package talks to.
 type App struct {
-	edictos NoticesSource
-	now     func() time.Time
+	edictos  NoticesSource
+	tramites ProceduresSource
+	now      func() time.Time
 }
 
 // Option configures the app in tests and composition roots.
@@ -86,6 +88,9 @@ func New(version string, opts ...Option) *App {
 	}
 	for _, o := range opts {
 		o(a)
+	}
+	if a.tramites == nil {
+		a.tramites = tramites.NewClient(os.Getenv(catalogBaseEnv), os.Getenv(portalBaseEnv), version)
 	}
 	return a
 }
