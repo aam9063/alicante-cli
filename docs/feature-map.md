@@ -130,19 +130,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## notices (alias: edictos)
 - Qué es (para la persona): Tablón de anuncios y edictos.
-- Subcomandos y flags: `notices [--municipal|--others] [--since] [--grep TEXT]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante notices --json` (el cuerpo llega con la Ola 2).
-- Herramienta MCP: `notices_list` (readOnlyHint: true).
+- Subcomandos y flags: `notices [--municipal|--others] [--since] [--until] [--grep TEXT]` (más los comunes de §5.2).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante notices --json` (hoy: `ALICANTE_BASE_URL_EDICTOS=http://127.0.0.1:<puerto>/edictos.rss bin/alicante edictos --json` contra la captura de `testdata/edictos/` servida en loopback; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `notices_list` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 7.
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
-- Buscable con `search`: sí (índice notices, lo que está en caché).
-- Código: pendiente → `internal/source/edictos/` (§8.3).
-- Fuente: SRC-EDICTOS · `www.alicante.es/rss/rss20/edictos.rss` · caché 15 min.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/notice.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el RSS no es UTF-8 (ISO-8859-1); los edictos llevan nombres y documentos de terceros, que `make fixtures-scrub` anonimiza (P-07).
-- Estado: pendiente (Ola 2 · SEDE-01).
+- Buscable con `search`: sí (índice notices, lo que está en caché) — pendiente (UX-03).
+- Código: `internal/app/notices.go` → `internal/source/edictos/` (client.go, parse.go).
+- Fuente: SRC-EDICTOS · `https://sedeelectronica.alicante.es/rss/rss20/edictos.rss` · caché 15 min.
+- Fila legal: docs/legal.md#SRC-EDICTOS (firmada el 2026-12-11).
+- Esquema: `schemas/notice.json` · goldens `internal/cli/testdata/golden/notices.txt` y `notices.json`.
+- Capturas: `testdata/edictos/edictos.rss` (10 items, ISO-8859-1, CRLF).
+- Trampas conocidas: el feed es ISO-8859-1 a tres niveles (cabecera, declaración XML y bytes): el parser honra la declaración y un test lo prueba (SPIKE-02); el expediente no tiene campo propio, vive dentro del `title` (`OVSA2026000361-189/26`, `MEJD2026000007`, `A01-2026000023`, `VPRI/2026/03/014/0008/00`…), se extrae con patrón explícito y `raw_title` queda intacto (P-04); sin expediente sale `null`, nunca inventado; los edictos llevan nombres y documentos de terceros: se muestran al vuelo, no se indexan ni se guardan (P-07, test en `internal/app/notices_test.go`); `--municipal` y `--others` son excluyentes (error de uso); un `--grep` sin resultados sale 0, no es error.
+- Estado: hecho (Ola 2 · SEDE-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
 
 ## bulletin (alias: boletin)
 - Qué es (para la persona): BOP, BOE y DOGV del Ayuntamiento.
