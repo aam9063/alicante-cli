@@ -1,0 +1,5 @@
+Anulación de la cita 202612120900R1 · documento ***678Z*
+
+Enviado: no (simulación).
+
+Fuente: Ayuntamiento de Alicante · citaprevia.alicante.es · consultado hace 2 min · Simulación: no se ha anulado nada. Repite el comando con --confirm cuando quieras anular de verdad.

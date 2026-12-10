@@ -291,3 +291,88 @@ func compact(body []byte) string {
 	}
 	return s
 }
+
+// parseAppointment reads the body of a booking, a consultation or a
+// cancellation into the Appointment entity. The shapes of those three
+// answers are NOT observed (observing them would mean writing, which this
+// project never does: L2 of CITA-03), so the parse is deliberately
+// defensive: every field the body happens to name is kept under both the
+// names the captured bundle of the app maps (codCita and codigoCita, for
+// example), and everything else stays explicit null (P-04). A body that is
+// not a JSON object is a source_changed error: an answer nobody can read is
+// a changed source, never an empty cita.
+//
+// The fallback values (the day, the hour and the pair of the request) fill
+// what the answer may omit but the request already knows; they never invent
+// a field the request did not carry.
+func parseAppointment(body []byte, fallbackDate model.Date, fallbackTime model.Clock, areaID, queueID string, retrievedAt time.Time) (model.Appointment, error) {
+	trimmed := bytes.TrimSpace(body)
+	cita := model.Appointment{
+		Base: model.Base{
+			ID:          "cita",
+			Source:      SourceID,
+			SourceURL:   apiURL,
+			RetrievedAt: retrievedAt,
+		},
+	}
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		// An empty answer describes nothing; it is not an invented cita.
+		return cita, nil
+	}
+	var raw consultaBody
+	if err := json.Unmarshal(trimmed, &raw); err != nil {
+		return model.Appointment{}, changed(fmt.Sprintf("el cuerpo de la cita no es un objeto JSON: %v", err))
+	}
+	cita.Code = firstNonEmpty(raw.CodCita, raw.CodigoCita)
+	cita.AreaID = firstNonEmpty(raw.IdServicio, strPtrOrNil(areaID))
+	cita.QueueID = firstNonEmpty(raw.IdCola, strPtrOrNil(queueID))
+	if raw.Fecha != nil {
+		if d, err := model.ParseDate(strings.TrimSpace(*raw.Fecha)); err == nil {
+			cita.Date = &d
+		}
+	}
+	if cita.Date == nil && fallbackDate.String() != "0001-01-01" {
+		d := fallbackDate
+		cita.Date = &d
+	}
+	if raw.Hora != nil && strings.TrimSpace(*raw.Hora) != "" {
+		h := model.Clock(strings.TrimSpace(*raw.Hora))
+		cita.Time = &h
+	}
+	if cita.Time == nil && fallbackTime != "" {
+		t := fallbackTime
+		cita.Time = &t
+	}
+	cita.Office = raw.Oficina
+	cita.Status = raw.Estado
+	if raw.Documento != nil {
+		masked := model.MaskDocument(*raw.Documento)
+		cita.DocumentMasked = &masked
+	}
+	if cita.Code != nil {
+		cita.Base.ID = "cita-" + *cita.Code
+	}
+	return cita, nil
+}
+
+// firstNonEmpty returns the first non-empty pointer, or nil when neither is
+// set: an absent field stays null.
+func firstNonEmpty(a, b *string) *string {
+	for _, candidate := range []*string{a, b} {
+		if candidate != nil && strings.TrimSpace(*candidate) != "" {
+			value := strings.TrimSpace(*candidate)
+			return &value
+		}
+	}
+	return nil
+}
+
+// strPtrOrNil returns a pointer to s, or nil when s is empty: an absent
+// value never becomes an empty string.
+func strPtrOrNil(s string) *string {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	value := strings.TrimSpace(s)
+	return &value
+}

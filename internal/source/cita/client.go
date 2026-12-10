@@ -209,6 +209,8 @@ func (c *Client) fetch(ctx context.Context, endpoint string, ttl time.Duration, 
 		return httpx.Result{}, mapFetchError(err)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		// A read endpoint that answered something else is a changed source:
+		// /servicio and /cola do not refuse data, they only exist or not.
 		return httpx.Result{}, changed(fmt.Sprintf("HTTP %d en %s (cuerpo: %s)", res.StatusCode, endpoint, compact(res.Body)))
 	}
 	return res, nil
