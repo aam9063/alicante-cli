@@ -100,15 +100,28 @@ func JSON(w io.Writer, env Envelope) error {
 	return err
 }
 
-// JSONL renders one data item per line, compact, with a trailing newline per
-// line. An envelope without data writes nothing.
-// TODO(CORE-01): JSONL carries no meta (source, age_seconds, stale); whether
-// each line must show freshness is a contract decision pending with the owner.
+// JSONL renders one complete envelope per line (owner decision, CORE-01):
+// {"schema_version":"1","data":[<one item>],"meta":{...}}. Every line explains
+// itself, so an agent that starts reading mid-stream still sees source,
+// retrieved_at, age_seconds and stale (P-08); the repetition of meta per line
+// is deliberate. The shape of ARRANQUE §6.1 is kept: data stays an array of
+// one element, so schemas/envelope.json keeps validating each line. The meta
+// block — including the age, computed once by the caller with WithAge — is
+// taken from the single Meta of the batch, so lines of the same batch never
+// disagree. Each data item is compacted into a fresh copy, so the caller's
+// slice and its backing array are never mutated. An envelope without data
+// writes nothing; the caller still exits 0.
 func JSONL(w io.Writer, env Envelope) error {
-	for _, item := range env.Data {
+	line := Envelope{SchemaVersion: SchemaVersion, Meta: env.Meta}
+	for i, item := range env.Data {
+		var compact bytes.Buffer
+		if err := json.Compact(&compact, item); err != nil {
+			return fmt.Errorf("output: data item %d is not valid JSON: %w", i, err)
+		}
+		line.Data = []json.RawMessage{compact.Bytes()}
 		var buf bytes.Buffer
-		if err := newEncoder(&buf, "").Encode(item); err != nil {
-			return fmt.Errorf("output: encoding JSONL item: %w", err)
+		if err := newEncoder(&buf, "").Encode(line); err != nil {
+			return fmt.Errorf("output: encoding JSONL line: %w", err)
 		}
 		if _, err := w.Write(buf.Bytes()); err != nil {
 			return err
