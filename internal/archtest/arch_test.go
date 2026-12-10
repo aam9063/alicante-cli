@@ -1,0 +1,285 @@
+package archtest
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// repoRoot returns the module root, assuming this test runs from
+// internal/archtest (two levels below the root).
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// violationsOfRule filters Scan output by rule id.
+func violationsOfRule(vs []Violation, rule string) []Violation {
+	var out []Violation
+	for _, v := range vs {
+		if v.Rule == rule {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// writeScratch writes a file inside a fresh scratch module directory. Scratch
+// modules live in t.TempDir() (never inside the repository) and are removed
+// automatically by the testing package when the test ends.
+func writeScratch(t *testing.T, dir, relPath, content string) string {
+	t.Helper()
+	path := filepath.Join(dir, relPath)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// newScratchModule creates a minimal Go module in a temporary directory with
+// the deliberate bad shapes the caller writes into it.
+func newScratchModule(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeScratch(t, dir, "go.mod", "module scratch.invalid/qa01\n\ngo 1.26.0\n")
+	return dir
+}
+
+// scratchScan runs Scan over a scratch module and fails the test on error.
+func scratchScan(t *testing.T, dir string) []Violation {
+	t.Helper()
+	vs, err := Scan(dir)
+	if err != nil {
+		t.Fatalf("Scan(%s): %v", dir, err)
+	}
+	return vs
+}
+
+// TestGoodTreeHasNoArchitectureViolations is the good-case observation: the
+// current tree satisfies every rule. It stays green while the packages named by
+// the rules do not exist; when they appear, the rules apply to them
+// automatically.
+func TestGoodTreeHasNoArchitectureViolations(t *testing.T) {
+	vs, err := Scan(repoRoot(t))
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	for _, v := range vs {
+		t.Errorf("unexpected violation: %s", v)
+	}
+}
+
+// TestOnlyHTTPXImportsNetHTTP proves both directions of rule
+// only-httpx-imports-net-http: the only allowed importer is internal/httpx, and
+// any other package importing net/http (the deliberate bad case) is caught.
+func TestOnlyHTTPXImportsNetHTTP(t *testing.T) {
+	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleOnlyHTTPXImportsNetHTTP); len(vs) != 0 {
+		for _, v := range vs {
+			t.Errorf("good tree: unexpected violation: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/httpx/httpx.go", `package httpx
+
+import "net/http"
+
+// Get is a stub; the shape does not matter, only the import does.
+func Get(url string) (*http.Response, error) { return nil, nil }
+`)
+	writeScratch(t, dir, "cmdtool/badhttp.go", `package cmdtool
+
+import "net/http"
+
+func bad() { _ = http.StatusOK }
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleOnlyHTTPXImportsNetHTTP)
+	for _, v := range got {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want exactly 1 violation, got %d: %v", len(got), vs)
+	}
+	if !strings.Contains(got[0].Package, "cmdtool") {
+		t.Errorf("violation should name the bad package, got %q", got[0].Package)
+	}
+	if !strings.Contains(got[0].Detail, "net/http") {
+		t.Errorf("violation detail should name net/http, got %q", got[0].Detail)
+	}
+}
+
+// TestOnlySourceImportsHTTPX proves rule only-source-imports-httpx: a package
+// outside internal/source/ importing internal/httpx is caught, while
+// internal/httpx itself is not flagged for its own subpackages.
+func TestOnlySourceImportsHTTPX(t *testing.T) {
+	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleOnlySourceImportsHTTPX); len(vs) != 0 {
+		for _, v := range vs {
+			t.Errorf("good tree: unexpected violation: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/httpx/httpx.go", `package httpx
+
+import "net/http"
+
+func Get(url string) (*http.Response, error) { return nil, nil }
+`)
+	writeScratch(t, dir, "internal/client/client.go", `package client
+
+import "scratch.invalid/qa01/internal/httpx"
+
+func bad() { _ = httpx.Get }
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleOnlySourceImportsHTTPX)
+	for _, v := range got {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want exactly 1 violation, got %d: %v", len(got), vs)
+	}
+	if !strings.Contains(got[0].Package, "internal/client") {
+		t.Errorf("violation should name internal/client, got %q", got[0].Package)
+	}
+}
+
+// TestCLIMCPAndTUIUseAppAndContract proves rule cli-mcp-tui-app-and-contract:
+// internal/cli, internal/mcp and internal/tui may import internal/app plus the
+// contract packages (errs, output, config, model, filter, deadline) — they are
+// the output contract, not the data layer — and must not import the data layer
+// (internal/source/..., internal/httpx, internal/store) nor any other internal
+// package. A cli package importing internal/httpx is the deliberate bad case
+// the rule exists to catch.
+func TestCLIMCPAndTUIUseAppAndContract(t *testing.T) {
+	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleCLIMCPAndTUIUseAppAndContract); len(vs) != 0 {
+		for _, v := range vs {
+			t.Errorf("good tree: unexpected violation: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/httpx/httpx.go", `package httpx
+
+import "net/http"
+
+// Get is a stub; the shape does not matter, only the import does.
+func Get(url string) (*http.Response, error) { return nil, nil }
+`)
+	writeScratch(t, dir, "internal/errs/errs.go", "package errs\n\ntype E struct{}\n")
+	writeScratch(t, dir, "internal/output/output.go", "package output\n\ntype W struct{}\n")
+	writeScratch(t, dir, "internal/store/store.go", "package store\n\ntype DB struct{}\n")
+	writeScratch(t, dir, "internal/watch/watch.go", "package watch\n\ntype Job struct{}\n")
+	writeScratch(t, dir, "internal/cli/cli.go", `package cli
+
+import (
+	"scratch.invalid/qa01/internal/errs"
+	"scratch.invalid/qa01/internal/httpx"
+	"scratch.invalid/qa01/internal/output"
+	"scratch.invalid/qa01/internal/store"
+	"scratch.invalid/qa01/internal/watch"
+)
+
+// bad shows the three shapes: errs and output are the allowed contract,
+// httpx and store are the forbidden data layer, watch is any other internal
+// package outside internal/app and the contract.
+func bad() {
+	_ = errs.E{}
+	_ = output.W{}
+	_ = store.DB{}
+	_ = httpx.Get
+	_ = watch.Job{}
+}
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleCLIMCPAndTUIUseAppAndContract)
+	for _, v := range got {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got) != 3 {
+		t.Fatalf("want exactly 3 violations (httpx, store, watch), got %d: %v", len(got), vs)
+	}
+	var sawHTTPX, sawStore, sawOther bool
+	for _, v := range got {
+		if !strings.Contains(v.Package, "internal/cli") {
+			t.Errorf("violation should name internal/cli, got %q", v.Package)
+		}
+		switch {
+		case strings.Contains(v.Detail, "internal/httpx"):
+			sawHTTPX = true
+		case strings.Contains(v.Detail, "internal/store"):
+			sawStore = true
+		case strings.Contains(v.Detail, "internal/watch"):
+			sawOther = true
+		}
+	}
+	if !sawHTTPX || !sawStore || !sawOther {
+		t.Errorf("want violations naming internal/httpx, internal/store and internal/watch, got %v", got)
+	}
+}
+
+// TestDeadlineAndModelArePure proves rule deadline-model-pure: no os or network
+// imports, and no global-clock reads (time.Now, time.Since, time.Until) in
+// their files. Constructing and parsing dates (time.Date, time.Unix,
+// time.Parse, time.LoadLocation) is pure date arithmetic and stays allowed:
+// that is what internal/model/date.go does.
+func TestDeadlineAndModelArePure(t *testing.T) {
+	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleDeadlineAndModelArePure); len(vs) != 0 {
+		for _, v := range vs {
+			t.Errorf("good tree: unexpected violation: %v", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/model/model.go", `package model
+
+import "os"
+
+func bad() { _ = os.Environ() }
+`)
+	writeScratch(t, dir, "internal/model/date.go", `package model
+
+import "time"
+
+// Date builds a date from components: pure arithmetic, no clock read.
+func Date(y int, m time.Month, d int) time.Time {
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+`)
+	writeScratch(t, dir, "internal/deadline/deadline.go", `package deadline
+
+import "time"
+
+// bad reads the global clock; time.Date and friends would be fine.
+func bad() time.Duration { return time.Since(time.Time{}) }
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleDeadlineAndModelArePure)
+	for _, v := range got {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got) != 2 {
+		t.Fatalf("want exactly 2 violations, got %d: %v", len(got), vs)
+	}
+	var sawImport, sawClock bool
+	for _, v := range got {
+		switch {
+		case strings.Contains(v.Detail, "imports os"):
+			sawImport = true
+		case strings.Contains(v.Detail, "time.Since") && strings.Contains(v.Detail, ":"):
+			sawClock = true
+		}
+	}
+	if !sawImport || !sawClock {
+		t.Errorf("want one os-import and one global-clock violation, got %v", got)
+	}
+}

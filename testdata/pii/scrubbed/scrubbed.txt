@@ -1,0 +1,7 @@
+Captura anonimizada (placeholders de make fixtures-scrub):
+DNI: [[DNI_OCULTO]]
+NIE: [[NIE_OCULTO]]
+Teléfono: [[TELEFONO_OCULTO]] (otra aparición: 000000000)
+Correo: [[CORREO_OCULTO]] (otra aparición: XXXXXXXX)
+Notas: el titular mantiene su DNI en los servidores del Ayuntamiento;
+aquí solo queda el placeholder.

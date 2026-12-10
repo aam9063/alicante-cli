@@ -65,5 +65,30 @@ fi
 
 step "go test ./..."
 go test ./...
+# The import-architecture rules of AGENTS.md §5.1 (QA-01) are part of the test
+# suite: internal/archtest runs with `go test ./...` above.
+
+# The five QA-01 checks report every failure instead of stopping at the first:
+# the owner fixes all the missing docs/scrubs in one pass.
+check_failed=0
+run_check() {
+  step "$*"
+  if bash "$@"; then
+    :
+  else
+    check_failed=1
+  fi
+}
+
+run_check scripts/lint_comments.sh
+run_check scripts/scan_pii.sh
+run_check scripts/scan_pii.sh --self-test
+run_check scripts/check_legal.sh
+run_check scripts/check_feature_map.sh
+
+if [ "$check_failed" -ne 0 ]; then
+  echo "==> check: FAILED (see the FALLO lines above)" >&2
+  exit 1
+fi
 
 echo "==> check: OK"
