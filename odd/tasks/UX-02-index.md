@@ -41,7 +41,6 @@ ALICANTE-CLI · el Ayuntamiento de Alicante desde la terminal       v0.1.0
    16  escolar     Deporte Escolar: calendarios y clasificaciones
    17  entidades   Reservas de temporada, eventos, campus, subvenciones
 
-
   AYUNTAMIENTO Y DINERO PÚBLICO
    18  pleno       Próximo pleno y órdenes del día
    19  contratos   Licitaciones (PLACSP)
@@ -103,3 +102,4 @@ ALICANTE-CLI · el Ayuntamiento de Alicante desde la terminal       v0.1.0
 - **L3** (decisión): UX-02 se ejecuta después de que CORE-01 entrara en `dev`, porque la plantilla de ayuda y los errores de uso consumen `internal/output` e `internal/errs`. Va en su propio worktree porque su superficie (`internal/cli/`, `cmd/alicante/`) no la toca ninguna unidad viva.
 - **L4** (restricción de esta unidad): los comandos se registran con su nombre, alias, descripción y grupo, pero **no** implementan todavía ningún caso de uso: cada uno devuelve el error de «no implementado» por la vía de `internal/errs` con el código que le corresponde, para que el índice sea real y el hueco visible. Las Olas 2 a 8 rellenan el cuerpo.
 - **L5** (restricción de esta unidad): no importar `internal/app`, `internal/tui`, `internal/mcp` ni ninguna `internal/source/*`; no existen todavía y se están escribiendo en otras ramas. Solo `internal/output`, `internal/errs`, `internal/config` y `internal/model` están disponibles.
+- **L6** (corrección de review UX-02, decisión para las olas que siguen): un comando del §5.1 que no está en el índice (`version`, `tui`, `holidays`, `data`, `news`, `events` y los atajos de deportes tipo `sports calendar`) o entra en el índice o vive como subcomando de un comando del índice. La ola que lo implementa decide cuál de las dos; pero la trampa queda escrita: nunca puede quedar como comando suelto sin grupo, porque P-14 (`TestEveryVisibleCommandHasGroupAndIndexRow`) lo falla.
