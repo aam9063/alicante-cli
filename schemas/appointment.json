@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/appointment.json",
   "title": "Appointment",
-  "description": "Booked appointment (ARRANQUE §4, SRC-CITA). The document the person identified with is never returned in full: it arrives masked as ***1234*.",
+  "description": "Booked appointment (ARRANQUE §4, SRC-CITA, corrected by CITA-03). The source has no compound ÁREA-GESTIÓN code (SPIKE-01): a cita is identified by the pair (area_id, queue_id) of its gestión plus the cita's own code. Every source field is optional, because the answers of crear, consultar and cancelar are unobserved (they demand writing, which CITA-03 never does): what the body gives is kept and the rest stays null (P-04). The document the person identified with is never returned in full: it arrives masked as ***1234*.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id","source","source_url","retrieved_at","code","service_code","date","time","office","status"],
+  "required": ["id","source","source_url","retrieved_at"],
   "properties": {
     "id": {
       "type": "string",
@@ -23,33 +23,40 @@
       "type": "string",
       "format": "date-time"
     },
-    "code": {
-      "type": "string",
+    "area_id": {
+      "description": "the área of the gestión (idServicio), when the answer names it",
+      "type": ["string","null"],
       "minLength": 1
     },
-    "service_code": {
-      "type": "string",
+    "queue_id": {
+      "description": "the queue of the gestión (idCola), local to its área",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "code": {
+      "description": "the cita's own code (codigoCita of the source), when the answer names it",
+      "type": ["string","null"],
       "minLength": 1
     },
     "date": {
-      "type": "string",
+      "type": ["string","null"],
       "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
     },
     "time": {
-      "type": "string",
+      "type": ["string","null"],
       "pattern": "^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$"
     },
     "office": {
-      "type": "string",
+      "type": ["string","null"],
       "minLength": 1
     },
     "status": {
-      "description": "booking state as the source gives it: confirmada, anulada...",
-      "type": "string",
+      "description": "booking state as the source gives it: confirmada, anulada... null when the answer does not say",
+      "type": ["string","null"],
       "minLength": 1
     },
     "document_masked": {
-      "description": "the identification document, masked per internal/model/appointments.go (the mask rule lives there). The exact mask shape is not frozen yet: TODO(MODEL-01), confirm it against an anonymised citaprevia capture before freezing the pattern.",
+      "description": "the identification document, masked by internal/model.MaskDocument (*** plus the last four characters plus *). The exact mask shape is not frozen yet: TODO(MODEL-01), confirm it against an anonymised citaprevia capture before freezing the pattern.",
       "type": ["string","null"],
       "pattern": "^\\*\\*\\*[0-9A-Za-z]{4}\\*$"
     }

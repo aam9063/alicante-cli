@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	// The tz database is embedded so Europe/Madrid loads everywhere, even
@@ -63,6 +64,24 @@ func (d *Date) UnmarshalJSON(b []byte) error {
 // Clock is a wall-clock time of day in ISO 8601 (HH:MM or HH:MM:SS), with no
 // date and no zone. Sources are normalized to zero-padded HH:MM.
 type Clock string
+
+// clockLayouts are the accepted forms of a wall-clock time a person types:
+// the two of the contract, HH:MM and HH:MM:SS.
+var clockLayouts = []string{"15:04", "15:04:05"}
+
+// ParseClock parses a wall-clock time typed by a person (HH:MM or HH:MM:SS)
+// and normalizes it to the zero-padded HH:MM form of the contract, the form
+// the citaprevia availability endpoint answers with. A time that does not
+// parse is an error, never a guess.
+func ParseClock(s string) (Clock, error) {
+	value := strings.TrimSpace(s)
+	for _, layout := range clockLayouts {
+		if t, err := time.Parse(layout, value); err == nil {
+			return Clock(t.Format("15:04")), nil
+		}
+	}
+	return "", fmt.Errorf("model: invalid clock %q: use HH:MM or HH:MM:SS", s)
+}
 
 // Madrid returns the Europe/Madrid location the readable output uses for its
 // times (ARRANQUE §4). The embedded tzdata guarantees it loads everywhere;

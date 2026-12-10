@@ -122,19 +122,31 @@ func sampleAppointmentDay(full bool) AppointmentDay {
 
 func sampleAppointment(full bool) Appointment {
 	a := Appointment{
-		Base:        sampleBase("cita-20261215-1030-PAD-1", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/"),
-		Code:        "202612151030PAD1",
-		ServiceCode: "PAD-1",
-		Date:        NewDate(2026, 12, 15),
-		Time:        "10:30",
-		Office:      "Casa de Mediodía (Av. de Denia, 47)",
-		Status:      "confirmada",
+		Base:    sampleBase("cita-202612151030PAD1", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/api"),
+		AreaID:  appointmentString("R"),
+		QueueID: appointmentString("A"),
+		Code:    appointmentString("202612151030PAD1"),
+		Date:    appointmentDate(NewDate(2026, 12, 15)),
+		Time:    appointmentClock("10:30"),
+		// Status is never in the consulta mapping of the chunk (SPIKE-01 §6):
+		// it stays null in both samples, the way the parser fills it.
+		Status: nil,
 	}
 	if full {
-		a.DocumentMasked = ptr("***1234*")
+		a.Office = appointmentString("Casa de Mediodía (Av. de Denia, 47)")
+		a.DocumentMasked = appointmentString("***1234*")
 	}
 	return a
 }
+
+// appointmentString is ptr for string pointers of the appointment samples.
+func appointmentString(s string) *string { return &s }
+
+// appointmentDate is ptr for a Date pointer of the appointment samples.
+func appointmentDate(d Date) *Date { return &d }
+
+// appointmentClock is ptr for a Clock pointer of the appointment samples.
+func appointmentClock(c Clock) *Clock { return &c }
 
 func sampleProcedure(full bool) Procedure {
 	p := Procedure{

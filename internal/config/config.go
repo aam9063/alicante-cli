@@ -23,10 +23,24 @@ type Profile struct {
 	Name string `toml:"name"`
 	// Document is the DNI/NIE of the person, when they choose to store it.
 	Document string `toml:"document"`
+	// DocumentType is the kind of Document in the vocabulary of the source
+	// (`NIF`, `NIE`, `PASAPORTE`, `CIF`, the /tipos-documento listing of
+	// SPIKE-01 §3.3). Empty means the booking asks for it.
+	DocumentType string `toml:"document_type"`
+	// GivenName is the person's name (nombre in the booking body).
+	GivenName string `toml:"given_name"`
+	// FamilyName is the first surname (apellido1 in the booking body).
+	FamilyName string `toml:"family_name"`
+	// SecondFamilyName is the second surname (apellido2), which the source
+	// accepts empty.
+	SecondFamilyName string `toml:"second_family_name"`
 	// Phone is the contact telephone, when they choose to store it.
 	Phone string `toml:"phone"`
 	// Email is the contact address, when they choose to store it.
 	Email string `toml:"email"`
+	// Reason is the motive of the appointment (motivo in the booking body),
+	// for the gestiones that ask for one (needs_reason).
+	Reason string `toml:"reason"`
 }
 
 // ProfilesNotice is the user-facing warning about the profiles file
@@ -179,7 +193,10 @@ func (p Profile) Validate() error {
 
 // Equal reports whether two profiles hold the same values.
 func (p Profile) Equal(other Profile) bool {
-	return p.Name == other.Name && p.Document == other.Document && p.Phone == other.Phone && p.Email == other.Email
+	return p.Name == other.Name && p.Document == other.Document &&
+		p.DocumentType == other.DocumentType && p.GivenName == other.GivenName &&
+		p.FamilyName == other.FamilyName && p.SecondFamilyName == other.SecondFamilyName &&
+		p.Phone == other.Phone && p.Email == other.Email && p.Reason == other.Reason
 }
 
 // identifierPattern matches a safe identifier for a config key: a TOML bare
