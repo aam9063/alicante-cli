@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -93,7 +94,10 @@ type Sheet struct {
 type Client struct {
 	catalogBase string
 	portalBase  string
-	hc          *httpx.Client
+	// allowed lists the hosts this client reads: the allowlist every request
+	// of this source carries (L3: the tramitador is never touched).
+	allowed []string
+	hc      *httpx.Client
 }
 
 // NewClient builds a client for the catalog and the portal at the given
@@ -106,9 +110,17 @@ func NewClient(catalogBase, portalBase, version string) *Client {
 	if portalBase == "" {
 		portalBase = PortalURL
 	}
+	catalogBase = strings.TrimRight(catalogBase, "/")
+	portalBase = strings.TrimRight(portalBase, "/")
 	return &Client{
-		catalogBase: strings.TrimRight(catalogBase, "/"),
-		portalBase:  strings.TrimRight(portalBase, "/"),
+		catalogBase: catalogBase,
+		portalBase:  portalBase,
+		// The allowlist is the hosts of the two bases themselves: in
+		// production sedeelectronica.alicante.es and www.alicante.es, in the
+		// loopback tests the two fixture servers. Any other host — the
+		// tramitador above all (L3) — is refused before a socket is opened,
+		// test mode or production alike.
+		allowed: allowedHosts(catalogBase, portalBase),
 		hc: httpx.New(httpx.Options{
 			Version: version,
 			Cache:   httpx.NewCache(nil),
@@ -116,15 +128,35 @@ func NewClient(catalogBase, portalBase, version string) *Client {
 	}
 }
 
+// allowedHosts returns the bare hostnames of the given bases, deduplicated,
+// the entries the request allowlist of this source carries.
+func allowedHosts(bases ...string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(bases))
+	for _, base := range bases {
+		u, err := url.Parse(base)
+		if err != nil || u.Hostname() == "" {
+			continue
+		}
+		host := u.Hostname()
+		if !seen[host] {
+			seen[host] = true
+			out = append(out, host)
+		}
+	}
+	return out
+}
+
 // Catalog performs one polite fetch of the catalog and parses it: one request
 // per cache window at most (P-06), the entries grouped by epigrafe.
 func (c *Client) Catalog(ctx context.Context, q Query) (Catalog, error) {
 	res, err := c.hc.Fetch(ctx, httpx.Request{
-		Source:  cacheNamespace,
-		URL:     c.catalogBase,
-		TTL:     TTL,
-		Refresh: q.Refresh,
-		Offline: q.Offline,
+		Source:       cacheNamespace,
+		URL:          c.catalogBase,
+		TTL:          TTL,
+		Refresh:      q.Refresh,
+		Offline:      q.Offline,
+		AllowedHosts: c.allowed,
 	})
 	if err != nil {
 		return Catalog{}, mapFetchError(err)
@@ -148,17 +180,38 @@ func (c *Client) Catalog(ctx context.Context, q Query) (Catalog, error) {
 
 // Sheet fetches and parses the ficha of one catalog entry: the node of the
 // entry in the portal, or the link the entry carries when it is not a node.
+// An entry that does not live inside the hosts this client reads is never
+// fetched: the direct service links of the catalog — the tramitador of
+// Urbanismo above all (L3) — belong to the person, so Sheet returns what the
+// catalog already gives (its title, its link and its tramitador class) with
+// a zero RetrievedAt, and the caller dates it with the catalog fetch. The
+// allowlist of every request keeps a redirect hop from leaving those hosts
+// too.
 func (c *Client) Sheet(ctx context.Context, e Entry, q Query) (Sheet, error) {
-	target := e.URL
 	if isNodeID(e.ID) {
-		target = c.portalBase + "/es/node/" + e.ID
+		return c.fetchSheet(ctx, e, c.portalBase+"/es/node/"+e.ID, q)
 	}
+	if !c.hostReadable(e.URL) {
+		online := e.URL
+		return Sheet{
+			Title:      e.Title,
+			URL:        e.URL,
+			OnlineURL:  &online,
+			Tramitador: isTramitador(e.URL),
+		}, nil
+	}
+	return c.fetchSheet(ctx, e, e.URL, q)
+}
+
+// fetchSheet performs the polite fetch of one ficha address and parses it.
+func (c *Client) fetchSheet(ctx context.Context, e Entry, target string, q Query) (Sheet, error) {
 	res, err := c.hc.Fetch(ctx, httpx.Request{
-		Source:  sheetNamespace,
-		URL:     target,
-		TTL:     TTL,
-		Refresh: q.Refresh,
-		Offline: q.Offline,
+		Source:       sheetNamespace,
+		URL:          target,
+		TTL:          TTL,
+		Refresh:      q.Refresh,
+		Offline:      q.Offline,
+		AllowedHosts: c.allowed,
 	})
 	if err != nil {
 		return Sheet{}, mapFetchError(err)
@@ -175,6 +228,23 @@ func (c *Client) Sheet(ctx context.Context, e Entry, q Query) (Sheet, error) {
 	sheet.Stale = res.Stale
 	sheet.FromCache = res.FromCache
 	return sheet, nil
+}
+
+// hostReadable reports whether a link stays inside the hosts this client
+// reads: the host of the catalog and the host of the portal. The direct
+// service links of the catalog — the tramitador above all (L3) — do not.
+func (c *Client) hostReadable(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	host := u.Hostname()
+	for _, a := range c.allowed {
+		if strings.EqualFold(host, a) {
+			return true
+		}
+	}
+	return false
 }
 
 // isNodeID reports whether an entry id is a bare Drupal node number, the
@@ -202,6 +272,7 @@ var fetchMessages = map[string]string{
 	httpx.ErrTypeTestRefused:         "No hay conexión con la Sede Electrónica ahora mismo.",
 	httpx.ErrTypeSourceUnavailable:   "El modo sin red no tiene datos del catálogo de trámites en caché.",
 	httpx.ErrTypeCanceled:            "La consulta de los trámites se canceló.",
+	httpx.ErrTypeOutsideSede:         "La consulta se detuvo: la Sede redirigió a un destino que este programa no lee, porque identificar y firmar lo haces tú.",
 }
 
 // mapFetchError translates the classified HTTP failures of internal/httpx
@@ -230,6 +301,8 @@ func mapFetchError(err error) error {
 		t = errs.TypeNetwork
 	case httpx.ErrTypeSourceUnavailable:
 		t = errs.TypeSourceUnavailable
+	case httpx.ErrTypeOutsideSede:
+		t = errs.TypeOutsideSede
 	case httpx.ErrTypeCanceled:
 		t = errs.TypeCancelled
 	default:
