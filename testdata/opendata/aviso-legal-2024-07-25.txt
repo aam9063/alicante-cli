@@ -1,0 +1,40 @@
+Aviso Legal
+Licencias
+ Home
+Inicio
+Sobre el sitio
+Aviso Legal
+Aviso Legal
+Obligatoriedad de las condiciones generales.
+Las presentes condiciones generales, disponibles con carácter permanente bajo alicante.opendata.es/avisolegal, vincularán a cualquier agente reutilizador por el mero hecho de hacer uso de los documentos sometidos a ellas.
+Autorización de reutilización y cesión no exclusiva de derechos de propiedad intelectual.
+Las presentes condiciones generales permiten la reutilización de los documentos sometidos a ellas para fines comerciales y no comerciales. Se entiende por reutilización el uso de documentos que obran en poder de los órganos de la Administración General del Estado y los demás organismos y entidades del sector público estatal referidos en el artículo 1.2 del Real Decreto 1495/2011, de 24 de octubre, por el que se desarrolla la Ley 37/2007, de 16 de noviembre, sobre reutilización de la información del sector público estatal, por personas físicas o jurídicas, con fines comerciales o no comerciales, siempre que dicho uso no constituya una actividad administrativa pública. La reutilización autorizada incluye, a modo ilustrativo, actividades como la copia, difusión, modificación, adaptación, extracción, reordenación y combinación de la información.
+El concepto de documento es el establecido en el apartado 2 del artículo 3 de la Ley 37/2007, de 16 de noviembre, sobre reutilización de la información del sector público, por lo que comprende toda información cualquiera que sea su soporte material o electrónico así como su forma de expresión gráfica, sonora o en imagen utilizada, incluyendo, en consecuencia, también los datos en sus niveles más desagregados o “en bruto”.
+Esta autorización conlleva, asimismo, la cesión gratuita y no exclusiva de los derechos de propiedad intelectual, en su caso, correspondientes a tales documentos, autorizándose la realización de actividades de reproducción, distribución, comunicación pública o transformación, necesarias para desarrollar la actividad de reutilización autorizada, en cualquier modalidad y bajo cualquier formato, para todo el mundo y por el plazo máximo permitido por la Ley.
+Condiciones generales para la reutilización.
+Son de aplicación las siguientes condiciones generales para la reutilización de los documentos sometidos a ellas:
+Está prohibido desnaturalizar el sentido de la información.
+Debe citarse la fuente de los documentos objeto de la reutilización. Esta cita podrá realizarse de la siguiente manera: “Origen de los datos: Ayuntamiento de Alicante”.
+Debe mencionarse la fecha de la última actualización de los documentos objeto de la reutilización, siempre cuando estuviera incluida en el documento original.
+No se podrá indicar, insinuar o sugerir que el Ayuntamiento de Alicante titular de la información reutilizada participa, patrocina o apoya la reutilización que se lleve a cabo con ella.
+Deben conservarse, no alterarse ni suprimirse los metadatos sobre la fecha de actualización y las condiciones de reutilización aplicables incluidos, en su caso, en el documento puesto a disposición para su reutilización.
+Exclusión de responsabilidad.
+La utilización de los conjuntos de datos se realizará por parte de los usuarios o agentes de la reutilización bajo su propia cuenta y riesgo, correspondiéndoles en exclusiva a ellos responder frente a terceros por daños que pudieran derivarse de ella.
+El Ayuntamiento de Alicante no será responsable del uso que de su información hagan los agentes reutilizadores ni tampoco de los daños sufridos o pérdidas económicas que, de forma directa o indirecta, produzcan o puedan producir perjuicios económicos, materiales o sobre datos, provocados por el uso de la información reutilizada.
+El Ayuntamiento de Alicante no garantiza la continuidad en la puesta a disposición de los documentos reutilizables, ni en contenido ni en forma, ni asume responsabilidades por cualquier error u omisión contenido en ellos.
+Responsabilidad del agente reutilizador.
+El agente reutilizador se halla sometido a la normativa aplicable en materia de reutilización de la información del sector público, incluyendo el régimen sancionador previsto en el artículo 11 de la Ley 37/2007, de 16 de noviembre, sobre reutilización de la información del sector público.
+Con el objetivo de informar a los motores y sistemas automatizados de búsqueda en Internet, se incorporarán además en la codificación de la citada ubicación los mecanismos de localización de información pública reutilizable que se estimen oportunos. Para ello, si bien se podrán utilizar otras modalidades técnicas, se propone el siguiente comando básico, que enlaza con las condiciones generales de reutilización:
+<a href="
+http://www.alicante.opendata/avisolegal
+" rel="license">Aviso legal</a>
+o bien el comando
+<a href="
+http://www.alicante.opendata/avisolegal
+">Aviso legal</a>
+Otras restricciones legales
+No está permitida la reutilización de ningún conjunto de datos para finalidades ilícitas o que atenten contra los principios de personas, entidades o de la actuación administrativa pública.
+El Ayuntamiento de Alicante, por cuenta propia, puede denegar o suspender el acceso a los conjuntos de datos sin previo aviso a cualquier persona que, según su criterio unilateral, considere que está incumpliendo estas condiciones de uso, la legalidad vigente o utilice, reproduzca, modifique o distribuya los conjuntos de datos de una manera perjudicial o inconveniente.
+Esta denegación o suspensión no tendrá efecto sobre aquellas personas o entidades que, de buena fe, hayan recibido los conjuntos de datos a través de la persona o entidad objeto de la cancelación o suspensión y que, de otra forma, estén cumpliendo estas Condiciones de Uso.
+Desarrollado por 
+© Ayuntamiento de Alicante
