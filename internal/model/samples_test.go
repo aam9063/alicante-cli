@@ -424,7 +424,7 @@ func sampleSportsActivity(full bool) SportsActivity {
 		s.Facility = ptr("Piscina municipal del Pla del Bon Repós")
 		s.Days = []string{"lunes", "miércoles"}
 		s.Time = ptr("19:00-20:00")
-		s.Price = ptr(42.5)
+		s.Price = ptr(0.0) // a free course legitimately costs zero (walkJSON allows it)
 		s.PriceOrdinance = ptr("Ordenanza fiscal del precio público por la utilización de instalaciones deportivas, art. 4")
 		s.BonusNote = ptr("50 % de bonificación para personas empadronadas en situación de desempleo.")
 		enrol := EnrolmentSorteo
@@ -501,17 +501,20 @@ func sampleHousingProgram(full bool) HousingProgram {
 
 func sampleHousingPromotion(full bool) HousingPromotion {
 	p := HousingPromotion{
-		Base:       sampleBase("vivienda-promocion-san-gabriel", "SRC-PROMO", "https://www.alicante.es/es/noticias"),
-		Name:       "San Gabriel",
-		Status:     ptr(PromoEnObras),
-		StatusDate: ptr(NewDate(2026, 11, 1)),
-		Evidence: []HousingEvidence{{
+		Base: sampleBase("vivienda-promocion-san-gabriel", "SRC-PROMO", "https://www.alicante.es/es/noticias"),
+		Name: "San Gabriel",
+	}
+	if full {
+		// The state of a promotion is not always published (P-04): the minimal
+		// sample leaves status, status_date and evidence nil, and the full
+		// sample carries a state with its official evidence trail.
+		p.Status = ptr(PromoEnObras)
+		p.StatusDate = ptr(NewDate(2026, 11, 1))
+		p.Evidence = []HousingEvidence{{
 			URL:  "https://www.alicante.es/es/noticias/promocion-san-gabriel-en-obras",
 			Date: ptr(NewDate(2026, 10, 30)),
 			Kind: ptr(EvidenceNoticia),
-		}},
-	}
-	if full {
+		}}
 		p.Neighbourhood = ptr("San Gabriel")
 		p.Promoter = ptr("PMVA")
 		p.UnitsTotal = ptr(14)

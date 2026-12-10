@@ -72,12 +72,12 @@ Dueño de superficie: `internal/model/`, `schemas/`.
 
 | ID | Specs | Ruta | Commit |
 |---|---|---|---|
-| T1 | S2, S4, S9 | Tipos base comunes: identificador, fuente, frescura, campos `raw_*`, fechas con zona y `null` explícito en vez de cero inventado | pendiente |
-| T2 | S3, S4 | Entidades de la Ola 2 a Ola 4 (cita, trámites, edictos, normativa y artículos, proyectos, oposiciones, boletines, pleno, contratos, subvenciones, calendario fiscal, inhábiles, plazos) | pendiente |
-| T3 | S3, S4 | Entidades de la Ola 5B, 5C y 6 (farmacias, vida diaria, vivienda, deportes, ciudad), incluidas las que la §4 deja «se define tras SPIKE-07» con el mismo criterio de campos que las demás | pendiente |
-| T4 | S6, S7, S8 | `schemas/`: un JSON Schema por entidad pública y por el sobre de respuesta, con `schema_version` y validación de los datos reales del modelo | pendiente |
-| T5 | S5, S6, S9 | Reglas del contrato comprobadas por test: ningún campo inventado, `unverified_publication` cuando falta la referencia, sin `any` en los modelos públicos | pendiente |
-| T6 | S8 | Test que valida la salida real contra `schemas/` (el que la CI ejecutará como «Validación en CI») | pendiente |
+| T1 | S2, S4, S9 | Tipos base comunes: identificador, fuente, frescura, campos `raw_*`, fechas con zona y `null` explícito en vez de cero inventado | hecha (00e30a5) |
+| T2 | S3, S4 | Entidades de la Ola 2 a Ola 4 (cita, trámites, edictos, normativa y artículos, proyectos, oposiciones, boletines, pleno, contratos, subvenciones, calendario fiscal, inhábiles, plazos) | hecha (00e30a5) |
+| T3 | S3, S4 | Entidades de la Ola 5B, 5C y 6 (farmacias, vida diaria, vivienda, deportes, ciudad), incluidas las que la §4 deja «se define tras SPIKE-07» con el mismo criterio de campos que las demás | hecha (00e30a5) |
+| T4 | S6, S7, S8 | `schemas/`: un JSON Schema por entidad pública y por el sobre de respuesta, con `schema_version` y validación de los datos reales del modelo | hecha (00e30a5) |
+| T5 | S5, S6, S9 | Reglas del contrato comprobadas por test: ningún campo inventado, `unverified_publication` cuando falta la referencia, sin `any` en los modelos públicos | hecha (00e30a5) |
+| T6 | S8 | Test que valida la salida real contra `schemas/` (el que la CI ejecuta como «Validación en CI») | hecha (00e30a5) |
 
 ## Log
 
@@ -86,3 +86,5 @@ Dueño de superficie: `internal/model/`, `schemas/`.
 - **L3** (decisión): Ola 1 autorizada por L1/L2 y por ARRANQUE §0 y §17. MODEL-01 va en su propio worktree porque su superficie (`internal/model/` y `schemas/`) no la toca ninguna otra unidad del lote.
 - **L4** (restricción de esta unidad): no importar `internal/output`, `internal/errs`, `internal/config`, `internal/httpx` ni `internal/store`; esas unidades se escriben en paralelo. `internal/model` no conoce red, ni disco, ni reloj global.
 - **L5** (alcance): las entidades que la §4 remite a un SPIKE (`Stop`, `Arrival`, `Parking`, `AirReading`, `Beach`) se definen con los campos mínimos que la propia §4 fija y se completan en su ola cuando el SPIKE diga la forma real. No se inventan campos nuevos.
+- **L6** (decisión): `Handoff` and the envelope belong to `internal/output` (it owns ARRANQUE §6.1 and §6.4 and does not import `model`); the L4 restriction is lifted because `internal/output` merged into `dev` before this unit.
+- **L7** (corrección de review): ronda de corrección tras review independiente. Majors: el invariante de AGENTS §5.1 de `housing_promotion` pasa a condicional en el esquema (`if`/`then`: con `status` se exigen `status_date` y `evidence`), los modelos siguen sin inventar estado; se registra la decisión de L6; `age_seconds` pasa a nullable en `schemas/envelope.json` (null = desconocido). Minors: `Validate()` del contrato base en la interfaz `Entity`, patrones de fecha con año plausible (`^2[0-9]{3}-...`, `0001-01-01` rechazado), máscara del documento con cuatro alfanuméricos pendiente de confirmar contra captura anonimizada de `citaprevia`, `minLength: 1` en los `status` de appointment/job_call/deadline, ceros legítimos permitidos en `walkJSON` bajo `age_seconds` y `price`, muestra mínima de promoción que deja el estado nil, y esta tabla puesta al día.

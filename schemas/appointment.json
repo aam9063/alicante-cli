@@ -33,7 +33,7 @@
     },
     "date": {
       "type": "string",
-      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
     },
     "time": {
       "type": "string",
@@ -45,12 +45,13 @@
     },
     "status": {
       "description": "booking state as the source gives it: confirmada, anulada...",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "document_masked": {
-      "description": "the identification document, masked as ***1234*",
+      "description": "the identification document, masked per internal/model/appointments.go (the mask rule lives there). The exact mask shape is not frozen yet: TODO(MODEL-01), confirm it against an anonymised citaprevia capture before freezing the pattern.",
       "type": ["string","null"],
-      "pattern": "^\\*\\*\\*[0-9]{4}\\*$"
+      "pattern": "^\\*\\*\\*[0-9A-Za-z]{4}\\*$"
     }
   }
 }

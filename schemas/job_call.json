@@ -55,7 +55,8 @@
     },
     "status": {
       "description": "publication state as the source gives it: publicacion_bases, plazo_instancias, listas_provisionales...",
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "status_history": {
       "type": ["array","null"],
@@ -66,7 +67,8 @@
         "properties": {
           "status": {
             "description": "publication state as the source gives it: publicacion_bases, plazo_instancias, listas_provisionales...",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "date": {
             "type": ["string","null"],

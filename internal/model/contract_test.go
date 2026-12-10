@@ -15,10 +15,13 @@ import (
 	"github.com/aam9063/alicante-cli/internal/output"
 )
 
-// TestUnsetOptionalFieldsAreNull checks P-04: fields the source does not give
-// marshal as explicit JSON null, and no Go zero value (empty string, invented
-// zero instant, zero number) ever leaks into the JSON output.
-func TestUnsetOptionalFieldsAreNull(t *testing.T) {
+// TestSamplesInventNothing checks P-04 over every sample: optional fields the
+// source does not give marshal as explicit JSON null, and no invented value
+// leaks into the JSON output — no empty string, no zero Go instant
+// "0001-01-01", and no zero number except under the keys that legitimately
+// carry one (the envelope's age_seconds of ARRANQUE §6.1 and the price of a
+// free course).
+func TestSamplesInventNothing(t *testing.T) {
 	for name, build := range sampleBuilders {
 		for _, full := range []bool{false, true} {
 			b := renderEnvelope(t, build(full))
@@ -31,8 +34,17 @@ func TestUnsetOptionalFieldsAreNull(t *testing.T) {
 	}
 }
 
-// walkJSON fails on the invented values P-04 forbids: empty strings, zero
-// numbers and the zero Go instant "0001-01-01". Nulls and false are fine.
+// legitimateZero lists the leaf keys that may carry a real zero: the
+// envelope's age_seconds (ARRANQUE §6.1 example) and the price of a free
+// course. Any other zero number in the samples is an invented value (P-04).
+var legitimateZero = map[string]bool{
+	"age_seconds": true,
+	"price":       true,
+}
+
+// walkJSON fails on the invented values P-04 forbids: empty strings, the zero
+// Go instant "0001-01-01", and zero numbers outside the leaves that
+// legitimately carry one. Nulls and false are fine.
 func walkJSON(t *testing.T, name string, full bool, raw json.RawMessage, path string) {
 	t.Helper()
 	switch {
@@ -71,7 +83,10 @@ func walkJSON(t *testing.T, name string, full bool, raw json.RawMessage, path st
 			t.Fatalf("%s (full=%v) %s: bad number %s", name, full, path, raw)
 		}
 		if n == 0 {
-			t.Errorf("%s (full=%v) %s: zero number where the source gave nothing", name, full, path)
+			leaf := path[strings.LastIndex(path, ".")+1:]
+			if !legitimateZero[leaf] {
+				t.Errorf("%s (full=%v) %s: zero number where the source gave nothing", name, full, path)
+			}
 		}
 	}
 }
@@ -161,6 +176,37 @@ func TestEnvelopeMatchesSection61Shape(t *testing.T) {
 	for _, key := range []string{"published_at", "license", "notice"} {
 		if !bytes.Equal(meta[key], []byte("null")) {
 			t.Errorf("meta.%s = %s, want explicit null", key, meta[key])
+		}
+	}
+}
+
+// TestBaseValidateRejectsZero checks the base contract of ARRANQUE §4 in code,
+// not only by convention: Validate rejects a Base missing any of the four
+// fields, accepts a complete one, and every entity sample carries a valid base.
+func TestBaseValidateRejectsZero(t *testing.T) {
+	if err := (Base{}).Validate(); err == nil {
+		t.Fatal("a zero Base must be rejected")
+	}
+	missing := []struct {
+		name string
+		b    Base
+	}{
+		{"id", Base{Source: "SRC-CITA", SourceURL: "https://citaprevia.alicante.es/citaprevia/", RetrievedAt: sampleBase("x", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/").RetrievedAt}},
+		{"source", Base{ID: "cita-1", SourceURL: "https://citaprevia.alicante.es/citaprevia/", RetrievedAt: sampleBase("x", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/").RetrievedAt}},
+		{"source_url", Base{ID: "cita-1", Source: "SRC-CITA", RetrievedAt: sampleBase("x", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/").RetrievedAt}},
+		{"retrieved_at", Base{ID: "cita-1", Source: "SRC-CITA", SourceURL: "https://citaprevia.alicante.es/citaprevia/"}},
+	}
+	for _, tc := range missing {
+		if err := tc.b.Validate(); err == nil {
+			t.Errorf("a Base without %s must be rejected", tc.name)
+		}
+	}
+	if err := (sampleBase("cita-1", "SRC-CITA", "https://citaprevia.alicante.es/citaprevia/")).Validate(); err != nil {
+		t.Errorf("a complete Base must validate: %v", err)
+	}
+	for name, build := range sampleBuilders {
+		if err := build(true).Validate(); err != nil {
+			t.Errorf("%s: base fields do not validate: %v", name, err)
 		}
 	}
 }
