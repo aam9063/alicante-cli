@@ -1,0 +1,7 @@
+Cita previa: huecos, reservar, anular
+
+Uso:   alicante appointments [flags]
+Alias: cita
+Grupo: CITAS Y TRÁMITES
+
+Este comando todavía no está implementado.

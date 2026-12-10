@@ -1,0 +1,53 @@
+ALICANTE-CLI · el Ayuntamiento de Alicante desde la terminal       v0.1.0
+
+  CITAS Y TRÁMITES
+    1  cita        Cita previa: huecos, reservar, anular
+    2  tramites    Catálogo de trámites y fichas
+    3  tramitar    Hacer un trámite con navegador (tú te identificas y firmas)
+    4  acceder     Enlaces a tu carpeta ciudadana
+
+  NORMATIVA Y PUBLICACIONES
+    5  normativa   Ordenanzas, reglamentos y ordenanzas fiscales
+    6  urbanismo   Normativa urbanística y criterios
+    7  edictos     Tablón de anuncios y edictos
+    8  boletin     BOP, BOE y DOGV del Ayuntamiento
+
+  EMPLEO PÚBLICO
+    9  oposiciones Convocatorias, estados y listas
+   10  bolsas      Bolsas de empleo temporal
+
+  VIVIENDA
+   11  vivienda    Censo, programas, promociones y convocatorias
+
+  DEPORTES
+   12  calendario  Fechas de preinscripción, sorteo y matrícula
+   13  cursos      Natación y actividades por edad e instalación
+   14  pista       Pista de atletismo: abierta ahora, horario, abonos
+   15  reservar    Pistas, abonos e inscripciones (tu cuenta)
+   16  escolar     Deporte Escolar: calendarios y clasificaciones
+   17  entidades   Reservas de temporada, eventos, campus, subvenciones
+
+  AYUNTAMIENTO Y DINERO PÚBLICO
+   18  pleno       Próximo pleno y órdenes del día
+   19  contratos   Licitaciones (PLACSP)
+   20  subvenciones Convocatorias (BDNS)
+   21  presupuesto Presupuesto y modificaciones
+   22  tributos    Calendario del contribuyente
+   23  plazo       Días inhábiles y cómputo de plazos
+
+  CIUDAD
+   24  bus · tram · parking · aire · playas
+
+  VIDA DIARIA
+   25  farmacias   Farmacias de guardia ahora
+   26  reciclaje   Ecopuntos, ecoparques y enseres
+   27  agua        Cortes de agua programados
+   28  zbe         Zona de Bajas Emisiones
+   29  grua        Grúa y depósito de vehículos
+   30  equipamientos Bibliotecas, mercados, oficinas: horarios
+   31  calle · objetos-perdidos · aviso
+
+  HERRAMIENTAS
+       buscar · vigilar · doctor · mcp · skills · schema
+
+  /  buscar en todo       ?  ayuda       q  salir
