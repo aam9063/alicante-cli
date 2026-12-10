@@ -1,0 +1,195 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/spf13/cobra"
+)
+
+// Main runs the CLI and returns the process exit code. Everything it prints
+// goes to the two streams it is given: results to stdout, diagnostics to
+// stderr (S9). Outside a terminal the same code runs, so an agent or a CI
+// sees exactly the text mode of this function.
+//
+// TODO(UX-01): `alicante` in a terminal opens the TUI. Until that wave
+// arrives, every invocation prints the plain grouped index: no banner and no
+// colour anywhere (S11).
+func Main(version string, args []string, stdout, stderr io.Writer) int {
+	root := New(version)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	root.SetArgs(args)
+	err := root.Execute()
+	if err == nil {
+		return 0
+	}
+	e, typed := errsAs(err)
+	if !typed {
+		e = errs.New(errs.TypeUsage, "Uso incorrecto. Ejecuta `alicante help` para ver el índice de comandos.")
+		e.Detail = err.Error()
+	}
+	if jsonRequested(root) {
+		if err := errs.JSON(stdout, e); err != nil {
+			_ = output.Warnf(stderr, "%v", err)
+		}
+	} else {
+		_ = output.Warnf(stderr, "%s", e.Message)
+		if e.Detail != "" {
+			_ = output.Warnf(stderr, "%s", e.Detail)
+		}
+	}
+	return errs.ExitCode(e.Type)
+}
+
+// errsAs reports whether err is a typed error of internal/errs.
+func errsAs(err error) (*errs.Error, bool) {
+	var e *errs.Error
+	ok := errors.As(err, &e)
+	return e, ok
+}
+
+// jsonRequested reports whether the caller asked for the --json contract on
+// the root persistent flags.
+func jsonRequested(root *cobra.Command) bool {
+	f := root.PersistentFlags().Lookup("json")
+	if f == nil {
+		return false
+	}
+	value, err := root.PersistentFlags().GetBool("json")
+	return err == nil && value
+}
+
+// New builds the root command tree of alicante with the version shown in the
+// index header. Release builds override the version with
+// -ldflags "-X main.version=<tag>".
+func New(version string) *cobra.Command {
+	b := newBuilder(version)
+	addCommonFlags(b.root)
+	registerHelp(b)
+
+	// Cobra validates leftover arguments against subcommands before the
+	// root runs, so the unknown-command error of the index is produced here,
+	// in Spanish, with the usage code (S4).
+	b.root.Args = func(c *cobra.Command, args []string) error {
+		if len(args) > 0 {
+			return errs.Newf(errs.TypeUsage, "Comando desconocido: «%s». Ejecuta `alicante help` para ver el índice.", args[0])
+		}
+		return nil
+	}
+	b.root.RunE = func(c *cobra.Command, args []string) error {
+		return b.renderIndex(c.OutOrStdout())
+	}
+	b.root.SetHelpFunc(helpFunc(b))
+	return b.root
+}
+
+// addCommonFlags registers the common flags of ARRANQUE §5.2 as persistent
+// flags, so every command accepts them from day one. The bodies of the waves
+// 2-8 read them.
+func addCommonFlags(root *cobra.Command) {
+	fs := root.PersistentFlags()
+	fs.Bool("json", false, "escribe la salida como JSON del contrato")
+	fs.Bool("jsonl", false, "escribe la salida como JSONL, un resultado por línea")
+	fs.Int("limit", 0, "limita el número de resultados")
+	fs.String("since", "", "solo resultados desde esta fecha (AAAA-MM-DD)")
+	fs.String("until", "", "solo resultados hasta esta fecha (AAAA-MM-DD)")
+	fs.String("grep", "", "filtra por texto plano, sin expresiones regulares")
+	fs.Bool("refresh", false, "ignora la caché y vuelve a consultar la fuente")
+	fs.Bool("offline", false, "usa solo la caché y el índice local, sin red")
+	fs.String("lang", "es", "idioma de la salida: es o va (D-09)")
+	fs.Bool("quiet", false, "silencia los mensajes de progreso")
+}
+
+// registerHelp installs the `help [TEMA]` command (alias `ayuda`, S8) as the
+// cobra help command, and the help pages of the other commands.
+func registerHelp(b *builder) {
+	helpCmd := &cobra.Command{
+		Use:     "help [TEMA]",
+		Aliases: []string{"ayuda"},
+		Short:   "Índice agrupado y guías por tema",
+		GroupID: "herramientas",
+		ValidArgsFunction: func(c *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+			return topics(), cobra.ShellCompDirectiveNoFileComp
+		},
+		RunE: func(c *cobra.Command, args []string) error {
+			w := c.OutOrStdout()
+			switch len(args) {
+			case 0:
+				return b.renderIndex(w)
+			case 1:
+				topic := args[0]
+				if g, ok := groupByID(topic); ok {
+					return b.renderSection(w, g)
+				}
+				if target := findByInvocation(b.root, topic); target != nil {
+					return target.Help()
+				}
+				return errs.Newf(errs.TypeUsage, "Tema o comando desconocido: «%s». Temas válidos: %s.", topic, strings.Join(topics(), ", "))
+			default:
+				return errs.New(errs.TypeUsage, "Uso: alicante help [TEMA]")
+			}
+		},
+	}
+	b.root.SetHelpCommand(helpCmd)
+}
+
+// findByInvocation looks a command up by its English name or one of its
+// Spanish aliases, for `alicante help cita`.
+func findByInvocation(root *cobra.Command, invocation string) *cobra.Command {
+	var found *cobra.Command
+	everyCommand(root, func(c *cobra.Command) {
+		if found != nil || c == root {
+			return
+		}
+		if c.Name() == invocation {
+			found = c
+			return
+		}
+		for _, alias := range c.Aliases {
+			if alias == invocation {
+				found = c
+				return
+			}
+		}
+	})
+	return found
+}
+
+// helpFunc renders the help of every command: the root prints the grouped
+// index, any other command prints its name, aliases, description and group,
+// plus the note when it is not implemented yet. A route borrows the state
+// of the row whose body it shares, so the two help pages cannot disagree.
+func helpFunc(b *builder) func(*cobra.Command, []string) {
+	return func(c *cobra.Command, args []string) {
+		w := c.OutOrStdout()
+		if c == b.root {
+			if err := b.renderIndex(w); err != nil {
+				_ = output.Warnf(w, "%v", err)
+			}
+			return
+		}
+		pending := c.Annotations[annotationNotImplemented] == "true"
+		if row, ok := c.Annotations[annotationRouteOf]; ok {
+			if canonical, found := b.byDisplay[row]; found {
+				pending = canonical.Annotations[annotationNotImplemented] == "true"
+			}
+		}
+		_, _ = fmt.Fprintln(w, c.Short)
+		_, _ = fmt.Fprintln(w, "")
+		_, _ = fmt.Fprintf(w, "Uso:   %s\n", c.UseLine())
+		if len(c.Aliases) > 0 {
+			_, _ = fmt.Fprintf(w, "Alias: %s\n", strings.Join(c.Aliases, ", "))
+		}
+		if g, ok := groupByID(c.GroupID); ok {
+			_, _ = fmt.Fprintf(w, "Grupo: %s\n", g.title)
+		}
+		if pending {
+			_, _ = fmt.Fprintln(w, "\nEste comando todavía no está implementado.")
+		}
+	}
+}

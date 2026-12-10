@@ -2,17 +2,21 @@
 // d'Alacant publishes or allows to be consulted without identifying yourself,
 // normalizes it into stable JSON and serves it to people and agents.
 //
-// This entry point is the OPS-01 skeleton: it proves the module builds and can
-// report its version. The command tree, the output contract and the MCP server
-// arrive with CORE-01, UX-02 and MCP-01.
+// This entry point builds the command tree of UX-02: the grouped index, the
+// help template and `help TEMA`. The bodies of the commands arrive with the
+// following waves; each one answers through internal/errs until then.
 package main
 
-import "fmt"
+import (
+	"os"
+
+	"github.com/aam9063/alicante-cli/internal/cli"
+)
 
 // version is the build version. Release builds override it with
 // -ldflags "-X main.version=<tag>".
-var version = "dev"
+var version = "0.1.0"
 
 func main() {
-	fmt.Printf("alicante %s\n", version)
+	os.Exit(cli.Main(version, os.Args[1:], os.Stdout, os.Stderr))
 }
