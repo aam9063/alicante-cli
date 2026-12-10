@@ -2,6 +2,7 @@ package edictos
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -90,6 +91,80 @@ func TestClientOfflineWithoutCacheFails(t *testing.T) {
 		t.Fatal("offline without cache must fail")
 	}
 	assertErrs(t, err, errs.TypeSourceUnavailable)
+}
+
+// nanoClock is a fixed clock that returns an instant with nanoseconds, the
+// way a real clock does, so timestamp normalisation is observable.
+type nanoClock struct{ t time.Time }
+
+func (c nanoClock) Now() time.Time { return c.t }
+
+// TestFetchNormalisesTimestampsToSeconds: the meta block and the items share
+// the same timestamp precision: every retrieved_at is truncated to seconds,
+// so the envelope never mixes a second-precision retrieved_at with
+// nanosecond item stamps (review SEDE-01).
+func TestFetchNormalisesTimestampsToSeconds(t *testing.T) {
+	srv := fixtureServer(t)
+	now := time.Date(2026, 12, 10, 9, 12, 3, 123456789, time.FixedZone("CET", 3600))
+	client := NewWithClient(srv.URL, httpx.New(httpx.Options{
+		TestMode: true,
+		Clock:    nanoClock{t: now},
+	}))
+	feed, err := client.Fetch(context.Background(), Query{})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	for _, stamp := range []struct {
+		name string
+		at   time.Time
+	}{{"feed.RetrievedAt", feed.RetrievedAt}, {"notice.RetrievedAt", feed.Notices[0].RetrievedAt}} {
+		if stamp.at.Nanosecond() != 0 {
+			t.Errorf("%s carries %d ns, want second precision", stamp.name, stamp.at.Nanosecond())
+		}
+		if strings.Contains(stamp.at.Format(time.RFC3339Nano), ".") {
+			t.Errorf("%s renders with a fractional part: %s", stamp.name, stamp.at.Format(time.RFC3339Nano))
+		}
+	}
+	b, err := json.Marshal(feed.Notices[0])
+	if err != nil {
+		t.Fatalf("marshal notice: %v", err)
+	}
+	if strings.Contains(string(b), ":03.123456789") {
+		t.Errorf("the item JSON carries nanoseconds: %s", b)
+	}
+}
+
+// TestClientNetworkErrorSplitsMessageAndDetail pins the review fix: in text
+// mode the typed error carries a one-sentence Spanish message for the person
+// and the technical cause only in Detail, so the CLI never prints the same
+// raw Go error twice and never shows it in English.
+func TestClientNetworkErrorSplitsMessageAndDetail(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	url := srv.URL
+	srv.Close() // connection refused: the network failure without a network.
+	client := NewWithClient(url, httpx.New(httpx.Options{
+		TestMode: true,
+		BaseWait: time.Millisecond,
+		Sleep:    func(_ context.Context, _ time.Duration) error { return nil },
+	}))
+	_, err := client.Fetch(context.Background(), Query{})
+	assertErrs(t, err, errs.TypeNetwork)
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v (%T) is not a typed error", err, err)
+	}
+	if e.Message == e.Detail {
+		t.Errorf("message and detail are the same string %q: the text mode would print it twice", e.Message)
+	}
+	if !strings.Contains(e.Message, "Sede Electrónica") {
+		t.Errorf("message %q is not the Spanish sentence of the source", e.Message)
+	}
+	if strings.Contains(e.Message, "intentos") || strings.Contains(e.Message, "connection refused") {
+		t.Errorf("message %q carries the technical detail, which belongs in Detail", e.Message)
+	}
+	if e.Detail == "" {
+		t.Error("the technical cause is missing from Detail")
+	}
 }
 
 // TestClientMapsBlocked: a 403 is a blocked upstream, never retried (P-06),

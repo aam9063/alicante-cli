@@ -1,11 +1,15 @@
 package edictos
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aam9063/alicante-cli/internal/errs"
 )
 
 // fixtureBody loads the committed capture of the feed: 10 items, ISO-8859-1,
@@ -205,7 +209,11 @@ func TestParseFullDocument(t *testing.T) {
 		// Latin-1 bytes: ó is 0xF3, the shape the live feed publishes.
 		"<title>Tabl\xf3n de prueba</title>\r\n" +
 		"<item><title>Aprobaci\xf3n del proyecto MEJD2026000007</title>\r\n" +
-		"<description>Edicto del Ayuntamiento de Alicante. En período de exposición pública desde el 01/12/2026 hasta el 15/12/2026</description>\r\n" +
+		// The description carries the accents as Latin-1 bytes too (í 0xED,
+		// ó 0xF3, ú 0xFA): a genuine Latin-1 feed encodes the whole document,
+		// not just the title. The description is read only to be discarded
+		// (P-07), so nothing asserts on it.
+		"<description>Edicto del Ayuntamiento de Alicante. En per\xedodo de exposici\xf3n p\xfablica desde el 01/12/2026 hasta el 15/12/2026</description>\r\n" +
 		"<link>https://sedeelectronica.alicante.es/documento_edicto.php?guid=abc&amp;externo=0</link>\r\n" +
 		"<pubDate>Tue, 01 Dec 2026 00:00:00 +0100</pubDate>\r\n" +
 		"<category domain=\"sedeelectronica.alicante.es\">Edictos Municipales</category>\r\n" +
@@ -228,6 +236,67 @@ func TestParseFullDocument(t *testing.T) {
 	}
 	if notices[0].Expediente == nil || *notices[0].Expediente != "MEJD2026000007" {
 		t.Errorf("expediente %v, want MEJD2026000007", notices[0].Expediente)
+	}
+}
+
+// TestParseRejectsUTF8BytesUnderLatinDeclaration pins the cheap heuristic:
+// under a Latin-1 declaration, bytes that look like UTF-8 (0xC2/0xC3 followed
+// by a continuation byte) mean the declared encoding no longer matches the
+// bytes: the parse stops with source_changed instead of transcoding blindly
+// and serving silent mojibake ("AprobaciÃ³n").
+func TestParseRejectsUTF8BytesUnderLatinDeclaration(t *testing.T) {
+	// "Aprobación" encoded in UTF-8: ó is 0xC3 0xB3.
+	const doc = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n" +
+		"<rss version=\"2.0\"><channel>\r\n" +
+		"<item><title>Aprobaci\xc3\xb3n del proyecto</title>\r\n" +
+		"<link>https://sedeelectronica.alicante.es/documento_edicto.php?guid=abc&amp;externo=0</link>\r\n" +
+		"<category>Edictos Municipales</category>\r\n" +
+		"<guid isPermaLink=\"true\">https://sedeelectronica.alicante.es/documento_edicto.php?guid=abc&amp;externo=0</guid>\r\n" +
+		"</item></channel></rss>\r\n"
+	_, _, err := parseFeed([]byte(doc), time.Unix(0, 0).UTC(), FeedURL)
+	if err == nil {
+		t.Fatal("parseFeed accepted UTF-8 bytes under a Latin-1 declaration")
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v (%T) is not a typed error", err, err)
+	}
+	if e.Type != errs.TypeSourceChanged {
+		t.Errorf("error type %q, want source_changed", e.Type)
+	}
+	if strings.Contains(fmt.Sprint(err), "Aprobaci\u00c3\u00b3") {
+		t.Errorf("the error text carries mojibake: %v", err)
+	}
+}
+
+// TestParseCollapsesTitleWhitespaceKeepsRawTitle: a <title> split across
+// lines keeps its inner whitespace byte for byte in raw_title (P-04), while
+// title reads as one line with single spaces.
+func TestParseCollapsesTitleWhitespaceKeepsRawTitle(t *testing.T) {
+	const doc = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+		"<rss version=\"2.0\"><channel>\n" +
+		"<item><title>Anuncio de prueba\n\t\t\tcon salto de línea</title>\n" +
+		"<link>https://sedeelectronica.alicante.es/documento_edicto.php?guid=abc&amp;externo=0</link>\n" +
+		"<category>Edictos Municipales</category>\n" +
+		"<guid isPermaLink=\"true\">https://sedeelectronica.alicante.es/documento_edicto.php?guid=abc&amp;externo=0</guid>\n" +
+		"</item></channel></rss>\n"
+	_, notices, err := parseFeed([]byte(doc), time.Unix(0, 0).UTC(), FeedURL)
+	if err != nil {
+		t.Fatalf("parseFeed: %v", err)
+	}
+	if len(notices) != 1 {
+		t.Fatalf("got %d notices, want 1", len(notices))
+	}
+	n := notices[0]
+	if n.Title != "Anuncio de prueba con salto de línea" {
+		t.Errorf("title %q keeps the inner whitespace, want it collapsed", n.Title)
+	}
+	wantRaw := "Anuncio de prueba\n\t\t\tcon salto de línea"
+	if n.RawTitle != wantRaw {
+		t.Errorf("raw_title %q is not byte-exact, want %q (P-04)", n.RawTitle, wantRaw)
+	}
+	if n.Title == n.RawTitle {
+		t.Error("title and raw_title must differ when the feed splits the title across lines")
 	}
 }
 

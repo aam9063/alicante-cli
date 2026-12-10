@@ -110,6 +110,52 @@ func TestGoldenNoticesJSON(t *testing.T) {
 	checkGolden(t, "notices.json", buf.String())
 }
 
+// TestNoticesOfflineIsAUsageError: the edictos source has no persistent
+// cache (P-07 forbids storing edict bodies), so --offline in a fresh CLI
+// process can never serve anything. It must fail as a usage error that says
+// exactly that and tells what to do, never with the misleading
+// source_unavailable network error.
+func TestNoticesOfflineIsAUsageError(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_EDICTOS", e2eServer(t).URL)
+	_, stderr, code := runMain("edictos", "--offline")
+	if code != 2 {
+		t.Fatalf("--offline: exit code %d, want 2 (usage)", code)
+	}
+	if !strings.Contains(stderr, "caché persistente") {
+		t.Errorf("stderr %q does not say the source has no persistent cache", stderr)
+	}
+	if !strings.Contains(stderr, "sin --offline") {
+		t.Errorf("stderr %q does not say what to do", stderr)
+	}
+}
+
+// TestNoticesNegativeLimitIsAUsageError: --limit -5 is not silently ignored;
+// it is a usage error with a clear message.
+func TestNoticesNegativeLimitIsAUsageError(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_EDICTOS", e2eServer(t).URL)
+	_, stderr, code := runMain("edictos", "--limit", "-5")
+	if code != 2 {
+		t.Fatalf("--limit -5: exit code %d, want 2 (usage)", code)
+	}
+	if !strings.Contains(stderr, "--limit") {
+		t.Errorf("stderr %q does not name the offending flag", stderr)
+	}
+}
+
+// TestNoticesJSONAndJSONLTogetherIsAUsageError: --json and --jsonl together
+// is a usage error, not a silent preference for --jsonl.
+func TestNoticesJSONAndJSONLTogetherIsAUsageError(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_EDICTOS", e2eServer(t).URL)
+	// With --json the §6.3 error envelope goes to stdout, not stderr.
+	stdout, _, code := runMain("edictos", "--json", "--jsonl")
+	if code != 2 {
+		t.Fatalf("--json --jsonl: exit code %d, want 2 (usage)", code)
+	}
+	if !strings.Contains(stdout, "excluyentes") {
+		t.Errorf("the error envelope %q does not explain the exclusion", stdout)
+	}
+}
+
 // TestNoticesFlagsRegistered: the row-specific flags exist so the body reads
 // them (§5.1).
 func TestNoticesFlagsRegistered(t *testing.T) {

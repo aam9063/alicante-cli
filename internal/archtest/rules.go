@@ -66,7 +66,16 @@ type goPackage struct {
 	Dir        string   // absolute directory of the package
 	ImportPath string   // full import path
 	Imports2   []string `json:"Imports"` // non-test imports
-	GoFiles    []string // non-test .go files, base names relative to Dir
+	// TestImports and XTestImports are the imports of the package's test
+	// files (in-package and external test package). The layering rule scans
+	// them too: a test of internal/cli is still internal/cli, and reaching
+	// the data layer from a test is the same breach. The net/http rule and
+	// the purity rules stay on non-test files by design: test suites dial
+	// loopback httptest servers (ARRANQUE §10) and tests of pure packages
+	// may read the clock to build fixtures.
+	TestImports  []string `json:"TestImports"`
+	XTestImports []string `json:"XTestImports"`
+	GoFiles      []string // non-test .go files, base names relative to Dir
 }
 
 // Scan walks every package of the module rooted at root and applies all four
@@ -88,8 +97,11 @@ func Scan(root string) ([]Violation, error) {
 		for _, imp := range p.Imports2 {
 			checkNetHTTP(own, imp, &violations)
 			checkOnlySourceImportsHTTPX(modPath, own, imp, &violations)
-			checkLayerTalksToApp(own, relImport(modPath, imp), &violations)
+			checkLayerTalksToApp(own, relImport(modPath, imp), "", &violations)
 			checkPureImports(own, imp, &violations)
+		}
+		for _, imp := range append(append([]string{}, p.TestImports...), p.XTestImports...) {
+			checkLayerTalksToApp(own, relImport(modPath, imp), " (test file)", &violations)
 		}
 		if own == "internal/deadline" || own == "internal/model" ||
 			strings.HasPrefix(own, "internal/deadline/") ||
@@ -240,12 +252,14 @@ var layerForbiddenData = []string{
 // internal/output, internal/config, internal/model, internal/filter,
 // internal/deadline); never the data layer (internal/source/...,
 // internal/httpx, internal/store) nor any other internal package. Data comes
-// from internal/app.
+// from internal/app. The rule applies to the package's test files too: the
+// origin argument marks where the import lives ("" for a non-test import,
+// " (test file)" for one of the test files), so the report names it.
 //
 // None of the three packages needs to exist for the rule to make sense: it
 // applies automatically as soon as a package under internal/cli, internal/mcp
 // or internal/tui appears in `go list ./...` output.
-func checkLayerTalksToApp(own, rimp string, v *[]Violation) {
+func checkLayerTalksToApp(own, rimp, origin string, v *[]Violation) {
 	layer := own == "internal/cli" || strings.HasPrefix(own, "internal/cli/") ||
 		own == "internal/mcp" || strings.HasPrefix(own, "internal/mcp/") ||
 		own == "internal/tui" || strings.HasPrefix(own, "internal/tui/")
@@ -266,12 +280,12 @@ func checkLayerTalksToApp(own, rimp string, v *[]Violation) {
 	for _, forbidden := range layerForbiddenData {
 		if rimp == forbidden || strings.HasPrefix(rimp, forbidden+"/") {
 			addViolation(v, own, RuleCLIMCPAndTUIUseAppAndContract,
-				"imports %s; the data layer is off limits: %s must import only internal/app plus the contract packages (internal/errs, internal/output, internal/config, internal/model, internal/filter, internal/deadline)", rimp, own)
+				"test file imports %s; the data layer is off limits: %s must import only internal/app plus the contract packages (internal/errs, internal/output, internal/config, internal/model, internal/filter, internal/deadline)%s", rimp, own, origin)
 			return
 		}
 	}
 	addViolation(v, own, RuleCLIMCPAndTUIUseAppAndContract,
-		"imports %s; %s must import only internal/app plus the contract packages (internal/errs, internal/output, internal/config, internal/model, internal/filter, internal/deadline)", rimp, own)
+		"test file imports %s; %s must import only internal/app plus the contract packages (internal/errs, internal/output, internal/config, internal/model, internal/filter, internal/deadline)%s", rimp, own, origin)
 }
 
 // checkPureImports enforces the import half of: internal/deadline and

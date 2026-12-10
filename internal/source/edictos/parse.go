@@ -184,10 +184,17 @@ func isItemField(name string) bool {
 
 // buildNotice normalizes one raw item into a model.Notice: guid as stable id,
 // the closed category vocabulary, the parsed pubDate and the expediente of
-// the title when the title carries one (P-04).
+// the title when the title carries one (P-04). The feed splits long titles
+// across lines: title reads as one line with the inner whitespace collapsed;
+// raw_title keeps the original text byte for byte (outer whitespace apart),
+// so nothing of the feed is rewritten (P-04).
 func buildNotice(item rawItem, retrievedAt time.Time, sourceURL string) (model.Notice, error) {
 	title := strings.TrimSpace(item.title)
 	if title == "" {
+		return model.Notice{}, changed("un item del tablón no tiene título")
+	}
+	collapsed := strings.Join(strings.Fields(title), " ")
+	if collapsed == "" {
 		return model.Notice{}, changed("un item del tablón no tiene título")
 	}
 	link := strings.TrimSpace(item.link)
@@ -213,11 +220,11 @@ func buildNotice(item rawItem, retrievedAt time.Time, sourceURL string) (model.N
 			SourceURL:   sourceURL,
 			RetrievedAt: retrievedAt,
 		},
-		Title:       title,
+		Title:       collapsed,
 		Category:    category,
 		PublishedAt: published,
 		URL:         link,
-		Expediente:  extractExpediente(title),
+		Expediente:  extractExpediente(collapsed),
 		RawTitle:    title,
 	}, nil
 }
@@ -280,7 +287,11 @@ func charsetReader(_ string, input io.Reader) (io.Reader, error) {
 // decodeDeclared honours the encoding the XML declaration states (SPIKE-02:
 // the feed is ISO-8859-1 at declaration, header and bytes) and returns UTF-8
 // bytes with a normalized declaration. Assuming UTF-8 here would produce
-// mojibake for every accent of the feed.
+// mojibake for every accent of the feed. Under a Latin-1 declaration, bytes
+// that look like UTF-8 (a 0xC2 or 0xC3 lead followed by a continuation byte)
+// mean the feed changed its real encoding: the parse stops with
+// source_changed instead of transcoding blindly into silent mojibake
+// ("AprobaciÃ³n").
 func decodeDeclared(body []byte) ([]byte, error) {
 	m := xmlDeclaration.FindSubmatch(body)
 	declared := "utf-8"
@@ -290,6 +301,9 @@ func decodeDeclared(body []byte) ([]byte, error) {
 	var decoded []byte
 	switch declared {
 	case "iso-8859-1", "iso8859-1", "latin1":
+		if looksLikeUTF8(body) {
+			return nil, changed("el cuerpo declara ISO-8859-1 pero trae bytes de UTF-8: la codificación ya no coincide con lo declarado")
+		}
 		decoded = make([]byte, 0, len(body)+len(body)/16)
 		for _, b := range body {
 			if b < 0x80 {
@@ -313,6 +327,20 @@ func decodeDeclared(body []byte) ([]byte, error) {
 		decoded = encodingAttr.ReplaceAll(decoded, []byte(`${1}UTF-8${2}`))
 	}
 	return decoded, nil
+}
+
+// looksLikeUTF8 is the cheap heuristic of the mojibake guard: a UTF-8
+// two-byte sequence is a 0xC2 or 0xC3 lead byte followed by a continuation
+// byte (0x80-0xBF). Real Latin-1 text can carry 0xC2 (Â) or 0xC3 (Ã), but
+// never followed by one of the C1 controls and punctuation of 0x80-0xBF, so
+// one such pair is enough evidence that the bytes are UTF-8, not Latin-1.
+func looksLikeUTF8(body []byte) bool {
+	for i := 0; i < len(body)-1; i++ {
+		if (body[i] == 0xC2 || body[i] == 0xC3) && body[i+1] >= 0x80 && body[i+1] <= 0xBF {
+			return true
+		}
+	}
+	return false
 }
 
 // changed builds the typed error of a feed that no longer answers with the
