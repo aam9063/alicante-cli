@@ -109,6 +109,13 @@ var commandSpecs = []cmdSpec{
 	{name: "schema", short: "Esquemas JSON de la salida", group: "herramientas"},
 }
 
+// bodies maps each implemented row to the function that attaches its real
+// body. The next waves add their rows here; an unlisted row stays
+// not-implemented.
+var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
+	"notices": registerNoticesBody,
+}
+
 // annotationRouteOf marks a route command and names the top-level command
 // whose body it shares, so the help note of the route follows the body of
 // the row instead of carrying its own copy.
@@ -157,6 +164,9 @@ func newBuilder(version string) *builder {
 			RunE: notImplemented,
 		}
 		created[spec.name] = cmd
+		if body, ok := bodies[spec.name]; ok {
+			body(b, spec, cmd)
+		}
 		b.registerDisplay(spec, cmd)
 		root.AddCommand(cmd)
 	}
