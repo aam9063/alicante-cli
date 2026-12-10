@@ -1,6 +1,8 @@
 package store
 
 import (
+	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 )
@@ -60,6 +62,45 @@ func TestOpenAppliesConcurrencyPragmas(t *testing.T) {
 		}
 		if got != tc.want {
 			t.Errorf("PRAGMA %s = %q, want %q", tc.pragma, got, tc.want)
+		}
+	}
+}
+
+// MINOR: the pragmas live in the DSN, so every connection the pool opens —
+// including replacement connections after a crashed one — inherits them, not
+// just the first one. Force a second physical connection and check both.
+func TestPragmasInheritedByReplacementConnection(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	db.sql.SetMaxOpenConns(2)
+
+	conns := make([]*sql.Conn, 2)
+	for i := range conns {
+		c, err := db.sql.Conn(ctx)
+		if err != nil {
+			t.Fatalf("open physical connection %d: %v", i, err)
+		}
+		defer func() {
+			if err := c.Close(); err != nil {
+				t.Errorf("close connection %d: %v", i, err)
+			}
+		}()
+		conns[i] = c
+	}
+
+	for i, c := range conns {
+		var got string
+		if err := c.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&got); err != nil {
+			t.Fatalf("PRAGMA foreign_keys on connection %d: %v", i, err)
+		}
+		if got != "1" {
+			t.Errorf("PRAGMA foreign_keys on connection %d = %q, want 1", i, got)
+		}
+		if err := c.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&got); err != nil {
+			t.Fatalf("PRAGMA busy_timeout on connection %d: %v", i, err)
+		}
+		if got != "5000" {
+			t.Errorf("PRAGMA busy_timeout on connection %d = %q, want 5000", i, got)
 		}
 	}
 }

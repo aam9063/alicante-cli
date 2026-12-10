@@ -9,7 +9,10 @@ import (
 // foldMap maps accented Latin letters used in Spanish and Valencian to their
 // plain form (the standard library has no normalization package). Upper-case
 // variants are handled by ToLower first; already decomposed combining marks
-// are dropped below.
+// are dropped below. The trade-off — search folds, display keeps the original
+// text — is pinned by TestSearchFoldingTradeOffAno: S7 asks for the pliegue de
+// mayúsculas, tildes y valenciano (`inhabil` encuentra `inhàbils`), so `año`
+// and `ano` fold to the same token and a query finds both spellings.
 var foldMap = map[rune]rune{
 	'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a',
 	'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
@@ -89,6 +92,11 @@ func (db *DB) SearchArticles(query string, limit int) ([]ArticleHit, error) {
 			return nil, fmt.Errorf("store: scan search hit: %w", err)
 		}
 		hit.Fragment = fragment(text, tokens)
+		if hit.Fragment == "" {
+			// The match may live only in the heading: fall back to it so a
+			// hit is never reported with an empty snippet.
+			hit.Fragment = fragment(hit.Heading, tokens)
+		}
 		hits = append(hits, hit)
 	}
 	if err := rows.Err(); err != nil {
@@ -98,40 +106,113 @@ func (db *DB) SearchArticles(query string, limit int) ([]ArticleHit, error) {
 }
 
 // fragment cuts a window of the original (not folded) text around the first
-// match, so the result keeps its accents and case. The window is snapped to
-// word boundaries and bounded to keep the output stable.
+// match, so the result keeps its accents and case. The match and the window
+// boundaries are located on the folded rune slice and mapped back to the
+// original through src, the folded-rune → original-rune index map, so the two
+// offset systems can never diverge: folding shortens the text (a precomposed
+// `á` goes from 2 bytes to 1 and NFD combining marks disappear), and applying
+// folded offsets to the original sliced out of range with accented text. The
+// window is snapped to word boundaries and bounded to keep the output stable.
 const (
 	fragmentBefore = 60
 	fragmentAfter  = 120
 )
 
 func fragment(text string, tokens []string) string {
-	folded := foldText(text)
-	best := -1
-	bestLen := 0
+	orig := []rune(text)
+	folded, src := foldIndex(orig)
+
+	best, bestLen := -1, 0
 	for _, token := range tokens {
-		if i := strings.Index(folded, token); i >= 0 && (best == -1 || i < best) {
+		if i := indexRunes(folded, []rune(token)); i >= 0 && (best == -1 || i < best) {
 			best = i
-			bestLen = len(token)
+			bestLen = len([]rune(token))
 		}
 	}
 	if best < 0 {
 		return ""
 	}
 
-	start := best - fragmentBefore
-	if start > 0 {
-		if space := strings.LastIndexByte(folded[:start], ' '); space >= 0 {
-			start = space + 1
+	startRune := best - fragmentBefore
+	if startRune > 0 {
+		if space := lastIndexRune(folded[:startRune], ' '); space >= 0 {
+			startRune = space + 1
 		}
 	} else {
-		start = 0
+		startRune = 0
 	}
-	end := best + bestLen + fragmentAfter
-	if end >= len(text) {
-		end = len(text)
-	} else if space := strings.IndexByte(folded[end:], ' '); space >= 0 {
-		end += space
+
+	endRune := best + bestLen + fragmentAfter
+	end := len(orig)
+	if endRune < len(folded) {
+		if space := indexRune(folded[endRune:], ' '); space >= 0 {
+			endRune += space
+		}
+		end = src[endRune]
 	}
-	return strings.TrimSpace(text[start:end])
+	return strings.TrimSpace(string(orig[src[startRune]:end]))
+}
+
+// foldIndex folds orig rune by rune (the same per-rune transform as foldText)
+// and returns the folded runes together with src, where src[k] is the index
+// in orig of the rune that produced folded[k]. Combining marks disappear from
+// folded and get no entry, which is exactly what keeps the two offset systems
+// aligned.
+func foldIndex(orig []rune) (folded []rune, src []int) {
+	folded = make([]rune, 0, len(orig))
+	src = make([]int, 0, len(orig))
+	for i, r := range orig {
+		r = unicode.ToLower(r)
+		if unicode.Is(unicode.Mn, r) {
+			continue // combining mark of an already decomposed letter
+		}
+		if plain, ok := foldMap[r]; ok {
+			r = plain
+		}
+		folded = append(folded, r)
+		src = append(src, i)
+	}
+	return folded, src
+}
+
+// indexRunes returns the rune index of the first occurrence of needle in hay,
+// or -1. Every offset here is a rune index, so a match can never be located
+// on byte offsets that cut a multi-byte rune in half.
+func indexRunes(hay, needle []rune) int {
+	if len(needle) == 0 {
+		return 0
+	}
+	for i := 0; i+len(needle) <= len(hay); i++ {
+		match := true
+		for j := range needle {
+			if hay[i+j] != needle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
+}
+
+// indexRune and lastIndexRune are rune-slice searches for word-boundary
+// snapping; a space is a single rune, so its index never depends on encoding.
+func indexRune(rs []rune, r rune) int {
+	for i := range rs {
+		if rs[i] == r {
+			return i
+		}
+	}
+	return -1
+}
+
+func lastIndexRune(rs []rune, r rune) int {
+	for i := len(rs) - 1; i >= 0; i-- {
+		if rs[i] == r {
+			return i
+		}
+	}
+	return -1
 }
