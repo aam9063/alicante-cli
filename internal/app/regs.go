@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
@@ -18,14 +19,22 @@ import (
 // layer never talks to internal/source/normativa (AGENTS.md §5.1).
 
 // RegsSource is the fetch interface of the normativa listing the use case
-// needs; the real implementation lives in internal/source/normativa.
+// needs; the real implementation lives in internal/source/normativa. It
+// serves the two pages of the row: the listing of SRC-NORMA (FetchList) and
+// the listing of iniciativas of SRC-PROY (FetchDrafts, NORM-05).
 type RegsSource interface {
 	FetchList(ctx context.Context, q normativa.Query) (normativa.Listing, error)
+	// FetchDrafts answers the listing of iniciativas normativas (T1).
+	FetchDrafts(ctx context.Context, q normativa.DraftsQuery) (normativa.DraftsListing, error)
 }
 
 // regsBaseEnv is the environment variable the fetch harness uses to point
 // the normativa source at a local fixture server (AGENTS.md §2: `make e2e`).
 const regsBaseEnv = "ALICANTE_BASE_URL_NORMATIVA"
+
+// proyectosBaseEnv points the iniciativas listing at the fetch harness host
+// (SRC-PROY lives on its own host), read here and passed to the client.
+const proyectosBaseEnv = normativa.ProjectBaseEnv
 
 // RegsQuery is the query of the `regs list` command (§5.1, §5.2).
 type RegsQuery struct {
@@ -116,6 +125,39 @@ const regsNotice = RegsNotice
 // regsYearNotice is the honest sentence about --year while the listing
 // carries no dates (P-04).
 const regsYearNotice = "El listado del portal no lleva la fecha de publicación de las normas, así que --year todavía no puede filtrar: la referencia del BOP llega con el PDF."
+
+// RegsDraftsNotice is the P-05 warning every response of `regs drafts`
+// carries: the days the listing publishes are the ones the answer gives and
+// the official version of each norm stays the bulletin one.
+const RegsDraftsNotice = "El plazo es la fecha que el listado da en la fase de exposición pública; las fechas se reproducen tal cual, sin corregir las incoherencias de la fuente, y la versión oficial de cada norma es la publicada en el boletín."
+
+// draftsNotice is the P-05 warning of every response, addressed once for the
+// meta pointer.
+var draftsNoticePtr = RegsDraftsNotice
+
+// draftsStageRow is one row of the explicit mapping table: the portal class
+// of a phase paragraph and the stage of the §4 vocabulary it names.
+type draftsStageRow struct {
+	stage model.DraftStage
+	// rank is the order of the phase in the procedure, so the current stage
+	// of an initiative is the furthest one it reached.
+	rank int
+}
+
+// draftsStageTable maps the portal classes of the phase paragraphs onto the
+// stage vocabulary of ARRANQUE §4 (S3, T2). The table is closed: a class
+// outside it is a changed web (the use case stops with source_changed),
+// never a guess (P-04). The portal carries no consulta_previa phase today;
+// a page that starts carrying one is a new row for a person to name. The
+// publication of the final text has no stage of its own in the §4
+// vocabulary: the table maps it onto the definitive approval, which it
+// proves, so the initiatives approved and published keep answering it.
+var draftsStageTable = map[string]draftsStageRow{
+	"aprobacion_inicial":    {model.StageAprobacionInicial, 1},
+	"exposicion_publica":    {model.StageExposicionPublica, 2},
+	"aprobacion_definitiva": {model.StageAprobacionDefinitiva, 3},
+	"publicacion_bop":       {model.StageAprobacionDefinitiva, 4},
+}
 
 // Regs lists the municipal regulations: one polite fetch of the listing the
 // query asks for (the front page or one area), the norms mapped onto the §4
@@ -268,4 +310,226 @@ func validRegsArea(area string) bool {
 // panicking.
 func errNoRegsSource() error {
 	return errs.New(errs.TypeInternal, "Falta la fuente del listado de normativa: no se puede consultar.")
+}
+
+// RegsDraftsQuery is the query of the `regs drafts` command (NORM-05).
+type RegsDraftsQuery struct {
+	// Refresh is --refresh: ignore the cache and refetch.
+	Refresh bool
+	// Offline is --offline: serve the cache only, never the network.
+	Offline bool
+}
+
+// RegsDraftsResult holds the drafts with their response meta (§6.1).
+type RegsDraftsResult struct {
+	Drafts []model.DraftRegulation
+	Meta   output.Meta
+}
+
+// RegsDrafts lists the iniciativas normativas of SRC-PROY (NORM-05): one
+// polite fetch of the w3 listing, every initiative mapped onto the
+// DraftRegulation vocabulary of ARRANQUE §4, in page order, with the meta
+// block of source, freshness and the P-05 notice (S2, S4, T3).
+func (a *App) RegsDrafts(ctx context.Context, q RegsDraftsQuery) (RegsDraftsResult, error) {
+	if a.regs == nil {
+		return RegsDraftsResult{}, errNoRegsSource()
+	}
+	listing, err := a.regs.FetchDrafts(ctx, normativa.DraftsQuery{
+		Refresh: q.Refresh,
+		Offline: q.Offline,
+	})
+	if err != nil {
+		return RegsDraftsResult{}, err
+	}
+	drafts := make([]model.DraftRegulation, 0, len(listing.Entries))
+	seen := make(map[string]bool, len(listing.Entries))
+	skipped := 0
+	for _, entry := range listing.Entries {
+		if len(entry.Phases) == 0 {
+			// The §4 contract needs a stage and a link, and this item
+			// publishes neither: it is counted and left out with a notice,
+			// never invented and never a reason to lose the whole listing.
+			skipped++
+			continue
+		}
+		d, err := regsDraft(entry, listing)
+		if err != nil {
+			return RegsDraftsResult{}, err
+		}
+		if seen[d.ID] {
+			return RegsDraftsResult{}, draftsChanged(fmt.Sprintf("dos iniciativas del listado responden el mismo id %q y no se pueden distinguir", d.ID))
+		}
+		seen[d.ID] = true
+		drafts = append(drafts, d)
+	}
+	meta := output.Meta{
+		Source:      normativa.DraftsSourceID,
+		SourceURL:   listing.SourceURL,
+		RetrievedAt: listing.RetrievedAt.Format(time.RFC3339),
+		Stale:       listing.Stale,
+		Attribution: attribution,
+		Notice:      &draftsNoticePtr,
+	}
+	if skipped > 0 {
+		notice := fmt.Sprintf("%d iniciativas del listado no publican ninguna fase todavía, así que no se muestran.", skipped)
+		meta.Notice = &notice
+	}
+	meta = meta.WithAge(a.now())
+	return RegsDraftsResult{Drafts: drafts, Meta: meta}, nil
+}
+
+// draftsMapped is one phase of the portal with the row of the mapping table
+// it resolved to.
+type draftsMapped struct {
+	row   draftsStageRow
+	phase normativa.DraftPhase
+}
+
+// regsDraft maps one iniciativa onto a DraftRegulation of the §4 vocabulary
+// (S3, T2): the stage is the furthest phase the initiative reached, the
+// deadline is the day the exposición pública sentence carries, and the url
+// is the link of that furthest phase — or of the latest earlier phase that
+// carries one, because the source may publish a phase sentence without a
+// link. Anything outside the mapping table stops with source_changed (P-04).
+// The project documents the source gives the initiatives in tramitación are
+// outside this answer on purpose: the §4 model carries no field for them, so
+// adding them to the JSON contract is a schema change of its own.
+func regsDraft(entry normativa.DraftEntry, listing normativa.DraftsListing) (model.DraftRegulation, error) {
+	if len(entry.Phases) == 0 {
+		return model.DraftRegulation{}, draftsChanged(fmt.Sprintf("la iniciativa «%s» no lleva ninguna fase; el listado capturado (SPIKE-URB-PROY §4) siempre lleva al menos la aprobación inicial, y el vocabulario de ARRANQUE §4 no admite un proyecto sin fase", entry.Title))
+	}
+	mapped := make([]draftsMapped, 0, len(entry.Phases))
+	for _, phase := range entry.Phases {
+		row, ok := draftsStageTable[phase.Class]
+		if !ok {
+			return model.DraftRegulation{}, draftsPhaseChanged(entry, phase)
+		}
+		mapped = append(mapped, draftsMapped{row: row, phase: phase})
+	}
+	// The current stage is the furthest phase; ties keep the last one the
+	// page carried.
+	current := mapped[0]
+	for _, m := range mapped[1:] {
+		if m.row.rank >= current.row.rank {
+			current = m
+		}
+	}
+	deadline := draftsDeadlineOf(mapped)
+	// The url is the link of the current phase; when the source publishes
+	// that sentence without a link (the «no hubo alegaciones» shape without
+	// an acta), the link of the latest earlier phase that carries one. The
+	// page never gets a link it does not give (P-04).
+	url := ""
+	for i := range mapped {
+		m := mapped[len(mapped)-1-i]
+		if m.row.rank > current.row.rank || m.phase.LinkURL == "" {
+			continue
+		}
+		url = m.phase.LinkURL
+		break
+	}
+	if url == "" {
+		return model.DraftRegulation{}, draftsChanged(fmt.Sprintf("la iniciativa «%s» no lleva ningún enlace en sus fases y el vocabulario de ARRANQUE §4 exige la url de la fase", entry.Title))
+	}
+	// The source gives no stable id (the e= of the document links is opaque
+	// and only three initiatives carry one), so the id derives from the
+	// title and, when the initiative carries one, from the day of its
+	// aprobación inicial: three modifications of the same ordenanza fiscal
+	// repeat the same title with different days, and the id must tell them
+	// apart (P-04).
+	id := "proyecto-" + draftsID(entry.Title)
+	if day := draftsFirstPhaseDateOf(mapped, "aprobacion_inicial"); day != nil {
+		id += "-" + day.String()
+	}
+	return model.DraftRegulation{
+		Base: model.Base{
+			ID:          id,
+			Source:      normativa.DraftsSourceID,
+			SourceURL:   listing.SourceURL,
+			RetrievedAt: listing.RetrievedAt,
+		},
+		Title:    entry.Title,
+		Stage:    current.row.stage,
+		Deadline: deadline,
+		URL:      url,
+	}, nil
+}
+
+// draftsFirstPhaseDateOf answers the day of the first phase of one class, or
+// nil when the initiative does not carry it (P-04).
+func draftsFirstPhaseDateOf(mapped []draftsMapped, class string) *model.Date {
+	for _, m := range mapped {
+		if m.phase.Class == class {
+			return m.phase.Date
+		}
+	}
+	return nil
+}
+
+// draftsDeadlineOf answers the day the exposición pública sentence carries
+// (T2): the deadline of the §4 model while the source does not publish the
+// real end of the consultation. An initiative without that phase, or whose
+// day is not a calendar day, answers null (P-04).
+func draftsDeadlineOf(mapped []draftsMapped) *model.Date {
+	for _, m := range mapped {
+		if m.phase.Class == "exposicion_publica" {
+			return m.phase.Date
+		}
+	}
+	return nil
+}
+
+// draftsID derives the stable id of one iniciativa from its title: the
+// source gives no id (the e= of the document links is opaque and only three
+// initiatives carry one), so the slug of the title is the deterministic id
+// the listing itself supports (P-04). The Spanish accents fold to their
+// plain letter, so a person can type the id.
+func draftsID(title string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(title) {
+		switch {
+		case r == 'á':
+			r = 'a'
+		case r == 'é':
+			r = 'e'
+		case r == 'í':
+			r = 'i'
+		case r == 'ó':
+			r = 'o'
+		case r == 'ú':
+			r = 'u'
+		case r == 'ñ':
+			r = 'n'
+		case r == 'ü':
+			r = 'u'
+		}
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+			dash = true
+		default:
+			if dash {
+				b.WriteRune('-')
+				dash = false
+			}
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}
+
+// draftsPhaseChanged is the source_changed error of a phase class outside
+// the closed table (exit 7): a new phase in the portal is a finding for a
+// person, never a guessed stage.
+func draftsPhaseChanged(entry normativa.DraftEntry, phase normativa.DraftPhase) *errs.Error {
+	return draftsChanged(fmt.Sprintf("la iniciativa «%s» lleva la fase «%s», fuera de la tabla de fases de NORM-05 (aprobacion_inicial, exposicion_publica, aprobacion_definitiva, publicacion_bop)", entry.Title, phase.Class))
+}
+
+// draftsChanged is the source_changed error of the iniciativas listing (exit
+// 7): a page that changed shape is a finding for a person, never a guessed
+// answer.
+func draftsChanged(detail string) *errs.Error {
+	e := errs.New(errs.TypeSourceChanged, "La web del Ayuntamiento ha cambiado: el listado de iniciativas ya no responde como antes.")
+	e.Detail = detail
+	return e
 }

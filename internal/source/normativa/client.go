@@ -102,6 +102,10 @@ type Client struct {
 	base    string
 	allowed []string
 	hc      *httpx.Client
+	// draftsBase is the host of the iniciativas listing (SRC-PROY), the
+	// second page this source serves: canonical w3.alicante.es, or the base
+	// the fetch harness sets (DraftsBaseEnv).
+	draftsBase string
 	// sleep is the wait between two requests of the `regs sync` walk.
 	// Production uses time.Sleep; the tests replace it with a recorder, so
 	// the suite never waits ten real seconds.
@@ -116,9 +120,10 @@ func NewClient(base, version string) *Client {
 	}
 	base = strings.TrimRight(base, "/")
 	return &Client{
-		base:    base,
-		allowed: allowedHosts(base),
-		sleep:   time.Sleep,
+		base:       base,
+		allowed:    allowedHosts(base),
+		draftsBase: DraftsHost,
+		sleep:      time.Sleep,
 		hc: httpx.New(httpx.Options{
 			Version: version,
 			Cache:   httpx.NewCache(nil),
@@ -133,7 +138,7 @@ func NewWithClient(base string, hc *httpx.Client) *Client {
 		base = "https://www.alicante.es"
 	}
 	base = strings.TrimRight(base, "/")
-	return &Client{base: base, allowed: allowedHosts(base), hc: hc, sleep: time.Sleep}
+	return &Client{base: base, allowed: allowedHosts(base), hc: hc, draftsBase: DraftsHost, sleep: time.Sleep}
 }
 
 // ListSourceURL returns the canonical URL of one listing page for the
@@ -261,6 +266,14 @@ var fetchMessages = map[string]string{
 // the person reads and the Detail carries the technical cause for stderr, so
 // text mode never prints the same raw error twice.
 func mapFetchError(err error) error {
+	return mapFetchErr(fetchMessages, err)
+}
+
+// mapFetchErr translates one classified HTTP failure of internal/httpx into
+// the typed errors of internal/errs: the Message is the Spanish sentence the
+// person reads for this surface and the Detail carries the technical cause
+// for stderr, so text mode never prints the same raw error twice.
+func mapFetchErr(msgs map[string]string, err error) error {
 	var hxErr *httpx.Error
 	if !errors.As(err, &hxErr) {
 		var e *errs.Error
@@ -288,9 +301,9 @@ func mapFetchError(err error) error {
 	default:
 		t = errs.TypeNetwork
 	}
-	message, ok := fetchMessages[hxErr.Type]
+	message, ok := msgs[hxErr.Type]
 	if !ok {
-		message = fetchMessages[httpx.ErrTypeNetwork]
+		message = msgs[httpx.ErrTypeNetwork]
 	}
 	e := errs.New(t, message)
 	e.Detail = hxErr.Error()

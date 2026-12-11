@@ -80,7 +80,13 @@ func registerRegsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 		},
 		RunE: b.runRegsSearch,
 	}
-	cmd.AddCommand(list, show, sync, search)
+	drafts := &cobra.Command{
+		Use:    "drafts",
+		Short:  "Proyectos de reglamentos y su fase de tramitación",
+		Hidden: true,
+		RunE:   b.runRegsDrafts,
+	}
+	cmd.AddCommand(list, show, sync, search, drafts)
 }
 
 // regsLong is the help text of the row: what it answers today and what the
@@ -91,6 +97,7 @@ const regsLong = `Ordenanzas, reglamentos y ordenanzas fiscales del Ayuntamiento
   alicante regs show ID [--article N] [--offline]
   alicante regs sync [--refresh]
   alicante regs search TEXTO [--kind TIPO] [--area SLUG] [--limit N]
+  alicante regs drafts [--refresh]
 
 El listado sale del portal con su tipo en dos niveles (tipo y subtipo, la
 taxonomía del portal). La ficha completa —el texto de cada artículo, el
@@ -102,7 +109,12 @@ portal. Mientras una norma no tenga la referencia del boletín sale marcada
 
 La búsqueda va sobre ese índice, sin red: pliega acentos y mayúsculas, filtra
 por tipo y por área, y cada acierto trae el fragmento y el comando que abre el
-artículo. Si el índice está vacío lo dice y propone ` + "`regs sync`" + `.`
+artículo. Si el índice está vacío lo dice y propone ` + "`regs sync`" + `.
+
+` + "`regs drafts`" + ` lista los proyectos de reglamentos y su fase de tramitación
+(consulta previa, exposición pública, aprobación inicial o definitiva) desde
+la página de iniciativas normativas, con el plazo que la exposición pública
+lleva y el enlace de cada fase; se entrega entero, sin filtros."`
 
 // runRegsList runs the body: query flags in, use case out, render to stdout.
 func (b *builder) runRegsList(c *cobra.Command, _ []string) error {
@@ -698,4 +710,153 @@ func marshalRegsHits(hits []app.RegsHit) ([]json.RawMessage, error) {
 		out = append(out, body)
 	}
 	return out, nil
+}
+
+// regsDraftStageLabels are the readable Spanish words of the DraftStage
+// vocabulary of ARRANQUE §4.
+var regsDraftStageLabels = map[model.DraftStage]string{
+	model.StageConsultaPrevia:       "consulta previa",
+	model.StageExposicionPublica:    "exposición pública",
+	model.StageAprobacionInicial:    "aprobación inicial",
+	model.StageAprobacionDefinitiva: "aprobación definitiva",
+}
+
+// regsDraftsCount is the count phrase of the header with Spanish agreement.
+func regsDraftsCount(n int) string {
+	if n == 1 {
+		return "1 iniciativa"
+	}
+	return fmt.Sprintf("%d iniciativas", n)
+}
+
+// runRegsDrafts runs the body of `regs drafts` (NORM-05): the listing of
+// iniciativas normativas, delivered whole in page order, with its cache
+// flags. The filters the other commands accept cannot narrow this one: the
+// listing carries no data they could match, so they are refused instead of
+// silently ignored.
+func (b *builder) runRegsDrafts(c *cobra.Command, _ []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	for _, name := range []string{"area", "kind", "year", "grep", "limit", "since", "until"} {
+		flag := c.Flags().Lookup(name)
+		if flag != nil && flag.Changed {
+			return errs.Newf(errs.TypeUsage, "La opción --%s no filtra los proyectos de reglamentos: el listado de iniciativas se entrega completo, en el orden de la página.", name)
+		}
+	}
+	offline, err := c.Flags().GetBool("offline")
+	if err != nil {
+		return usageFlag(err)
+	}
+	if offline {
+		return errs.New(errs.TypeUsage, "El listado de iniciativas no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	refresh, err := c.Flags().GetBool("refresh")
+	if err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	res, err := a.RegsDrafts(context.Background(), app.RegsDraftsQuery{Refresh: refresh})
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderRegsDraftsJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderRegsDraftsEnvelope(w, res)
+	}
+	return renderRegsDraftsText(w, res)
+}
+
+// renderRegsDraftsText writes the readable answer (T3): one block per
+// iniciativa with its title, its current stage, the deadline when the source
+// gives it and the link of the phase, plus the footer with the source, the
+// freshness and the P-05 notice.
+func renderRegsDraftsText(w io.Writer, res app.RegsDraftsResult) error {
+	if _, err := fmt.Fprintf(w, "Proyectos de reglamentos · %s\n\n", regsDraftsCount(len(res.Drafts))); err != nil {
+		return err
+	}
+	if len(res.Drafts) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin proyectos de reglamentos en el listado."); err != nil {
+			return err
+		}
+	}
+	for i, draft := range res.Drafts {
+		if _, err := fmt.Fprintf(w, "%2d  %s\n", i+1, draft.Title); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    fase %s · %s\n", regsDraftStageLine(draft.Stage), regsDraftDeadlineLine(draft.Deadline)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    %s\n\n", draft.URL); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "Fuente: %s · Portal del Ayuntamiento · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// regsDraftStageLine renders the stage of a draft with the label of the §4
+// vocabulary; a stage outside the table is not answerable and names itself.
+func regsDraftStageLine(stage model.DraftStage) string {
+	if label, ok := regsDraftStageLabels[stage]; ok {
+		return label
+	}
+	return string(stage)
+}
+
+// regsDraftDeadlineLine renders the deadline the source gives, or says it is
+// unknown: the model never invents a day (P-04).
+func regsDraftDeadlineLine(deadline *model.Date) string {
+	if deadline == nil {
+		return "sin plazo conocido"
+	}
+	return "plazo " + spanishDate(deadline.Time())
+}
+
+// marshalDraft encodes one draft without HTML escaping, so titles and URLs
+// with «&» or comillas stay readable in the JSON contract.
+func marshalDraft(draft model.DraftRegulation) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(draft); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderRegsDraftsEnvelope writes the §6.1 response of the listing.
+func renderRegsDraftsEnvelope(w io.Writer, res app.RegsDraftsResult) error {
+	drafts := make([]json.RawMessage, 0, len(res.Drafts))
+	for _, draft := range res.Drafts {
+		b, err := marshalDraft(draft)
+		if err != nil {
+			return err
+		}
+		drafts = append(drafts, b)
+	}
+	return output.JSON(w, output.Envelope{Data: drafts, Meta: res.Meta})
+}
+
+// renderRegsDraftsJSONL writes one envelope per line (CORE-01).
+func renderRegsDraftsJSONL(w io.Writer, res app.RegsDraftsResult) error {
+	for _, draft := range res.Drafts {
+		b, err := marshalDraft(draft)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

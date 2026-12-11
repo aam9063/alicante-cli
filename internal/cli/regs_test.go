@@ -591,3 +591,274 @@ func TestRegsSearchRefusesFlagsItCannotApply(t *testing.T) {
 		}
 	}
 }
+
+// proyectosE2EServer serves the committed capture of the iniciativas listing
+// over 127.0.0.1: the tests never touch the network beyond the loopback
+// (ARRANQUE §10).
+func proyectosE2EServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "proyectos", "listado", "iniciativas-normativas.html"))
+	if err != nil {
+		t.Fatalf("reading the committed capture of the initiatives: %v", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.URL.Path == "/ayuntamiento/iniciativas-normativas/" {
+			_, _ = w.Write(body)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// sampleRegsDraftsResult builds a deterministic result of three initiatives,
+// so the goldens never depend on the clock or the network: one in
+// tramitación still at its exposición pública, one approved by the «no hubo
+// alegaciones» route and one whose listing carries no exposición pública at
+// all.
+func sampleRegsDraftsResult() app.RegsDraftsResult {
+	notice := app.RegsDraftsNotice
+	ret := time.Date(2026, 12, 11, 8, 0, 0, 0, time.FixedZone("CET", 3600))
+	base := func(id string) model.Base {
+		return model.Base{
+			ID:          id,
+			Source:      "SRC-PROY",
+			SourceURL:   "https://w3.alicante.es/ayuntamiento/iniciativas-normativas/",
+			RetrievedAt: ret,
+		}
+	}
+	exposicion := model.NewDate(2026, 10, 7)
+	aldesDeadline := model.NewDate(2026, 4, 10)
+	drafts := []model.DraftRegulation{
+		{
+			Base:     base("proyecto-modificacion-de-la-ordenanza-municipal-de-mercados-de-alicante-2026-09-24"),
+			Title:    "Modificación de la Ordenanza Municipal de Mercados de Alicante",
+			Stage:    model.StageExposicionPublica,
+			Deadline: &exposicion,
+			URL:      "http://www.dip-alicante.es/bop2/pdftotal/2026/10/07_191/2026_007526.pdf",
+		},
+		{
+			Base:     base("proyecto-modificacion-de-los-estatutos-de-la-agencia-local-de-desarrollo-economico-y-social-de-alicante-2026-03-26"),
+			Title:    "Modificación de los Estatutos de la Agencia Local de Desarrollo Económico y Social de Alicante",
+			Stage:    model.StageAprobacionDefinitiva,
+			Deadline: &aldesDeadline,
+			URL:      "http://www.dip-alicante.es/bop2/pdftotal/2026/04/10_67/2026_002378.pdf",
+		},
+		{
+			Base:  base("proyecto-derogacion-de-la-ordenanza-fiscal-reguladora-de-la-tasa-por-entrada-a-espectaculos-publicos-y-actividades-recreativas-2026-07-30"),
+			Title: "Derogación de la Ordenanza fiscal reguladora de la Tasa por entrada a espectáculos públicos y actividades recreativas",
+			Stage: model.StageAprobacionDefinitiva,
+			URL:   "http://www.dip-alicante.es/bop2/pdftotal/2026/10/30_207/2026_012471.pdf",
+		},
+	}
+	meta := output.Meta{
+		Source:      "SRC-PROY",
+		SourceURL:   "https://w3.alicante.es/ayuntamiento/iniciativas-normativas/",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+		Notice:      &notice,
+	}.WithAge(time.Date(2026, 12, 11, 9, 0, 0, 0, time.FixedZone("CET", 3600)))
+	return app.RegsDraftsResult{Drafts: drafts, Meta: meta}
+}
+
+// TestGoldenRegsDraftsText pins the readable answer of `regs drafts`: the
+// title, the current stage, the deadline when the source gives it and the
+// link of the phase (T3).
+func TestGoldenRegsDraftsText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsDraftsText(&buf, sampleRegsDraftsResult()); err != nil {
+		t.Fatalf("renderRegsDraftsText: %v", err)
+	}
+	checkGolden(t, "regs-drafts.txt", buf.String())
+}
+
+// TestGoldenRegsDraftsJSON pins the §6.1 envelope of the same result.
+func TestGoldenRegsDraftsJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsDraftsEnvelope(&buf, sampleRegsDraftsResult()); err != nil {
+		t.Fatalf("renderRegsDraftsEnvelope: %v", err)
+	}
+	checkGolden(t, "regs-drafts.json", buf.String())
+}
+
+// TestGoldenRegsDraftsJSONL pins the one-envelope-per-line render.
+func TestGoldenRegsDraftsJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsDraftsJSONL(&buf, sampleRegsDraftsResult()); err != nil {
+		t.Fatalf("renderRegsDraftsJSONL: %v", err)
+	}
+	checkGolden(t, "regs-drafts.jsonl", buf.String())
+}
+
+// TestRegsDraftsEndToEnd: `alicante regs drafts --json` and its Spanish alias
+// against the capture served on loopback answer the §6.1 envelope with the 65
+// initiatives of the capture, in page order (S2, T3).
+func TestRegsDraftsEndToEnd(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_PROYECTOS", proyectosE2EServer(t).URL)
+	for _, args := range [][]string{{"regs", "drafts", "--json"}, {"normativa", "drafts", "--json"}} {
+		stdout, stderr, code := runMain(args...)
+		if code != 0 {
+			t.Fatalf("alicante %v: exit code %d, stderr %q", args, code, stderr)
+		}
+		var envelope struct {
+			Data []struct {
+				ID       string  `json:"id"`
+				Title    string  `json:"title"`
+				Stage    string  `json:"stage"`
+				Deadline *string `json:"deadline"`
+				URL      string  `json:"url"`
+			} `json:"data"`
+			Meta struct {
+				Source string  `json:"source"`
+				Notice *string `json:"notice"`
+			} `json:"meta"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+			t.Fatalf("alicante %v: stdout is not an envelope: %v\n%s", args, err, stdout)
+		}
+		if len(envelope.Data) != 65 {
+			t.Errorf("alicante %v: data holds %d drafts, want the 65 of the capture", args, len(envelope.Data))
+		}
+		if envelope.Meta.Source != "SRC-PROY" {
+			t.Errorf("alicante %v: meta source %q, want SRC-PROY", args, envelope.Meta.Source)
+		}
+		if envelope.Meta.Notice == nil || !strings.Contains(*envelope.Meta.Notice, "boletín") {
+			t.Errorf("alicante %v: the meta must carry the P-05 notice: %v", args, envelope.Meta.Notice)
+		}
+		// P-04 through the binary: every draft keeps its stage inside the
+		// §4 vocabulary and its own url; the three initiatives in
+		// tramitación still have no publication day.
+		for _, draft := range envelope.Data {
+			if draft.ID == "" || draft.Title == "" || draft.Stage == "" || draft.URL == "" {
+				t.Errorf("alicante %v: draft %+v lost its id, title, stage or url", args, draft)
+			}
+		}
+		// One initiative in tramitación at its exposición pública: Mercados is
+		// the last row of the page.
+		if envelope.Data[64].Stage != "exposicion_publica" {
+			t.Errorf("the Mercados initiative answers stage %q, want exposicion_publica", envelope.Data[64].Stage)
+		}
+		if envelope.Data[64].Deadline == nil || *envelope.Data[64].Deadline != "2026-10-07" {
+			t.Errorf("the Mercados initiative answers deadline %v, want 2026-10-07", envelope.Data[64].Deadline)
+		}
+		// One approved and published, with the link of its final text.
+		if envelope.Data[1].Stage != "aprobacion_definitiva" {
+			t.Errorf("the second initiative answers stage %q, want aprobacion_definitiva", envelope.Data[1].Stage)
+		}
+	}
+}
+
+// TestRegsDraftsTextModeHasNoJSONGarbage: the readable mode answers with the
+// header, the initiatives and the footer, never with an envelope.
+func TestRegsDraftsTextModeHasNoJSONGarbage(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_PROYECTOS", proyectosE2EServer(t).URL)
+	stdout, stderr, code := runMain("regs", "drafts")
+	if code != 0 {
+		t.Fatalf("regs drafts: exit %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "Proyectos de reglamentos") {
+		t.Errorf("the readable output does not carry the header: %q", stdout[:min(200, len(stdout))])
+	}
+	if strings.Contains(stdout, "schema_version") {
+		t.Error("the readable output carries JSON garbage")
+	}
+}
+
+// TestRegsDraftsUsageErrors pins the usage failures of the body (§6.3, exit
+// 2): --offline without a persistent cache, --json with --jsonl, and the
+// filters that cannot apply to a listing that is delivered whole.
+func TestRegsDraftsUsageErrors(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_PROYECTOS", proyectosE2EServer(t).URL)
+	for _, args := range [][]string{
+		{"regs", "drafts", "--offline", "--json"},
+		{"regs", "drafts", "--json", "--jsonl"},
+		{"regs", "drafts", "--kind", "reglamento", "--json"},
+		{"regs", "drafts", "--area", "hacienda", "--json"},
+		{"regs", "drafts", "--year", "2026", "--json"},
+		{"regs", "drafts", "--grep", "mercados", "--json"},
+		{"regs", "drafts", "--limit", "3", "--json"},
+	} {
+		stdout, _, code := runMain(args...)
+		if code != 2 {
+			t.Errorf("alicante %v: exit code %d, want 2 (usage)", args, code)
+		}
+		var envelope struct {
+			Error struct {
+				Type string `json:"type"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+			t.Fatalf("alicante %v: stdout is not an error envelope: %v\n%s", args, err, stdout)
+		}
+		if envelope.Error.Type != "usage" {
+			t.Errorf("alicante %v: error type %q, want usage", args, envelope.Error.Type)
+		}
+	}
+	// --offline must say why it cannot serve anything.
+	stdout, _, _ := runMain("regs", "drafts", "--offline", "--json")
+	if !strings.Contains(stdout, "caché") {
+		t.Errorf("--offline does not say it has no cache to serve: %s", stdout)
+	}
+}
+
+// TestRegsDraftsStopsOnChangedWeb: a listing that no longer matches the
+// captured shape stops with source_changed (exit 7), naming what changed,
+// through the binary (T1, T5).
+func TestRegsDraftsStopsOnChangedWeb(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "proyectos", "listado", "iniciativas-normativas.html"))
+	if err != nil {
+		t.Fatalf("reading the committed capture: %v", err)
+	}
+	// One initiative of the capture loses its asunto: the shape changed.
+	i := bytes.Index(body, []byte("e=406"))
+	if i < 0 {
+		t.Fatal("the capture does not carry the Mercados document link")
+	}
+	j := bytes.LastIndex(body[:i], []byte("<h4"))
+	if j < 0 {
+		t.Fatal("the capture does not carry the asunto of the Mercados initiative")
+	}
+	broken := make([]byte, 0, len(body))
+	broken = append(broken, body[:j]...)
+	broken = append(broken, "<p"...)
+	broken = append(broken, body[j+3:]...)
+	if bytes.Equal(broken, body) {
+		t.Fatal("the test did not manage to change the shape of the capture")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(broken)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("ALICANTE_BASE_URL_PROYECTOS", srv.URL)
+	stdout, stderr, code := runMain("regs", "drafts", "--json")
+	if code != 7 {
+		t.Fatalf("regs drafts on a changed listing: exit %d, want 7 (source_changed); stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Error struct {
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an error envelope: %v\n%s", err, stdout)
+	}
+	if envelope.Error.Type != "source_changed" {
+		t.Errorf("error type %q, want source_changed", envelope.Error.Type)
+	}
+}
+
+// TestRegsDraftsHelpNamesTheBody: the help of the row names the drafts body
+// and exits 0.
+func TestRegsDraftsHelpNamesTheBody(t *testing.T) {
+	stdout, _, code := runMain("normativa", "--help")
+	if code != 0 {
+		t.Fatalf("normativa --help: exit code %d", code)
+	}
+	if !strings.Contains(stdout, "drafts") {
+		t.Errorf("the help of the row does not name the drafts body: %s", stdout)
+	}
+}

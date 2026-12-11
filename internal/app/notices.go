@@ -144,7 +144,8 @@ func New(version string, opts ...Option) *App {
 	// and the agenda (PUB-01), each with its own cache namespace.
 	webClient := web.NewClient(os.Getenv(webBaseEnv), version)
 	// The normativa client serves the listing and the sync walk of NORM-03.
-	normativaClient := normativa.NewClient(os.Getenv(regsBaseEnv), version)
+	normativaClient := normativa.NewClient(os.Getenv(regsBaseEnv), version).
+		WithDraftsBase(os.Getenv(proyectosBaseEnv))
 	a := &App{
 		news:         webClient,
 		agenda:       webClient,

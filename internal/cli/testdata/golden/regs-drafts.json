@@ -1,0 +1,46 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "proyecto-modificacion-de-la-ordenanza-municipal-de-mercados-de-alicante-2026-09-24",
+      "source": "SRC-PROY",
+      "source_url": "https://w3.alicante.es/ayuntamiento/iniciativas-normativas/",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Modificación de la Ordenanza Municipal de Mercados de Alicante",
+      "stage": "exposicion_publica",
+      "deadline": "2026-10-07",
+      "url": "http://www.dip-alicante.es/bop2/pdftotal/2026/10/07_191/2026_007526.pdf"
+    },
+    {
+      "id": "proyecto-modificacion-de-los-estatutos-de-la-agencia-local-de-desarrollo-economico-y-social-de-alicante-2026-03-26",
+      "source": "SRC-PROY",
+      "source_url": "https://w3.alicante.es/ayuntamiento/iniciativas-normativas/",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Modificación de los Estatutos de la Agencia Local de Desarrollo Económico y Social de Alicante",
+      "stage": "aprobacion_definitiva",
+      "deadline": "2026-04-10",
+      "url": "http://www.dip-alicante.es/bop2/pdftotal/2026/04/10_67/2026_002378.pdf"
+    },
+    {
+      "id": "proyecto-derogacion-de-la-ordenanza-fiscal-reguladora-de-la-tasa-por-entrada-a-espectaculos-publicos-y-actividades-recreativas-2026-07-30",
+      "source": "SRC-PROY",
+      "source_url": "https://w3.alicante.es/ayuntamiento/iniciativas-normativas/",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Derogación de la Ordenanza fiscal reguladora de la Tasa por entrada a espectáculos públicos y actividades recreativas",
+      "stage": "aprobacion_definitiva",
+      "deadline": null,
+      "url": "http://www.dip-alicante.es/bop2/pdftotal/2026/10/30_207/2026_012471.pdf"
+    }
+  ],
+  "meta": {
+    "source": "SRC-PROY",
+    "source_url": "https://w3.alicante.es/ayuntamiento/iniciativas-normativas/",
+    "retrieved_at": "2026-12-11T08:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 3600,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El plazo es la fecha que el listado da en la fase de exposición pública; las fechas se reproducen tal cual, sin corregir las incoherencias de la fuente, y la versión oficial de cada norma es la publicada en el boletín."
+  }
+}
