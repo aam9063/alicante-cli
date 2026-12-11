@@ -65,6 +65,9 @@ func (f *fakeRegsIndex) Regulation(id string) (RegsStored, bool, error) {
 		return RegsStored{}, false, nil
 	}
 	return RegsStored{
+		// The stamp the sync writes: the fake index answers the same shape
+		// the real adapter does.
+		RetrievedAt: "2026-12-11T10:00:00+01:00",
 		Title:       row.reg.title,
 		Kind:        row.reg.kind,
 		Subkind:     row.reg.subkind,
