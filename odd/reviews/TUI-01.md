@@ -3,6 +3,15 @@
 Revisión sobre `ba25407..HEAD` en `al/tui-01` (pantallas por grupo y detalle de
 cita y trámite, más `make preview`).
 
+## Veredicto
+
+**Apto**, con una corrección ya aplicada en este PR: el resultado de una carga
+abandonada aterrizaba sobre otra pantalla (hallazgo 1), corregido y pinzado con
+un test que se observó en rojo y en verde. Las restricciones duras que el cambio
+toca siguen en pie y el camino sin terminal del CLI queda idéntico, comprobado
+con un diferencial contra el commit base. Queda un límite honesto: la interfaz
+no se vio en un terminal real en esta sesión.
+
 ## Quién revisa
 
 **Revisión corrida por el orquestador, no por un agente de contexto limpio.**
