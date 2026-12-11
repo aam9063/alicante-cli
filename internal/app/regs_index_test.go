@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/store"
 )
@@ -176,5 +178,27 @@ func TestRegsSearchOverTheRealIndex(t *testing.T) {
 	}
 	if len(accented.Hits) == 0 {
 		t.Error("an unaccented query must find the accented text of the article")
+	}
+}
+
+// TestRegsSearchRefusesFiltersOutsideTheCatalogue: a filter the catalogue does
+// not name is a usage error, never an empty answer that blames the index (the
+// listing command refuses them the same way).
+func TestRegsSearchRefusesFiltersOutsideTheCatalogue(t *testing.T) {
+	db, err := openTempStore(t)
+	if err != nil {
+		t.Fatalf("store: %v", err)
+	}
+	index, _ := NewRegsIndex(db)
+	a := &App{regsIndex: index, now: time.Now}
+	for _, q := range []RegsSearchQuery{
+		{Text: "terrazas", Kind: "noexiste"},
+		{Text: "terrazas", Area: "no-existe"},
+	} {
+		_, err := a.RegsSearch(context.Background(), q)
+		var typed *errs.Error
+		if !errors.As(err, &typed) || typed.Type != errs.TypeUsage {
+			t.Errorf("filter %+v: err = %v, want a usage error", q, err)
+		}
 	}
 }

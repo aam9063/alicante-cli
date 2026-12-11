@@ -558,3 +558,36 @@ func TestRegsSearchAsksForTextAndIndex(t *testing.T) {
 		t.Errorf("the empty answer must point at regs sync: %v", envelope.Meta.Notice)
 	}
 }
+
+// TestGoldenRegsSearchJSONL pins the one-hit-per-line render of `regs search`
+// (T2): an envelope per line, the same contract the other rows keep.
+func TestGoldenRegsSearchJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsSearchJSONL(&buf, sampleRegsSearchResult()); err != nil {
+		t.Fatalf("renderRegsSearchJSONL: %v", err)
+	}
+	checkGolden(t, "regs-search.jsonl", buf.String())
+}
+
+// TestRegsSearchRefusesFlagsItCannotApply: the common flags that cannot narrow
+// a full-text search are refused with a usage error, the way the listing row
+// refuses the ones it cannot apply; answering as if they had been applied is
+// the silent no-op this project does not accept.
+func TestRegsSearchRefusesFlagsItCannotApply(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, args := range [][]string{
+		{"normativa", "search", "terrazas", "--grep", "devenga"},
+		{"normativa", "search", "terrazas", "--since", "2020-01-01"},
+		{"normativa", "search", "terrazas", "--until", "2020-01-01"},
+		{"normativa", "search", "terrazas", "--year", "2020"},
+	} {
+		_, stderr, code := runMain(args...)
+		if code != 2 {
+			t.Errorf("alicante %v: exit %d, want 2 (usage)", args, code)
+		}
+		if !strings.Contains(stderr, "no filtra la búsqueda") {
+			t.Errorf("alicante %v: stderr %q, must say the flag cannot filter the search", args, stderr)
+		}
+	}
+}

@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 )
@@ -56,6 +58,12 @@ func (a *App) RegsSearch(ctx context.Context, q RegsSearchQuery) (RegsSearchResu
 	_ = ctx
 	if q.Text == "" {
 		return RegsSearchResult{}, errs.New(errs.TypeUsage, "Falta el texto a buscar: `alicante normativa search \"terrazas ruido\"`. La búsqueda va sobre el índice local, así que ejecuta antes `alicante normativa sync`.")
+	}
+	if q.Area != "" && !validRegsArea(q.Area) {
+		return RegsSearchResult{}, errs.Newf(errs.TypeUsage, "El filtro --area %q no es una de las áreas del listado de normativa: las áreas documentadas son %s.", q.Area, strings.Join(normativa.Areas, ", "))
+	}
+	if q.Kind != "" && !regsKinds[model.RegulationKind(q.Kind)] {
+		return RegsSearchResult{}, errs.Newf(errs.TypeUsage, "El filtro --kind %q no es un tipo de la norma: los tipos válidos son ordenanza_fiscal, ordenanza, reglamento, estatutos, instruccion, criterio_urbanistico, decreto y otra.", q.Kind)
 	}
 	if q.Limit < 0 {
 		return RegsSearchResult{}, limitError()
