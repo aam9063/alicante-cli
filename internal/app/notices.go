@@ -11,6 +11,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/boe"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
@@ -81,6 +82,7 @@ func defaultProfilesPath() string {
 // App is the use-case layer every presentation package talks to.
 type App struct {
 	edictos  NoticesSource
+	boe      BOESource
 	regs     RegsSource
 	urban    UrbanSource
 	news     NewsSource
@@ -168,6 +170,7 @@ func New(version string, opts ...Option) *App {
 		news:         webClient,
 		agenda:       webClient,
 		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
+		boe:          boe.NewClient(os.Getenv(boeBaseURLEnv), version),
 		regs:         normativaClient,
 		urban:        normativaClient,
 		jobs:         jobsClient(version),
