@@ -213,10 +213,12 @@ func TestBulletinFlagsRegistered(t *testing.T) {
 	}
 }
 
-// TestBulletinPendingSubcommands: `bulletin bop` and `bulletin dogv` stay
-// visible holes until their tasks (PUB-02, PUB-04): usage error, exit 2.
+// TestBulletinPendingSubcommands: `bulletin bop` stays a visible hole until
+// its task (PUB-02): usage error, exit 2. The DOGV branch stopped being
+// pending when PUB-04 implemented it; its tests live in
+// bulletin_dogv_test.go.
 func TestBulletinPendingSubcommands(t *testing.T) {
-	for _, arg := range []string{"bop", "dogv"} {
+	for _, arg := range []string{"bop"} {
 		_, stderr, code := runMain("bulletin", arg)
 		if code != 2 {
 			t.Errorf("bulletin %s: exit code %d, want 2", arg, code)
