@@ -4,7 +4,7 @@
 
 BIN_DIR := bin
 
-.PHONY: help build test check golden bench fmt tidy
+.PHONY: help build test check golden bench fmt tidy tui-smoke
 
 ## help: list available targets (default)
 help:
@@ -16,6 +16,7 @@ help:
 	@echo "  bench          run benchmarks (parsers and hot paths)"
 	@echo "  fmt            format all Go sources"
 	@echo "  tidy           run go mod tidy"
+	@echo "  tui-smoke      golden screens of the TUI home with teatest (80x24, 120x40)"
 
 ## build: build the alicante binary
 build:
@@ -36,6 +37,10 @@ golden:
 ## bench: run benchmarks
 bench:
 	go test ./... -run '^$$' -bench . -benchmem
+
+## tui-smoke: golden screens of the TUI home with teatest (80x24 and 120x40)
+tui-smoke:
+	go test ./internal/tui/ -run TestSmoke
 
 ## fmt: format all Go sources
 fmt:

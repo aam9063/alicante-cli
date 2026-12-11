@@ -1,0 +1,14 @@
+  CITAS Y TRÁMITES
+    1  cita        Cita previa: huecos, reservar, anular
+    2  tramites    Catálogo de trámites y fichas
+
+  CIUDAD
+   24  bus · tram · parking · aire · playas
+       schema      
+
+  VIDA DIARIA
+   25  farmacias   Farmacias de guardia ahora
+   26  reciclaje   Ecopuntos, ecoparques y enseres
+   27  agua        Cortes de agua programados
+
+  /  buscar en todo       ?  ayuda       q  salir
