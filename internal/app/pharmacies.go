@@ -2,186 +2,79 @@ package app
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"time"
 
-	"github.com/aam9063/alicante-cli/internal/errs"
-	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
-	"github.com/aam9063/alicante-cli/internal/source/farmacias"
 )
 
-// PharmaciesSource is the fetch interface of the COF guard API the use case
-// needs; the real implementation lives in internal/source/farmacias.
-type PharmaciesSource interface {
-	Duties(ctx context.Context, q farmacias.DutyQuery) (farmacias.Roster, error)
-	ResolveZone(ctx context.Context, zone string, q farmacias.Query) (farmacias.Zone, error)
-}
+// This file answers `pharmacies` (FARMA-01) as a handoff: the Colegio
+// publishes the duty roster through its own API, and its legal notice forbids
+// extracting and reusing that database without its consent, so this program
+// neither reads nor serves it. It gives the official searcher and the
+// Colegio's telephone, which is what the charter asks for when the source is
+// not reusable (ARRANQUE §15, FARMA-01).
 
-// farmaciasBaseEnv is the environment variable the fetch harness uses to
-// point the farmacias source at a local fixture server (AGENTS.md §2).
-const farmaciasBaseEnv = "ALICANTE_BASE_URL_FARMACIAS"
+// FarmaciasURL is the Colegio's own duty searcher: the page a person opens to
+// see the guard, with the same data the Colegio publishes for that purpose.
+const FarmaciasURL = "https://cofalicante.com/farmacias-de-guardia/"
 
-// farmaciasAttribution is the attribution of the source: a corporate body of
-// public law, not the Ayuntamiento (docs/legal.md, EXT-FARMA).
-const farmaciasAttribution = "Colegio Oficial de Farmacéuticos de Alicante"
+// COFPhone is the Colegio's telephone, published on its own site
+// (`tel:+34965123123` on https://cofalicante.com/, read on 2026-12-11): the
+// number a person can call when the searcher does not answer.
+const COFPhone = "965 123 123"
 
-// farmaciasDutyNotice is the meta notice of every answer with data: the
-// shift rule the source publishes (SPIKE-12), useful to read the from/to
-// fields, which repeat the same wall-clock time.
-var farmaciasDutyNotice = "El turno de guardia empieza y acaba a las 09:30 y dura 24 horas; algunas localidades publican su propio cambio de turno."
-
-// farmaciasDegradedNotice is the notice of the degraded answer (S4): with no
-// fresh data, the telephone of the Colegio, captured from its own page.
-var farmaciasDegradedNotice = fmt.Sprintf(
-	"Sin datos frescos de farmacias de guardia: llama al Colegio Oficial de Farmacéuticos de Alicante (%s) o consulta %s.",
-	farmacias.COFPhone, farmacias.SourceURL)
-
-// PharmaciesQuery is the query of the `pharmacies` command (§5.1, §5.2).
+// PharmaciesQuery is the query of `pharmacies` (§5.1). The flags exist so the
+// command answers the same question as the searcher; none of them is applied
+// here, because the data is not this program's to serve.
 type PharmaciesQuery struct {
-	// Now is --now: the shift running at the moment of the call. It is the
-	// default of the row (§5.1); Date set excludes it.
-	Now bool
-	// Date is --date: an explicit day of the roster in ISO.
-	Date *model.Date
-	// Zone is --zone: a locality of the catalogue or a postal code; empty
-	// means the default of the ARRANQUE (Alicante/Alacant).
+	// Date is --date: the day the person is asking about.
+	Date string
+	// Zone is --zone: the municipality or postal code asked.
 	Zone string
-	// Refresh and Offline are the cache policy flags (§5.2).
-	Refresh bool
-	Offline bool
+	// Near is --near: a street, which needs the callejero (another source).
+	Near string
 }
 
-// PharmaciesResult holds the duties with their response meta (§6.1).
+// PharmaciesResult holds the handoff and the meta of the answer (§6.1).
 type PharmaciesResult struct {
-	Duties []model.PharmacyDuty
-	// Zone is the zone the answer names (the locality or the postal code).
-	Zone string
-	Meta output.Meta
+	Handoff output.Handoff
+	Meta    output.Meta
 }
 
-// WithFarmaciasSource replaces the farmacias source (tests).
-func WithFarmaciasSource(s PharmaciesSource) Option {
-	return func(a *App) { a.farmacias = s }
-}
+// pharmaciesNotice is the sentence the answer carries: why the data is not
+// served here, and that the searcher is the Colegio's.
+var pharmaciesNotice = "El turno de guardia lo publica el Colegio Oficial de Farmacéuticos de Alicante y sus condiciones no permiten reutilizar su base de datos, así que este programa no la copia: abre el buscador oficial o llama al Colegio."
 
-// shiftDayOf returns the day of the shift running at now: the shift starts
-// at 09:30 (Europe/Madrid, the change of turn the rosters publish), so
-// before 09:30 the running shift is the one of the previous day (SPIKE-12).
-func shiftDayOf(now time.Time) model.Date {
-	madrid := now.In(model.Madrid())
-	if madrid.Hour() > farmacias.ShiftChangeHour ||
-		(madrid.Hour() == farmacias.ShiftChangeHour && madrid.Minute() >= farmacias.ShiftChangeMinute) {
-		y, m, d := madrid.Date()
-		return model.NewDate(y, m, d)
-	}
-	prev := madrid.AddDate(0, 0, -1)
-	y, m, d := prev.Date()
-	return model.NewDate(y, m, d)
-}
-
-// shiftStart returns the instant the shift of the given day begins.
-func shiftStart(day model.Date) time.Time {
-	y, m, d := day.Time().Date()
-	return time.Date(y, m, d, farmacias.ShiftChangeHour, farmacias.ShiftChangeMinute, 0, 0, model.Madrid())
-}
-
-// degradableFarmaciasError reports whether a fetch failure is answered with
-// the degradation of S4 (telephone of the Colegio, meta.stale true, exit 0)
-// instead of an error: everything that means "no fresh data right now". A
-// reshaped source (source_changed) or a misused command keeps failing, and a
-// cancelled call belongs to the caller.
-func degradableFarmaciasError(err error) bool {
-	var e *errs.Error
-	if !errors.As(err, &e) {
-		return false
-	}
-	switch e.Type {
-	case errs.TypeNetwork, errs.TypeSourceUnavailable, errs.TypeUpstreamUnavailable,
-		errs.TypeBlocked, errs.TypeRateLimited:
-		return true
-	default:
-		return false
-	}
-}
-
-// Pharmacies answers the guard rosters of one day and one zone: one polite
-// fetch of the catalogue (only when the zone needs resolving) and one of the
-// roster (P-06), the freshness rule of S4 enforced on top, and the meta
-// block with source, freshness and cache state (P-05, P-08).
-//
-// The freshness rule (AGENTS.md §5.1): the now answer never serves a cache
-// of another shift or older than farmacias.DutyMaxAge; the source client
-// already expires its cache at the change of turn, and this check is the
-// second guard: data fetched before the shift began, or past the 6 h cap,
-// degrades the answer to the telephone of the Colegio with meta.stale true,
-// never to a roster that is not running anymore. An explicit --date asks for
-// the roster of that exact day, which the cache keys by day, so the window
-// check does not apply to it: the flag is only false for it.
+// Pharmacies answers where the duty roster is, never what it says.
 func (a *App) Pharmacies(ctx context.Context, q PharmaciesQuery) (PharmaciesResult, error) {
-	if q.Now && q.Date != nil {
-		return PharmaciesResult{}, errs.New(errs.TypeUsage, "Las opciones --now y --date son excluyentes: elige una de las dos.")
+	_ = ctx
+	instructions := "Abre el buscador oficial del Colegio, elige la localidad"
+	if q.Date != "" {
+		instructions += " y la fecha " + q.Date
 	}
-	now := a.now()
-	zone, err := a.farmacias.ResolveZone(ctx, q.Zone, farmacias.Query{Refresh: q.Refresh, Offline: q.Offline})
-	if err != nil {
-		return PharmaciesResult{}, err
+	if q.Zone != "" {
+		instructions += " (zona pedida: " + q.Zone + ")"
 	}
-	var day model.Date
-	if q.Date != nil {
-		day = *q.Date
-	} else {
-		day = shiftDayOf(now)
+	instructions += "; si no responde, llama al " + COFPhone + "."
+	if q.Near != "" {
+		instructions += " Para buscar por calle hace falta el callejero oficial, que este programa todavía no integra."
 	}
-	roster, err := a.farmacias.Duties(ctx, farmacias.DutyQuery{
-		Date:       day,
-		Zone:       zone.Label,
-		Locality:   zone.Locality,
-		PostalCode: zone.PostalCode,
-		Refresh:    q.Refresh,
-		Offline:    q.Offline,
-	})
-	if err != nil {
-		if degradableFarmaciasError(err) {
-			return degradedPharmacies(zone.Label, now), nil
-		}
-		return PharmaciesResult{}, err
+	meta := output.Meta{
+		Source:      "EXT-FARMA",
+		SourceURL:   FarmaciasURL,
+		RetrievedAt: a.now().Format(time.RFC3339),
+		Attribution: "Colegio Oficial de Farmacéuticos de Alicante",
+		Notice:      &pharmaciesNotice,
 	}
-	if q.Date == nil {
-		start := shiftStart(day)
-		if roster.RetrievedAt.Before(start) || now.Sub(roster.RetrievedAt) > farmacias.DutyMaxAge {
-			return degradedPharmacies(zone.Label, now), nil
-		}
-	}
+	meta = meta.WithAge(a.now())
 	return PharmaciesResult{
-		Duties: roster.Duties,
-		Zone:   zone.Label,
-		Meta: output.Meta{
-			Source:      farmacias.SourceID,
-			SourceURL:   farmacias.SourceURL,
-			RetrievedAt: roster.RetrievedAt.Format(time.RFC3339),
-			Stale:       roster.Stale,
-			Attribution: farmaciasAttribution,
-			Notice:      &farmaciasDutyNotice,
-		}.WithAge(now),
+		Handoff: output.Handoff{
+			Required:     true,
+			Level:        "person",
+			Methods:      []string{"web", "phone"},
+			URL:          FarmaciasURL,
+			Instructions: instructions,
+		},
+		Meta: meta,
 	}, nil
-}
-
-// degradedPharmacies builds the answer of S4 for "no fresh data": no duties
-// (a roster of another shift is never served), stale true and the telephone
-// of the Colegio in the notice. The retrieved_at of the envelope is the
-// moment of the answer, because there is no data to attribute it to.
-func degradedPharmacies(zone string, now time.Time) PharmaciesResult {
-	return PharmaciesResult{
-		Zone: zone,
-		Meta: output.Meta{
-			Source:      farmacias.SourceID,
-			SourceURL:   farmacias.SourceURL,
-			RetrievedAt: now.Format(time.RFC3339),
-			Stale:       true,
-			Attribution: farmaciasAttribution,
-			Notice:      &farmaciasDegradedNotice,
-		}.WithAge(now),
-	}
 }

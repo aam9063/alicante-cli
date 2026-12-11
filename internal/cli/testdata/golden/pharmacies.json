@@ -2,60 +2,28 @@
   "schema_version": "1",
   "data": [
     {
-      "id": "farmacias-2026-12-11-100184",
-      "source": "EXT-FARMA",
-      "source_url": "https://cofalicante.com/farmacias-de-guardia/",
-      "retrieved_at": "2026-12-11T13:49:00+01:00",
-      "date": "2026-12-11",
-      "from": "09:30",
-      "to": "09:30",
-      "zone": "Alicante/Alacant",
-      "name": "JORNET GARCIA, ISABEL",
-      "address": "AV. JIJONA, Nº44 ESQ. C/CREVILLENTE",
-      "phone": null,
-      "lat": null,
-      "lon": null
-    },
-    {
-      "id": "farmacias-2026-12-11-110198",
-      "source": "EXT-FARMA",
-      "source_url": "https://cofalicante.com/farmacias-de-guardia/",
-      "retrieved_at": "2026-12-11T13:49:00+01:00",
-      "date": "2026-12-11",
-      "from": "09:30",
-      "to": "09:30",
-      "zone": "Alicante/Alacant",
-      "name": "CARRASCO GALIPIENSO, MARIA DOLORES",
-      "address": "C/ ELOY ARENAS, Nº46",
-      "phone": null,
-      "lat": null,
-      "lon": null
-    },
-    {
-      "id": "farmacias-2026-12-10-100182",
-      "source": "EXT-FARMA",
-      "source_url": "https://cofalicante.com/farmacias-de-guardia/",
-      "retrieved_at": "2026-12-11T13:49:00+01:00",
-      "date": "2026-12-10",
-      "from": "09:30",
-      "to": "09:30",
-      "zone": "Alicante/Alacant",
-      "name": "RIGUAL BONASTRE, SERGIO",
-      "address": null,
-      "phone": null,
-      "lat": null,
-      "lon": null
+      "required": true,
+      "level": "person",
+      "methods": [
+        "web",
+        "phone"
+      ],
+      "url": "https://cofalicante.com/farmacias-de-guardia/",
+      "alternatives": null,
+      "instructions": "Abre el buscador oficial del Colegio, elige la localidad; si no responde, llama al [[TELEFONO_OCULTO]].",
+      "clave_status": "",
+      "checked_at": null
     }
   ],
   "meta": {
     "source": "EXT-FARMA",
     "source_url": "https://cofalicante.com/farmacias-de-guardia/",
-    "retrieved_at": "2026-12-11T13:49:00+01:00",
+    "retrieved_at": "2026-12-11T12:00:00+01:00",
     "published_at": null,
-    "age_seconds": 60,
+    "age_seconds": null,
     "stale": false,
     "license": null,
     "attribution": "Colegio Oficial de Farmacéuticos de Alicante",
-    "notice": "El turno de guardia empieza y acaba a las 09:30 y dura 24 horas."
+    "notice": "El turno de guardia lo publica el Colegio Oficial de Farmacéuticos de Alicante y sus condiciones no permiten reutilizar su base de datos, así que este programa no la copia: abre el buscador oficial o llama al Colegio."
   }
 }

@@ -88,3 +88,21 @@ Hechos observados en las capturas:
 | `testdata/farmacias/torrevieja-2026-12-11.json` | Guardia de Torrevieja el mismo jueves (6 farmacias) |
 
 Sin datos personales más allá de los nombres y direcciones de las oficinas de farmacia, que el colegio publica para este servicio; no hay teléfonos ni correos en las capturas (`scan_pii` en verde).
+
+## 6. Conclusión legal (leída después, el 11-12-2026): no-go para el API
+
+El aviso legal del Colegio (`https://cofalicante.com/aviso-legal/`) prohíbe
+«reproducir, copiar, distribuir, poner a disposición, comunicar públicamente,
+transformar o modificar los Contenidos» salvo autorización legal o consentimiento
+expreso del COFA, y prohíbe expresamente «extraer y/o reutilizar la totalidad o
+una parte sustancial de los Contenidos … así como de las bases de datos». El pie
+del sitio dice «Todos los derechos reservados».
+
+El turno de guardia es una base de datos del Colegio, así que **este programa no
+la copia**: `pharmacies` entrega el buscador oficial y el teléfono, que es la
+salida que el ARRANQUE §15 prevé para el no-go. Las capturas del API se retiraron
+de `testdata/` por la misma razón; este informe conserva la forma del endpoint y
+los hechos medidos, que es lo que hacía falta saber.
+
+Si algún día se quiere servir el turno, hace falta autorización escrita del
+Colegio, y entonces sí se puede volver a este spike.
