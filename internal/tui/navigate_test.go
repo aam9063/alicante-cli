@@ -246,3 +246,35 @@ func TestNoLoaderKeepsTheUsageScreen(t *testing.T) {
 		t.Errorf("the usage screen is gone:\n%s", v)
 	}
 }
+
+// TestResultOfAnAbandonedLoadIsDropped: a loader that answers after the
+// person already went back does not replace the screen they are looking at
+// and does not leave its loading state behind (S5, S9).
+func TestResultOfAnAbandonedLoadIsDropped(t *testing.T) {
+	m := screenHome()
+	typeKeys(m, "1")
+	m = drive(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // the group screen
+	m = drive(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // the services screen
+	if v := m.View(); !strings.Contains(v, "Cita previa · servicios") {
+		t.Fatalf("the services screen was not opened:\n%s", v)
+	}
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // start the days loader, without waiting for it
+	m = next.(*homeModel)
+	if cmd == nil || !m.loading {
+		t.Fatal("Enter on the service did not start the loader")
+	}
+	m = drive(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.loading {
+		t.Error("esc left the loading state of the screen it abandoned")
+	}
+	m = drive2(m, cmd())
+	if v := m.View(); !strings.Contains(v, "Cita previa · servicios") || strings.Contains(v, "· días") {
+		t.Errorf("the result of an abandoned load replaced the screen:\n%s", v)
+	}
+}
+
+// drive2 feeds one message to the model and keeps its concrete type.
+func drive2(m *homeModel, msg tea.Msg) *homeModel {
+	next, _ := m.Update(msg)
+	return next.(*homeModel)
+}
