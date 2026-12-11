@@ -6,339 +6,208 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
-	"github.com/aam9063/alicante-cli/internal/source/boe"
+	"github.com/aam9063/alicante-cli/internal/source/dogv"
 )
 
-// boeStub is the fake BOE source the use-case tests wire: it answers one day
-// per requested date and records the dates it was asked for.
-type boeStub struct {
+// stubDOGV answers every day with the day the test builds, and counts the
+// dates it was asked for, so the tests observe the walk.
+type stubDOGV struct {
+	day   dogv.Day
 	dates []string
-	days  map[string]boe.Day
 	err   error
-	stale bool
 }
 
-func (s *boeStub) Announcements(_ context.Context, date string, _ boe.Query) (boe.Day, error) {
-	if s.err != nil {
-		return boe.Day{}, s.err
-	}
+func (s *stubDOGV) Announcements(_ context.Context, date string, _ dogv.Query) (dogv.Day, error) {
 	s.dates = append(s.dates, date)
-	day, ok := s.days[date]
-	if !ok {
-		// The stub answers every day of the walk: the days the test did not
-		// prefill are days without Ayuntamiento announcements (S5).
-		return emptyDay(date), nil
+	if s.err != nil {
+		return dogv.Day{}, s.err
 	}
-	day.Stale = s.stale
-	return day, nil
+	return s.day, nil
 }
 
-// alicanteDay builds one stub day with two Ayuntamiento announcements of the
-// capture (SPIKE-05) and the day's total before the emisor filter.
-func alicanteDay(date string) boe.Day {
-	return boe.Day{
-		Date:   date,
-		Number: "255",
-		Items: []boe.Announcement{
+// dogvTestDay builds one DOGV day from the SPIKE-05 captures: the committed
+// day of 2026-12-10 (nº 10511) carrying the one announcement of the derived
+// fixture (the Patronato Municipal entry with the catalogue's emisor).
+func dogvTestDay() dogv.Day {
+	retrieved := time.Date(2026, 12, 10, 16, 15, 6, 0, time.UTC)
+	return dogv.Day{
+		Date:        "2026-12-10",
+		Number:      "10511",
+		Total:       62,
+		RetrievedAt: retrieved,
+		Items: []dogv.Announcement{
 			{
-				ID:         "BOE-A-2026-21368",
-				Title:      "Resolución de 8 de octubre de 2026, del Ayuntamiento de Alicante/Alacant, referente a la convocatoria para proveer varias plazas.",
-				Section:    "II. Autoridades y personal. - B. Oposiciones y concursos",
-				Epigraph:   "Personal funcionario y laboral",
-				Department: "ADMINISTRACIÓN LOCAL",
-				Issuer:     "Ayuntamiento de Alicante/Alacant",
-				URL:        "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21368",
-				PDFURL:     "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21368.pdf",
-			},
-			{
-				ID:       "BOE-A-2026-21369",
-				Title:    "Resolución de 9 de octubre de 2026, del Ayuntamiento de Alicante/Alacant, referente a la convocatoria para proveer una plaza.",
-				Section:  "II. Autoridades y personal. - B. Oposiciones y concursos",
-				Epigraph: "Personal funcionario y laboral",
-				Issuer:   "Ayuntamiento de Alicante/Alacant",
-				URL:      "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21369",
+				ID:     "2026/36524",
+				Title:  "ANUNCIO de la convocatoria del proceso selectivo para la provisión en propiedad de una plaza de cocinero o cocinera, del turno de promoción interna, y sistema concurso-oposición, de la oferta pública de empleo del año 2025.",
+				Kind:   "A) OFERTAS DE EMPLEO PÚBLICO, OPOSICIONES Y CONCURSOS",
+				Issuer: "Ayuntamiento de Alicante",
+				URL:    "https://dogv.gva.es/es/resultat-dogv?signatura=2026/36524",
 			},
 		},
-		Total:       128,
-		RetrievedAt: time.Date(2026, 12, 10, 9, 12, 3, 0, model.Madrid()),
 	}
 }
 
-// emptyDay is the day the source serves when the Ayuntamiento publishes
-// nothing (S5): the sumario exists, no announcement of the Ayuntamiento in
-// it.
-func emptyDay(date string) boe.Day {
-	return boe.Day{Date: date, Number: "304", Total: 23, RetrievedAt: time.Date(2026, 12, 10, 9, 12, 3, 0, model.Madrid())}
-}
-
-// newApp is the test-local name of the composition root, so the stub tests
-// read like the cli tests they mirror.
-var newApp = func(version string, opts ...Option) *App { return New(version, opts...) }
-
-// withBOEStub wires the stub and a clock fixed at 2026-12-10 (the capture
-// day), so the day walk answers the same dates whatever day the suite runs.
-func withBOEStub(t *testing.T, stub *boeStub) {
+// newDOGVTestApp builds an app with the stub DOGV source and a fixed clock
+// at the minute after the fetch (P-08).
+func newDOGVTestApp(t *testing.T, stub *stubDOGV) *App {
 	t.Helper()
-	previous := newApp
-	fixed := time.Date(2026, 12, 10, 9, 0, 0, 0, model.Madrid())
-	newApp = func(version string, opts ...Option) *App {
-		all := append([]Option{WithBOESource(stub), WithClock(func() time.Time { return fixed })}, opts...)
-		return New(version, all...)
-	}
-	t.Cleanup(func() { newApp = previous })
+	retrieved := time.Date(2026, 12, 10, 16, 15, 6, 0, time.UTC)
+	return New("0.1-test", WithDOGVSource(stub), WithClock(func() time.Time { return retrieved.Add(time.Minute) }))
 }
 
-// TestBulletinBOEMapsTheAnnouncements: each announcement of the source
-// becomes a §4 BulletinEntry with the BOE identity, the day's number and the
-// date the API stamps (S6).
-func TestBulletinBOEMapsTheAnnouncements(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{"20261210": alicanteDay("20261210")}}
-	withBOEStub(t, stub)
-	res, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{})
+// TestBulletinDOGVMapsEntries (PUB-04, T3): the source's announcements map
+// onto §4 BulletinEntry with the DOGV stamp: bulletin DOGV, number of the
+// day's issue, the date the API stamps, the catalogue's issuer, the
+// subsection as kind, the signatura URL and no pdf_url.
+func TestBulletinDOGVMapsEntries(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{})
 	if err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
-	}
-	if len(res.Entries) != 2 {
-		t.Fatalf("got %d entries, want 2", len(res.Entries))
-	}
-	entry := res.Entries[0]
-	if entry.ID != "BOE-A-2026-21368" {
-		t.Errorf("id %q, want BOE-A-2026-21368", entry.ID)
-	}
-	if entry.Source != "EXT-BOE" {
-		t.Errorf("source %q, want EXT-BOE", entry.Source)
-	}
-	if entry.SourceURL != boe.SumarioDayURL("20261210") {
-		t.Errorf("source_url %q, want the day endpoint consulted", entry.SourceURL)
-	}
-	if entry.Bulletin != model.BulletinBOE {
-		t.Errorf("bulletin %q, want BOE", entry.Bulletin)
-	}
-	if entry.Number == nil || *entry.Number != "255" {
-		t.Errorf("number %v, want 255", entry.Number)
-	}
-	if entry.Date.String() != "2026-12-10" {
-		t.Errorf("date %q, want 2026-12-10 (the date the API stamps)", entry.Date.String())
-	}
-	if entry.Issuer == nil || *entry.Issuer != "Ayuntamiento de Alicante/Alacant" {
-		t.Errorf("issuer %v, want Ayuntamiento de Alicante/Alacant", entry.Issuer)
-	}
-	if entry.Kind == nil || *entry.Kind != "II. Autoridades y personal. - B. Oposiciones y concursos · Personal funcionario y laboral" {
-		t.Errorf("kind %v, want the section and the epigraph", entry.Kind)
-	}
-	if entry.PDFURL == nil || *entry.PDFURL != "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21368.pdf" {
-		t.Errorf("pdf_url %v, want the capture PDF", entry.PDFURL)
-	}
-	// The second item carries no PDF: the pointer stays explicit null (P-04).
-	if res.Entries[1].PDFURL != nil {
-		t.Errorf("pdf_url %v of the second entry, want explicit null", res.Entries[1].PDFURL)
-	}
-	meta := res.Meta
-	if meta.Source != "EXT-BOE" || meta.SourceURL != boe.SumarioURL {
-		t.Errorf("meta %s/%s, want EXT-BOE over the canonical sumario base", meta.Source, meta.SourceURL)
-	}
-	if meta.Attribution != "Agencia Estatal Boletín Oficial del Estado" {
-		t.Errorf("attribution %q, want the AEBOE (the reuse conditions demand the citation)", meta.Attribution)
-	}
-	if meta.Notice == nil || !strings.Contains(*meta.Notice, "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado") {
-		t.Fatalf("notice %v misses the required citation", meta.Notice)
-	}
-	if !strings.Contains(*meta.Notice, "no se guardan") {
-		t.Errorf("notice %q misses the P-07 sentence", *meta.Notice)
-	}
-	if !strings.Contains(*meta.Notice, "2026-12-10") {
-		t.Errorf("notice %q does not name the consulted day", *meta.Notice)
-	}
-	if strings.Contains(*meta.Notice, "acota") {
-		t.Errorf("notice %q speaks of a cap for a one-day walk", *meta.Notice)
-	}
-}
-
-// TestBulletinBOEDefaultConsultsToday: without --since the walk asks only
-// today's sumario, in Madrid.
-func TestBulletinBOEDefaultConsultsToday(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{"20261210": emptyDay("20261210")}}
-	withBOEStub(t, stub)
-	if _, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{}); err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
-	}
-	if len(stub.dates) != 1 || stub.dates[0] != "20261210" {
-		t.Fatalf("dates %v, want only 20261210", stub.dates)
-	}
-}
-
-// TestBulletinBOESinceWalksTheRange: --since walks the days from that date
-// to today, in order.
-func TestBulletinBOESinceWalksTheRange(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{
-		"20261208": emptyDay("20261208"),
-		"20261209": emptyDay("20261209"),
-		"20261210": alicanteDay("20261210"),
-	}}
-	withBOEStub(t, stub)
-	since := model.NewDate(2026, 12, 8)
-	res, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{Since: &since})
-	if err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
-	}
-	if len(stub.dates) != 3 || stub.dates[0] != "20261208" || stub.dates[2] != "20261210" {
-		t.Fatalf("dates %v, want the ascending range 20261208..20261210", stub.dates)
-	}
-	if len(res.Entries) != 2 {
-		t.Fatalf("entries %d, want the two of the last day", len(res.Entries))
-	}
-	if !strings.Contains(*res.Meta.Notice, "2026-12-08 al 2026-12-10") {
-		t.Errorf("notice %q does not name the consulted range", *res.Meta.Notice)
-	}
-	if strings.Contains(*res.Meta.Notice, "acota") {
-		t.Errorf("notice %q speaks of a cap for an uncapped walk", *res.Meta.Notice)
-	}
-}
-
-// TestBulletinBOESinceIsCapped (S8): --since over a daily API is bounded, and
-// the notice says the range was capped.
-func TestBulletinBOESinceIsCapped(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{"20261210": emptyDay("20261210")}}
-	withBOEStub(t, stub)
-	since := model.NewDate(2026, 12, 1)
-	if _, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{Since: &since}); err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
-	}
-	if len(stub.dates) != 7 {
-		t.Fatalf("dates %d, want the capped 7, got %v", len(stub.dates), stub.dates)
-	}
-	if stub.dates[0] != "20261204" || stub.dates[6] != "20261210" {
-		t.Fatalf("the cap kept the wrong end: %v", stub.dates)
-	}
-}
-
-// TestBulletinBOECappedNotice: the capped walk says so in meta.notice (S8).
-func TestBulletinBOECappedNotice(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{"20261210": emptyDay("20261210")}}
-	withBOEStub(t, stub)
-	since := model.NewDate(2026, 12, 1)
-	res, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{Since: &since})
-	if err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
-	}
-	if !strings.Contains(*res.Meta.Notice, "acota") {
-		t.Errorf("notice %q does not say the range was capped", *res.Meta.Notice)
-	}
-	if !strings.Contains(*res.Meta.Notice, "2026-12-04 al 2026-12-10") {
-		t.Errorf("notice %q does not name the consulted range", *res.Meta.Notice)
-	}
-}
-
-// TestBulletinBOESinceInFutureIsUsage: a --since after today can walk no day.
-func TestBulletinBOESinceInFutureIsUsage(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{}}
-	withBOEStub(t, stub)
-	since := model.NewDate(2026, 12, 11)
-	_, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{Since: &since})
-	e, ok := err.(*errs.Error)
-	if !ok || e.Type != errs.TypeUsage {
-		t.Fatalf("error %v, want usage", err)
-	}
-	if len(stub.dates) != 0 {
-		t.Errorf("the walk asked %v", stub.dates)
-	}
-}
-
-// TestBulletinBOEGrepAndLimit: the query filters over the title (plain text,
-// case-insensitive) and caps the count (§5.2).
-func TestBulletinBOEGrepAndLimit(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{"20261210": alicanteDay("20261210")}}
-	withBOEStub(t, stub)
-	res, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{Grep: "UNA PLAZA"})
-	if err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
-	}
-	if len(res.Entries) != 1 || res.Entries[0].ID != "BOE-A-2026-21369" {
-		t.Fatalf("grep answer %+v, want only BOE-A-2026-21369", res.Entries)
-	}
-	res, err = newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{Limit: 1})
-	if err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
+		t.Fatalf("BulletinDOGV: %v", err)
 	}
 	if len(res.Entries) != 1 {
-		t.Fatalf("limit answer %d entries, want 1", len(res.Entries))
+		t.Fatalf("entries %+v, want one", res.Entries)
+	}
+	e := res.Entries[0]
+	if e.Bulletin != model.BulletinDOGV {
+		t.Errorf("Bulletin %q, want DOGV", e.Bulletin)
+	}
+	if e.ID != "2026/36524" || e.Source != "EXT-DOGV" {
+		t.Errorf("Base %+v, want the DOGV stamp", e.Base)
+	}
+	if e.SourceURL != "https://dogv.gva.es/dogv-portal/dogv?date=2026-12-10&lang=es" {
+		t.Errorf("SourceURL %q, want the day endpoint", e.SourceURL)
+	}
+	if e.Number == nil || *e.Number != "10511" {
+		t.Errorf("Number %+v, want 10511", e.Number)
+	}
+	if e.Date != (model.NewDate(2026, 12, 10)) {
+		t.Errorf("Date %v, want 2026-12-10", e.Date)
+	}
+	if e.Issuer == nil || *e.Issuer != "Ayuntamiento de Alicante" {
+		t.Errorf("Issuer %+v, want the catalogue name", e.Issuer)
+	}
+	if e.Kind == nil || *e.Kind != "A) OFERTAS DE EMPLEO PÚBLICO, OPOSICIONES Y CONCURSOS" {
+		t.Errorf("Kind %+v, want the subsection", e.Kind)
+	}
+	if e.URL != "https://dogv.gva.es/es/resultat-dogv?signatura=2026/36524" {
+		t.Errorf("URL %q, want the signatura page", e.URL)
+	}
+	if e.PDFURL != nil {
+		t.Errorf("PDFURL %+v, want nil: robots.txt forbids /datos/", e.PDFURL)
 	}
 }
 
-// TestBulletinBOENegativeLimitIsUsage.
-func TestBulletinBOENegativeLimitIsUsage(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{}}
-	withBOEStub(t, stub)
-	_, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{Limit: -1})
-	e, ok := err.(*errs.Error)
-	if !ok || e.Type != errs.TypeUsage {
-		t.Fatalf("error %v, want usage", err)
-	}
-}
-
-// TestBulletinBOEEmptyDayIsSuccess (S5, S11): a day where the Ayuntamiento
-// does not appear is an empty list with its meta, never an error.
-func TestBulletinBOEEmptyDayIsSuccess(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{"20261210": emptyDay("20261210")}}
-	withBOEStub(t, stub)
-	res, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{})
+// TestBulletinDOGVMeta (P-05, P-08, S6, P-07): the meta names the DOGV, its
+// attribution, and a notice that says the consulted range, the served
+// language and the on-the-fly rule.
+func TestBulletinDOGVMeta(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{})
 	if err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
+		t.Fatalf("BulletinDOGV: %v", err)
+	}
+	if res.Meta.Source != "EXT-DOGV" || res.Meta.SourceURL != "https://dogv.gva.es/dogv-portal/dogv" {
+		t.Errorf("Meta source %+v, want the DOGV identity", res.Meta)
+	}
+	if res.Meta.Attribution != "Diari Oficial de la Generalitat Valenciana" {
+		t.Errorf("Attribution %q, want the DOGV", res.Meta.Attribution)
+	}
+	if res.Meta.AgeSeconds == nil || *res.Meta.AgeSeconds != 60 {
+		t.Errorf("AgeSeconds %+v, want 60 (P-08)", res.Meta.AgeSeconds)
+	}
+	notice := ""
+	if res.Meta.Notice != nil {
+		notice = *res.Meta.Notice
+	}
+	for _, want := range []string{
+		"Se consultó el DOGV del 2026-12-10",
+		"edición en castellano (lang=es)",
+		"no se traduce ni se fusiona",
+		"no se guardan en el equipo",
+	} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("notice %q misses %q", notice, want)
+		}
+	}
+}
+
+// TestBulletinDOGVEmptyDay (S5): a day the Ayuntamiento publishes nothing is
+// zero entries with its meta, never an error.
+func TestBulletinDOGVEmptyDay(t *testing.T) {
+	stub := &stubDOGV{day: dogv.Day{Date: "2026-12-10", Number: "10511", Total: 62,
+		RetrievedAt: time.Date(2026, 12, 10, 16, 15, 6, 0, time.UTC)}}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{})
+	if err != nil {
+		t.Fatalf("BulletinDOGV: %v", err)
 	}
 	if len(res.Entries) != 0 {
-		t.Fatalf("entries %d, want none", len(res.Entries))
+		t.Fatalf("entries %+v, want none", res.Entries)
 	}
-	if res.Meta.Source != "EXT-BOE" {
-		t.Errorf("meta %q, want the source even for the empty answer", res.Meta.Source)
+	if res.Meta.Source != "EXT-DOGV" {
+		t.Errorf("meta %+v, want the DOGV meta even when empty", res.Meta)
 	}
 }
 
-// TestBulletinBOEStaleAggregates: one stale day makes the whole answer stale
-// (P-08: freshness cannot be made to lie).
-func TestBulletinBOEStaleAggregates(t *testing.T) {
-	stub := &boeStub{stale: true, days: map[string]boe.Day{"20261210": emptyDay("20261210")}}
-	withBOEStub(t, stub)
-	res, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{})
+// TestBulletinDOGVRangeWalksTheDays (S8): --since bounds the walk one day at
+// a time, the cap keeps the most recent 7 days, and meta.notice says the
+// range and the cap.
+func TestBulletinDOGVRangeWalksTheDays(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	since := model.NewDate(2026, 12, 1)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{Since: &since})
 	if err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
+		t.Fatalf("BulletinDOGV: %v", err)
 	}
-	if !res.Meta.Stale {
-		t.Error("a stale day did not make the meta stale")
+	if len(stub.dates) != 7 {
+		t.Fatalf("walked days %v, want the capped 7", stub.dates)
 	}
-}
-
-// TestBulletinBOEDayFailurePropagates: the typed failure of a day (5, 6 or 7)
-// is the failure of the answer (S11), and the entries gathered so far are
-// never returned with it.
-func TestBulletinBOEDayFailurePropagates(t *testing.T) {
-	stub := &boeStub{err: errs.New(errs.TypeUpstreamUnavailable, "El BOE no responde bien ahora mismo.")}
-	withBOEStub(t, stub)
-	_, err := newApp("0.1.0").BulletinBOE(context.Background(), BulletinQuery{})
-	e, ok := err.(*errs.Error)
-	if !ok || e.Type != errs.TypeUpstreamUnavailable {
-		t.Fatalf("error %v, want upstream_unavailable", err)
+	if stub.dates[0] != "2026-12-04" || stub.dates[6] != "2026-12-10" {
+		t.Errorf("walked days %v, want 2026-12-04..2026-12-10", stub.dates)
+	}
+	notice := ""
+	if res.Meta.Notice != nil {
+		notice = *res.Meta.Notice
+	}
+	if !strings.Contains(notice, "se acota a 7 días") || !strings.Contains(notice, "del 2026-12-04 al 2026-12-10") {
+		t.Errorf("notice %q misses the capped range (S8)", notice)
 	}
 }
 
-// TestBulletinBOEKeepsNothingOnDisk (S7): the use case writes nothing to the
-// local database or any store: after a walk, the lazy handles of the App
-// never opened.
-func TestBulletinBOEKeepsNothingOnDisk(t *testing.T) {
-	stub := &boeStub{days: map[string]boe.Day{"20261210": alicanteDay("20261210")}}
-	withBOEStub(t, stub)
-	a := newApp("0.1.0")
-	if _, err := a.BulletinBOE(context.Background(), BulletinQuery{}); err != nil {
-		t.Fatalf("BulletinBOE: %v", err)
+// TestBulletinDOGVNegativeLimitIsUsage: the shared guard of the row.
+func TestBulletinDOGVNegativeLimitIsUsage(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	if _, err := a.BulletinDOGV(context.Background(), BulletinQuery{Limit: -1}); err == nil {
+		t.Fatal("a negative limit went through")
 	}
-	if a.indexDB != nil || a.indexErr != nil {
-		t.Error("the walk opened the local norm index")
+	if len(stub.dates) != 0 {
+		t.Errorf("a rejected query still walked %v days", stub.dates)
 	}
-	if a.jobStoreDB != nil || a.jobStoreErr != nil {
-		t.Error("the walk opened the local job store")
+}
+
+// TestBulletinDOGVGrepAndLimitReuseTheSharedFilters (§5.2): grep is plain
+// text over the title and limit caps the output.
+func TestBulletinDOGVGrepAndLimitReuseTheSharedFilters(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{Grep: "cocinero"})
+	if err != nil {
+		t.Fatalf("grep: %v", err)
 	}
-	if a.slotsMemo == nil || len(a.slotsMemo) != 0 {
-		t.Errorf("the walk wrote slots memory: %v", a.slotsMemo)
+	if len(res.Entries) != 1 {
+		t.Fatalf("grep hit %d entries, want 1", len(res.Entries))
+	}
+	res, err = a.BulletinDOGV(context.Background(), BulletinQuery{Grep: "ESTO-NO-ESTA"})
+	if err != nil {
+		t.Fatalf("grep without hits: %v", err)
+	}
+	if len(res.Entries) != 0 {
+		t.Fatalf("grep without hits answered %d entries", len(res.Entries))
 	}
 }

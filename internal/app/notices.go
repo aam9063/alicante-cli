@@ -13,6 +13,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/boe"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
+	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
@@ -83,6 +84,7 @@ func defaultProfilesPath() string {
 type App struct {
 	edictos  NoticesSource
 	boe      BOESource
+	dogv     DOGVSource
 	regs     RegsSource
 	urban    UrbanSource
 	news     NewsSource
@@ -152,6 +154,11 @@ func WithEdictosSource(s NoticesSource) Option {
 	return func(a *App) { a.edictos = s }
 }
 
+// WithDOGVSource replaces the DOGV source (tests).
+func WithDOGVSource(s DOGVSource) Option {
+	return func(a *App) { a.dogv = s }
+}
+
 // New builds the app with its real sources: the edictos feed, the
 // oposiciones listing and the sede calendar, each over the base URL of the
 // environment when the fetch harness sets one.
@@ -171,6 +178,7 @@ func New(version string, opts ...Option) *App {
 		agenda:       webClient,
 		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
 		boe:          boe.NewClient(os.Getenv(boeBaseURLEnv), version),
+		dogv:         dogv.NewClient(os.Getenv(dogvBaseURLEnv), version),
 		regs:         normativaClient,
 		urban:        normativaClient,
 		jobs:         jobsClient(version),
