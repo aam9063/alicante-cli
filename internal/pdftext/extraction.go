@@ -79,6 +79,9 @@ var ErrNoTextLayer = errors.New("pdftext: el PDF no tiene capa de texto (solo me
 // machine, the pure Go reader as the fallback; a failed pdftotext falls back
 // to the Go engine with QualityLow and the reason.
 func Extract(in io.ReaderAt, size int64) (*Extraction, error) {
+	if size < 0 {
+		return nil, fmt.Errorf("pdftext: tamaño de entrada inválido: %d", size)
+	}
 	return extractWithFallback(newPDFTotextEngine(), in, size)
 }
 
@@ -188,6 +191,26 @@ func textQuality(text string) (Quality, string) {
 // headerLineStartStats counts the article headers of the text and how many
 // of them start a line (only whitespace before them in their line).
 func headerLineStartStats(text string) (total, atStart int) {
+	// The measure runs over the articles the partition actually keeps, not
+	// over every mention: a table of contents that came out run together, or
+	// a cross-reference in prose, says nothing about whether the body is
+	// readable, and counting them would call a clean norm low.
+	chosen := chooseArticles(numberedHeaderCandidates(text), len(text))
+	for _, c := range chosen {
+		total++
+		lineStart := 0
+		if i := strings.LastIndexByte(text[:c.pos], '\n'); i >= 0 {
+			lineStart = i + 1
+		}
+		if strings.TrimSpace(text[lineStart:c.pos]) == "" {
+			atStart++
+		}
+	}
+	if total > 0 {
+		return total, atStart
+	}
+	// No partitionable article: count every mention, so a text with mentions
+	// but no usable structure still reports low.
 	for _, loc := range articleHeaderRe.FindAllStringIndex(text, -1) {
 		total++
 		lineStart := 0
