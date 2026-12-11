@@ -1,0 +1,217 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/spf13/cobra"
+)
+
+// This file holds the body of the `bulletin` row (alias `boletin`, PUB-03):
+// the Ayuntamiento's announcements in each official bulletin. The body of
+// `bulletin boe` — and of the bare `bulletin`/`boletin`, the BOE being the
+// bulletin implemented — is done; `bop` and `dogv` stay visible holes until
+// their tasks (PUB-02, PUB-04). It reads its flags, asks the use-case layer
+// of internal/app (never the source packages, AGENTS §5.1) and renders the
+// result: readable announcements by default, the §6.1 envelope with --json,
+// one envelope per line with --jsonl.
+
+// registerBulletinBody attaches the real body of the `bulletin` row.
+func registerBulletinBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = bulletinLong
+	cmd.Args = bulletinArgs
+	cmd.RunE = b.runBulletin
+}
+
+// bulletinLong is the help text of the row: what it answers and how.
+const bulletinLong = `Los anuncios del Ayuntamiento en cada boletín oficial.
+
+  alicante bulletin boe [--since AAAA-MM-DD] [--grep TEXTO] [--json] [--jsonl]
+  alicante boletin            (atajo del BOE)
+  alicante bulletin bop|dogv  (todavía sin implementar)
+
+Del BOE se lee el sumario diario de su API de datos abiertos y se quedan solo
+los anuncios del Ayuntamiento de Alicante/Alacant. Sin boletín indicado
+responde el BOE. El texto de cada anuncio se lee en el BOE, no aquí.`
+
+// bulletinArgs validates the boletín argument: bare, `boe` (or the Spanish
+// aliases of the other rows' style are not defined for the bulletins) run
+// the BOE body; `bop` and `dogv` are pending tasks and answer so; anything
+// else is a usage error that names the accepted boletines.
+func bulletinArgs(c *cobra.Command, args []string) error {
+	switch len(args) {
+	case 0, 1:
+		return nil
+	default:
+		return errs.New(errs.TypeUsage, "Uso: alicante bulletin bop|boe|dogv. Ejecuta `alicante help boletin` para ver el uso.")
+	}
+}
+
+// runBulletin runs the body: query flags in, use case out, render to stdout.
+func (b *builder) runBulletin(c *cobra.Command, args []string) error {
+	boletin := ""
+	if len(args) == 1 {
+		boletin = args[0]
+	}
+	if boletin != "" && boletin != "boe" {
+		e := errs.Newf(errs.TypeUsage, "El boletín %s todavía no está implementado: llega con su tarea (PUB-02 para el BOP, PUB-04 para el DOGV). El BOE responde con `alicante bulletin boe` o el atajo `alicante boletin`.", boletin)
+		return e
+	}
+	q, err := bulletinQuery(c)
+	if err != nil {
+		return err
+	}
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	a := newApp(b.version)
+	res, err := a.BulletinBOE(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderBulletinJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderBulletinEnvelope(w, res)
+	}
+	return renderBulletinText(w, res)
+}
+
+// bulletinQuery reads the flags of the command into the use-case query. The
+// --since, --grep, --limit, --refresh and --offline flags of §5.2 are common
+// flags of the root; --until does not apply to a daily API (the row of §5.1
+// does not define it), so asking for it is a usage error, not a no-op.
+func bulletinQuery(c *cobra.Command) (app.BulletinQuery, error) {
+	q := app.BulletinQuery{}
+	var err error
+	if until, err := c.Flags().GetString("until"); err == nil && until != "" {
+		return q, errs.New(errs.TypeUsage, "La opción --until no se aplica al sumario diario del BOE: el rango se consulta con --since, hasta el día de hoy.")
+	}
+	if q.Grep, err = c.Flags().GetString("grep"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Limit, err = c.Flags().GetInt("limit"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Limit < 0 {
+		return q, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline {
+		// The BOE source has no persistent cache (S7: nothing of the
+		// announcements is written to disk), so in a fresh CLI process
+		// --offline can never serve anything: the honest answer is a usage
+		// error that says so, not the misleading source_unavailable network
+		// failure.
+		return q, errs.New(errs.TypeUsage, "El BOE no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	if q.Since, err = dateFlag(c, "since"); err != nil {
+		return q, err
+	}
+	return q, nil
+}
+
+// bulletinCount is the count phrase of the header with Spanish agreement:
+// one announcement is «1 anuncio», zero and more are «N anuncios».
+func bulletinCount(n int) string {
+	if n == 1 {
+		return "1 anuncio"
+	}
+	return fmt.Sprintf("%d anuncios", n)
+}
+
+// renderBulletinText writes the readable output of §5.4/UX-04: a one-line
+// header with what it is and how many there are, one block per announcement,
+// and a footer with the source and the freshness.
+func renderBulletinText(w io.Writer, res app.BulletinResult) error {
+	if _, err := fmt.Fprintf(w, "BOE · %s del Ayuntamiento\n\n", bulletinCount(len(res.Entries))); err != nil {
+		return err
+	}
+	if len(res.Entries) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin anuncios del Ayuntamiento en los sumarios consultados."); err != nil {
+			return err
+		}
+	}
+	for i, e := range res.Entries {
+		if _, err := fmt.Fprintf(w, "%2d  %s\n", i+1, e.Title); err != nil {
+			return err
+		}
+		boletin := "Boletín del " + e.Date.String()
+		if e.Number != nil {
+			boletin += " (nº " + *e.Number + ")"
+		}
+		if _, err := fmt.Fprintf(w, "    %s · %s\n", boletin, kindOrEmpty(e.Kind)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    %s\n\n", e.URL); err != nil {
+			return err
+		}
+	}
+	_, err := fmt.Fprintf(w, "Fuente: %s · API de datos abiertos del BOE · %s\n", res.Meta.Attribution, freshness(res.Meta))
+	return err
+}
+
+// kindOrEmpty renders the kind line: the section and epigraph the item
+// carries, or the neutral dash when the source gave none.
+func kindOrEmpty(kind *string) string {
+	if kind == nil || *kind == "" {
+		return "—"
+	}
+	return *kind
+}
+
+// marshalBulletin encodes one entry without HTML escaping, so URLs and
+// titles with «&» stay readable in the JSON contract.
+func marshalBulletin(e model.BulletinEntry) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(e); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderBulletinEnvelope writes the §6.1 response: one envelope with the
+// normalized entries and the meta block.
+func renderBulletinEnvelope(w io.Writer, res app.BulletinResult) error {
+	items := make([]json.RawMessage, 0, len(res.Entries))
+	for _, e := range res.Entries {
+		b, err := marshalBulletin(e)
+		if err != nil {
+			return err
+		}
+		items = append(items, b)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderBulletinJSONL writes one envelope per line (CORE-01): every line
+// carries one entry and the meta of the batch.
+func renderBulletinJSONL(w io.Writer, res app.BulletinResult) error {
+	for _, e := range res.Entries {
+		b, err := marshalBulletin(e)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
