@@ -68,7 +68,7 @@ func (b *builder) runAccess(c *cobra.Command, args []string) error {
 	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
 		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
 	}
-	a := app.New(b.version)
+	a := newApp(b.version)
 	res, err := a.Access(context.Background(), app.AccessQuery{
 		Section: args[0],
 		Refresh: refresh,

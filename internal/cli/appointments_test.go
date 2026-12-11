@@ -630,10 +630,25 @@ func TestAppointmentsEmptyWalkJSONLKeepsTheNotice(t *testing.T) {
 	}
 }
 
+// withFixedClock installs a clock fixed at the day the captures were taken
+// (2026-12-10, SPIKE-01), so every body that walks a horizon answers the
+// same dates whatever day the suite runs. Without it, a test asserting
+// «tomorrow» is 2026-12-11 passes only on 2026-12-10.
+func withFixedClock(t *testing.T) {
+	t.Helper()
+	previous := newApp
+	fixed := time.Date(2026, 12, 10, 9, 0, 0, 0, model.Madrid())
+	newApp = func(version string, opts ...app.Option) *app.App {
+		return app.New(version, append(opts, app.WithClock(func() time.Time { return fixed }))...)
+	}
+	t.Cleanup(func() { newApp = previous })
+}
+
 // TestAppointmentsDaysEndToEnd: `cita dias R-A --from` walks the horizon of
 // the captures on loopback and answers only the days with hueco, both empty
 // days of SPIKE-01 removed; the readable output names them.
 func TestAppointmentsDaysEndToEnd(t *testing.T) {
+	withFixedClock(t)
 	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
 	stdout, stderr, code := runMain("cita", "dias", "R-A", "--from", "2026-12-11", "--json")
 	if code != 0 {
@@ -752,6 +767,7 @@ func TestAppointmentsNextEndToEnd(t *testing.T) {
 // a single hueco, so a non-zero limit there is a usage error that says why;
 // a negative value is a usage error everywhere.
 func TestAppointmentsLimitIsHonoredOrRefused(t *testing.T) {
+	withFixedClock(t)
 	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
 	stdout, stderr, code := runMain("cita", "dias", "R-A", "--from", "2026-12-11", "--limit", "2", "--json")
 	if code != 0 {

@@ -56,7 +56,7 @@ func (b *builder) runJobsList(c *cobra.Command, _ []string) error {
 	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
 		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
 	}
-	a := app.New(b.version)
+	a := newApp(b.version)
 	res, err := a.Jobs(context.Background(), q)
 	if err != nil {
 		return err
