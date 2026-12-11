@@ -24,6 +24,14 @@ Rama: `al/pub-02-bop` · Ola 4 de ARRANQUE §15
 
 **S10.** AGENTS.md §3, verbatim: «todo PR que añada, mueva, renombre o quite un comando, flag, herramienta MCP, pantalla de TUI o fuente **actualiza el Feature Map en el mismo PR**». El alias `boletin` ya tiene su fila en el índice y su entrada en `docs/feature-map.md`: se actualiza, no se duplica. Informe de review en `odd/reviews/PUB-02.md`.
 
+## Reencuadre (L3): lo que la fuente permite
+
+La lectura en origen ordenada por P-12 devolvió un resultado que **invalida la premisa** de la fila: no existe forma de listar el BOP por fecha y emisor sin identificarse, el `robots.txt` de la Diputación prohíbe todo el árbol del BOP y `/bop2/` responde 403. El propietario decidió el 2026-12-11 («autorizar peticiones puntuales a URLs conocidas del BOP»): **se pueden pedir URLs conocidas, no se puede rastrear ni pedir el listado**. Con eso, el contrato de esta tarea queda así y sustituye a S5:
+
+**S5′.** `bulletin bop` lista los anuncios del Ayuntamiento en el BOP **tal como el propio Ayuntamiento los enlaza** en sus fichas y páginas (oposiciones, bolsas, normativa): fecha y número del boletín cuando la referencia los trae, título del asunto, referencia del anuncio y URL del PDF del anuncio. No se pide el listado del BOP, no se rastrea su sitio y no se descarga el PDF: se enlaza. El filtro por emisor se cumple por construcción, porque la fuente del enlace es el propio Ayuntamiento.
+
+**S11.** La primera entrega de esta rama se hace **junto con OPO-04** (el cruce de convocatorias con los boletines), porque sin listado en origen el valor está en el cruce: qué convocatoria o norma tiene anuncio en el BOP, con qué referencia y con qué fecha. No se crea `internal/source/bop/` hasta que exista una forma confirmada de listar; el paquete que hoy se necesita es el que lee los enlaces del BOP en las páginas municipales.
+
 ## Tasks
 
 | ID | Specs | Qué | Ruta |
