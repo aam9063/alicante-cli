@@ -59,7 +59,21 @@ func registerJobsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 		},
 		RunE: b.runJobsShow,
 	}
-	cmd.AddCommand(list, show)
+	cross := &cobra.Command{
+		Use:   "cross [AÑO/NCONV]",
+		Short: "Cruce de la convocatoria con edictos, BOE y DOGV",
+		// Hidden like `list` and `show`: the row help names the two forms,
+		// one convocatoria or the bounded batch of OPO-04.
+		Hidden: true,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 1 {
+				return errs.New(errs.TypeUsage, "Uso: `alicante jobs cross 2025/34`, o el lote acotado `alicante jobs cross --open --year 2025`.")
+			}
+			return nil
+		},
+		RunE: b.runJobsCross,
+	}
+	cmd.AddCommand(list, show, cross)
 }
 
 // jobsLong is the help text of the row: what it answers today and how.
@@ -67,10 +81,14 @@ const jobsLong = `Convocatorias de oposición del Ayuntamiento.
 
   alicante oposiciones [--year AAAA] [--status ESTADO] [--group GRUPO] [--shift TURNO] [--open]
   alicante jobs show AÑO/NCONV [--json] [--jsonl]
+  alicante jobs cross AÑO/NCONV [--json] [--jsonl]
+  alicante jobs cross [--open] [--year AAAA] [--limit N]   (lote acotado)
 
 El historial de estados de jobs show es lo que este programa ha observado
 en sus lecturas, con la fecha de cada observación: no es el historial
-oficial de la fuente.`
+oficial de la fuente. El cruce de jobs cross comprueba los edictos del
+tablón, el BOE y el DOGV por lo que la ficha ya publica; el BOP no se
+consulta, solo se muestran sus enlaces, y cada coincidencia dice cómo casó.`
 
 // runJobsShow answers `jobs show YEAR/NCONV` (OPO-02): identifier in, use
 // case out, render to stdout.
@@ -493,4 +511,274 @@ func renderJobsShowJSONL(w io.Writer, res app.JobResult) error {
 		return err
 	}
 	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta})
+}
+
+// ---- `jobs cross` (OPO-04) ----
+
+// runJobsCross answers `jobs cross YEAR/NCONV` and the bounded batch of S7
+// (`jobs cross --open --year AAAA [--limit N]`): identifier in, use case
+// out, render to stdout. The batch mode has no identifier, and an
+// identifier together with the batch filters is a usage error (S10).
+func (b *builder) runJobsCross(c *cobra.Command, args []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.JobCrossQuery{}
+	if len(args) == 1 {
+		q.Identifier = args[0]
+	}
+	var err error
+	if q.Year, err = c.Flags().GetInt("year"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Open, err = c.Flags().GetBool("open"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Limit, err = c.Flags().GetInt("limit"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline {
+		// The oposiciones source has no persistent cache, so in a fresh CLI
+		// process --offline can never serve anything: the honest answer is
+		// a usage error that says so, the same rule `jobs show` applies.
+		return errs.New(errs.TypeUsage, "La lista de convocatorias de oposición no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	a := newApp(b.version)
+	res, err := a.JobCross(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderJobsCrossJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderJobsCrossEnvelope(w, res)
+	}
+	return renderJobsCrossText(w, res)
+}
+
+// crossCount is the count phrase of the batch header with Spanish
+// agreement.
+func crossCount(n int) string {
+	if n == 1 {
+		return "1 convocatoria"
+	}
+	return fmt.Sprintf("%d convocatorias", n)
+}
+
+// crossMatchCount is the count phrase of a checked source with Spanish
+// agreement.
+func crossMatchCount(n int) string {
+	if n == 1 {
+		return "1 coincidencia"
+	}
+	return fmt.Sprintf("%d coincidencias", n)
+}
+
+// crossSourceLabel is the readable label of each source of the cross.
+func crossSourceLabel(source string) string {
+	switch source {
+	case "EXT-BOE":
+		return "BOE"
+	case "EXT-DOGV":
+		return "DOGV"
+	}
+	return "Edictos"
+}
+
+// crossLinkLabel is the readable label of each bulletin reference.
+func crossLinkLabel(bulletin string) string {
+	switch bulletin {
+	case "bop":
+		return "BOP"
+	case "boe":
+		return "BOE"
+	}
+	return "DOGV"
+}
+
+// crossMatchedBy is the Spanish phrase of each match kind (S2).
+func crossMatchedBy(matchedBy string) string {
+	if matchedBy == "identificador" {
+		return "identificador"
+	}
+	return "título"
+}
+
+// renderJobsCrossItem writes the cross of one call: its identity, the
+// bulletin references its ficha publishes with their URL, and one line per
+// checked source, with the how of every match (S2) and the honest note of
+// every part that could not be checked (S6).
+func renderJobsCrossItem(w io.Writer, item app.JobCrossItem, index int) error {
+	if index == 0 {
+		if _, err := fmt.Fprintf(w, "    Convocatoria %d/%s · Estado: %s\n", item.Year, item.NConv, spanishJobState(item.Status)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    Ficha: %s\n\n", item.FichaURL); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(w, "%2d  %d/%s · %s · %s\n", index, item.Year, item.NConv, item.Title, spanishJobState(item.Status)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    Ficha: %s\n", item.FichaURL); err != nil {
+			return err
+		}
+	}
+	if item.Err != nil {
+		if _, err := fmt.Fprintf(w, "    Sin ficha: %s\n\n", *item.Err); err != nil {
+			return err
+		}
+		return nil
+	}
+	if len(item.Links) == 0 {
+		if _, err := fmt.Fprint(w, "    Enlaces a boletines: la ficha no publica ninguno (el BOP no se consulta)\n\n"); err != nil {
+			return err
+		}
+	} else {
+		// One link per line: a ficha can publish four bulletins and their
+		// references, and a single line runs past any terminal (UX-04).
+		if _, err := fmt.Fprint(w, "    Enlaces a boletines que la ficha ya publica (el BOP no se consulta):\n"); err != nil {
+			return err
+		}
+		for _, l := range item.Links {
+			line := crossLinkLabel(l.Bulletin) + " · " + l.Reference
+			if l.Date != nil {
+				line += " · " + spanishDate(l.Date.Time())
+			}
+			if _, err := fmt.Fprintf(w, "      - %s\n", line); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprint(w, "\n"); err != nil {
+			return err
+		}
+	}
+	for _, c := range item.Checks {
+		if !c.Checked {
+			if _, err := fmt.Fprintf(w, "  %s · %s\n", crossSourceLabel(c.Source), *c.Note); err != nil {
+				return err
+			}
+			continue
+		}
+		if len(c.Matches) == 0 {
+			if _, err := fmt.Fprintf(w, "  %s · sin coincidencia\n", crossSourceLabel(c.Source)); err != nil {
+				return err
+			}
+			if c.Note != nil {
+				if _, err := fmt.Fprintf(w, "     %s\n", *c.Note); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if _, err := fmt.Fprintf(w, "  %s · %s\n", crossSourceLabel(c.Source), crossMatchCount(len(c.Matches))); err != nil {
+			return err
+		}
+		for _, m := range c.Matches {
+			if _, err := fmt.Fprintf(w, "     %s\n", m.Title); err != nil {
+				return err
+			}
+			if m.PublishedAt != nil {
+				if _, err := fmt.Fprintf(w, "     %s · %s\n", *m.PublishedAt, m.ID); err != nil {
+					return err
+				}
+			} else {
+				if _, err := fmt.Fprintf(w, "     %s\n", m.ID); err != nil {
+					return err
+				}
+			}
+			if _, err := fmt.Fprintf(w, "     casó por %s: %s\n", crossMatchedBy(m.MatchedBy), m.Detail); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(w, "     %s\n\n", m.URL); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// renderJobsCrossText writes the readable answer of §5.4/UX-04: a header
+// with the call or the batch, one block per call, and a footer with the
+// source and the freshness.
+func renderJobsCrossText(w io.Writer, res app.JobCrossResult) error {
+	if len(res.Items) == 1 {
+		item := res.Items[0]
+		if _, err := fmt.Fprintf(w, "Cruce de la convocatoria %d/%s · %s\n\n", item.Year, item.NConv, item.Title); err != nil {
+			return err
+		}
+		if err := renderJobsCrossItem(w, item, 0); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(w, "Cruce de convocatorias · %s\n\n", crossCount(len(res.Items))); err != nil {
+			return err
+		}
+		if len(res.Items) == 0 {
+			if _, err := fmt.Fprintln(w, "Sin convocatorias con los filtros indicados."); err != nil {
+				return err
+			}
+		}
+		for i, item := range res.Items {
+			if err := renderJobsCrossItem(w, item, i+1); err != nil {
+				return err
+			}
+		}
+	}
+	if res.Meta.Notice != nil {
+		if _, err := fmt.Fprintf(w, "Nota: %s\n", *res.Meta.Notice); err != nil {
+			return err
+		}
+	}
+	_, err := fmt.Fprintf(w, "Fuente: %s · w3.alicante.es · %s\n", res.Meta.Attribution, freshness(res.Meta))
+	return err
+}
+
+// marshalJobsCrossItem encodes one item of the cross without HTML escaping,
+// so URLs and titles with «&» stay readable in the JSON contract.
+func marshalJobsCrossItem(item app.JobCrossItem) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(item); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderJobsCrossEnvelope writes the §6.1 response: one envelope with the
+// cross of every call and the meta block.
+func renderJobsCrossEnvelope(w io.Writer, res app.JobCrossResult) error {
+	items := make([]json.RawMessage, 0, len(res.Items))
+	for _, item := range res.Items {
+		b, err := marshalJobsCrossItem(item)
+		if err != nil {
+			return err
+		}
+		items = append(items, b)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderJobsCrossJSONL writes one envelope per line (CORE-01): every line
+// carries the cross of one call and the meta of the batch.
+func renderJobsCrossJSONL(w io.Writer, res app.JobCrossResult) error {
+	for _, item := range res.Items {
+		b, err := marshalJobsCrossItem(item)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{b}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
