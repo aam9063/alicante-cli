@@ -15,6 +15,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
+	"github.com/aam9063/alicante-cli/internal/source/web"
 )
 
 // NoticesSource is the fetch interface of the edictos feed the use case
@@ -78,6 +79,8 @@ func defaultProfilesPath() string {
 // App is the use-case layer every presentation package talks to.
 type App struct {
 	edictos  NoticesSource
+	news     NewsSource
+	agenda   AgendaSource
 	jobs     JobsSource
 	tramites ProceduresSource
 	sede     HolidaysSource
@@ -119,7 +122,12 @@ func New(version string, opts ...Option) *App {
 	// non-working days and the carpeta ciudadana landing (SEDE-04), each
 	// with its own cache namespace.
 	sedeClient := sede.NewClient(os.Getenv(sedeBaseEnv), version)
+	// One portal client serves both pages of the source: the news listing
+	// and the agenda (PUB-01), each with its own cache namespace.
+	webClient := web.NewClient(os.Getenv(webBaseEnv), version)
 	a := &App{
+		news:         webClient,
+		agenda:       webClient,
 		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
 		jobs:         jobsClient(version),
 		sede:         sedeClient,
