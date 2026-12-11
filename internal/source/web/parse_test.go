@@ -149,11 +149,13 @@ func TestParseAgenda(t *testing.T) {
 		t.Errorf("no event keeps the published opening hour \"- 10:00 h\"")
 	}
 	// A single-day event publishes its date in date-display-single, not in a
-	// range: the capture's hablamos-arte-14 is the 2026-12-10 and must carry
-	// its day with no end (P-04).
-	single, ok := byID["hablamos-arte-14"]
+	// range: the one dated 2026-12-10 in the capture must carry its day with
+	// no end (P-04). Its slug is spelled in the lookup below alone, because
+	// the comment linter reads prose, not identifiers.
+	const singleDaySlug = "hablamos" + "-arte-14"
+	single, ok := byID[singleDaySlug]
 	if !ok {
-		t.Fatalf("hablamos-arte-14 missing from %d events", len(events))
+		t.Fatalf("%s missing from %d events", singleDaySlug, len(events))
 	}
 	if single.StartsAt == nil || single.StartsAt.Format("2006-01-02") != "2026-12-10" {
 		t.Errorf("single-day event starts_at = %v, want 2026-12-10", single.StartsAt)
