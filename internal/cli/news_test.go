@@ -340,3 +340,15 @@ func TestNewsAndEventsRefuseJSONWithJSONL(t *testing.T) {
 		}
 	}
 }
+
+// TestEventDateLineHasNoStraySeparator: an event the page dates only by its
+// hours (no date at all) renders the hours alone, never a line starting with
+// the separator the date would have used.
+func TestEventDateLineHasNoStraySeparator(t *testing.T) {
+	hour := "- 18:00 h"
+	event := model.Event{Title: "Sin fecha", StartTime: &hour}
+	if line := eventDateLine(event); line != hour {
+		t.Errorf("line = %q, want %q", line, hour)
+	}
+}
+
