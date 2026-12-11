@@ -39,14 +39,22 @@ Rama: `al/tui-01` · Propietario: Albert (`aam9063`) · Ola 2 / Ola 8 de ARRANQU
 | T5 | S2 | Pantalla de normativa, oposiciones y edictos: listados con sus filtros ya existentes expuestos como teclas, sin duplicar la lógica del comando | `internal/tui/` |
 | T6 | S4 | Goldens de pantalla por grupo en 80x24 y 120x40, y un test de navegación teatest que entra y sale de cada pantalla | `internal/tui/smoke_test.go`, `internal/tui/testdata/golden/` |
 | T7 | S10 | Feature Map: fila «Pantalla TUI:» de cada comando que gana pantalla, y la sección de la pantalla de inicio | `docs/feature-map.md` |
+| T9 | S14 | Banner fiel al dibujo en los tres anchos: rejilla compartida entre el dibujo y el terminal, sin barras ni chevrones, con test objetivo de fidelidad | `tools/drawbanner/`, `tools/img2blocks.go`, `internal/tui/banner_gen.go`, goldens |
 | T8 | S13 | Preview sin terminal: `make preview` renderiza el inicio en 80x24 y 120x40, la pantalla de un grupo y el detalle de un comando, con las capturas de `testdata/` | `tools/tuipreview/`, `Makefile` |
 
 **S13.** L4: el propietario pidió ver una preview de la TUI antes de dar la tarea por buena. Como la TUI solo se abre con terminal en stdin y stdout, la preview se rinde desde el propio modelo a un tamaño fijo, con `ALICANTE_FIXTURES=1` y `NO_COLOR=1`, y se sirve con `make preview`; es la misma pantalla que ve una persona, sin el color.
+
+**S14.** L6: el propietario comparó el banner de la terminal con `assets/banner/banner.png` y no coinciden en el mosaico de abajo: la terminal muestra barras verticales y picos en V donde el dibujo tiene bandas continuas. El banner tiene que verse como el dibujo, a color, en los tres anchos. Criterio objetivo, comprobable en un test:
+
+- El arte generado, leído de vuelta (media celda arriba = color de arriba, media celda abajo = color de abajo), coincide con el dibujo de `assets/banner/banner.png` en la rejilla que ese ancho pueda representar: ninguna banda del mosaico se rompe en barras verticales ni en chevrones, y las estrellas y las líneas finas de una celda del dibujo sobreviven donde el ancho las permite.
+- Si el dibujo y el tamaño de la terminal no comparten rejilla, el dibujo se genera a la rejilla del terminal (es un dibujo determinista, `tools/drawbanner`), no se remuestrea a ciegas.
+- El criterio vale para 44, 66 y 88 columnas, y con `NO_COLOR=1` el mismo dibujo sale en rampa de sombras sin barras.
 
 ## Log
 
 - **L1** (petición del humano, verbatim): «Continúa alicante-cli siguiendo la hoja de ruta. Lee mem_context, luego docs/ARRANQUE.md §15 y docs/feature-map.md. El estado y las decisiones vigentes están en memoria. Sigue con TUI-01 y las olas 4–6 más MCP-01; task → verificación con el binario → odd/reviews/<ID>.md → PR a dev → merge cuando el CI esté verde. No pares, no preguntes.»
 - **L2** (decisión de sesión anterior, vigente): el release va sin el asistente de navegador; `tramitar` es release posterior. Por eso la pantalla de trámite de TUI-01 es de solo lectura y handoff, igual que el comando.
+- **L6** (petición del humano, verbatim): «creo que la parte de abajo de los colores se puede ajustar un poco [...] como ves no son iguales» (dos capturas: el asset y la pantalla 120x40) → S14, T9.
 - **L5** (cierre): los commits de la tarea son `e02da2e` (T1, T2, T3, T4, T5: pantallas y loader), `94b938f` (T6: tests y goldens), `379c81b` (T7, T8: Feature Map y `make preview`) y el `fix(tui)` que sigue a la revisión (T2: resultado de una carga abandonada). Informe en `odd/reviews/TUI-01.md`.
 - **L4** (petición del humano, verbatim): «cuando tengas una preview de la tui para ver el banner y eso quiero que me la enseñes» → T8 y S13: `make preview`.
 - **L3** (estado al abrir la tarea, `dev` = 6e2a50b): la TUI tiene banner, nombre, índice agrupado, ayuda y línea de uso; no hay pantalla por grupo ni detalle, y `/` no busca todavía (UX-03 hizo el comando `search`, no la pantalla).

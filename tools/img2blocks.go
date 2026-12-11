@@ -162,13 +162,43 @@ func render(src image.Image, cols int) [][]cellPair {
 	sw, sh := b.Dx(), b.Dy()
 	scaledH := (sh*cols + sw/2) / sw
 	rows := (scaledH + 1) / 2
+	// sample is the colour of one cell pixel: the most frequent colour of the
+	// source block it covers, not the colour of a single point. Point sampling
+	// a flat drawing this much smaller than the PNG lands at random on the thin
+	// bands of the mosaic and turns them into vertical stripes and chevrons
+	// (moiré); the majority keeps every flat colour and drops the noise.
 	sample := func(x, y int) rgb {
 		if y > scaledH-1 {
 			y = scaledH - 1
 		}
-		c := src.At(b.Min.X+x*sw/cols, b.Min.Y+y*sh/scaledH)
-		r, g, bl, _ := c.RGBA()
-		return rgb{uint8(r >> 8), uint8(g >> 8), uint8(bl >> 8)}
+		x0, x1 := b.Min.X+x*sw/cols, b.Min.X+(x+1)*sw/cols
+		if x1 <= x0 {
+			x1 = x0 + 1
+		}
+		y0, y1 := b.Min.Y+y*sh/scaledH, b.Min.Y+(y+1)*sh/scaledH
+		if y1 <= y0 {
+			y1 = y0 + 1
+		}
+		counts := make(map[uint32]int, 8)
+		best, bestCount := uint32(0), 0
+		for py := y0; py < y1; py++ {
+			for px := x0; px < x1; px++ {
+				r, g, bl, a := src.At(px, py).RGBA()
+				if a == 0 {
+					continue
+				}
+				key := (r>>8)<<16 | (g>>8)<<8 | bl>>8
+				counts[key]++
+				// Ties keep the lowest colour, so the output is deterministic.
+				if counts[key] > bestCount || (counts[key] == bestCount && key < best) {
+					best, bestCount = key, counts[key]
+				}
+			}
+		}
+		if bestCount == 0 {
+			return rgb{}
+		}
+		return rgb{uint8(best >> 16), uint8(best >> 8), uint8(best)}
 	}
 	out := make([][]cellPair, rows)
 	for r := 0; r < rows; r++ {
