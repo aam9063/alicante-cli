@@ -144,6 +144,38 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Trampas conocidas: el feed es ISO-8859-1 a tres niveles (cabecera, declaración XML y bytes): el parser honra la declaración y un test lo prueba (SPIKE-02); si la declaración dice Latin-1 pero los bytes traen UTF-8 (0xC2/0xC3 seguido de byte de continuación), el parser para con `source_changed` en vez de transcodificar a ciegas; el expediente no tiene campo propio, vive dentro del `title` (`OVSA2026000361-189/26`, `MEJD2026000007`, `A01-2026000023`, `VPRI/2026/03/014/0008/00`…): los prefijos aceptados son genéricos (letras de área con dígitos opcionales + año 20xx + correlativo, y la familia con barras) para que un área nueva funcione sin cambiar el parser — lo que no encaje en esas familias sale `null`, nunca inventado (P-04) — y si un título trae dos expedientes se queda el primero (el de más a la izquierda), decisión documentada aquí y no negociada en la salida; `raw_title` queda intacto byte a byte (salvo el espacio exterior) y `title` colapsa el espacio interior si la fuente parte el título en varias líneas; los edictos llevan nombres y documentos de terceros: se muestran al vuelo, no se indexan ni se guardan (P-07, test en `internal/app/notices_test.go`); `--municipal` y `--others` son excluyentes (error de uso); `--json` y `--jsonl` juntas son error de uso, y `--limit` negativo también; **`--offline` es error de uso en este comando**: sin caché persistente no hay nada que servir (ejecuta la consulta sin `--offline`); `--refresh` ignora la caché del proceso, que en una invocación del CLI está vacía de nacimiento; un `--grep` sin resultados sale 0, no es error; el ajuste al ancho de la terminal está **pendiente (UX-04)**: hoy el título sale en una línea sin cortar, sea cual sea su longitud, y `meta.retrieved_at` y los `retrieved_at` de los items comparten precisión de segundos.
 - Estado: hecho (Ola 2 · SEDE-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
 
+## news (alias: noticias)
+- Qué es (para la persona): Noticias del Ayuntamiento, con su entradilla y su fecha de publicación.
+- Subcomandos y flags: `news [--since] [--until] [--grep TEXT] [--limit N]` (más los comunes de §5.2).
+- Cómo reproducir: `ALICANTE_BASE_URL_WEB=http://127.0.0.1:<puerto> bin/alicante noticias --json` contra las capturas de `testdata/sede/` servidas en loopback.
+- Herramienta MCP: `news` (readOnlyHint: true), llega con MCP-01.
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: no (las noticias no están en ningún índice de `search`; lo decide UX-03).
+- Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_news.go).
+- Fuente: SRC-NEWS · `https://www.alicante.es/es/noticias` · TTL de 15 min dentro del proceso; sin caché persistente.
+- Fila legal: docs/legal.md#SRC-NEWS (firmada el 2026-12-11).
+- Esquema: `schemas/news_item.json` · goldens `internal/cli/testdata/golden/news-list.txt`, `news-list.json` y `news-list.jsonl`.
+- Capturas: `testdata/sede/noticias.html` (32 filas del listado, pager de 118 páginas) y `testdata/sede/noticias-destacadas.xml`.
+- Trampas conocidas: el feed `/es/noticias-destacadas.xml` trae **solo las destacadas** y `/es/noticias.xml` no existe (404), así que «todas las noticias» es un recorrido paginado (`?page=N`, 32 filas por página según la captura, 118 páginas anunciadas): se pide una página por petición, con tope de 10 páginas (`MaxPages`), y `meta.notice` dice cuántas se leyeron y dónde está el resto (T5); la fecha del listado es prosa en castellano («Publicada el 10 Dic 2026») y se lee con el mapa de meses abreviados, siempre a medianoche en hora de Madrid, sin inventar la hora que la fuente no da (P-04); una fila sin entradilla sale `summary: null`; un listado sin filas o con una fila sin título para con `source_changed` (código 7) en vez de devolver menos noticias en silencio; `--offline` es error de uso (sin caché persistente no hay nada que servir); `--json` y `--jsonl` juntas son error de uso.
+- Estado: hecho (Ola 2 · PUB-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
+
+## events (alias: agenda)
+- Qué es (para la persona): Agenda municipal: qué pasa en Alicante y cuándo, con sus fechas, horas y categoría.
+- Subcomandos y flags: `events [--since] [--until] [--grep TEXT] [--limit N]` (más los comunes de §5.2).
+- Cómo reproducir: `ALICANTE_BASE_URL_WEB=http://127.0.0.1:<puerto> bin/alicante agenda --json` contra la captura de `testdata/sede/agenda.html` servida en loopback.
+- Herramienta MCP: `events` (readOnlyHint: true), llega con MCP-01.
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: no (la agenda no está en ningún índice de `search`; lo decide UX-03).
+- Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_agenda.go).
+- Fuente: SRC-NEWS · `https://www.alicante.es/es/agenda` · TTL de 6 h dentro del proceso; sin caché persistente.
+- Fila legal: docs/legal.md#SRC-NEWS (firmada el 2026-12-11).
+- Esquema: `schemas/event.json` · goldens `internal/cli/testdata/golden/events-list.txt`, `events-list.json` y `events-list.jsonl`.
+- Capturas: `testdata/sede/agenda.html` (tres bloques: hoy, semana y mes) y `testdata/sede/agenda.xml` (33 items, sin fechas en campos).
+- Trampas conocidas: las fechas legibles por máquina están **solo** en el atributo `content` de `date-display-start`/`date-display-end` (ISO-8601 con zona) y se leen de ahí, no del texto en castellano (SPIKE-02 §7); las horas son texto libre del editor (« - 10:00 h», «a 21:30 h») y se conservan tal cual en `start_time`/`end_time` (P-04); la misma actividad aparece en más de un bloque (hoy y semana): se deduplica por su alias de URL; la categoría es el último `<h2>` del bloque anterior a la fila, y una fila sin encabezado previo sale `category: null`; `--since`/`--until` filtran por **solape** con [starts_at, ends_at], así que un evento de tres meses que empezó antes sigue estando en la ventana (T2); `events` ordena por la fecha de inicio y deja al final los eventos sin fecha, en el orden de la página; una página sin bloques de agenda para con `source_changed` (código 7); `--offline` es error de uso; `--json` y `--jsonl` juntas son error de uso.
+- Estado: hecho (Ola 2 · PUB-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
+
 ## bulletin (alias: boletin)
 - Qué es (para la persona): BOP, BOE y DOGV del Ayuntamiento.
 - Subcomandos y flags: `bulletin bop|boe|dogv [--since] [--grep]`.

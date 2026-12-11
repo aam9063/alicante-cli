@@ -52,6 +52,8 @@ var commandSpecs = []cmdSpec{
 	{name: "regs", aliases: []string{"normativa"}, short: "Ordenanzas, reglamentos y ordenanzas fiscales", group: "normativa"},
 	{name: "urban", aliases: []string{"urbanismo"}, short: "Normativa urbanística y criterios", group: "normativa"},
 	{name: "notices", aliases: []string{"edictos"}, short: "Tablón de anuncios y edictos", group: "normativa"},
+	{name: "news", aliases: []string{"noticias"}, short: "Noticias del Ayuntamiento", group: "normativa"},
+	{name: "events", aliases: []string{"agenda"}, short: "Agenda municipal: qué pasa y cuándo", group: "normativa"},
 	{name: "bulletin", aliases: []string{"boletin"}, short: "BOP, BOE y DOGV del Ayuntamiento", group: "normativa"},
 
 	// EMPLEO PÚBLICO
@@ -115,6 +117,8 @@ var commandSpecs = []cmdSpec{
 // not-implemented.
 var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"notices":      registerNoticesBody,
+	"news":         registerNewsBody,
+	"events":       registerEventsBody,
 	"jobs":         registerJobsBody,
 	"procedures":   registerProceduresBody,
 	"holidays":     registerHolidaysBody,
