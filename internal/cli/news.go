@@ -24,12 +24,19 @@ import (
 // registerNewsBody attaches the real body of the `news` row.
 func registerNewsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	delete(cmd.Annotations, annotationNotImplemented)
+	// §5.1 promises `news [-n]`: -n is the count, and --limit of §5.2 keeps
+	// working as its general form.
+	cmd.Flags().IntP("n", "n", 0, "cuántas noticias devolver (atajo de --limit)")
 	cmd.RunE = b.runNews
 }
 
 // registerEventsBody attaches the real body of the `events` row.
 func registerEventsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	delete(cmd.Annotations, annotationNotImplemented)
+	// §5.1 promises `events [--from] [--to]`: the two flags bound the window
+	// with the same meaning as --since/--until of §5.2.
+	cmd.Flags().String("from", "", "solo eventos que toquen esta fecha o después (AAAA-MM-DD)")
+	cmd.Flags().String("to", "", "solo eventos que toquen esta fecha o antes (AAAA-MM-DD)")
 	cmd.RunE = b.runEvents
 }
 
@@ -91,6 +98,12 @@ func newsQuery(c *cobra.Command) (app.NewsQuery, error) {
 	if q.Limit, err = c.Flags().GetInt("limit"); err != nil {
 		return q, usageFlag(err)
 	}
+	if n, flagErr := c.Flags().GetInt("n"); flagErr != nil {
+		return q, usageFlag(flagErr)
+	} else if c.Flags().Changed("n") {
+		// -n is the count of §5.1; --limit stays its general form.
+		q.Limit = n
+	}
 	if q.Limit < 0 {
 		return q, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
 	}
@@ -142,6 +155,28 @@ func eventsQuery(c *cobra.Command) (app.EventsQuery, error) {
 	}
 	if q.Until, err = dateFlag(c, "until"); err != nil {
 		return q, err
+	}
+	from, err := dateFlag(c, "from")
+	if err != nil {
+		return q, err
+	}
+	to, err := dateFlag(c, "to")
+	if err != nil {
+		return q, err
+	}
+	// --from/--to of §5.1 and --since/--until of §5.2 ask the same window:
+	// naming the same part of it twice is a usage error, never a silent pick.
+	if from != nil {
+		if q.Since != nil {
+			return q, errs.New(errs.TypeUsage, "Las opciones --from y --since son la misma ventana: usa una de las dos.")
+		}
+		q.Since = from
+	}
+	if to != nil {
+		if q.Until != nil {
+			return q, errs.New(errs.TypeUsage, "Las opciones --to y --until son la misma ventana: usa una de las dos.")
+		}
+		q.Until = to
 	}
 	return q, nil
 }

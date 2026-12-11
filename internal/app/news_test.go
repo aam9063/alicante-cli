@@ -241,3 +241,64 @@ func TestEventsAreOrderedByStart(t *testing.T) {
 		t.Errorf("the museum (June) must come before the concert (December): %s first", res.Events[0].ID)
 	}
 }
+
+// TestEventsWithoutDatesKeepTheDatedOnesSorted: an event the page gives no
+// date cannot be ordered, so it goes after the dated ones; the dated ones
+// stay ordered among themselves whatever order the page mixed them in.
+func TestEventsWithoutDatesKeepTheDatedOnesSorted(t *testing.T) {
+	a, _, agenda := newTestApp(t)
+	base := model.Base{Source: web.SourceID, SourceURL: web.AgendaURL, RetrievedAt: time.Date(2026, 12, 11, 0, 0, 0, 0, model.Madrid())}
+	withID := func(id string) model.Base { b := base; b.ID = id; return b }
+	agenda.feed.Events = []model.Event{
+		{Base: withID("sin-fecha-1"), Title: "Sin fecha 1", URL: "https://www.alicante.es/es/agenda/sin-fecha-1"},
+		{Base: withID("cinco"), Title: "Cinco", StartsAt: fixedInstant(t, "2026-12-05T20:00:00+01:00"), URL: "https://www.alicante.es/es/agenda/cinco"},
+		{Base: withID("sin-fecha-2"), Title: "Sin fecha 2", URL: "https://www.alicante.es/es/agenda/sin-fecha-2"},
+		{Base: withID("uno"), Title: "Uno", StartsAt: fixedInstant(t, "2026-12-01T20:00:00+01:00"), URL: "https://www.alicante.es/es/agenda/uno"},
+	}
+	res, err := a.Events(context.Background(), EventsQuery{})
+	if err != nil {
+		t.Fatalf("Events: %v", err)
+	}
+	want := []string{"uno", "cinco", "sin-fecha-1", "sin-fecha-2"}
+	if len(res.Events) != len(want) {
+		t.Fatalf("got %d events, want %d", len(res.Events), len(want))
+	}
+	for i, id := range want {
+		if res.Events[i].ID != id {
+			t.Fatalf("order = %v, want %v", ids(res.Events), want)
+		}
+	}
+}
+
+// ids lists the ids of the events, for a readable failure.
+func ids(events []model.Event) []string {
+	out := make([]string, 0, len(events))
+	for _, e := range events {
+		out = append(out, e.ID)
+	}
+	return out
+}
+
+// TestNewsNoticeSaysWhenTheWalkStoppedEarly: a walk cut short by a page that
+// could not be read must not advise raising --limit (that is not the cure):
+// the notice says the reading stopped and what the person can do.
+func TestNewsNoticeSaysWhenTheWalkStoppedEarly(t *testing.T) {
+	a, news, _ := newTestApp(t)
+	news.feed.Truncated = true
+	news.feed.PagesRead = 2
+	news.feed.PagesTotal = 118
+	res, err := a.News(context.Background(), NewsQuery{})
+	if err != nil {
+		t.Fatalf("News: %v", err)
+	}
+	if res.Meta.Notice == nil {
+		t.Fatal("the meta carries no notice")
+	}
+	notice := *res.Meta.Notice
+	if strings.Contains(notice, "sube --limit") {
+		t.Errorf("notice %q advises raising the limit after a failed page", notice)
+	}
+	if !strings.Contains(notice, "2") || !strings.Contains(notice, "118") {
+		t.Errorf("notice %q must state how many pages were read of the announced ones", notice)
+	}
+}

@@ -106,7 +106,7 @@ func (a *App) News(ctx context.Context, q NewsQuery) (NewsResult, error) {
 	if err != nil {
 		return NewsResult{}, err
 	}
-	notice := newsNotice(feed.PagesRead, feed.PagesTotal)
+	notice := newsNotice(feed.PagesRead, feed.PagesTotal, feed.Truncated)
 	meta := output.Meta{
 		Source:      web.SourceID,
 		SourceURL:   web.NewsURL,
@@ -161,7 +161,12 @@ func pagesFor(limit int) int {
 // newsNotice is the honest sentence the meta carries about the depth of the
 // walk (T5): how many pages were read, how many the listing announces and
 // that the rest stays on the portal.
-func newsNotice(read, total int) string {
+func newsNotice(read, total int, truncated bool) string {
+	if truncated {
+		// The walk stopped because a page could not be read: raising the
+		// limit is not the cure, so the notice never advises it.
+		return "Se leyeron " + strconv.Itoa(read) + " de " + strconv.Itoa(total) + " páginas de la lista de noticias: una página posterior no se pudo leer. Vuelve a intentarlo más tarde."
+	}
 	if total <= read {
 		return "La lista de noticias no anuncia más páginas que las leídas."
 	}
@@ -218,9 +223,15 @@ func filterEvents(events []model.Event, q EventsQuery) []model.Event {
 			break
 		}
 	}
+	// A dated event comes before an undated one (an event the page gives no
+	// date cannot be ordered, so it waits at the end), and the dated ones
+	// keep ascending order.
 	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].StartsAt == nil || out[j].StartsAt == nil {
+		if out[i].StartsAt == nil {
 			return false
+		}
+		if out[j].StartsAt == nil {
+			return true
 		}
 		return out[i].StartsAt.Before(*out[j].StartsAt)
 	})
