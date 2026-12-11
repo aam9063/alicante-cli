@@ -236,3 +236,33 @@ func TestFichaStampsSecondPrecision(t *testing.T) {
 		t.Errorf("ficha.RetrievedAt carries %d ns, want second precision", ficha.RetrievedAt.Nanosecond())
 	}
 }
+
+// TestPagesOfPeopleAreNeverDocuments pins the exclusion by name and not by
+// shape: a list of admitted candidates is a .php page today and could be a
+// .pdf tomorrow, and neither may reach documents[] (P-07, S6).
+func TestPagesOfPeopleAreNeverDocuments(t *testing.T) {
+	rejected := []string{
+		"lista_def.php?anyo=2024&idconv=14&nconv=3&letras=1",
+		"lista_prov.php?anyo=2024&idconv=31&nconv=35",
+		"lista_admitidos.pdf",
+		"notas_p1.pdf",
+		"tribunal/tribunal.pdf",
+		"instancias/instancia_p1.php?anyo=2025&idconv=20&nconv=10",
+		"listado/oposiciones.html",
+	}
+	for _, href := range rejected {
+		if isDocumentLink(href) {
+			t.Errorf("%q is served as a document and carries names or marks of candidates", href)
+		}
+	}
+	accepted := []string{
+		"bases.php?anyo=2025&idconv=37&nconv=18&tipo=e&numero=2&idioma=es",
+		"https://www.dip-alicante.es/bop2/pdftotal/2026/09/03_167/bop.pdf",
+		"https://www.boe.es/boe/dias/2026/09/03/",
+	}
+	for _, href := range accepted {
+		if !isDocumentLink(href) {
+			t.Errorf("%q is a document of the convocatoria and was dropped", href)
+		}
+	}
+}
