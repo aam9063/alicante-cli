@@ -2,18 +2,24 @@ package tui
 
 // This file pins the behaviours of the banner and the home screen that
 // AGENTS.md §5.1 makes hard: the letters of the name are fixed, the banner
-// is absent with ALICANTE_NO_BANNER=1, NO_COLOR=1 drops the colour, and the
-// animation of the reveal can be skipped.
+// is absent with ALICANTE_NO_BANNER=1, NO_COLOR=1 drops the colour, the
+// animation of the reveal can be skipped, and the art of every width is
+// faithful to the drawing (S14: the art is the scene drawn on the grid that
+// width shares with the terminal, with no bars, no chevrones and no lost
+// stars).
 
 import (
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
+	"github.com/aam9063/alicante-cli/tools/drawbanner/banner"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -335,5 +341,309 @@ func TestDigitsOnTheHelpScreenDoNotOpenARow(t *testing.T) {
 	}
 	if v := m.View(); strings.Contains(v, "Uso:") {
 		t.Errorf("a digit typed on the help screen opened a usage line: %q", v)
+	}
+}
+
+// artGridRows is the height of the drawing grid of an art width, in cell
+// rows: a fourth of the width, rounded — 44 columns from 11 rows, 66 from
+// 17 and 88 from 22. The art derives from the scene drawn on exactly this
+// grid, one pixel per cell, so it must be this tall.
+func artGridRows(cols int) int {
+	return (11*cols + 22) / 44
+}
+
+// pixel is one colour of the art, as a channel triple.
+type pixel = [3]uint8
+
+// tileRed, tileCream and tileDeepBlue are the three colours of the tiles of
+// the Explanada, and starPixel is the colour of a star: the palette the
+// drawing paints the mosaic and the sky with.
+var (
+	tileRed      = pixel{178, 52, 53}
+	tileCream    = pixel{240, 227, 196}
+	tileDeepBlue = pixel{27, 42, 94}
+	starPixel    = pixel{214, 220, 240}
+)
+
+// decodeArt reads the colour art back into pixel rows: every cell is an
+// upper half block whose foreground is the pixel above and whose background
+// is the pixel below, so one text row carries two rows of the drawing.
+func decodeArt(t *testing.T, art []string) [][]pixel {
+	t.Helper()
+	px := func(s string) pixel {
+		var r, g, b int
+		if _, err := fmt.Sscanf(s, "%d;%d;%d", &r, &g, &b); err != nil {
+			t.Fatalf("decoding the art: %q: %v", s, err)
+		}
+		return pixel{uint8(r), uint8(g), uint8(b)}
+	}
+	rows := make([][]pixel, 0, 2*len(art))
+	for _, line := range art {
+		top := make([]pixel, 0, len(line))
+		bottom := make([]pixel, 0, len(line))
+		var fg, bg pixel
+		for i := 0; i < len(line); {
+			if line[i] == '\x1b' {
+				end := strings.IndexByte(line[i:], 'm')
+				if end < 0 {
+					t.Fatalf("decoding the art: unterminated escape in %q", line)
+				}
+				code := line[i+2 : i+end]
+				switch {
+				case code == "0":
+					// end of the row colour state
+				case strings.HasPrefix(code, "38;2;"):
+					fg = px(code[len("38;2;"):])
+				case strings.HasPrefix(code, "48;2;"):
+					bg = px(code[len("48;2;"):])
+				default:
+					t.Fatalf("decoding the art: unknown escape %q", code)
+				}
+				i += end + 1
+				continue
+			}
+			r, size := utf8.DecodeRuneInString(line[i:])
+			if r != '▀' {
+				t.Fatalf("decoding the art: %q is not an upper half block", line[i:i+size])
+			}
+			top = append(top, fg)
+			bottom = append(bottom, bg)
+			i += size
+		}
+		rows = append(rows, top, bottom)
+	}
+	return rows
+}
+
+// sceneArt is the colour the scene paints the cell (x, y) of the grid of
+// that width with — the drawing the art of that width derives from.
+func sceneArt(cols, x, y int) pixel {
+	rows := artGridRows(cols)
+	if y > rows-1 {
+		y = rows - 1 // the bottom pixel of the last text row repeats the last row
+	}
+	stars := banner.StarField(cols, rows)
+	c := banner.ColorAt(cols, rows, x, y, stars)
+	return pixel{c.R, c.G, c.B}
+}
+
+// checkArtIsTheScene pins one width's colour art against the scene of
+// tools/drawbanner/banner on the grid that width shares with the terminal
+// (S14): the top pixel of every cell is the foreground, the bottom one the
+// background, and nothing is resampled.
+func checkArtIsTheScene(t *testing.T, cols int, colour []string) {
+	t.Helper()
+	rows := artGridRows(cols)
+	if got := len(colour); got != (rows+1)/2 {
+		t.Fatalf("the art of %d columns has %d text rows, want %d (grid of %d rows)", cols, got, (rows+1)/2, rows)
+	}
+	got := decodeArt(t, colour)
+	for y := 0; y < len(got); y++ {
+		if len(got[y]) != cols {
+			t.Fatalf("the art of %d columns has a row of %d cells", cols, len(got[y]))
+		}
+		for x := 0; x < cols; x++ {
+			if want := sceneArt(cols, x, y); got[y][x] != want {
+				t.Fatalf("the art of %d columns at pixel (%d, %d) is %v, want %v", cols, x, y, got[y][x], want)
+			}
+		}
+	}
+}
+
+// TestBannerArtIsTheSceneOfItsGrid: the colour art of every width is the
+// scene of tools/drawbanner/banner drawn on the grid that width shares with
+// the terminal (S14), pixel for pixel: the top pixel of every cell is the
+// foreground, the bottom one the background, and nothing is resampled.
+func TestBannerArtIsTheSceneOfItsGrid(t *testing.T) {
+	for _, c := range []struct {
+		cols   int
+		colour []string
+	}{
+		{44, banner44}, {66, banner66}, {88, banner88},
+	} {
+		t.Run(fmt.Sprintf("%dcolumns", c.cols), func(t *testing.T) {
+			checkArtIsTheScene(t, c.cols, c.colour)
+		})
+	}
+}
+
+// TestBannerPlainIsTheSameDrawing: the plain variant of every width carries
+// the same shapes as the colour art — one shade character per cell, by the
+// luminance of the two pixels it covers, with no colour escape at all.
+func TestBannerPlainIsTheSameDrawing(t *testing.T) {
+	// The shade ramp of the generator, from empty ground to full block.
+	ramp := []rune{' ', '░', '▒', '▓', '█'}
+	for _, c := range []struct {
+		cols  int
+		plain []string
+	}{
+		{44, bannerPlain44}, {66, bannerPlain66}, {88, bannerPlain88},
+	} {
+		t.Run(fmt.Sprintf("%dcolumns", c.cols), func(t *testing.T) {
+			got := decodeArt(t, colourOf(c.cols))
+			if len(c.plain) != len(got)/2 {
+				t.Fatalf("the plain art of %d columns has %d rows, want %d", c.cols, len(c.plain), len(got)/2)
+			}
+			for r, line := range c.plain {
+				if strings.ContainsRune(line, '\x1b') {
+					t.Fatalf("the plain art of %d columns carries a colour escape in row %d", c.cols, r)
+				}
+				if got := utf8.RuneCountInString(line); got != c.cols {
+					t.Fatalf("the plain art of %d columns has a row of %d cells", c.cols, got)
+				}
+				for x := 0; x < c.cols; x++ {
+					top, bottom := got[2*r][x], got[2*r+1][x]
+					luma := func(c pixel) int { return (299*int(c[0]) + 587*int(c[1]) + 114*int(c[2])) / 1000 }
+					want := ramp[(luma(top)+luma(bottom))/2*(len(ramp)-1)/255]
+					if have := []rune(line)[x]; have != want {
+						t.Fatalf("the plain art of %d columns at cell (%d, %d) is %q, want %q", c.cols, x, r, have, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+// colourOf returns the colour art of a width, the rows the plain variant
+// must agree with.
+func colourOf(cols int) []string {
+	switch cols {
+	case 88:
+		return banner88
+	case 66:
+		return banner66
+	default:
+		return banner44
+	}
+}
+
+// waveTile is the tile of the Explanada that the drawing paints at the
+// position (u, v) of the reference grid: bands of red, cream and dark blue
+// that undulate with the column, re-derived here from the documented wave
+// (tools/drawbanner/banner) so the art of every width is pinned to the
+// drawing itself, not to the code that renders it. 0 red, 1 cream,
+// 2 dark blue.
+func waveTile(cols, rows, x, y int) int {
+	u := float64(x) * 176 / float64(cols)
+	v := float64(y) * 44 / float64(rows)
+	// The drawing's wave, at the amplitude the scene documents for this grid:
+	// a whole band at the reference drawing and half a band on a coarser one.
+	amplitude := 4.0
+	if rows < 44 {
+		amplitude = 3
+	}
+	wave := int(amplitude / 4 * (2.5*math.Sin(u*2*math.Pi/56) + 1.5*math.Sin(u*2*math.Pi/23+1.3)))
+	band := int((v + float64(wave)) / 4)
+	return ((band % 3) + 3) % 3
+}
+
+// wavePalette is the colour of each tile class of the wave.
+var wavePalette = [3]pixel{tileRed, tileCream, tileDeepBlue}
+
+// TestBannerMosaicFollowsTheDrawing: in the region of the mosaic, every
+// pixel of the art of every width is exactly the tile the wave of the
+// drawing paints at that position of the grid the width shares with the
+// terminal (S14). The bands of the drawing are continuous waves, so an art
+// built this way cannot show them as vertical bars or chevrones: any bar,
+// chevron or broken band is a pixel that disagrees with the wave.
+func TestBannerMosaicFollowsTheDrawing(t *testing.T) {
+	for _, c := range []struct {
+		cols   int
+		colour []string
+	}{
+		{44, banner44}, {66, banner66}, {88, banner88},
+	} {
+		t.Run(fmt.Sprintf("%dcolumns", c.cols), func(t *testing.T) {
+			rows := artGridRows(c.cols)
+			got := decodeArt(t, c.colour)
+			// The mosaic starts at the row whose top edge reaches the
+			// mosaic line of the reference grid (27 of 44 rows).
+			firstMosaic := (27*rows + 43) / 44
+			for y := firstMosaic; y < len(got); y++ {
+				for x := 0; x < c.cols; x++ {
+					want := wavePalette[waveTile(c.cols, rows, x, min(y, rows-1))]
+					if got[y][x] != want {
+						t.Fatalf("the mosaic of %d columns at pixel (%d, %d) is %v, want the tile %v of the drawing", c.cols, x, y, got[y][x], want)
+					}
+				}
+			}
+		})
+	}
+}
+
+// starsIn counts the stars the colour art of a width shows, one cell of the
+// grid per star wherever the width allows it (S14).
+func starsIn(t *testing.T, colour []string) int {
+	t.Helper()
+	rows := decodeArt(t, colour)
+	got := 0
+	for _, row := range rows {
+		for _, px := range row {
+			if px == starPixel {
+				got++
+			}
+		}
+	}
+	return got
+}
+
+// TestBannerStarsSurvive: the stars of the drawing survive in the art of
+// every width, one cell of the grid per star wherever the width allows them
+// (S14).
+func TestBannerStarsSurvive(t *testing.T) {
+	for _, c := range []struct {
+		cols int
+		want int
+	}{
+		{44, 2}, {66, 6}, {88, 10},
+	} {
+		t.Run(fmt.Sprintf("%dcolumns", c.cols), func(t *testing.T) {
+			if got := starsIn(t, colourOf(c.cols)); got < c.want {
+				t.Errorf("the art of %d columns shows %d stars, want at least %d", c.cols, got, c.want)
+			}
+		})
+	}
+}
+
+// allTiles reports whether every pixel of a row is a tile of the mosaic.
+func allTiles(row []pixel) bool {
+	for _, p := range row {
+		if p != tileRed && p != tileCream && p != tileDeepBlue {
+			return false
+		}
+	}
+	return true
+}
+
+// TestBannerMosaicReadsAsBands pins the mosaic as bands, not as a checkerboard
+// of tiles (S14). The drawing tessellates its mosaic, which reads as bands only
+// on the reference grid where a band is four pixels tall; on the grids of the
+// home screen a band is one or two rows, and if the wave that moves it is as
+// tall as the band, a row alternates colour every couple of cells and the
+// Explanada turns into noise. A row may only change colour where a band
+// boundary crosses it, so the changes stay few and the bands stay bands.
+func TestBannerMosaicReadsAsBands(t *testing.T) {
+	for _, cols := range []int{44, 66, 88} {
+		grid := decodeArt(t, colourOf(cols))
+		rows := 0
+		for y, row := range grid {
+			if !allTiles(row) {
+				continue
+			}
+			rows++
+			changes := 0
+			for x := 1; x < len(row); x++ {
+				if row[x] != row[x-1] {
+					changes++
+				}
+			}
+			if changes > 10 {
+				t.Errorf("%d columns: mosaic pixel row %d changes colour %d times across %d cells: that is tiles, not bands",
+					cols, y, changes, len(row))
+			}
+		}
+		if rows < 2 {
+			t.Fatalf("%d columns: the art has %d mosaic rows, want the mosaic of the drawing", cols, rows)
+		}
 	}
 }
