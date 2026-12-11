@@ -306,3 +306,7 @@ del listado.
   en `testdata/urbanismo/` y `testdata/proyectos/`. `scripts/scan_pii.sh` en
   verde. Condición de las filas SRC-URB y SRC-PROY: cumplida; queda la firma de
   cierre (§13) para quien corresponda.
+
+## Revisión
+
+La revisión de esta captura está en `odd/reviews/SPIKE-URB-PROY.md`, con los recuentos contrastados, la cortesía de las peticiones y el hallazgo negativo de la sección no enlazada.
