@@ -192,20 +192,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecho (Ola 2 · PUB-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
 
 ## bulletin (alias: boletin)
-- Qué es (para la persona): BOP, BOE y DOGV del Ayuntamiento.
-- Subcomandos y flags: `bulletin bop|boe|dogv [--since] [--grep]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante bulletin bop --json` (el cuerpo llega con la Ola 4).
-- Herramienta MCP: `bulletin_list` (readOnlyHint: true).
+- Qué es (para la persona): los anuncios del Ayuntamiento en cada boletín oficial; el BOE responde, el BOP y el DOGV llegan con PUB-02 y PUB-04.
+- Subcomandos y flags: `bulletin bop|boe|dogv [--since] [--grep]` más los comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--refresh`, `--offline`). El cuerpo de `boe` está hecho y el BOE responde también sin boletín indicado (`alicante bulletin`, `alicante boletin`); `bop` y `dogv` siguen sin implementar (código 2, el hueco se ve).
+- Cómo reproducir: `ALICANTE_BASE_URL_BOE=http://127.0.0.1:<puerto>/ bin/alicante bulletin boe --json` contra las capturas de `testdata/publicaciones/boe/` servidas en loopback (el arnés de los tests está en `internal/source/boe/client_test.go` e `internal/cli/bulletin_test.go`; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `bulletin_list` (readOnlyHint: true) · llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 8.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/bop/`, `internal/source/boe/`, `internal/source/dogv/` (§8.3).
-- Fuente: EXT-BOP, EXT-BOE y EXT-DOGV · webs de la Diputación, BOE (API) y DOGV · caché 6 h (boletines).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/bulletin_entry.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 4 · PUB-02, PUB-03, PUB-04).
+- Código: `internal/app/bulletin.go` → `internal/source/boe/` (client.go, parse.go, filter.go); el BOP iría a `internal/source/bop/` (pendiente) y el DOGV a `internal/source/dogv/` (pendiente).
+- Fuente: EXT-BOE · API REST de datos abiertos del BOE (`https://www.boe.es/datosabiertos/api/boe/sumario/AAAAMMDD`, y la tabla auxiliar `/datos-auxiliares/departamentos`) · caché 6 h por día dentro del proceso (§7.2: boletines) y 24 h para el catálogo de departamentos; **sin caché persistente** (P-07: nada del BOE se escribe en disco ni en la base local).
+- Fila legal: docs/legal.md#EXT-BOE (firmada el 2026-12-11; aviso legal, condiciones y `robots.txt` leídos el 2026-12-10, SPIKE-05).
+- Esquema: `schemas/bulletin_entry.json` · goldens `internal/cli/testdata/golden/bulletin.txt` y `bulletin.json`.
+- Capturas: `testdata/publicaciones/boe/` (SPIKE-05, 2026-12-10: `sumario20261014.raw.json` es la forma real de la API; `sumario20261014.json` es un extracto aplanado que **no** se parsea; `departamentos.json`, `api.txt`, `aviso_legal.txt`, `robots.txt`, `robots_counts.txt`).
+- Trampas conocidas: la API no filtra por emisor, el filtro es cliente (SPIKE-05 §2.3): el departamento «Administración Local» (9525) se resuelve contra el **catálogo de departamentos que la propia API sirve** (fuente de verdad del emisor: un código que no esté en el catálogo no entra nunca) y el título se ancla a «del Ayuntamiento de Alicante/Alacant»; «(Alicante/Alacant)» entre paréntesis es de otros ayuntamientos de la provincia (Rafal) y los organismos con «Alicante» en el nombre (Universidad, Fiscalía, INSS) no entran: lo pinzan `TestMunicipal*` y `TestBulletinEmisorCriterionPinned`. Un día sin el Ayuntamiento es una lista vacía con su `meta`, nunca un error. La API sirve el sumario de un día por petición: `--since` se acota a **7 días** (se conservan los más recientes) y `meta.notice` lo dice; `--until` no se aplica (código 2). `item` y `departamento` aparecen como objeto o como array (la captura trae las dos formas) y el parser acepta ambas. La `url_xml` de cada anuncio está prohibida por `robots.txt`: se usa `url_html`. `--offline` es error de uso (sin caché persistente); `--json` y `--jsonl` juntas son error de uso. Un 404 del endpoint conocido y cualquier forma inesperada salen con `source_changed` (código 7, enlace a la issue prellenada); un 5xx sale `upstream_unavailable` (código 5).
+- Estado: hecho el BOE (Ola 4 · PUB-03 · texto, `--json`, `--jsonl`, `--since`, `--grep`, `--limit`; la herramienta MCP llega con MCP-01); pendientes BOP (PUB-02) y DOGV (PUB-04).
 
 ## EMPLEO PÚBLICO
 
