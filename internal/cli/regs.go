@@ -813,13 +813,14 @@ func regsDraftStageLine(stage model.DraftStage) string {
 	return string(stage)
 }
 
-// regsDraftDeadlineLine renders the deadline the source gives, or says it is
-// unknown: the model never invents a day (P-04).
+// regsDraftDeadlineLine renders the day the source gives for the exposición
+// pública phase —the BOP that announces it—, never as if it were the end of
+// the allegatio period the listing does not publish (P-04).
 func regsDraftDeadlineLine(deadline *model.Date) string {
 	if deadline == nil {
-		return "sin plazo conocido"
+		return "sin fecha de exposición pública en el listado"
 	}
-	return "plazo " + spanishDate(deadline.Time())
+	return "convocatoria de exposición pública: BOP del " + spanishDate(deadline.Time()) + " (el fin del plazo no lo publica el listado)"
 }
 
 // marshalDraft encodes one draft without HTML escaping, so titles and URLs
