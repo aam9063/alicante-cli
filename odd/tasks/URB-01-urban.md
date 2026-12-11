@@ -1,0 +1,36 @@
+# URB-01 · `urban`: normativa urbanística y criterios
+
+Rama `al/urb-01`, base `dev` (`76174a1`, con las capturas de urbanismo dentro).
+
+## Specs
+
+**S1.** ARRANQUE §15 (Ola 3), verbatim: «| URB-01 | Normativa urbanística y criterios de interpretación |»
+
+**S2.** ARRANQUE §5.1, verbatim: «| `urban` | `urbanismo` | Normativa urbanística y criterios |» (la fila 6 del índice, hoy sin cuerpo).
+
+**S3.** `docs/spikes/SPIKE-URB-PROY.md` §2-§3 y las capturas de `testdata/urbanismo/`: el listado vive en `https://www.alicante.es/es/contenidos/normativa-urbanistica-municipal`, es una página de contenidos con anotaciones en texto plano y enlaces a **33 fichas** `https://www.alicante.es/es/normativa/<slug>` (12 ordenanzas, 14 instrucciones —entre ellas los criterios de interpretación, cuyo dato propio es el expediente `URCI…`— y 7 criterios), y cada ficha es una página Drupal con los **mismos campos** que las fichas de `regs`: `field-normativa-tipo` (taxonomía de dos niveles), `field-normativa-documento` (el PDF con su `length`), servicio, última actualización y las áreas de «Clasificación». `entries.json` da la lista esperada del listado y `fichas.entries.json` la de las fichas capturadas.
+
+**S4.** AGENTS.md §5.1, verbatim: «Cada fuente vive en un solo paquete: `internal/source/<fuente>/`. Ningún otro paquete conoce su HTML, RSS, JSON o PDF.» Urbanismo son páginas del **mismo portal y la misma forma Drupal** que `SRC-NORMA`, así que el código va en `internal/source/normativa/` y la fila legal `SRC-URB` nombra ese paquete (decisión del responsable ya aplicada en `docs/legal.md`). No se crea un paquete que importe a otro.
+
+**S5.** P-04, verbatim: «**Fiel a la fuente.** Ningún campo se inventa: si no viene, `null` …» Un criterio sin tipo, una ficha sin PDF o una fecha de actualización ausente quedan nulos y la fila se muestra igual; solo una forma que ya no case para el parse con `source_changed`.
+
+**S6.** P-05, verbatim: «Una norma sin referencia de publicación se marca `unverified_publication: true`.» El listado y las fichas urbanísticas dan el tipo y el PDF, pero **no** el BOP: las filas salen con `unverified_publication: true` y el enlace al PDF oficial, como en `regs list`.
+
+**S7.** `docs/spikes/SPIKE-URB-PROY.md` §5: un PDF urbanístico de 2024 lleva el **rótulo CSV dentro de la capa de texto** (la muestra de SPIKE-03 no lo tenía), así que la limpieza del sello de `internal/pdftext` hace falta también aquí; y las fechas de la propia fuente son incoherentes en algunos ítems: se reproducen, no se corrigen.
+
+## Tasks
+
+| ID | Specs | Qué |
+|---|---|---|
+| T1 | S3, S5 | Parser del listado urbanístico en `internal/source/normativa`: las 33 entradas en orden de página, con su grupo (ordenanzas, instrucciones, criterios), el título, el slug y la URL de su ficha; una anotación en texto plano que no case con el patrón para con `source_changed` |
+| T2 | S3, S5 | Ficha urbanística reutilizando el parser de ficha que ya existe (`regs show`), con lo que la ficha dé: tipo y subtipo, áreas, servicio, actualización y PDF; sin campos nuevos |
+| T3 | S1, S2 | `App.Urban` y el cuerpo de la fila `urban` (alias `urbanismo`): la lista con su grupo, el tipo y el enlace a la ficha; texto legible, `--json`, `--jsonl`, goldens y Feature Map en el mismo PR. `--area` y `--kind` si encajan con las columnas del vocabulario de §4; lo que no encaje se rechaza con error de uso, no se ignora |
+| T4 | S4, S6 | La fila legal `SRC-URB` ya nombra el paquete: comprobar con `check_legal` que sigue verde y no tocar la firma. La salida lleva `unverified_publication: true` y el PDF oficial |
+| T5 | S3, S7 | Tests contra las capturas: las 33 entradas del listado, las 8 fichas con sus campos, el criterio con expediente `URCI`, un ítem sin PDF (si lo hay) y el camino de `source_changed` |
+
+## Log
+
+- **L1** (petición del humano, verbatim): «no, nada de pedir nada. Sigue con lo demas».
+- **L2** (paquete compartido, decidido): urbanismo y normativa son el mismo portal y la misma forma Drupal; el código va junto en `internal/source/normativa` y la fila `SRC-URB` nombra ese paquete. Crear un paquete nuevo que importe al de normativa rompería la regla de aislamiento.
+- **L3** (el endpoint viejo): la sección `descarga_documento.php?codigo=N` del ARRANQUE §2 no está enlazada desde ninguna página leída y su hermana en `w2` responde 404; la vía moderna (listado → ficha → PDF) es la que se implementa, y el hallazgo queda en el spike.
+- **L4** (sin red en PR): todo se verifica contra `testdata/urbanismo/`.
