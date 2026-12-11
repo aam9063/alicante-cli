@@ -126,6 +126,7 @@ var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"access":       registerAccessBody,
 	"regs":         registerRegsBody,
 	"deadline":     registerDeadlineBody,
+	"pharmacies":   registerPharmaciesBody,
 }
 
 // annotationRouteOf marks a route command and names the top-level command
