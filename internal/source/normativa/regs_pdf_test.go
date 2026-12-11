@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/pdftext"
 )
 
 // pdfPortal is the loopback server of the fichas and their PDFs, with the
@@ -179,9 +180,22 @@ func TestFetchRegulationReadsThePDF(t *testing.T) {
 	if first.Text == "" {
 		t.Error("first article carries no text")
 	}
-	// The extraction mark of the answer (T1).
-	if fetch.Quality != "ok" {
-		t.Errorf("quality = %q, want ok", fetch.Quality)
+	// The extraction mark of the answer (T1). The quality belongs to the
+	// engine that answered: the preferred binary partitions this PDF
+	// cleanly, while the pure-Go fallback says low because part of its
+	// headers land mid-line (SPIKE-03 §5). Asserting ok for both would make
+	// the test depend on which machine runs it.
+	if fetch.Engine == pdftext.EnginePDFToTextXPDF || fetch.Engine == pdftext.EnginePDFToTextPoppler {
+		if fetch.Quality != "ok" {
+			t.Errorf("quality with %s = %q, want ok", fetch.Engine, fetch.Quality)
+		}
+	} else {
+		if fetch.Quality != "low" {
+			t.Errorf("quality with the Go engine = %q, want low and its reason", fetch.Quality)
+		}
+		if fetch.LowReason == "" {
+			t.Error("a low quality must say why")
+		}
 	}
 	if fetch.Engine == "" {
 		t.Error("the answer carries no engine mark")
