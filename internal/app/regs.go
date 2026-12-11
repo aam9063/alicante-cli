@@ -35,10 +35,10 @@ type RegsQuery struct {
 	// Kind is one kind of the Regulation vocabulary of §4 (S6); empty means
 	// every kind.
 	Kind string
-	// Year filters by a year the source gave (approved_at or in_force_from);
-	// the listing of the portal carries no dates, so zero or a negative
-	// value means no filter and a negative value is a usage error (P-04:
-	// never invented).
+	// Year filters by a year the source gave (approved_at or in_force_from).
+	// The listing of the portal carries no dates, so a year that matches
+	// nothing answers empty with a notice instead of inventing one (P-04).
+	// Zero means no filter; a negative year is a usage error.
 	Year int
 	// Grep is a plain-text filter over the title, never a regex (§5.2).
 	Grep string

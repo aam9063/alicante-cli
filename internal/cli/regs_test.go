@@ -352,3 +352,22 @@ func TestRenderRegsTextNeverPresentsTheListingAsTheNorm(t *testing.T) {
 		t.Errorf("the PDF of the ficha is missing from the block:\n%s", out)
 	}
 }
+
+// TestRegsRefusesTheDateWindowItCannotApply: the listing publishes no dates,
+// so --since/--until cannot filter anything; answering them with the whole
+// corpus and exit 0 would be a silent no-op. They are refused as usage, the
+// way --offline is refused for want of a persistent cache.
+func TestRegsRefusesTheDateWindowItCannotApply(t *testing.T) {
+	for _, args := range [][]string{
+		{"regs", "list", "--since", "2026-01-01"},
+		{"regs", "list", "--until", "2020-01-01"},
+	} {
+		_, stderr, code := runMain(args...)
+		if code != 2 {
+			t.Errorf("alicante %v: exit %d, want 2 (usage)", args, code)
+		}
+		if !strings.Contains(stderr, "--since") && !strings.Contains(stderr, "--until") {
+			t.Errorf("alicante %v: the error must name the refused flag: %s", args, stderr)
+		}
+	}
+}
