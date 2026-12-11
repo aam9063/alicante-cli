@@ -259,14 +259,23 @@ func eventDateLine(event model.Event) string {
 	case event.EndsAt != nil:
 		line = spanishDate(*event.EndsAt)
 	}
+	hours := ""
 	if event.StartTime != nil && event.EndTime != nil {
-		line += " · " + *event.StartTime + " " + *event.EndTime
+		hours = *event.StartTime + " " + *event.EndTime
 	} else if event.StartTime != nil {
-		line += " · " + *event.StartTime
+		hours = *event.StartTime
 	} else if event.EndTime != nil {
-		line += " · " + *event.EndTime
+		hours = *event.EndTime
 	}
-	return line
+	if hours == "" {
+		return line
+	}
+	if line == "" {
+		// The page dates the event by its hours alone: the line is the
+		// hours, without the separator the date would have used.
+		return hours
+	}
+	return line + " · " + hours
 }
 
 // sameDay reports whether two instants fall on the same calendar day in the

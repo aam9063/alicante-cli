@@ -50,10 +50,12 @@ var (
 
 // The machine-readable instants of the date range (SPIKE-02 §7): the content
 // attribute of the date-display spans, the only place the page writes
-// ISO-8601 dates.
+// ISO-8601 dates. A single-day event publishes date-display-single instead of
+// a range, and that one day is its start with no end.
 var (
-	startsAt = regexp.MustCompile(`date-display-start"[^>]*content="([^"]+)"`)
-	endsAt   = regexp.MustCompile(`date-display-end"[^>]*content="([^"]+)"`)
+	startsAt     = regexp.MustCompile(`date-display-start"[^>]*content="([^"]+)"`)
+	endsAt       = regexp.MustCompile(`date-display-end"[^>]*content="([^"]+)"`)
+	singleDateAt = regexp.MustCompile(`date-display-single"[^>]*content="([^"]+)"`)
 )
 
 // parseAgenda parses one agenda body into its events, in page order with the
@@ -112,6 +114,17 @@ func parseAgenda(body []byte, retrievedAt time.Time, sourceURL string) ([]model.
 					return nil, changed(fmt.Sprintf("la fecha de inicio de %q no es ISO-8601: %v", event.Title, err))
 				}
 				event.StartsAt = &instant
+			}
+			if event.StartsAt == nil {
+				// A single-day event: one date, no range, so it is a start
+				// with no end (P-04: nothing is copied into the end).
+				if single := singleDateAt.FindSubmatch(row); single != nil {
+					instant, err := time.Parse(time.RFC3339, string(single[1]))
+					if err != nil {
+						return nil, changed(fmt.Sprintf("la fecha de %q no es ISO-8601: %v", event.Title, err))
+					}
+					event.StartsAt = &instant
+				}
 			}
 			if e := endsAt.FindSubmatch(row); e != nil {
 				instant, err := time.Parse(time.RFC3339, string(e[1]))

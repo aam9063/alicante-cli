@@ -143,16 +143,18 @@ func TestParseAgenda(t *testing.T) {
 	if !foundHour {
 		t.Errorf("no event keeps the published opening hour \"- 10:00 h\"")
 	}
-	// One of the three blocks is dedicated to today's events; a same-day
-	// event (starts == ends at midnight) carries only StartsAt.
-	sameDay := false
-	for _, e := range events {
-		if e.StartsAt != nil && e.EndsAt == nil {
-			sameDay = true
-		}
+	// A single-day event publishes its date in date-display-single, not in a
+	// range: «¿Hablamos de arte?» is the 2026-12-10 of the capture and must
+	// carry its day with no end (P-04).
+	single, ok := byID["hablamos-arte-14"]
+	if !ok {
+		t.Fatalf("hablamos-arte-14 missing from %d events", len(events))
 	}
-	if !sameDay {
-		t.Skipf("capture has no single-day event")
+	if single.StartsAt == nil || single.StartsAt.Format("2006-01-02") != "2026-12-10" {
+		t.Errorf("single-day event starts_at = %v, want 2026-12-10", single.StartsAt)
+	}
+	if single.EndsAt != nil {
+		t.Errorf("single-day event ends_at = %v, want null", single.EndsAt)
 	}
 }
 
