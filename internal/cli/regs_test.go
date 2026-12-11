@@ -486,3 +486,75 @@ func TestRegsShowAndSyncReachTheUseCase(t *testing.T) {
 		t.Errorf("regs show without ID: exit %d, want 2", code)
 	}
 }
+
+// sampleRegsSearchResult builds a deterministic answer of `regs search` with
+// one hit, so the goldens never depend on the index.
+func sampleRegsSearchResult() app.RegsSearchResult {
+	madrid := time.FixedZone("CET", 3600)
+	ret := time.Date(2026, 12, 11, 12, 0, 0, 0, madrid)
+	meta := output.Meta{
+		Source:      "SRC-NORMA",
+		SourceURL:   "https://www.alicante.es/es/normativa",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+	}.WithAge(time.Date(2026, 12, 11, 12, 5, 0, 0, madrid))
+	return app.RegsSearchResult{Hits: []app.RegsHit{{
+		RegulationID: "normativa-120",
+		Title:        "Ordenanza reguladora de la contaminación acústica",
+		Kind:         "ordenanza",
+		Area:         "medio-ambiente",
+		Number:       "23",
+		Heading:      "Terrazas y veladores",
+		Path:         "Título III > Capítulo II",
+		Fragment:     "…las terrazas no podrán superar los límites de ruido…",
+	}}, Meta: meta}
+}
+
+// TestGoldenRegsSearchText pins the readable answer of `regs search`, with the
+// command that opens the article.
+func TestGoldenRegsSearchText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsSearchText(&buf, sampleRegsSearchResult()); err != nil {
+		t.Fatalf("renderRegsSearchText: %v", err)
+	}
+	checkGolden(t, "regs-search.txt", buf.String())
+}
+
+// TestGoldenRegsSearchJSON pins the envelope of the hits.
+func TestGoldenRegsSearchJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsSearchEnvelope(&buf, sampleRegsSearchResult()); err != nil {
+		t.Fatalf("renderRegsSearchEnvelope: %v", err)
+	}
+	checkGolden(t, "regs-search.json", buf.String())
+}
+
+// TestRegsSearchAsksForTextAndIndex: the search needs a text and an index; an
+// empty index is an honest empty with the notice that names `regs sync`.
+func TestRegsSearchAsksForTextAndIndex(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	_, _, code := runMain("normativa", "search")
+	if code != 2 {
+		t.Errorf("regs search without text: exit %d, want 2", code)
+	}
+	stdout, _, code := runMain("normativa", "search", "terrazas", "--json")
+	if code != 0 {
+		t.Fatalf("regs search on an empty index: exit %d", code)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+		Meta struct {
+			Notice *string `json:"notice"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v", err)
+	}
+	if len(envelope.Data) != 0 {
+		t.Errorf("an empty index answered %d hits", len(envelope.Data))
+	}
+	if envelope.Meta.Notice == nil || !strings.Contains(*envelope.Meta.Notice, "regs sync") {
+		t.Errorf("the empty answer must point at regs sync: %v", envelope.Meta.Notice)
+	}
+}

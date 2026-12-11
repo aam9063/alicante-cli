@@ -68,7 +68,19 @@ func registerRegsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 		Hidden: true,
 		RunE:   b.runRegsSync,
 	}
-	cmd.AddCommand(list, show, sync)
+	search := &cobra.Command{
+		Use:    "search TEXTO",
+		Short:  "Busca en el texto de las normas indexadas",
+		Hidden: true,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return errs.New(errs.TypeUsage, "Indica el texto a buscar: `alicante normativa search \"terrazas ruido\"`.")
+			}
+			return nil
+		},
+		RunE: b.runRegsSearch,
+	}
+	cmd.AddCommand(list, show, sync, search)
 }
 
 // regsLong is the help text of the row: what it answers today and what the
@@ -518,4 +530,159 @@ type regsSyncPayload struct {
 	Downloaded int `json:"downloaded"`
 	Skipped    int `json:"skipped"`
 	Failed     int `json:"failed"`
+}
+
+// runRegsSearch answers `regs search TEXTO [--kind] [--area]` (NORM-04): the
+// local full-text search over the articles the sync indexed.
+func (b *builder) runRegsSearch(c *cobra.Command, args []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.RegsSearchQuery{Text: args[0]}
+	var err error
+	if q.Kind, err = c.Flags().GetString("kind"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Area, err = c.Flags().GetString("area"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Limit, err = c.Flags().GetInt("limit"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	defer func() { _ = a.Close() }()
+	res, err := a.RegsSearch(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderRegsSearchJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderRegsSearchEnvelope(w, res)
+	}
+	return renderRegsSearchText(w, res)
+}
+
+// renderRegsSearchText writes one block per hit: the norm, the article and
+// the fragment around the match, so the person sees where it says it.
+func renderRegsSearchText(w io.Writer, res app.RegsSearchResult) error {
+	if _, err := fmt.Fprintf(w, "Búsqueda en normativa · %s\n\n", regsHitsCount(len(res.Hits))); err != nil {
+		return err
+	}
+	if len(res.Hits) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin artículos que digan eso en el índice local."); err != nil {
+			return err
+		}
+	}
+	for i, hit := range res.Hits {
+		if _, err := fmt.Fprintf(w, "%2d  %s · artículo %s\n", i+1, hit.Title, hit.Number); err != nil {
+			return err
+		}
+		if hit.Heading != "" {
+			if _, err := fmt.Fprintf(w, "    %s\n", hit.Heading); err != nil {
+				return err
+			}
+		}
+		if hit.Path != "" {
+			if _, err := fmt.Fprintf(w, "    (%s)\n", hit.Path); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprintf(w, "    %s\n", hit.Fragment); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    alicante normativa show %s --article %s\n\n", hit.RegulationID, hit.Number); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "Fuente: %s · índice local · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// regsHitsCount is the count phrase with Spanish agreement.
+func regsHitsCount(n int) string {
+	if n == 1 {
+		return "1 artículo"
+	}
+	return fmt.Sprintf("%d artículos", n)
+}
+
+// renderRegsSearchEnvelope writes the §6.1 envelope of the hits.
+func renderRegsSearchEnvelope(w io.Writer, res app.RegsSearchResult) error {
+	items, err := marshalRegsHits(res.Hits)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderRegsSearchJSONL writes one hit per line.
+func renderRegsSearchJSONL(w io.Writer, res app.RegsSearchResult) error {
+	for _, hit := range res.Hits {
+		body, err := marshalRegsHit(hit)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// regsHitJSON is the JSON shape of one hit: the norm and article it points
+// at, plus the fragment.
+type regsHitJSON struct {
+	RegulationID string `json:"regulation_id"`
+	Title        string `json:"title"`
+	Kind         string `json:"kind"`
+	Area         string `json:"area"`
+	Article      string `json:"article"`
+	Heading      string `json:"heading"`
+	Path         string `json:"path"`
+	Fragment     string `json:"fragment"`
+}
+
+// marshalRegsHit encodes one hit without HTML escaping.
+func marshalRegsHit(hit app.RegsHit) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(regsHitJSON{
+		RegulationID: hit.RegulationID,
+		Title:        hit.Title,
+		Kind:         hit.Kind,
+		Area:         hit.Area,
+		Article:      hit.Number,
+		Heading:      hit.Heading,
+		Path:         hit.Path,
+		Fragment:     hit.Fragment,
+	}); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// marshalRegsHits encodes every hit of an answer.
+func marshalRegsHits(hits []app.RegsHit) ([]json.RawMessage, error) {
+	out := make([]json.RawMessage, 0, len(hits))
+	for _, hit := range hits {
+		body, err := marshalRegsHit(hit)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, body)
+	}
+	return out, nil
 }
