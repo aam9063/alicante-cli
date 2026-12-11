@@ -127,20 +127,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Ficha e índice local (NORM-03): `regs sync` recorre el listado, descarga el PDF de cada norma, lo extrae con `internal/pdftext`, guarda el `sha256` y el texto por artículos en la base local, y salta lo que ya tiene el mismo hash; respeta el `Crawl-delay: 10` entre peticiones, así que una primera pasada tarda minutos y las siguientes son incrementales. `regs show ID [--article N]` lee de ese índice: la norma completa o un artículo, con su referencia BOP cuando el PDF la trae (y `unverified_publication: true` cuando no), el aviso de que la versión oficial es la del boletín, y `--offline` sirviendo solo del índice con error honesto si está vacío. La base vive en la ruta de datos de CORE-02 (0700) y solo se abre cuando `show` o `sync` la necesitan; `list` nunca la toca. Trampa: la fecha del BOP sale del PDF en prosa castellana y sin ella la norma queda sin referencia, nunca con una inventada. La pasada incremental salta por identidad (`id` + URL del PDF) y comprueba el `sha256` después de descargar: un PDF reemplazado en la misma URL necesita `--refresh`, porque bajar los 154 en cada pasada costaría más de 25 minutos con el `Crawl-delay: 10`. `regs show` sirve siempre el sello de consulta que escribió `sync`, nunca uno inventado.
 
 ## urban (alias: urbanismo)
-- Qué es (para la persona): Normativa urbanística y criterios.
-- Subcomandos y flags: `urban regs list|show|search`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante urban regs list --json` (el cuerpo llega con la Ola 3).
-- Herramienta MCP: `urban_regs_search` (readOnlyHint: true).
+- Qué es (para la persona): Normativa urbanística y criterios de interpretación.
+- Subcomandos y flags: `urban [--kind TIPO] [--grep TEXTO] [--limit N]` · `urban show SLUG` (`list` y `show` ocultos; el índice presenta la fila).
+- Cómo reproducir: `ALICANTE_BASE_URL_NORMATIVA=<host-de-capturas> bin/alicante urban --json` (la página es una sola; en CI sirve las capturas de `testdata/urbanismo/` por loopback, igual que `make e2e`).
+- Herramienta MCP: ninguna todavía (la fila no tiene búsqueda local).
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 6.
-- Pantalla TUI: ninguna todavía.
-- Buscable con `search`: sí (índice regs, artículos de normativa urbanística).
-- Código: pendiente → `internal/source/urbanismo/` (§8.3).
-- Fuente: SRC-URB · `www.alicante.es/es/contenidos/normativa-urbanistica-municipal` · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 3 · URB-01).
+- Pantalla TUI: ninguna.
+- Buscable con `search`: no (el índice regs de `regs sync` todavía no recorre el listado urbanístico).
+- Código: internal/app/urban.go → internal/source/normativa/ (misma forma Drupal del mismo portal: la fila legal SRC-URB nombra ese paquete compartido; sin paquete nuevo que importe a otro).
+- Fuente: SRC-URB · `www.alicante.es/es/contenidos/normativa-urbanistica-municipal` · caché 24 h.
+- Fila legal: docs/legal.md#SRC-URB (firmada el 2026-12-11).
+- Esquema: schemas/regulation.json.
+- Capturas: testdata/urbanismo/ (listado con `entries.json`, 8 fichas con `fichas.entries.json`, 2 PDF).
+- Trampas conocidas: la página de contenidos no es una vista: es una página Drupal con tres bloques h2 (Ordenanzas 12, Instrucciones 14, Criterios interpretativos 7) y las anotaciones oficiales (BOP, «Entra en vigor…», expediente URCI) en texto plano tras el enlace; una fila o sección que ya no case para con `source_changed` (exit 7). El `kind` de la fila sale del bloque h2 (tabla cerrada): es grueso — el bloque Ordenanzas mezcla reguladoras y fiscales — y el tipo fino de dos niveles y el PDF oficial salen en `urban show SLUG` (mismo parser de ficha que `regs`). El modelo de §4 no lleva columnas para el grupo, el servicio responsable, la última actualización ni el expediente URCI: salen en el texto legible y quedan fuera del JSON (un PR de esquema aparte los añadiría, AGENTS §6). `--area` y `--year` se registran solo para rechazarse con error de uso (el listado no tiene páginas de área ni fechas); `--offline` también es error de uso (sin caché persistente). Sin BOP en la fuente: cada fila sale `unverified_publication: true` y el enlace al PDF oficial va en la ficha (P-05).
+- Estado: implementado (URB-01).
 
 ## notices (alias: edictos)
 - Qué es (para la persona): Tablón de anuncios y edictos.
