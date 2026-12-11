@@ -227,20 +227,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: `jobs list` y `jobs show` hechos (Ola 4 · OPO-01 y OPO-02); `jobs pools` con OPO-03. También es la raíz de familia de `jobs pools` (§5.1).
 
 ## pools (alias: bolsas)
-- Qué es (para la persona): Bolsas de empleo temporal.
-- Subcomandos y flags: sin subcomandos todavía (§5.1 define `jobs pools` sin flags).
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante pools --json` (el cuerpo llega con la Ola 4).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): Bolsas de empleo temporal: las convocatorias activas, su estado y sus documentos.
+- Subcomandos y flags: sin subcomandos (§5.1 define `jobs pools` sin flags). Flags: `--year AAAA` y `--grep TEXTO` (los filtros que el listado permite con los hechos de SPIKE-04; se aplican sobre lo leído y `meta.notice` lo dice), más los comunes `--json`, `--jsonl`, `--limit`, `--refresh`.
+- Cómo reproducir: `ALICANTE_BASE_URL_BOLSAS=http://127.0.0.1:<puerto>/ bin/alicante bolsas --json` y `bin/alicante jobs pools --json` contra las capturas de `testdata/oposiciones/bolsas/` servidas en loopback (los tests de `internal/cli/pools_test.go` las levantan: listado en la raíz y ficha en `bolsa.php`; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: ninguna (llega con MCP-02).
 - Grupo del índice: EMPLEO PÚBLICO · atajo 10.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: SRC-BOLSAS · `www.alicante.es/es/contenidos/empleo-temporal-ayuntamiento` · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 4 · OPO-03). Ruta anidada de §5.1: `jobs pools`.
+- Código: `internal/app/pools.go` → `internal/source/bolsas/` (client.go, parse.go, ficha.go).
+- Fuente: SRC-BOLSAS · `w3.alicante.es/rrhh/bolsas/` (la página municipal `www.alicante.es/es/contenidos/empleo-temporal-ayuntamiento` enlaza aquí) · caché 1 h **dentro del proceso**, igual que oposiciones (§7.2 deja el TTL sin fijar; la hermana cambia al mismo ritmo).
+- Fila legal: docs/legal.md#SRC-BOLSAS (firmada el 2026-12-11, con «sin lectura en origen»: aviso legal y robots de SPIKE-04 §6).
+- Esquema: `schemas/job_pool.json` · goldens `internal/cli/testdata/golden/pools-list.txt`, `pools-list.json` y `pools-list.jsonl`.
+- Capturas: `testdata/oposiciones/bolsas/` (SPIKE-04 §6: página municipal, listado con una bolsa activa y ficha de esa bolsa; las páginas de listas con nombres no están y no se descargarán).
+- Trampas conocidas: la serie de bolsas es distinta de la de oposiciones dentro del mismo `w3.alicante.es`: el `nconv` empieza en 501 y el `idconv` en 1, y la identidad es la terna `(anyo, nconv, idconv)` del enlace; las tarjetas del listado no llevan «Plazas», así que `seats` sale a null; los estados y turnos son vocabularios cerrados copiados de la fuente (un rótulo nuevo es `source_changed`, código 7); una lista sin bolsas activas es un resultado válido (exit 0, lista vacía y `meta`), pero una página sin el contenedor `<main>` o con enlaces y tarjetas que no casan es código 7, nunca una lista corta en silencio; el estado y los documentos de cada convocatoria salen de su ficha (`bolsa.php`), una petición educada más por bolsa con la misma caché, y un fallo de ficha para todo el comando; **`--offline` es error de uso** (sin caché persistente no hay nada que servir); `--json` y `--jsonl` juntas y `--limit` negativo son error de uso; **S4**: una bolsa es una lista de personas — este comando sirve convocatorias, estados y documentos, nunca integrantes, puntuaciones ni identificadores: el paquete no tiene método que pida las páginas de listas (test en `internal/source/bolsas/parse_test.go`), los `documents[]` nunca llevan un enlace de lista, notas ni tribunal aunque la ficha los enlace (test en `internal/source/bolsas/ficha_test.go`) y las claves JSON de la salida son exactamente las del modelo (test en `internal/cli/pools_test.go`).
+- Estado: hecho (Ola 4 · OPO-03). Ruta anidada de §5.1: `jobs pools` (misma orden, misma salida).
 
 ## VIVIENDA
 
