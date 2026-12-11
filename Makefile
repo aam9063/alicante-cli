@@ -18,6 +18,7 @@ help:
 	@echo "  tidy           run go mod tidy"
 	@echo "  tui-smoke      golden screens of the TUI home with teatest (80x24, 120x40)"
 	@echo "  preview        render the TUI frames to stdout, without a terminal"
+	@echo "  preview-color  write preview/tui.html (exact colour) and preview/banner.png"
 
 ## build: build the alicante binary
 build:
@@ -46,6 +47,10 @@ tui-smoke:
 ## preview: render the TUI frames to stdout, without a terminal
 preview:
 	NO_COLOR=1 ALICANTE_FIXTURES=1 go run ./tools/tuipreview
+
+## preview-color: write the screens with their exact colour, and the banner as a PNG
+preview-color:
+	go run ./tools/tuipreview -html preview/tui.html -png preview/banner.png
 
 ## fmt: format all Go sources
 fmt:

@@ -4,6 +4,9 @@
 /dist/
 /bin/
 
+# Preview artifacts written by `make preview-color`
+/preview/
+
 # Test artifacts
 *.test
 *.out

@@ -7,7 +7,9 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/app"
@@ -51,14 +53,30 @@ func loader(a *app.App) tui.Loader {
 	}
 }
 
+// screen is one frame of the interface and the name of the screen it shows.
+type screen struct {
+	title string
+	frame string
+}
+
 func main() {
+	htmlPath := flag.String("html", "", "escribe las pantallas a un fichero HTML con el color exacto")
+	pngPath := flag.String("png", "", "escribe el dibujo del banner a un PNG")
+	scale := flag.Int("scale", 8, "píxeles por celda del PNG")
+	flag.Parse()
+	if *htmlPath != "" || *pngPath != "" {
+		// Los ficheros llevan el color real: NO_COLOR los dejaría en sombras.
+		_ = os.Unsetenv("NO_COLOR")
+	}
 	a := app.New("0.1.0")
 	defer func() { _ = a.Close() }()
 	usage := func(k string) string { return "alicante " + k + " --help" }
 	model := func(w, h int) tea.Model {
 		return tui.NewHome(sections(), usage, tui.WithoutAnimation(), tui.WithSize(w, h), tui.WithLoader(loader(a)))
 	}
+	var screens []screen
 	show := func(title string, m tea.Model) {
+		screens = append(screens, screen{title: title, frame: m.View()})
 		fmt.Printf("=== %s ===\n%s\n\n", title, m.View())
 	}
 	show("inicio 80x24", model(80, 24))
@@ -79,4 +97,19 @@ func main() {
 		m = next
 	}
 	show("detalle de cita (capturas)", m)
+
+	if *htmlPath != "" {
+		if err := writeHTML(*htmlPath, "alicante · pantallas de la terminal", screens); err != nil {
+			fmt.Fprintf(os.Stderr, "alicante: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("HTML con color: %s\n", *htmlPath)
+	}
+	if *pngPath != "" {
+		if err := writeBannerPNG(*pngPath, screens[1].frame, *scale); err != nil {
+			fmt.Fprintf(os.Stderr, "alicante: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("PNG del banner: %s\n", *pngPath)
+	}
 }
