@@ -45,7 +45,7 @@ func (b *builder) runProcedures(c *cobra.Command, args []string) error {
 		sub = args[0]
 		rest = args[1:]
 	}
-	a := app.New(b.version)
+	a := newApp(b.version)
 	ctx := context.Background()
 	w := c.OutOrStdout()
 	switch sub {

@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/spf13/cobra"
@@ -202,3 +203,9 @@ func helpFunc(b *builder) func(*cobra.Command, []string) {
 		}
 	}
 }
+
+// newApp builds the use-case layer a body talks to. Production always builds
+// the real app; the tests replace it to inject a fixed clock, so a body that
+// walks a horizon (the appointment days, the freshness age) answers the same
+// dates whatever day the suite runs.
+var newApp = app.New
