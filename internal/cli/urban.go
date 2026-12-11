@@ -204,6 +204,15 @@ func renderUrbanListText(w io.Writer, res app.UrbanResult) error {
 		if _, err := fmt.Fprintf(w, "    grupo %s · tipo %s\n", urbanGroupLine(norm.Kind), regsKindLabels[norm.Kind]); err != nil {
 			return err
 		}
+		// The contents page writes one plain-text annotation per row (the BOP
+		// reference, the entry into force sentence, the URCI expediente): it is
+		// the only official reference the listing gives, so the readable output
+		// shows it. The §4 contract has no field for it, so the JSON does not.
+		if note := res.Notes[norm.ID]; note != "" {
+			if _, err := fmt.Fprintf(w, "    %s\n", note); err != nil {
+				return err
+			}
+		}
 		if _, err := fmt.Fprintf(w, "    %s\n\n", norm.Base.SourceURL); err != nil {
 			return err
 		}

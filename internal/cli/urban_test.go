@@ -473,3 +473,26 @@ func TestUrbanHelpNamesTheBodies(t *testing.T) {
 		t.Errorf("the help of the row does not name the criterios: %s", stdout)
 	}
 }
+
+// TestUrbanListTextCarriesTheAnnotation: the readable listing shows the
+// plain-text annotation the contents page writes after each link —the BOP
+// reference, the entry into force sentence, the URCI expediente—. The parser
+// extracts it and the render must not drop it: it is the only official
+// reference the listing gives (S3).
+func TestUrbanListTextCarriesTheAnnotation(t *testing.T) {
+	res := sampleUrbanResult()
+	if len(res.Norms) == 0 {
+		t.Fatal("the sample carries no norm")
+	}
+	if res.Notes == nil {
+		res.Notes = map[string]string{}
+	}
+	res.Notes[res.Norms[0].ID] = "Expediente URCI2024000001."
+	var buf bytes.Buffer
+	if err := renderUrbanListText(&buf, res); err != nil {
+		t.Fatalf("renderUrbanListText: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Expediente URCI2024000001") {
+		t.Errorf("the listing text drops the annotation of the page:\n%s", buf.String())
+	}
+}

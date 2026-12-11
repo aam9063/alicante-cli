@@ -79,6 +79,12 @@ type UrbanQuery struct {
 // UrbanResult holds the norms with their response meta (§6.1).
 type UrbanResult struct {
 	Norms []model.Regulation
+	// Notes carry the plain-text annotation the contents page writes after
+	// each link (the BOP reference, the entry into force sentence, the URCI
+	// expediente), keyed by the norm id. The §4 contract has no field for
+	// it, so it travels beside the rows and the readable output shows it;
+	// putting it in the JSON needs a schema change of its own.
+	Notes map[string]string
 	Meta  output.Meta
 }
 
@@ -108,12 +114,16 @@ func (a *App) Urban(ctx context.Context, q UrbanQuery) (UrbanResult, error) {
 		return UrbanResult{}, err
 	}
 	norms := make([]model.Regulation, 0, len(listing.Entries))
+	notes := make(map[string]string, len(listing.Entries))
 	for _, entry := range listing.Entries {
 		n, err := urbanNorm(entry, listing)
 		if err != nil {
 			return UrbanResult{}, err
 		}
 		norms = append(norms, n)
+		if entry.Note != "" {
+			notes[n.ID] = entry.Note
+		}
 	}
 	meta := output.Meta{
 		Source:      normativa.UrbanSourceID,
@@ -124,7 +134,7 @@ func (a *App) Urban(ctx context.Context, q UrbanQuery) (UrbanResult, error) {
 		Notice:      &urbanNotice,
 	}
 	meta = meta.WithAge(a.now())
-	return UrbanResult{Norms: filterUrban(norms, q), Meta: meta}, nil
+	return UrbanResult{Norms: filterUrban(norms, q), Notes: notes, Meta: meta}, nil
 }
 
 // urbanNorm maps one row of the contents page onto a Regulation of the §4
