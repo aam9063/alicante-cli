@@ -559,20 +559,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 ## VIDA DIARIA
 
 ## pharmacies (alias: farmacias)
-- Qué es (para la persona): Farmacias de guardia ahora.
-- Subcomandos y flags: `pharmacies [--now|--date D] [--zone Z] [--near CALLE]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante pharmacies --json` (el cuerpo llega con la Ola 2).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): Farmacias de guardia del COF de Alicante.
+- Subcomandos y flags: `pharmacies [--now|--date D] [--zone Z] [--near CALLE]` (más los comunes de §5.2). `--now` es lo de por defecto; `--zone` acepta una localidad del catálogo del COF o un código postal; `--near` se rechaza con error de uso (T4): el callejero es otra fuente y aún no está integrada.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante pharmacies --json` (hoy: `ALICANTE_BASE_URL_FARMACIAS=http://127.0.0.1:<puerto> bin/alicante farmacias --json` contra las capturas de `testdata/farmacias/` servidas en loopback; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: ninguna todavía (llega con MCP-01).
 - Grupo del índice: VIDA DIARIA · atajo 25.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: EXT-FARMA · `cofalicante.com` (COF, teléfono 965 123 123) · caché hasta el próximo cambio de turno y nunca más de 6 h.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; **no es del Ayuntamiento**: fila legal propia).
-- Esquema: `schemas/pharmacy_duty.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: nunca sirve una caché de otro día ni más vieja que el cambio de turno; sin dato fresco, sale con el teléfono del COF y `meta.stale: true`.
-- Estado: pendiente (Ola 2 · FARMA-01).
+- Código: `internal/app/pharmacies.go` → `internal/source/farmacias/` (client.go, parse.go).
+- Fuente: EXT-FARMA · API público del COF, `cofalicante.com/wp-json/wp-cofa/v2/locations` y `…/v2/pharmacies?d=AAAA-MM-DD&l=<value>[&pc=<CP>]` (SPIKE-12) · TTL de 6 h dentro del proceso, que nunca cruza el cambio de turno de las 09:30 (Europe/Madrid); catálogo de localidades 24 h. El teléfono del COF de la salida degradada sale de su propia página capturada el 2026-12-11 (`internal/source/farmacias/testdata/cof-inicio-2026-12-11.html`, dígitos enmascarados porque el gate de PII no deja teléfonos reales en testdata).
+- Fila legal: docs/legal.md#EXT-FARMA (firmada el 2026-12-11, go condicionado: aviso legal del COF pendiente de leer en origen; la celda Paquete de la fila sigue «farma/ (por decidir)» y el gate `scripts/check_legal.sh` exige que nombre `internal/source/farmacias/`).
+- Esquema: `schemas/pharmacy_duty.json` · goldens `internal/cli/testdata/golden/pharmacies.txt`, `pharmacies.json`, `pharmacies.jsonl` y `pharmacies-stale.txt`.
+- Capturas: `testdata/farmacias/` (catálogo de 140 localidades; Alicante/Alacant el 11 y el 12 de diciembre de 2026, 10 farmacias cada día; Torrevieja el 11, 6 farmacias) y `internal/source/farmacias/testdata/cof-inicio-2026-12-11.html` (pie del COF con el `tel:` enmascarado).
+- Trampas conocidas: la fecha va en ISO: un `dd/mm/yyyy` responde lista vacía con 200 sin error (S8), así que el cliente solo envía `model.Date` y la CLI rechaza otro formato con error de uso; el turno dura 24 h y `from` y `until` publican la misma hora (09:30 en Alicante/Alacant, 09:00 en Torrevieja): `to` igual o anterior a `from` significa que la guardia acaba al día siguiente; el roster de `d=D` lleva dos grupos — el turno que empieza D (open «today») y el que empezó D-1 y acabó a las 09:30 de D (open «yesterday») — y cada farmacia guarda el día en que empezó su propio turno, nunca el día pedido para todas; `phone` y `alternative_phone` vienen vacíos en las 26 farmacias capturadas: `phone` sale null y la salida degradada lleva el del COF; sin datos frescos (otro turno o más de 6 h), la respuesta sale sin farmacias, con el teléfono del COF y `meta.stale: true` (S4, impuesto en `internal/app/pharmacies_test.go` con reloj controlado y en `internal/source/farmacias/client_test.go` con reloj y caché controlados); las pedanías se piden por `pc` sin `l`, camino sin captura todavía (SPIKE-12 L4); la frescura vive dentro del proceso.
+- Estado: hecho (Ola 2 · FARMA-01 · texto, `--json` y `--jsonl`, `--date`, `--zone`, regla de frescura y degradación S4; la herramienta MCP llega con MCP-01).
 
 ## recycling (alias: reciclaje)
 - Qué es (para la persona): Ecopuntos, ecoparques y enseres.
