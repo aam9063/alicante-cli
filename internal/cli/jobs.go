@@ -30,6 +30,7 @@ import (
 // tree.
 func registerJobsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = jobsLong
 	fs := cmd.PersistentFlags()
 	fs.Int("year", 0, "solo convocatorias de este año")
 	fs.String("status", "", "filtra por estado: publicacion_bases, plazo_instancias, fin_plazo_instancias, listas_provisionales, listas_definitivas, fecha_primer_examen, calificacion_oposicion, calificacion_global")
@@ -43,7 +44,70 @@ func registerJobsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 		Hidden: true,
 		RunE:   b.runJobsList,
 	}
-	cmd.AddCommand(list)
+	show := &cobra.Command{
+		Use:   "show YEAR/NCONV",
+		Short: "Ficha, documentos e historial observado de una convocatoria",
+		// Hidden like `list`: the index presents the row `oposiciones` and
+		// its help names the forms, so a subcommand tree never competes
+		// with the grouped index (P-14).
+		Hidden: true,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return errs.New(errs.TypeUsage, "Indica la convocatoria: `alicante jobs show 2025/34`.")
+			}
+			return nil
+		},
+		RunE: b.runJobsShow,
+	}
+	cmd.AddCommand(list, show)
+}
+
+// jobsLong is the help text of the row: what it answers today and how.
+const jobsLong = `Convocatorias de oposición del Ayuntamiento.
+
+  alicante oposiciones [--year AAAA] [--status ESTADO] [--group GRUPO] [--shift TURNO] [--open]
+  alicante jobs show AÑO/NCONV [--json] [--jsonl]
+
+El historial de estados de jobs show es lo que este programa ha observado
+en sus lecturas, con la fecha de cada observación: no es el historial
+oficial de la fuente.`
+
+// runJobsShow answers `jobs show YEAR/NCONV` (OPO-02): identifier in, use
+// case out, render to stdout.
+func (b *builder) runJobsShow(c *cobra.Command, args []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.JobQuery{Identifier: args[0]}
+	var err error
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline {
+		// The oposiciones source has no persistent cache, so in a fresh CLI
+		// process --offline can never serve anything: the honest answer is a
+		// usage error that says so, not the misleading source_unavailable
+		// network failure.
+		return errs.New(errs.TypeUsage, "La lista de convocatorias de oposición no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	a := newApp(b.version)
+	defer func() { _ = a.Close() }()
+	defer func() { _ = a.CloseJobStore() }()
+	res, err := a.Job(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderJobsShowJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderJobsShowEnvelope(w, res)
+	}
+	return renderJobsShowText(w, res)
 }
 
 // runJobsList runs the body: query flags in, use case out, render to
@@ -305,4 +369,128 @@ func renderJobsJSONL(w io.Writer, res app.JobsResult) error {
 		}
 	}
 	return nil
+}
+
+// ---- `jobs show` (OPO-02) ----
+
+// jobShowPayload is the data item of the `jobs show` answer: the ficha of
+// the convocatoria with its documents, and the history of states this
+// program observed. history_observed says whether earlier observations
+// exist; when it is false the history carries only the state of the current
+// reading, and neither the JSON nor the text presents the history as a
+// record published by the Ayuntamiento (S5).
+type jobShowPayload struct {
+	Job             model.JobCall        `json:"job"`
+	History         []app.JobObservation `json:"history"`
+	HistoryObserved bool                 `json:"history_observed"`
+}
+
+// jobCountDocuments is the count phrase of the documents header with Spanish
+// agreement.
+func jobCountDocuments(n int) string {
+	if n == 1 {
+		return "1 documento"
+	}
+	return fmt.Sprintf("%d documentos", n)
+}
+
+// renderJobsShowText writes the readable answer: the identity and state of
+// the ficha, its documents, and the observed history with the date of each
+// observation, always labelled as what this program saw, never as a
+// published record (S5).
+func renderJobsShowText(w io.Writer, res app.JobResult) error {
+	j := res.Job
+	if _, err := fmt.Fprintf(w, "Convocatoria %s · %s\n\n", j.Base.ID, j.Title); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "    Convocatoria %s · Grupo %s · Turno %s\n", j.Base.ID, spanishGroup(j.Group), spanishShift(j.Shift)); err != nil {
+		return err
+	}
+	line := fmt.Sprintf("    %s · %s", spanishSeats(j.Seats), spanishAccess(j.Access))
+	if _, err := fmt.Fprintf(w, "%s · Estado: %s\n", line, spanishJobState(j.Status)); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "    Ficha: %s\n\n", j.Base.SourceURL); err != nil {
+		return err
+	}
+	if len(j.Documents) == 0 {
+		if _, err := fmt.Fprintln(w, "Documentos: la ficha no enlaza ninguno."); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(w, "Documentos de la ficha · %s\n", jobCountDocuments(len(j.Documents))); err != nil {
+			return err
+		}
+		for i, doc := range j.Documents {
+			if _, err := fmt.Fprintf(w, "%2d  %s\n", i+1, doc.Title); err != nil {
+				return err
+			}
+			url := ""
+			if doc.URL != nil {
+				url = *doc.URL
+			}
+			if _, err := fmt.Fprintf(w, "    %s\n", url); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := fmt.Fprintln(w, ""); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w, "Historial de estados observado por este programa · el más antiguo primero:"); err != nil {
+		return err
+	}
+	for _, o := range res.History {
+		if _, err := fmt.Fprintf(w, "  - %s · observado el %s\n", spanishJobState(o.Status), spanishDate(o.ObservedAt)); err != nil {
+			return err
+		}
+	}
+	if !res.Observed {
+		if _, err := fmt.Fprintln(w, "  Sin observaciones anteriores: esta lectura es la primera que este programa guarda."); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintln(w, "  El historial es lo que este programa ha visto en sus lecturas, con la fecha de cada observación; no es un dato publicado por el Ayuntamiento."); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · w3.alicante.es · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	return nil
+}
+
+// marshalJobShow encodes the answer without HTML escaping, so URLs and
+// titles with «&» stay readable in the JSON contract.
+func marshalJobShow(res app.JobResult) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(jobShowPayload{
+		Job:             res.Job,
+		History:         res.History,
+		HistoryObserved: res.Observed,
+	}); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderJobsShowEnvelope writes the §6.1 response: one envelope with the
+// ficha answer and the meta block.
+func renderJobsShowEnvelope(w io.Writer, res app.JobResult) error {
+	body, err := marshalJobShow(res)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta})
+}
+
+// renderJobsShowJSONL writes one envelope per line (CORE-01): the single
+// answer is one line with its meta.
+func renderJobsShowJSONL(w io.Writer, res app.JobResult) error {
+	body, err := marshalJobShow(res)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta})
 }

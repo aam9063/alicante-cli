@@ -14,6 +14,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // jobsFixtureBytes loads the committed capture of the listing for the
@@ -32,6 +33,27 @@ func jobsE2EServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	body := jobsFixtureBytes(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// jobsShowE2EServer serves the listing and one ficha capture over 127.0.0.1:
+// the ficha page answers `oposicion.php`, whatever else is the listing.
+func jobsShowE2EServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	listing := jobsFixtureBytes(t)
+	ficha, err := os.ReadFile(filepath.Join("..", "..", "testdata", "oposiciones", "ficha", "oposicion.2025.n18.id37.main.html"))
+	if err != nil {
+		t.Fatalf("reading the committed ficha capture: %v", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := listing
+		if strings.HasSuffix(r.URL.Path, "oposicion.php") {
+			body = ficha
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(body)
 	}))
@@ -391,5 +413,340 @@ func TestJobsGrepWithoutHitsExitsZero(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "0 convocatorias") {
 		t.Errorf("the output %q does not announce the empty result", stdout)
+	}
+}
+
+// ---- `jobs show` (OPO-02) ----
+
+// sampleJobShowResult builds a deterministic JobResult for the goldens: the
+// Intendente ficha, its documents, one earlier observation and the current
+// reading, with a fixed clock.
+func sampleJobShowResult() app.JobResult {
+	madrid := time.FixedZone("CET", 3600)
+	retrieved := time.Date(2026, 12, 11, 9, 12, 3, 0, madrid)
+	earlier := time.Date(2026, 12, 10, 9, 0, 0, 0, madrid)
+	group := "A2"
+	shift := model.JobCallShift(model.ShiftPromocionInterna)
+	access := model.JobCallAccess(model.AccessConcursoOposicion)
+	seats := 2
+	nconv := "18"
+	idconv := "37"
+	fichaURL := "https://w3.alicante.es/rrhh/oposiciones/oposicion.php?anyo=2025&nconv=18&idconv=37"
+	base1 := "https://w3.alicante.es/rrhh/oposiciones/bases.php?anyo=2025&idconv=37&nconv=18&tipo=g&numero=1&idioma=es"
+	base2 := "https://w3.alicante.es/rrhh/oposiciones/bases.php?anyo=2025&idconv=37&nconv=18&tipo=e&numero=2&idioma=es"
+	job := model.JobCall{
+		Base: model.Base{
+			ID:          "2025/18/37",
+			Source:      "SRC-OPO",
+			SourceURL:   fichaURL,
+			RetrievedAt: retrieved,
+		},
+		Year:   2025,
+		NConv:  &nconv,
+		IDConv: &idconv,
+		Title:  "Intendente",
+		Group:  &group,
+		Shift:  &shift,
+		Seats:  &seats,
+		Access: &access,
+		Status: model.JobCallStatePublicacionBases,
+		Documents: []model.DocumentRef{
+			{Title: "BASES GENÉRICAS", URL: &base1},
+			{Title: "V1 Bases especif IVASPE intendent promo interna", URL: &base2},
+		},
+	}
+	meta := output.Meta{
+		Source:      "SRC-OPO",
+		SourceURL:   fichaURL,
+		RetrievedAt: retrieved.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+	}.WithAge(time.Date(2026, 12, 11, 9, 13, 3, 0, madrid))
+	return app.JobResult{
+		Job: job,
+		History: []app.JobObservation{
+			{Status: model.JobCallStatePublicacionBases, ObservedAt: earlier},
+		},
+		Observed: true,
+		Meta:     meta,
+	}
+}
+
+// TestJobsShowSubcommandRegistered: `jobs show YEAR/NCONV` exists as the
+// hidden subcommand of the row (§5.1, S3).
+func TestJobsShowSubcommandRegistered(t *testing.T) {
+	jobs := findByInvocation(New("0.1.0"), "oposiciones")
+	if jobs == nil {
+		t.Fatal("the jobs command is not registered")
+	}
+	show, _, err := jobs.Find([]string{"show"})
+	if err != nil || show.Name() != "show" {
+		t.Fatalf("the jobs command has no show subcommand: %v", err)
+	}
+}
+
+// TestGoldenJobsShowText pins the readable render of the ficha: identity,
+// state, documents and the observed history that is never presented as
+// published data (S5, T4).
+func TestGoldenJobsShowText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderJobsShowText(&buf, sampleJobShowResult()); err != nil {
+		t.Fatalf("renderJobsShowText: %v", err)
+	}
+	checkGolden(t, "jobs-show.txt", buf.String())
+}
+
+// TestGoldenJobsShowJSON pins the §6.1 envelope of the ficha answer.
+func TestGoldenJobsShowJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderJobsShowEnvelope(&buf, sampleJobShowResult()); err != nil {
+		t.Fatalf("renderJobsShowEnvelope: %v", err)
+	}
+	checkGolden(t, "jobs-show.json", buf.String())
+}
+
+// TestGoldenJobsShowJSONL pins the one-line-per-envelope variant.
+func TestGoldenJobsShowJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderJobsShowJSONL(&buf, sampleJobShowResult()); err != nil {
+		t.Fatalf("renderJobsShowJSONL: %v", err)
+	}
+	checkGolden(t, "jobs-show.jsonl", buf.String())
+}
+
+// TestJobsShowEndToEnd: `alicante jobs show 2025/18 --json` against the
+// capture served on loopback answers the ficha with its documents and the
+// observed history of a first reading (S3, T2, T3).
+func TestJobsShowEndToEnd(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsShowE2EServer(t).URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	stdout, stderr, code := runMain("jobs", "show", "2025/18", "--json")
+	if code != 0 {
+		t.Fatalf("jobs show 2025/18 --json: exit code %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		SchemaVersion string `json:"schema_version"`
+		Data          []struct {
+			Job struct {
+				ID        string `json:"id"`
+				Status    string `json:"status"`
+				Title     string `json:"title"`
+				Documents []struct {
+					Title string  `json:"title"`
+					URL   *string `json:"url"`
+				} `json:"documents"`
+			} `json:"job"`
+			History []struct {
+				Status     string `json:"status"`
+				ObservedAt string `json:"observed_at"`
+			} `json:"history"`
+			HistoryObserved bool `json:"history_observed"`
+		} `json:"data"`
+		Meta struct {
+			Source    string `json:"source"`
+			SourceURL string `json:"source_url"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if envelope.SchemaVersion != "1" || len(envelope.Data) != 1 {
+		t.Fatalf("envelope %+v, want one item", envelope)
+	}
+	item := envelope.Data[0]
+	if item.Job.ID != "2025/18/37" || item.Job.Title != "Intendente" {
+		t.Errorf("job %+v, want the Intendente ficha", item.Job)
+	}
+	if item.Job.Status != "publicacion_bases" {
+		t.Errorf("status %q, want publicacion_bases", item.Job.Status)
+	}
+	if len(item.Job.Documents) != 5 {
+		t.Errorf("%d documents, want the 5 publication links of the ficha", len(item.Job.Documents))
+	}
+	if len(item.History) != 1 || item.History[0].Status != "publicacion_bases" {
+		t.Errorf("history %+v, want the single observation of this reading", item.History)
+	}
+	if item.HistoryObserved {
+		t.Error("a first reading cannot carry earlier observations")
+	}
+	if envelope.Meta.Source != "SRC-OPO" || !strings.Contains(envelope.Meta.SourceURL, "oposicion.php") {
+		t.Errorf("meta %+v, want the ficha attribution", envelope.Meta)
+	}
+}
+
+// TestJobsShowTextMode: the readable output names the state, the documents
+// and says the history is observed, not published (S5).
+func TestJobsShowTextMode(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsShowE2EServer(t).URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	stdout, stderr, code := runMain("jobs", "show", "2025/18")
+	if code != 0 {
+		t.Fatalf("jobs show 2025/18: exit code %d, stderr %q", code, stderr)
+	}
+	for _, want := range []string{"Intendente", "publicación de bases", "BASES GENÉRICAS", "observado por este programa"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the text output misses %q:\n%s", want, stdout)
+		}
+	}
+}
+
+// TestJobsShowObservationSurvivesRuns: the observation of a first reading is
+// in the local store, so a later reading of the same state reports
+// history_observed true with the stored observation dated (S5).
+func TestJobsShowObservationSurvivesRuns(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsShowE2EServer(t).URL)
+	dataDir := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataDir)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	stdout, stderr, code := runMain("jobs", "show", "2025/18", "--json")
+	if code != 0 {
+		t.Fatalf("first reading: exit code %d, stderr %q", code, stderr)
+	}
+	var first struct {
+		Data []struct {
+			HistoryObserved bool `json:"history_observed"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &first); err != nil {
+		t.Fatalf("first reading: stdout is not an envelope: %v", err)
+	}
+	if first.Data[0].HistoryObserved {
+		t.Error("the first reading cannot carry earlier observations")
+	}
+
+	stdout, stderr, code = runMain("jobs", "show", "2025/18", "--json")
+	if code != 0 {
+		t.Fatalf("second reading: exit code %d, stderr %q", code, stderr)
+	}
+	var second struct {
+		Data []struct {
+			HistoryObserved bool `json:"history_observed"`
+			History         []struct {
+				Status     string `json:"status"`
+				ObservedAt string `json:"observed_at"`
+			} `json:"history"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &second); err != nil {
+		t.Fatalf("second reading: stdout is not an envelope: %v", err)
+	}
+	if !second.Data[0].HistoryObserved {
+		t.Error("the second reading must report the observation of the first")
+	}
+	if len(second.Data[0].History) != 1 || second.Data[0].History[0].Status != "publicacion_bases" {
+		t.Errorf("history %+v, want the single stored observation, unchanged by a same-state reading", second.Data[0].History)
+	}
+}
+
+// TestJobsShowUnknownExits4: an identifier the listing does not carry exits
+// with the not_found code (§6.3) and names what was searched and where; no
+// empty object with exit 0 (S9).
+func TestJobsShowUnknownExits4(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsE2EServer(t).URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	stdout, stderr, code := runMain("jobs", "show", "2025/99999")
+	if code != 4 {
+		t.Fatalf("jobs show 2025/99999: exit code %d, want 4 (not_found), stderr %q", code, stderr)
+	}
+	if !strings.Contains(stderr, "2025/99999") || !strings.Contains(stderr, "w3.alicante.es") {
+		t.Errorf("stderr %q does not name what was searched and where", stderr)
+	}
+	if strings.Contains(stdout, "\"data\"") {
+		t.Errorf("stdout %q carries a result envelope for a not-found answer", stdout)
+	}
+}
+
+// TestJobsShowMalformedExits2: an identifier without the slash or with
+// non-numeric parts is a usage error (§6.3), exit 2 (S9).
+func TestJobsShowMalformedExits2(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsE2EServer(t).URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, id := range []string{"2025", "abc/12", "2025/12/37"} {
+		_, stderr, code := runMain("jobs", "show", id)
+		if code != 2 {
+			t.Errorf("jobs show %q: exit code %d, want 2 (usage)", id, code)
+		}
+		if !strings.Contains(stderr, "2025/34") {
+			t.Errorf("jobs show %q: stderr %q does not show the expected shape", id, stderr)
+		}
+	}
+}
+
+// TestJobsShowMissingArgExits2: `jobs show` without an identifier is a usage
+// error, exit 2.
+func TestJobsShowMissingArgExits2(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	_, stderr, code := runMain("jobs", "show")
+	if code != 2 {
+		t.Fatalf("jobs show without identifier: exit code %d, want 2 (usage)", code)
+	}
+	if !strings.Contains(stderr, "2025/34") {
+		t.Errorf("stderr %q does not show the expected shape", stderr)
+	}
+}
+
+// TestJobsShowOfflineIsAUsageError: the oposiciones source has no persistent
+// cache, so --offline in a fresh CLI process can never serve anything.
+func TestJobsShowOfflineIsAUsageError(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobsShowE2EServer(t).URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	_, stderr, code := runMain("jobs", "show", "2025/18", "--offline")
+	if code != 2 {
+		t.Fatalf("--offline: exit code %d, want 2 (usage)", code)
+	}
+	if !strings.Contains(stderr, "caché persistente") {
+		t.Errorf("stderr %q does not say the source has no persistent cache", stderr)
+	}
+}
+
+// TestJobsShowValidatesAgainstItsSchema: the rendered data item validates
+// against schemas/job_show.json, with the history of a first reading and
+// with earlier observations (P-09).
+func TestJobsShowValidatesAgainstItsSchema(t *testing.T) {
+	schemaFile, err := os.ReadFile(filepath.Join("..", "..", "schemas", "job_show.json"))
+	if err != nil {
+		t.Fatalf("reading schemas/job_show.json: %v", err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schemaFile))
+	if err != nil {
+		t.Fatalf("parsing schemas/job_show.json: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	compiler.AddResource("schemas/job_show.json", doc)
+	sch, err := compiler.Compile("schemas/job_show.json")
+	if err != nil {
+		t.Fatalf("compiling schemas/job_show.json: %v", err)
+	}
+	for _, observed := range []bool{false, true} {
+		res := sampleJobShowResult()
+		res.Observed = observed
+		if !observed {
+			// The variant of S5: a first reading carries exactly one entry.
+			res.History = res.History[:1]
+		}
+		var buf bytes.Buffer
+		if err := renderJobsShowEnvelope(&buf, res); err != nil {
+			t.Fatalf("renderJobsShowEnvelope: %v", err)
+		}
+		var envelope struct {
+			Data []json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+			t.Fatalf("stdout is not an envelope: %v", err)
+		}
+		item, err := jsonschema.UnmarshalJSON(bytes.NewReader(envelope.Data[0]))
+		if err != nil {
+			t.Fatalf("parsing the data item: %v", err)
+		}
+		if err := sch.Validate(item); err != nil {
+			t.Errorf("history_observed=%v: the answer does not validate against schemas/job_show.json: %v", observed, err)
+		}
 	}
 }
