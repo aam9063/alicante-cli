@@ -13,7 +13,6 @@ import (
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
-	"github.com/aam9063/alicante-cli/internal/source/farmacias"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
@@ -90,11 +89,7 @@ type App struct {
 	sede     HolidaysSource
 	carpeta  CarpetaSource
 	cita     CitaSource
-	// farmacias is the COF guard source of the `pharmacies` row (FARMA-01);
-	// like the rest of the sources, the composition root wires the real one
-	// and the tests replace it.
-	farmacias PharmaciesSource
-	now       func() time.Time
+	now      func() time.Time
 
 	// regsIndex is the local norm index `regs show` reads (NORM-03 T4);
 	// regsIndexWriter is its writable half, the sink `regs sync` fills
@@ -160,7 +155,6 @@ func New(version string, opts ...Option) *App {
 		sede:         sedeClient,
 		carpeta:      sedeClient,
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
-		farmacias:    farmacias.NewClient(os.Getenv(farmaciasBaseEnv), version),
 		now:          time.Now,
 		slotsMemo:    map[string]slotsEntry{},
 		profilesPath: defaultProfilesPath(),
