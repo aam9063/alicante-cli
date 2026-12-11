@@ -77,8 +77,10 @@ type homeModel struct {
 	// node is the content of the node screen and loading its pending state.
 	node    Node
 	loading bool
-	// stack holds the screens the person came from.
-	stack []screenState
+	// stack holds the screens the person came from, and loadSeq the screen
+	// generation a pending loader call belongs to.
+	stack   []screenState
+	loadSeq int
 }
 
 // Option tunes the home screen.

@@ -18,8 +18,11 @@ import (
 // screenFooter is the hint line of the screens below the index.
 const screenFooter = "  ↑/↓  mover       enter  abrir       esc  volver       q  salir"
 
-// nodeMsg carries the result of one loader call back to the model.
+// nodeMsg carries the result of one loader call back to the model. seq is the
+// screen generation that started it, so a result that arrives after the person
+// left that screen is dropped instead of landing on another one.
 type nodeMsg struct {
+	seq  int
 	node Node
 	err  error
 }
@@ -46,6 +49,7 @@ func (m *homeModel) push() {
 		usageLine: m.usageLine,
 	})
 	m.cursor, m.offset = 0, 0
+	m.loadSeq++
 }
 
 // pop restores the screen below, and reports whether there was one.
@@ -57,6 +61,8 @@ func (m *homeModel) pop() bool {
 	m.stack = m.stack[:len(m.stack)-1]
 	m.view, m.groupIdx, m.cursor = s.view, s.groupIdx, s.cursor
 	m.offset, m.node, m.usageLine = s.offset, s.node, s.usageLine
+	m.loading = false
+	m.loadSeq++
 	return true
 }
 
@@ -136,16 +142,21 @@ func (m *homeModel) load(key string) tea.Cmd {
 // cannot freeze the interface.
 func (m *homeModel) loadNode(next func(context.Context) (Node, error)) tea.Cmd {
 	m.loading = true
+	seq := m.loadSeq
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), LoadTimeout)
 		defer cancel()
 		node, err := next(ctx)
-		return nodeMsg{node: node, err: err}
+		return nodeMsg{seq: seq, node: node, err: err}
 	}
 }
 
-// loaded applies the result of a loader call.
+// loaded applies the result of a loader call, unless the person already left
+// the screen that started it.
 func (m *homeModel) loaded(msg nodeMsg) {
+	if msg.seq != m.loadSeq {
+		return
+	}
 	m.loading = false
 	if msg.err != nil {
 		m.node.Note = msg.err.Error()
