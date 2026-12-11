@@ -148,6 +148,14 @@ var faseActualTokens = map[string]string{
 // names and documents of people and the legal row of SRC-OPO keeps them out
 // of this package (P-07), so their links are never served as documents.
 func isDocumentLink(href string) bool {
+	// The pages of people are excluded by name, not by shape: the lists of
+	// admitted and excluded candidates are .php pages today and could be
+	// PDFs tomorrow, and a bare «it ends in .pdf» would serve them.
+	for _, page := range pagesOfPeople {
+		if strings.Contains(href, page) {
+			return false
+		}
+	}
 	if strings.Contains(href, "bases.php") {
 		return true
 	}
@@ -156,6 +164,11 @@ func isDocumentLink(href string) bool {
 	}
 	return strings.Contains(href, "www.boe.es/boe/dias/")
 }
+
+// pagesOfPeople are the fragments that name a page carrying the names or the
+// marks of candidates: the lists (admitted, excluded, provisional,
+// definitive), the marks, the tribunal and the instance form.
+var pagesOfPeople = []string{"lista_", "listado", "notas_", "tribunal", "instancia"}
 
 // canonicalSiteDir is the directory the relative links of the ficha resolve
 // against, whatever base the fetch used: the URL the JSON contract serves is
