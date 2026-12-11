@@ -456,20 +456,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: implementado (Ola 2 · SEDE-02).
 
 ## deadline (alias: plazo)
-- Qué es (para la persona): Días inhábiles y cómputo de plazos.
-- Subcomandos y flags: `deadline --from DATE --days N [--business|--natural]|--months N`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante deadline --from 2026-12-09 --days 10 --json` (el cuerpo llega con la Ola 3).
-- Herramienta MCP: `deadline_compute` y `holidays` (readOnlyHint: true).
+- Qué es (para la persona): Cómputo de plazos de la Ley 39/2015 con el calendario de días inhábiles de la Sede.
+- Subcomandos y flags: `deadline --from DATE --days N [--business|--natural]|--months N|--years N`.
+- Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante plazo --from 2026-01-01 --days 3 --json` y `bin/alicante plazo --from 2026-01-15 --months 1`.
+- Herramienta MCP: ninguna todavía (`deadline_compute` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 23.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/deadline/` (puro: sin red, sin reloj implícito, §8.2).
+- Código: `internal/app/deadline.go` → `internal/deadline/` (puro: sin red, sin reloj implícito, §8.2).
 - Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché 7 días (inhábiles).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/deadline.json`, `schemas/holiday.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: reutiliza el motor de tramites-cli con el calendario de Alicante (D-08); el motor recibe el calendario como dato.
-- Estado: pendiente (Ola 3 · PLZ-01).
+- Fila legal: SRC-SEDE (docs/legal.md, firmada el 2026-12-11).
+- Esquema: la vista JSON es la propia de la fila, `DeadlineView` en `internal/app` (sin cambio en `internal/model` ni en `schemas/`); los días del calendario salen en `holidays` con `schemas/holiday.json`.
+- Capturas: `testdata/sede/inhabiles.html` (página completa, SPIKE-02).
+- Trampas conocidas: cada paso del cómputo cita su artículo de la Ley 39/2015 (30.1 exclusiones, 30.2 naturales explícitos, 30.3 inicio y mes sin día equivalente, 30.4 prórroga del último día inhábil); el modo `--business` es el defecto de los plazos por días (art. 30.1) y `--natural` nunca sale por defecto (art. 30.2); agosto se cuenta como hábil y la salida lo dice cuando el cómputo lo toca, con su art. 43.4 (S7: ninguna fuente capturada lo declara inhábil para Alicante); `--days`, `--months` y `--years` son excluyentes (una cantidad por consulta) y `--business`/`--natural` solo aplican a `--days`; una fecha de `--from` o un vencimiento fuera de los años publicados es error tipado (exit 4) que lista los años cubiertos, igual que `holidays`, y el cómputo no continúa (S6); `--offline` es error de uso (la fuente no tiene caché persistente); `--json` y `--jsonl` juntas son error de uso.
+- Estado: implementado (Ola 3 · PLZ-01).
 
 ## CIUDAD
 
