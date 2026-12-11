@@ -135,6 +135,46 @@ func topics() []string {
 	return out
 }
 
+// IndexRow is one line of the grouped index in the shape another surface
+// reads it through the composition root (UX-01): number is the TUI shortcut
+// (0 = none), keys are the display names — the Spanish aliases of the
+// commands (D-01) — and desc is the one-line description a single-name row
+// shows.
+type IndexRow struct {
+	Number int
+	Keys   []string
+	Desc   string
+}
+
+// IndexGroup is one section of the grouped index in the same shape.
+type IndexGroup struct {
+	ID    string
+	Title string
+	Rows  []IndexRow
+}
+
+// homeGroups returns the grouped index in the exported shape the
+// composition root hands to the TUI home (UX-01). This file owns the index
+// of ARRANQUE §5.4: the data stays here, and internal/cli keeps its own
+// rendering of it.
+func homeGroups(b *builder) []IndexGroup {
+	out := make([]IndexGroup, 0, len(indexGroups))
+	for _, g := range indexGroups {
+		ig := IndexGroup{ID: g.id, Title: g.title, Rows: make([]IndexRow, 0, len(g.rows))}
+		for _, r := range g.rows {
+			ir := IndexRow{Number: r.number, Keys: append([]string{}, r.keys...)}
+			if len(r.keys) == 1 {
+				if d, err := b.descriptionOf(r.keys[0]); err == nil {
+					ir.Desc = d
+				}
+			}
+			ig.Rows = append(ig.Rows, ir)
+		}
+		out = append(out, ig)
+	}
+	return out
+}
+
 // indexHeader is the first line; the version completes it.
 const indexHeader = "ALICANTE-CLI · el Ayuntamiento de Alicante desde la terminal       v%s"
 
