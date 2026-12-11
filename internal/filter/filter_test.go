@@ -54,3 +54,22 @@ func TestMatchEmptyQueryMatchesNothing(t *testing.T) {
 		t.Error("a blank query matched; it must match nothing")
 	}
 }
+
+// TestMatchRequiresAWordStart pins the rule that a token must start a word: a
+// prefix is what a person typing expects, and a match in the middle of a word
+// would drag «Licitaciones» into a search for «cita». These cases fail if the
+// rule ever loosens back to plain substring matching.
+func TestMatchRequiresAWordStart(t *testing.T) {
+	if !Match("terra", "las terrazas") {
+		t.Error("a prefix of a word must match")
+	}
+	if Match("habil", "Días inhábiles") {
+		t.Error("a token in the middle of a word must not match")
+	}
+	if Match("cita", "Licitaciones de contratos") {
+		t.Error("«cita» must not match the middle of «Licitaciones»")
+	}
+	if !Match("cita", "Cita previa: huecos") {
+		t.Error("a token that starts a word must match")
+	}
+}

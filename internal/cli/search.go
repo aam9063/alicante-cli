@@ -28,6 +28,9 @@ func registerSearchBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	cmd.Long = searchLong
 	cmd.Args = func(c *cobra.Command, args []string) error {
 		if len(args) != 1 {
+			if len(args) > 1 {
+				return errs.Newf(errs.TypeUsage, "Sobra texto: el buscador toma una sola consulta y recibió %d. Escríbela entre comillas si lleva espacios: `alicante buscar \"terrazas ruido\"`.", len(args))
+			}
 			return errs.New(errs.TypeUsage, "Falta el texto a buscar: `alicante search \"terrazas ruido\"`.")
 		}
 		return nil
@@ -272,7 +275,7 @@ type searchHitJSON struct {
 func marshalSearchHit(hit app.SearchHit) (json.RawMessage, error) {
 	open := ""
 	if hit.Type == app.SearchHitArticle {
-		open = fmt.Sprintf("alicante normativa show %s --article %s", hit.RegulationID, hit.Article)
+		open = fmt.Sprintf(openArticleCommand(), hit.RegulationID, hit.Article)
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -327,3 +330,7 @@ func renderSearchJSONL(w io.Writer, res app.SearchResult) error {
 	}
 	return nil
 }
+
+// openArticleCommand is the literal that opens one article of a norm, shared
+// by every place that tells a person how to read the hit.
+func openArticleCommand() string { return "alicante normativa show %s --article %s" }
