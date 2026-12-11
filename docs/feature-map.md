@@ -11,10 +11,11 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 `alicante` sin argumentos, con stdin y stdout en terminal y sin `--json`/`--jsonl`, abre la TUI con el índice agrupado (S8); en tubería, en CI o para un agente sigue imprimiendo el índice, byte a byte el mismo bloque.
 
 - Qué se ve: el nombre `ALICANTE-CLI` en letras de bloque, el dibujo del banner (mosaico ondulado de la Explanada, Benacantil con el castillo de Santa Bárbara y cielo nocturno, D-15) revelado con una animación corta, y el índice agrupado con su pie «`/  buscar en todo       ?  ayuda       q  salir`».
-- Teclas: los números del índice (1-31) abren la línea de uso del comando de esa fila (la pantalla por grupo llega con TUI-01); `?` muestra la ayuda; `q` y `esc` salen; `↑/↓`, `j/k`, `pgup/pgdn` recorren el índice.
+- Teclas: los números del índice (1-31) abren el grupo de esa fila con la fila bajo el cursor; `↑/↓`, `j/k` mueven el cursor o recorren el cuerpo, `enter` abre el comando seleccionado, `esc` vuelve un nivel y en el inicio sale, `?` abre la ayuda sobre la pantalla actual y `q` sale desde cualquier pantalla.
 - Supresión: `ALICANTE_NO_BANNER=1` quita el banner y el nombre, nunca el índice; `NO_COLOR=1` deja el dibujo en rampa de sombras sin ningún escape de color (S2). El banner nunca sale en tubería, con `--json`, en CI ni para un agente.
 - Código: `internal/tui` (pantalla, `name.go`, `banner.go` y el arte generado `banner_gen.go` con `go generate ./internal/tui`), `tools/img2blocks.go` (PNG → medias celdas a 44, 66 y 88 columnas) y `tools/drawbanner` (dibujo determinista del PNG). El índice vive en `internal/cli/index.go` y cruza a la TUI por la raíz de composición (`cmd/alicante`), porque `cli`, `mcp` y `tui` no se importan entre sí (AGENTS.md §5.1).
-- Verificación: `make tui-smoke` (teatest con goldens de pantalla a 80x24 y 120x40 en `internal/tui/testdata/golden/`), `internal/tui/banner_test.go` (`TestBannerSpellsTheName` y las supresiones) y el test punta a punta de `cmd/alicante/main_test.go`.
+- Verificación: `make tui-smoke` (teatest con goldens de pantalla a 80x24 y 120x40 en `internal/tui/testdata/golden/`, y `smoke-group-*.txt` y `smoke-node-*.txt` con una pantalla por grupo y el detalle de un comando a 80x24, leídos del modelo porque el flujo de teatest se agota al sondearlo), `internal/tui/navigate_test.go` (navegación, pila de pantallas y fuente caída), `internal/tui/banner_test.go` (`TestBannerSpellsTheName` y las supresiones) y el test punta a punta de `cmd/alicante/main_test.go`.
+- Preview sin terminal: `make preview` (o `go run ./tools/tuipreview`) rinde el inicio en 80x24 y 120x40, la pantalla de un grupo y el detalle de un comando a stdout, con `NO_COLOR=1` y las capturas de `testdata/`; es la misma pantalla, sin color, para enseñarla en un chat o un documento.
 - Trampas conocidas: el arte del banner lleva el color truecolor incrustado en el código generado; `NO_COLOR` no lo limpia, conmuta a la variante `bannerPlain` sin escapes. Los goldens de pantalla llevan el volcado del renderizador: regenerarlos con `go test ./internal/tui -update-golden`, nunca a mano.
 
 ## Formato de cada entrada
@@ -47,7 +48,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_CITA=http://127.0.0.1:<puerto>/ bin/alicante cita servicios --json`, `… bin/alicante cita dias R-A --from 2026-12-11 --json`, `… bin/alicante cita horas R-A --date 2026-12-10 --json` y `… bin/alicante cita proxima R-A --morning --json` contra las capturas de `testdata/cita/` servidas en loopback (los tests lo hacen en `internal/cli/appointments_test.go`; el arnés `make e2e` llega con su tarea). En la terminal `--offline` es error de uso y `--json --jsonl` también.
 - Herramienta MCP: `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show` (readOnlyHint: true); `book`/`cancel` no se registran nunca (D-05). Llega con MCP-01.
 - Grupo del índice: CITAS Y TRÁMITES · atajo 1.
-- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Pantalla TUI: `1` (CITAS Y TRÁMITES) → `enter` en «cita» abre los servicios, cada servicio sus días con hueco y cada día sus huecos; solo lectura (reservar y anular son del CLI con `--confirm`).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/appointments.go` → `internal/source/cita/` (client.go, parse.go).
 - Fuente: SRC-CITA · `citaprevia.alicante.es/citaprevia/` · caché en proceso: 24 h (áreas y gestiones) y 2 min (huecos); además, cortesía de 2 min por gestión y día en la capa de app con el reloj inyectado (`--refresh` la reconsulta a propósito).
@@ -63,7 +64,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_TRAMITES=http://127.0.0.1:<puerto>/ bin/alicante tramites search --json` y `ALICANTE_BASE_URL_TRAMITES_PORTAL=http://127.0.0.1:<puerto>/ bin/alicante tramites show 1793 --json` contra las capturas de `testdata/sede/` servidas en loopback (dos servidores: catálogo en uno, fichas en el otro; el arnés `make e2e` llega con su tarea). Los tests lo hacen en `internal/cli/procedures_test.go`.
 - Herramienta MCP: `procedures_search`, `procedure_show` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: CITAS Y TRÁMITES · atajo 2.
-- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Pantalla TUI: `1` (CITAS Y TRÁMITES) → `enter` en «tramites» abre el catálogo y cada entrada su ficha, con documentos y `handoff`.
 - Buscable con `search`: no todavía (el índice de trámites no entra en el buscador en esta rebanada; UX-03 lo declara en su aviso).
 - Código: `internal/app/procedures.go` → `internal/source/tramites/` (client.go, parse.go).
 - Fuente: SRC-TRAMITES · catálogo `https://sedeelectronica.alicante.es/servicios.php` · fichas `www.alicante.es` · caché de 24 h **dentro del proceso** (catálogo y fichas, namespaces `tramites` y `tramites-ficha`); sin caché persistente.
@@ -113,7 +114,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_NORMATIVA=http://127.0.0.1:<puerto> bin/alicante regs list --json` contra las capturas de `testdata/normativa/` y `ALICANTE_BASE_URL_PROYECTOS=http://127.0.0.1:<puerto> bin/alicante regs drafts --json` contra las de `testdata/proyectos/`, ambas servidas en loopback (el arnés `make e2e` llega con su tarea).
 - Herramienta MCP: `regs_list`, `regs_search`, `reg_show`, `regs_drafts` (readOnlyHint: true) — llegan con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 5.
-- Pantalla TUI: ninguna todavía (el detalle de norma con artículos llega con TUI-02).
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «normativa» lista las normas del índice local con su fecha (el detalle con artículos llega con TUI-02).
 - Buscable con `search`: sí (índice regs, el FTS5 del índice local; llega con UX-03).
 - Código: `internal/app/regs.go` → `internal/source/normativa/` (client.go, parse.go, parse_ficha.go, drafts.go, drafts_client.go); comando `internal/cli/regs.go`. El motor de extracción de los PDF (NORM-02) vive en `internal/pdftext/`: sello CSV, motor por capas (`pdftotext` xpdf/poppler si el binario existe, Go puro de reserva), calidad (`ok`/`low`/`none`) y partición por artículos a posteriori por regex; `regs` todavía no lo consume.
 - Fuente: SRC-NORMA (y SRC-PROY para `drafts`) · portada `www.alicante.es/es/normativa` (154 normas, un único listado Drupal sin paginación) y 20 filtros por área `www.alicante.es/es/normativa/<área>` (SPIKE-03 §2) · caché 24 h **dentro del proceso** (namespace `normativa-listado`); `drafts` sale de `w3.alicante.es/ayuntamiento/iniciativas-normativas/` (65 iniciativas de la ROP vigente, una sola página sin paginación, SPIKE-URB-PROY §4) · caché 1 h dentro del proceso (namespace `normativa-proyectos`); `w3` no publica `robots.txt`, así que la cortesía la impone el código (P-06).
@@ -148,7 +149,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante notices --json` (hoy: `ALICANTE_BASE_URL_EDICTOS=http://127.0.0.1:<puerto>/edictos.rss bin/alicante edictos --json` contra la captura de `testdata/edictos/` servida en loopback; el arnés `make e2e` llega con su tarea).
 - Herramienta MCP: `notices_list` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 7.
-- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «edictos» lista los edictos con su fecha; nunca copia el cuerpo de terceros (P-07).
 - Buscable con `search`: no todavía (los edictos no tienen índice en esta rebanada; UX-03 lo declara en su aviso).
 - Código: `internal/app/notices.go` → `internal/source/edictos/` (client.go, parse.go).
 - Fuente: SRC-EDICTOS · `https://sedeelectronica.alicante.es/rss/rss20/edictos.rss` · TTL de 15 min **dentro del proceso** (real en MCP y la TUI, que viven lo bastante: un test lo prueba en `internal/app/notices_test.go`); sin caché persistente para edictos, porque P-07 prohíbe guardar cuerpos con nombres de terceros.
@@ -214,7 +215,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_OPOSICIONES=http://127.0.0.1:<puerto>/ bin/alicante oposiciones --json` contra la captura de `testdata/oposiciones/` servida en loopback (los tests de `internal/cli/jobs_test.go` la levantan; el arnés `make e2e` llega con su tarea).
 - Herramienta MCP: `jobs_list`, `job_show` (readOnlyHint: true), llegan con MCP-02.
 - Grupo del índice: EMPLEO PÚBLICO · atajo 9.
-- Pantalla TUI: ninguna todavía (el detalle con historial llega con TUI-02).
+- Pantalla TUI: grupo EMPLEO PÚBLICO → `enter` en «oposiciones» lista las convocatorias con año, estado y plazas (el detalle con historial llega con TUI-02).
 - Buscable con `search`: no todavía (las oposiciones no tienen índice en esta rebanada; UX-03 lo declara en su aviso).
 - Código: `internal/app/jobs.go` → `internal/source/oposiciones/` (client.go, parse.go).
 - Fuente: SRC-OPO · `w3.alicante.es/rrhh/oposiciones/` · caché 1 h **dentro del proceso** (real en MCP y la TUI, que viven lo bastante: un test lo prueba en `internal/source/oposiciones/client_test.go`); sin caché persistente todavía.

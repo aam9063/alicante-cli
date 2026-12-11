@@ -39,9 +39,13 @@ Rama: `al/tui-01` · Propietario: Albert (`aam9063`) · Ola 2 / Ola 8 de ARRANQU
 | T5 | S2 | Pantalla de normativa, oposiciones y edictos: listados con sus filtros ya existentes expuestos como teclas, sin duplicar la lógica del comando | `internal/tui/` |
 | T6 | S4 | Goldens de pantalla por grupo en 80x24 y 120x40, y un test de navegación teatest que entra y sale de cada pantalla | `internal/tui/smoke_test.go`, `internal/tui/testdata/golden/` |
 | T7 | S10 | Feature Map: fila «Pantalla TUI:» de cada comando que gana pantalla, y la sección de la pantalla de inicio | `docs/feature-map.md` |
+| T8 | S13 | Preview sin terminal: `make preview` renderiza el inicio en 80x24 y 120x40, la pantalla de un grupo y el detalle de un comando, con las capturas de `testdata/` | `tools/tuipreview/`, `Makefile` |
+
+**S13.** L4: el propietario pidió ver una preview de la TUI antes de dar la tarea por buena. Como la TUI solo se abre con terminal en stdin y stdout, la preview se rinde desde el propio modelo a un tamaño fijo, con `ALICANTE_FIXTURES=1` y `NO_COLOR=1`, y se sirve con `make preview`; es la misma pantalla que ve una persona, sin el color.
 
 ## Log
 
 - **L1** (petición del humano, verbatim): «Continúa alicante-cli siguiendo la hoja de ruta. Lee mem_context, luego docs/ARRANQUE.md §15 y docs/feature-map.md. El estado y las decisiones vigentes están en memoria. Sigue con TUI-01 y las olas 4–6 más MCP-01; task → verificación con el binario → odd/reviews/<ID>.md → PR a dev → merge cuando el CI esté verde. No pares, no preguntes.»
 - **L2** (decisión de sesión anterior, vigente): el release va sin el asistente de navegador; `tramitar` es release posterior. Por eso la pantalla de trámite de TUI-01 es de solo lectura y handoff, igual que el comando.
+- **L4** (petición del humano, verbatim): «cuando tengas una preview de la tui para ver el banner y eso quiero que me la enseñes» → T8 y S13: `make preview`.
 - **L3** (estado al abrir la tarea, `dev` = 6e2a50b): la TUI tiene banner, nombre, índice agrupado, ayuda y línea de uso; no hay pantalla por grupo ni detalle, y `/` no busca todavía (UX-03 hizo el comando `search`, no la pantalla).
