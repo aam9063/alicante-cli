@@ -90,6 +90,7 @@ const regsLong = `Ordenanzas, reglamentos y ordenanzas fiscales del Ayuntamiento
   alicante regs list [--area SLUG] [--kind TIPO] [--year AAAA]
   alicante regs show ID [--article N] [--offline]
   alicante regs sync [--refresh]
+  alicante regs search TEXTO [--kind TIPO] [--area SLUG] [--limit N]
 
 El listado sale del portal con su tipo en dos niveles (tipo y subtipo, la
 taxonomía del portal). La ficha completa —el texto de cada artículo, el
@@ -99,7 +100,9 @@ que ya tiene el mismo sha256) y respeta el Crawl-delay de 10 segundos del
 portal. Mientras una norma no tenga la referencia del boletín sale marcada
 «unverified_publication: true», porque la versión oficial es la publicada.
 
-La búsqueda local sobre esos artículos llega con NORM-04.`
+La búsqueda va sobre ese índice, sin red: pliega acentos y mayúsculas, filtra
+por tipo y por área, y cada acierto trae el fragmento y el comando que abre el
+artículo. Si el índice está vacío lo dice y propone ` + "`regs sync`" + `.`
 
 // runRegsList runs the body: query flags in, use case out, render to stdout.
 func (b *builder) runRegsList(c *cobra.Command, _ []string) error {
@@ -551,6 +554,16 @@ func (b *builder) runRegsSearch(c *cobra.Command, args []string) error {
 	}
 	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
 		return usageFlag(err)
+	}
+	// The common flags that cannot narrow a full-text search are refused, not
+	// ignored: a silent no-op would answer as if the filter had been applied.
+	for _, name := range []string{"grep", "since", "until"} {
+		if value, flagErr := c.Flags().GetString(name); flagErr == nil && strings.TrimSpace(value) != "" {
+			return errs.Newf(errs.TypeUsage, "La opción --%s no filtra la búsqueda local: el índice no guarda fechas ni hace falta un segundo filtro de texto, porque el texto a buscar es el argumento. Usa `regs search TEXTO --kind` o `--area`.", name)
+		}
+	}
+	if year, flagErr := c.Flags().GetInt("year"); flagErr == nil && year != 0 {
+		return errs.New(errs.TypeUsage, "La opción --year no filtra la búsqueda local: el índice de artículos no guarda el año de la norma. Usa `--kind` o `--area`.")
 	}
 	a := newApp(b.version)
 	defer func() { _ = a.Close() }()
