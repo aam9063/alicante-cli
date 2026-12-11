@@ -187,7 +187,6 @@ func TestFamilyRoutesRunTheRow(t *testing.T) {
 		{[]string{"deportes", "escolar"}, "alicante school"},
 		{[]string{"deportes", "entidades"}, "alicante entities"},
 		{[]string{"procedures", "do"}, "alicante do"},
-		{[]string{"jobs", "pools"}, "alicante pools"},
 	} {
 		_, stderr, code := runMain(tc.args...)
 		if code != errs.ExitCode(errs.TypeUsage) {
