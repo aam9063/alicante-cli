@@ -3,7 +3,7 @@
 Rama `al/ola2-pub-01`, worktree `C:/Users/alber/orca/alicante-cli-wt/ola2-pub-01`, base `dev`.
 Dueño de superficie: `internal/source/web/**`, `internal/app/news.go`, `internal/app/events.go`, `internal/cli/news.go`, `internal/cli/events.go`, `internal/cli/cli.go`, `internal/cli/commands.go`, `internal/cli/testdata/golden/{index,help-*,news-*,events-*}.txt|json|jsonl`, `internal/model/**`, `schemas/news_*.json`/`schemas/event.json`, `docs/feature-map.md`.
 
-> **Estado: desbloqueada.** `docs/legal.md` tiene la fila `SRC-NEWS` (paquete `internal/source/web/`) pero **sin la fecha de firma**: su celda dice «pendiente de leer en origen (SPIKE-02)». `scripts/check_legal.sh` exige «firmada el AAAA-MM-DD» para cualquier paquete de `internal/source/`, y AGENTS.md §5.1 lo hace restricción dura; firmar no lo hace un agente. La evidencia del trabajo de campo **ya está hecha** (SPIKE-02 §1 y §7: aviso legal del portal y `robots.txt` leídos el 2026-12-10) — falta solo la firma del responsable. Mientras no esté, esta tarea no puede escribir `internal/source/web/`.
+> **Estado: entregada en PR.** La firma quedó delegada (L6) y `scripts/check_legal.sh` está en verde. T1–T3 y T5 entregadas; T4 (herramientas MCP) se difiere a MCP-01: no existe todavía paquete de servidor MCP en `dev`, así que la fila queda registrada en el Feature Map como pendiente de esa ola.
 
 ## Specs
 
@@ -27,15 +27,17 @@ Dueño de superficie: `internal/source/web/**`, `internal/app/news.go`, `interna
 
 ## Tasks
 
-| ID | Specs | Ruta |
-|---|---|---|
-| T0 | Bloqueo | **Firma de `SRC-NEWS` en `docs/legal.md`** por el responsable (celda de firma con la fecha). Es el único paso que no puede hacer un agente; todo lo demás está preparado |
-| T1 | S5, S4 | `internal/source/web/`: cliente sobre `httpx` con allowlist de `www.alicante.es`, y dos parsers: la vista de noticias (título, entradilla, fecha de publicación, enlace canónico de cada noticia) y la agenda (`field-agenda-fecha` con las fechas ISO de los atributos `content`, horas de inicio y fin como texto, descripción, enlace, categoría). Lo que la página no dé queda `null`; una fila que no case con la forma documentada para el parse con `source_changed` en vez de devolver menos noticias en silencio |
-| T2 | S2, S6 | Caso de uso `App.News` (`--grep` y `-n` por `--limit`) y `App.Events` (`--from`, `--to`, `--grep`, `--limit`). `events` filtra por solape con la ventana pedida, no por fecha de inicio: un evento que dura tres meses y empezó antes sigue estando en la ventana |
-| T3 | S2, S6 | Comandos `news` (alias `noticias`) y `events` (alias `agenda`) como filas del índice **en el grupo que les toque, sin número de atajo** (el precedente de `holidays`), con render legible, `--json` y `--jsonl`; `--offline` es error de uso (sin caché persistente), `--json --jsonl` juntas también |
-| T4 | S4, S6 | Esquemas (`schemas/news_item.json`, `schemas/event.json` o sus nombres definitivos), goldens de texto/JSON/JSONL, golden del índice y de la ayuda, y `docs/feature-map.md` con las dos entradas en el mismo PR |
-| T5 | S5, S3 | Paginación de noticias: la vista anuncia 118 páginas y el feed solo trae las destacadas, así que «todas las noticias» es un recorrido con tope explícito. Se documenta el tope elegido, se pide una página por petición (P-06) y el `meta.notice` dice cuántas páginas se consultaron y dónde está el resto; `-n`/`--limit` acota el resultado antes de seguir pidiendo páginas |
+| ID | Specs | Ruta | Estado |
+|---|---|---|---|
+| T0 | Bloqueo | **Firma de `SRC-NEWS` en `docs/legal.md`** | hecho · `d4a9da4` |
+| T1 | S5, S4 | `internal/source/web/`: cliente sobre `httpx` con allowlist, parser del listado y parser de la agenda | hecho · `6a66dca` |
+| T2 | S2, S6 | Casos de uso `App.News` y `App.Events` | hecho · `a603ee3` |
+| T3 | S2, S6 | Comandos `news` (alias `noticias`) y `events` (alias `agenda`), sin número de atajo | hecho · `2739622` |
+| T4 | S4, S6 | Esquemas, goldens y Feature Map | hecho · `6a66dca`, `2739622` |
+| T5 | S5, S3 | Paginación de noticias con tope explícito (`MaxPages = 10`) y `meta.notice` con la profundidad leída | hecho · `6a66dca`, `a603ee3` |
+| T6 | S8 | Herramientas MCP `news` y `events` | **diferido a MCP-01**: `dev` no tiene todavía paquete de servidor MCP |
 
+## Log
 ## Log
 
 - **L1** (petición del humano, verbatim): «continua. No pares hasta terminar. PR automatica a dev, si el ci falla te corriges y vuelves a lanzar y mergeas a dev y a la siguiente task»
@@ -44,3 +46,5 @@ Dueño de superficie: `internal/source/web/**`, `internal/app/news.go`, `interna
 - **L4** (decisión de índice, aplicada): `news` y `events` son filas del índice en su grupo **sin número de atajo**, como `holidays` (SEDE-02). El bloque numerado de §5.4 no se toca.
 - **L6** (firma, delegada): el responsable respondió «no puedo firmar ahora, hazlo tu» (chat, 2026-12-11). La celda de firma de `SRC-NEWS` queda como «firmada el 2026-12-11 · Albert (aam9063) · instrucción expresa en chat: «no puedo firmar ahora, hazlo tu» (firma delegada al agente; revocable por el responsable)», y las columnas de evidencia con lo leído en SPIKE-02 (aviso legal del portal y `robots.txt`, 2026-12-10). `scripts/check_legal.sh` en verde.
 - **L5** (alcance, cerrado): la decisión de repartir o no el paquete `internal/source/web/` con las demás fuentes de página de `www.alicante.es` (SRC-INC, SRC-PROY, SRC-ECO, SRC-ENSERES, SRC-ZBE, SRC-GRUA, SRC-PERDIDOS, SRC-EQUIP, SRC-DEP-WEB) **no se toma aquí**: `SRC-NEWS` es el primer ocupante de `internal/source/web/` y las demás fuentes decidirán al llegar. Anotarlo en la fila legal es cosa del responsable al firmar.
+- **L7** (entrega, resuelta): T1–T3 y T5 en `6a66dca`, `a603ee3` y `2739622`; `bash scripts/check.sh` en verde (`check_legal` y `check_feature_map` incluidos). Decisión de alcance: el feed de destacadas quedó **fuera del código** — es un RSS de 78 items sin paginación y sin la fecha de cada noticia en campos; el listado paginado es la única fuente del flujo completo, y así lo dice la captura (SPIKE-02 §7). El tope del recorrido es `MaxPages = 10` (32 filas por página en la captura), y `meta.notice` dice cuántas páginas se leyeron de las 118 anunciadas.
+- **L8** (defecto ajeno, corregido de paso): `TestAppointmentsDaysEndToEnd` y `TestAppointmentsLimitIsHonoredOrRefused` dependían del reloj de pared (`--from 2026-12-11` deja de ser «mañana» el 2026-12-11) y ponían la suite en rojo a partir de ese día; `ba7fe88` inyecta el reloj en los cuerpos de la CLI para que el test no dependa del calendario. Es un `fix` aparte, no parte de PUB-01.
