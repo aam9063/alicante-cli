@@ -4,22 +4,30 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
 )
+
+// RunTUI opens the TUI home (UX-01). The composition root (cmd/alicante)
+// installs the Bubbletea program here; internal/cli cannot import
+// internal/tui (AGENTS.md §5.1), so the home crosses this hook. A nil hook —
+// the tests, the MCP server, every other caller — keeps printing the grouped
+// index.
+var RunTUI func(stdin io.Reader, stdout, stderr io.Writer, groups []IndexGroup, usage func(string) string) int
 
 // Main runs the CLI and returns the process exit code. Everything it prints
 // goes to the two streams it is given: results to stdout, diagnostics to
 // stderr (S9). Outside a terminal the same code runs, so an agent or a CI
-// sees exactly the text mode of this function.
-//
-// TODO(UX-01): `alicante` in a terminal opens the TUI. Until that wave
-// arrives, every invocation prints the plain grouped index: no banner and no
-// colour anywhere (S11).
+// sees exactly the text mode of this function. The one exception is a person
+// at a terminal: `alicante` with no arguments and no JSON contract flag opens
+// the TUI home (UX-01, S8) through the RunTUI hook the composition root
+// installs.
 func Main(version string, args []string, stdout, stderr io.Writer) int {
 	root := New(version)
 	root.SetOut(stdout)
@@ -57,12 +65,57 @@ func errsAs(err error) (*errs.Error, bool) {
 // jsonRequested reports whether the caller asked for the --json contract on
 // the root persistent flags.
 func jsonRequested(root *cobra.Command) bool {
-	f := root.PersistentFlags().Lookup("json")
+	return flagRequested(root, "json")
+}
+
+// jsonlRequested lives in notices.go, where PUB-01 registered it.
+
+// flagRequested reports whether that persistent boolean flag is set.
+func flagRequested(root *cobra.Command, name string) bool {
+	f := root.PersistentFlags().Lookup(name)
 	if f == nil {
 		return false
 	}
-	value, err := root.PersistentFlags().GetBool("json")
+	value, err := root.PersistentFlags().GetBool(name)
 	return err == nil && value
+}
+
+// tuiRequested reports whether `alicante` runs for a person: the TUI hook is
+// installed, the JSON contract flags are unset and both stdio ends are
+// terminals. In a pipe, in CI or for an agent it is false, and the caller
+// prints the grouped index (S8). NO_COLOR and ALICANTE_NO_BANNER never reach
+// this decision: they only change what the home screen draws.
+func (b *builder) tuiRequested(c *cobra.Command, out io.Writer) bool {
+	return RunTUI != nil && !jsonRequested(c) && !jsonlRequested(c) &&
+		stdinIsTerminal() && writerIsTerminal(out)
+}
+
+// stdinIsTerminal reports whether the process stdin is a terminal.
+func stdinIsTerminal() bool {
+	return isatty.IsTerminal(os.Stdin.Fd()) || isatty.IsCygwinTerminal(os.Stdin.Fd())
+}
+
+// writerIsTerminal reports whether w is the real stdout file of the process
+// at a terminal; a captured writer (a pipe, a buffer) never is.
+func writerIsTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+}
+
+// usageLineOf returns the usage line of a display name from the real cobra
+// tree, for the shortcut rows of the TUI (UX-01): the TUI never reads the
+// tree itself, the cli package hands the lookup in.
+func usageLineOf(root *cobra.Command) func(string) string {
+	return func(display string) string {
+		c := findByInvocation(root, display)
+		if c == nil {
+			return ""
+		}
+		return c.UseLine()
+	}
 }
 
 // New builds the root command tree of alicante with the version shown in the
@@ -83,7 +136,15 @@ func New(version string) *cobra.Command {
 		return nil
 	}
 	b.root.RunE = func(c *cobra.Command, args []string) error {
-		return b.renderIndex(c.OutOrStdout())
+		out := c.OutOrStdout()
+		if b.tuiRequested(c, out) {
+			code := RunTUI(os.Stdin, out, c.ErrOrStderr(), homeGroups(b), usageLineOf(b.root))
+			if code != 0 {
+				return errs.Newf(errs.TypeInternal, "La interfaz no pudo abrirse (código %d).", code)
+			}
+			return nil
+		}
+		return b.renderIndex(out)
 	}
 	b.root.SetHelpFunc(helpFunc(b))
 	return b.root

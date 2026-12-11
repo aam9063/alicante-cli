@@ -6,6 +6,17 @@ El árbol de comandos ya existe (UX-02): un comando por fila del índice de `doc
 
 Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`, `--grep`, `--refresh`, `--offline`, `--lang`, `--quiet`) los acepta todo comando desde su registro; las entradas no los repiten. La raíz de familia `sports` (alias `deportes`) va oculta: el índice muestra sus filas y las rutas anidadas de §5.1 (`sports calendario`) reenvían al comando de fila, así que `sports` no es fila del índice y no lleva entrada propia.
 
+## Pantalla de inicio de la TUI (UX-01)
+
+`alicante` sin argumentos, con stdin y stdout en terminal y sin `--json`/`--jsonl`, abre la TUI con el índice agrupado (S8); en tubería, en CI o para un agente sigue imprimiendo el índice, byte a byte el mismo bloque.
+
+- Qué se ve: el nombre `ALICANTE-CLI` en letras de bloque, el dibujo del banner (mosaico ondulado de la Explanada, Benacantil con el castillo de Santa Bárbara y cielo nocturno, D-15) revelado con una animación corta, y el índice agrupado con su pie «`/  buscar en todo       ?  ayuda       q  salir`».
+- Teclas: los números del índice (1-31) abren la línea de uso del comando de esa fila (la pantalla por grupo llega con TUI-01); `?` muestra la ayuda; `q` y `esc` salen; `↑/↓`, `j/k`, `pgup/pgdn` recorren el índice.
+- Supresión: `ALICANTE_NO_BANNER=1` quita el banner y el nombre, nunca el índice; `NO_COLOR=1` deja el dibujo en rampa de sombras sin ningún escape de color (S2). El banner nunca sale en tubería, con `--json`, en CI ni para un agente.
+- Código: `internal/tui` (pantalla, `name.go`, `banner.go` y el arte generado `banner_gen.go` con `go generate ./internal/tui`), `tools/img2blocks.go` (PNG → medias celdas a 44, 66 y 88 columnas) y `tools/drawbanner` (dibujo determinista del PNG). El índice vive en `internal/cli/index.go` y cruza a la TUI por la raíz de composición (`cmd/alicante`), porque `cli`, `mcp` y `tui` no se importan entre sí (AGENTS.md §5.1).
+- Verificación: `make tui-smoke` (teatest con goldens de pantalla a 80x24 y 120x40 en `internal/tui/testdata/golden/`), `internal/tui/banner_test.go` (`TestBannerSpellsTheName` y las supresiones) y el test punta a punta de `cmd/alicante/main_test.go`.
+- Trampas conocidas: el arte del banner lleva el color truecolor incrustado en el código generado; `NO_COLOR` no lo limpia, conmuta a la variante `bannerPlain` sin escapes. Los goldens de pantalla llevan el volcado del renderizador: regenerarlos con `go test ./internal/tui -update-golden`, nunca a mano.
+
 ## Formato de cada entrada
 
 ```markdown
