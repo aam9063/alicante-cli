@@ -104,7 +104,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 5.
 - Pantalla TUI: ninguna todavía (el detalle de norma con artículos llega con TUI-02).
 - Buscable con `search`: sí (índice regs, FTS5 del índice local) — pendiente (UX-03).
-- Código: `internal/app/regs.go` → `internal/source/normativa/` (client.go, parse.go, parse_ficha.go); comando `internal/cli/regs.go`. `internal/search/` llega con NORM-03.
+- Código: `internal/app/regs.go` → `internal/source/normativa/` (client.go, parse.go, parse_ficha.go); comando `internal/cli/regs.go`. `internal/search/` llega con NORM-03. El motor de extracción de los PDF (NORM-02) vive en `internal/pdftext/`: sello CSV, motor por capas (`pdftotext` xpdf/poppler si el binario existe, Go puro de reserva), calidad (`ok`/`low`/`none`) y partición por artículos a posteriori por regex; `regs` todavía no lo consume.
 - Fuente: SRC-NORMA (y SRC-PROY para `drafts`) · portada `www.alicante.es/es/normativa` (154 normas, un único listado Drupal sin paginación) y 20 filtros por área `www.alicante.es/es/normativa/<área>` (SPIKE-03 §2) · caché 24 h **dentro del proceso** (namespace `normativa-listado`); la fila legal de `docs/legal.md` sigue pendiente de firma por el responsable.
 - Fila legal: docs/legal.md#SRC-NORMA (pendiente de firma; no se firma desde el código).
 - Esquema: `schemas/regulation.json`, `schemas/article.json`, `schemas/draft_regulation.json`.
