@@ -7,7 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+// noWait silences the crawl delay of a multi-page walk, so a test that is not
+// about the delay never waits it.
+func noWait(c *Client) { c.sleep = func(time.Duration) {} }
 
 // portalServer serves the committed captures over 127.0.0.1: the tests never
 // touch the network beyond the loopback (ARRANQUE §10). The listing answers
@@ -45,6 +50,7 @@ func portalServer(t *testing.T) *httptest.Server {
 // request each, and the walk reports the depth it reached (T5, P-06).
 func TestFetchNewsWalksTheRequestedPages(t *testing.T) {
 	c := NewClient(portalServer(t).URL, "0.1.0")
+	noWait(c)
 	feed, err := c.FetchNews(context.Background(), Query{Pages: 2})
 	if err != nil {
 		t.Fatalf("FetchNews: %v", err)
@@ -89,6 +95,7 @@ func TestFetchNewsNeverWalksPastTheCap(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	c := NewClient(srv.URL, "0.1.0")
+	noWait(c)
 	feed, err := c.FetchNews(context.Background(), Query{Pages: 50})
 	if err != nil {
 		t.Fatalf("FetchNews: %v", err)
@@ -142,5 +149,71 @@ func TestFetchAgendaParsesTheCapture(t *testing.T) {
 	}
 	if c.AgendaSourceURL() != AgendaURL {
 		t.Errorf("source URL %q, want %q", c.AgendaSourceURL(), AgendaURL)
+	}
+}
+
+// TestFetchNewsReportsATruncatedWalk: a page after the first that cannot be
+// read keeps what is already in hand (no data is thrown away), but the feed
+// says the walk stopped early instead of pretending the listing ended there.
+func TestFetchNewsReportsATruncatedWalk(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "sede", "noticias.html"))
+	if err != nil {
+		t.Fatalf("reading the committed capture: %v", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") == "1" {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClient(srv.URL, "0.1.0")
+	noWait(c)
+	feed, err := c.FetchNews(context.Background(), Query{Pages: 2})
+	if err != nil {
+		t.Fatalf("FetchNews: %v", err)
+	}
+	if feed.PagesRead != 1 {
+		t.Errorf("pages read = %d, want 1", feed.PagesRead)
+	}
+	if !feed.Truncated {
+		t.Error("a walk that could not read a page must say it was truncated")
+	}
+	if len(feed.Items) != 32 {
+		t.Errorf("got %d items, want the 32 of the page that could be read", len(feed.Items))
+	}
+}
+
+// TestFetchNewsWaitsTheCrawlDelayBetweenPages: the signed legal row of
+// SRC-NEWS carries the portal's `Crawl-delay: 10`, so a paginated walk waits
+// between requests (P-06: one request at a time).
+func TestFetchNewsWaitsTheCrawlDelayBetweenPages(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "sede", "noticias.html"))
+	if err != nil {
+		t.Fatalf("reading the committed capture: %v", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClient(srv.URL, "0.1.0")
+	var waits []time.Duration
+	c.sleep = func(d time.Duration) { waits = append(waits, d) }
+	if _, err := c.FetchNews(context.Background(), Query{Pages: 3}); err != nil {
+		t.Fatalf("FetchNews: %v", err)
+	}
+	if len(waits) != 2 {
+		t.Fatalf("waits = %v, want one between each pair of the three pages", waits)
+	}
+	for _, d := range waits {
+		if d != PageDelay {
+			t.Errorf("wait = %v, want the crawl delay %v", d, PageDelay)
+		}
+	}
+	if PageDelay != 10*time.Second {
+		t.Errorf("PageDelay = %v, want the 10 s of the portal's Crawl-delay", PageDelay)
 	}
 }

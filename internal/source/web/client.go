@@ -35,6 +35,11 @@ const (
 	AgendaTTL = 6 * time.Hour
 )
 
+// PageDelay is the wait between two pages of the news walk: the portal's
+// robots.txt states `Crawl-delay: 10` and the signed legal row of SRC-NEWS
+// names it, so a paginated reading waits like the site asks (P-06).
+const PageDelay = 10 * time.Second
+
 // MaxPages is the documented top of the news walk (T5): the listing
 // announces 118 pages and the feed carries only the featured news, so
 // «todas las noticias» is a bounded traversal. Ten pages is 300+ rows in the
@@ -72,6 +77,10 @@ type NewsFeed struct {
 	AgeSeconds  int
 	Stale       bool
 	FromCache   bool
+	// Truncated says the walk stopped before the depth it asked for because
+	// a page could not be read: what came before is kept and the meta says
+	// so instead of pretending the listing ended there.
+	Truncated bool
 }
 
 // AgendaFeed is the parsed outcome of one agenda reading: the events of the
@@ -91,6 +100,10 @@ type Client struct {
 	base    string
 	allowed []string
 	hc      *httpx.Client
+	// sleep is the wait between two pages of the news walk. Production uses
+	// time.Sleep; the tests replace it with a recorder, so the suite never
+	// waits ten real seconds.
+	sleep func(time.Duration)
 }
 
 // NewClient builds a client for the portal at base ("" means the canonical
@@ -103,6 +116,7 @@ func NewClient(base, version string) *Client {
 	return &Client{
 		base:    base,
 		allowed: allowedHosts(base),
+		sleep:   time.Sleep,
 		hc: httpx.New(httpx.Options{
 			Version: version,
 			Cache:   httpx.NewCache(nil),
@@ -117,7 +131,7 @@ func NewWithClient(base string, hc *httpx.Client) *Client {
 		base = "https://www.alicante.es"
 	}
 	base = strings.TrimRight(base, "/")
-	return &Client{base: base, allowed: allowedHosts(base), hc: hc}
+	return &Client{base: base, allowed: allowedHosts(base), hc: hc, sleep: time.Sleep}
 }
 
 // NewsSourceURL returns the canonical URL of the news listing for the
@@ -173,14 +187,16 @@ func (c *Client) FetchNews(ctx context.Context, q Query) (NewsFeed, error) {
 				return NewsFeed{}, mapFetchError(err, newsFetchMessages)
 			}
 			// A page after the first that cannot be read ends the walk with
-			// what is already in hand instead of discarding it: the meta
-			// says how many pages were read.
+			// what is already in hand instead of discarding it, and marks
+			// the feed so the meta tells the truth about the depth.
+			feed.Truncated = true
 			break
 		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
 			if page == 0 {
 				return NewsFeed{}, changed(fmt.Sprintf("HTTP %d en la lista de noticias (%s)", res.StatusCode, NewsURL))
 			}
+			feed.Truncated = true
 			break
 		}
 		items, total, err := parseNewsPage(res.Body, res.RetrievedAt.Truncate(time.Second), NewsURL)
@@ -188,6 +204,7 @@ func (c *Client) FetchNews(ctx context.Context, q Query) (NewsFeed, error) {
 			if page == 0 {
 				return NewsFeed{}, err
 			}
+			feed.Truncated = true
 			break
 		}
 		feed.Items = append(feed.Items, items...)
@@ -203,6 +220,11 @@ func (c *Client) FetchNews(ctx context.Context, q Query) (NewsFeed, error) {
 		}
 		if total > 0 && page+1 >= total {
 			break
+		}
+		// The next page waits the crawl delay the site asks for, so the walk
+		// never becomes a burst of requests.
+		if page+1 < pages {
+			c.sleep(PageDelay)
 		}
 	}
 	return feed, nil

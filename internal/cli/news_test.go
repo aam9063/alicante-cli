@@ -310,6 +310,42 @@ func TestEventsEndToEnd(t *testing.T) {
 	}
 }
 
+// TestNewsAndEventsAcceptTheSpecFlags: §5.1 promises `news [-n]` and
+// `events [--from] [--to]`, so the binary must accept them; the common flags
+// of §5.2 stay as the general form.
+func TestNewsAndEventsAcceptTheSpecFlags(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_WEB", portalE2EServer(t).URL)
+	stdout, stderr, code := runMain("noticias", "-n", "2", "--json")
+	if code != 0 {
+		t.Fatalf("noticias -n 2: exit %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("noticias -n 2: stdout is not an envelope: %v", err)
+	}
+	if len(envelope.Data) != 2 {
+		t.Errorf("noticias -n 2 answered %d news, want 2", len(envelope.Data))
+	}
+	stdout, stderr, code = runMain("agenda", "--from", "2026-12-01", "--to", "2026-12-31", "--json")
+	if code != 0 {
+		t.Fatalf("agenda --from/--to: exit %d, stderr %q", code, stderr)
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("agenda --from/--to: stdout is not an envelope: %v", err)
+	}
+	if len(envelope.Data) == 0 {
+		t.Error("agenda --from 2026-12-01 --to 2026-12-31 answered no events")
+	}
+	// --from and --since are the same window: asking both is a usage error
+	// that names the pair instead of silently picking one.
+	_, _, code = runMain("agenda", "--from", "2026-12-01", "--since", "2026-12-02")
+	if code != 2 {
+		t.Errorf("agenda --from with --since: exit %d, want 2", code)
+	}
+}
+
 // TestNewsAndEventsRefuseOffline: the portal source has no persistent cache,
 // so --offline is a usage error that says so, never a misleading network
 // failure (the rule notices follows).
@@ -351,4 +387,3 @@ func TestEventDateLineHasNoStraySeparator(t *testing.T) {
 		t.Errorf("line = %q, want %q", line, hour)
 	}
 }
-

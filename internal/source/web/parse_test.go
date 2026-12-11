@@ -53,8 +53,13 @@ func TestParseNewsListing(t *testing.T) {
 	if first.PublishedAt == nil || first.PublishedAt.Format("2006-01-02") != "2026-12-10" {
 		t.Errorf("first published_at = %v", first.PublishedAt)
 	}
-	if first.PublishedAt != nil && first.PublishedAt.Location().String() != model.Madrid().String() {
-		t.Errorf("published_at zone = %v, want Europe/Madrid", first.PublishedAt.Location())
+	// The publication day is midnight in the zone the site serves: décembre
+	// in Madrid is +01:00, so the offset pins the zone and a naive UTC date
+	// would fail here.
+	if first.PublishedAt != nil {
+		if got := first.PublishedAt.Format("2006-01-02T15:04:05Z07:00"); got != "2026-12-10T00:00:00+01:00" {
+			t.Errorf("published_at = %s, want 2026-12-10T00:00:00+01:00 (Madrid)", got)
+		}
 	}
 	if first.Summary == nil || *first.Summary == "" {
 		t.Errorf("first summary = %v", first.Summary)
@@ -144,8 +149,8 @@ func TestParseAgenda(t *testing.T) {
 		t.Errorf("no event keeps the published opening hour \"- 10:00 h\"")
 	}
 	// A single-day event publishes its date in date-display-single, not in a
-	// range: «¿Hablamos de arte?» is the 2026-12-10 of the capture and must
-	// carry its day with no end (P-04).
+	// range: the capture's hablamos-arte-14 is the 2026-12-10 and must carry
+	// its day with no end (P-04).
 	single, ok := byID["hablamos-arte-14"]
 	if !ok {
 		t.Fatalf("hablamos-arte-14 missing from %d events", len(events))
