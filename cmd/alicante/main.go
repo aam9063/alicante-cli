@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/cli"
 	"github.com/aam9063/alicante-cli/internal/tui"
 )
@@ -22,11 +23,16 @@ import (
 var version = "0.1.0"
 
 func main() {
-	// The TUI home of UX-01: the cli gate only calls it when both stdio
-	// ends are terminals and the JSON contract flags are unset; a pipe, CI
-	// or an agent keeps printing the grouped index (S8).
+	// The TUI home of UX-01 and the screens below the index of TUI-01: the
+	// cli gate only calls it when both stdio ends are terminals and the JSON
+	// contract flags are unset; a pipe, CI or an agent keeps printing the
+	// grouped index (S8).
 	cli.RunTUI = func(stdin io.Reader, stdout, stderr io.Writer, groups []cli.IndexGroup, usage func(string) string) int {
-		return tui.Run(stdin, stdout, stderr, homeSections(groups), usage)
+		// The screens read through the use-case layer, so the interface owns
+		// one App for the time the person stays in it.
+		a := app.New(version)
+		defer func() { _ = a.Close() }()
+		return tui.Run(stdin, stdout, stderr, homeSections(groups), usage, tui.WithLoader(screenLoader(a)))
 	}
 	os.Exit(cli.Main(version, os.Args[1:], os.Stdout, os.Stderr))
 }

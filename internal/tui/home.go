@@ -17,6 +17,8 @@ const (
 	viewHome view = iota
 	viewHelp
 	viewUsage
+	viewGroup
+	viewNode
 )
 
 // homeFooter is the hint line of the home screen, exactly the footer of the
@@ -65,6 +67,18 @@ type homeModel struct {
 	usageLine string
 	digits    string
 	quitting  bool
+	// loader builds the screens below the index; nil keeps the usage line
+	// as the only screen of a row.
+	loader Loader
+	// groupIdx is the group the group screen shows, and cursor the line the
+	// cursor of the current screen points at.
+	groupIdx int
+	cursor   int
+	// node is the content of the node screen and loading its pending state.
+	node    Node
+	loading bool
+	// stack holds the screens the person came from.
+	stack []screenState
 }
 
 // Option tunes the home screen.
@@ -144,30 +158,36 @@ func (m *homeModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case digitTimeout:
 		m.commitDigits()
 		return m, nil
+	case nodeMsg:
+		m.loaded(msg)
+		return m, nil
 	case tea.KeyMsg:
 		return m.keyUpdate(msg)
 	}
 	return m, nil
 }
 
-// keyUpdate handles one key press.
+// keyUpdate handles one key press. q quits from every screen, ? opens the
+// help over the current screen, and every other key depends on the screen
+// the person is looking at.
 func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "q", "ctrl+c":
 		m.quitting = true
 		return m, tea.Quit
-	case "esc":
-		if m.view != viewHome {
-			m.view = viewHome
-			m.digits = ""
-			return m, nil
-		}
+	case "?":
+		m.push()
+		m.digits = ""
+		m.view = viewHelp
+		return m, nil
+	}
+	if m.view != viewHome {
+		return m.screenKey(msg)
+	}
+	switch msg.String() {
+	case "esc", "backspace":
 		m.quitting = true
 		return m, tea.Quit
-	case "?":
-		m.view = viewHelp
-		m.digits = ""
-		return m, nil
 	case "up", "k":
 		m.scroll(-1)
 		return m, nil
@@ -185,9 +205,9 @@ func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	// Digits are shortcuts of the index, so they only count on the home
-	// screen: typing one while reading the help or a usage line must not open
-	// another row behind the person's back.
-	if m.view == viewHome && len(msg.Runes) == 1 && msg.Runes[0] >= '0' && msg.Runes[0] <= '9' {
+	// screen: typing one while reading the help or a screen below the index
+	// must not open another row behind the person's back.
+	if len(msg.Runes) == 1 && msg.Runes[0] >= '0' && msg.Runes[0] <= '9' {
 		m.digits += string(msg.Runes[0])
 		return m, tea.Tick(digitCommitDelay, func(time.Time) tea.Msg { return digitTimeout{} })
 	}
@@ -195,28 +215,25 @@ func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// commitDigits opens the usage line of the row whose shortcut the person
-// typed, if any.
+// commitDigits opens the screen of the row whose shortcut the person typed,
+// if any: the group it belongs to with that row under the cursor, or its
+// usage line when no loader is installed.
 func (m *homeModel) commitDigits() {
 	n, err := strconv.Atoi(m.digits)
 	m.digits = ""
 	if err != nil || n <= 0 {
 		return
 	}
-	for _, s := range m.sections {
-		for _, r := range s.Rows {
+	for gi, s := range m.sections {
+		for ri, r := range s.Rows {
 			if r.Number != n {
 				continue
 			}
-			line := ""
-			if m.usage != nil {
-				line = m.usage(r.Keys[0])
+			if m.loader == nil {
+				m.openRowUsage(r.Keys[0])
+				return
 			}
-			if line == "" {
-				line = "alicante " + r.Keys[0]
-			}
-			m.usageLine = line
-			m.view = viewUsage
+			m.openGroup(gi, ri)
 			return
 		}
 	}
@@ -302,6 +319,10 @@ func (m *homeModel) View() string {
 		return m.helpView()
 	case viewUsage:
 		return m.usageView()
+	case viewGroup:
+		return m.groupView()
+	case viewNode:
+		return m.nodeView()
 	default:
 		return m.homeView()
 	}
@@ -335,19 +356,21 @@ func (m *homeModel) helpView() string {
 		"",
 		"  Ayuda",
 		"",
-		"  <número>   abrir la fila del índice con ese atajo",
-		"  ↑/↓, j/k   recorrer el índice",
+		"  <número>   abrir el grupo de esa fila del índice",
+		"  ↑/↓, j/k   mover el cursor del grupo o de la pantalla",
+		"  enter      abrir el comando o la línea seleccionada",
+		"  esc        volver un nivel (o salir desde el inicio)",
+		"  pgup/pgdn  recorrer la pantalla",
 		"  ?          esta ayuda",
 		"  q          salir",
-		"  esc        volver al inicio (o salir desde él)",
 		"",
-		"  /          buscar en todo (todavía no está disponible)",
+		"  /          buscar en todo (pendiente en la TUI)",
 	}
 	return strings.Join(lines, "\n") + "\n" + homeFooter
 }
 
-// usageView renders the usage line of the selected row; the row's own
-// screen arrives with TUI-01.
+// usageView renders the usage line of the selected row when no loader is
+// installed.
 func (m *homeModel) usageView() string {
 	lines := []string{
 		"",
