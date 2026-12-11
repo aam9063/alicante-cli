@@ -154,3 +154,32 @@ func TestExtractQualityOKWithoutArticles(t *testing.T) {
 		t.Errorf("Quality = %q, want ok", ex.Quality)
 	}
 }
+
+// TestExtractQualityOKWhenOnlyTheIndexRunsTogether: a norm whose table of
+// contents came out run together still has its body headers at the start of a
+// line, so the reading is usable and the quality must not say otherwise: the
+// measurement looks at the headers the partition keeps, not at every mention.
+func TestExtractQualityOKWhenOnlyTheIndexRunsTogether(t *testing.T) {
+	var lines []string
+	for i := 1; i <= 40; i++ {
+		lines = append(lines, fmt.Sprintf("Artículo %d. Título del artículo número %d de esta norma.", i, i))
+	}
+	for i := 1; i <= 6; i++ {
+		lines = append(lines, fmt.Sprintf("Artículo %d.- Renglón número %d", i, i),
+			fmt.Sprintf("Cuerpo del artículo %d con su texto correspondiente.", i))
+	}
+	data := buildPDF(t, [][]byte{contentOf(t, lines...)})
+	ex := mustExtractGo(t, data)
+	if ex.Quality != QualityOK {
+		t.Errorf("Quality = %q (%s), want ok: the body headers start a line; only the index runs together", ex.Quality, ex.LowReason)
+	}
+}
+
+// TestExtractRefusesANegativeSize: the size is the caller's contract, and a
+// negative one must answer an error instead of panicking in the slice the
+// engines build.
+func TestExtractRefusesANegativeSize(t *testing.T) {
+	if _, err := Extract(bytes.NewReader(nil), -1); err == nil {
+		t.Fatal("want an error for a negative size")
+	}
+}
