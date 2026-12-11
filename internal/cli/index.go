@@ -50,6 +50,9 @@ var indexGroups = []group{
 			{number: 6, keys: []string{"urbanismo"}},
 			{number: 7, keys: []string{"edictos"}},
 			{number: 8, keys: []string{"boletin"}},
+			// The news listing and the agenda of the portal (PUB-01): no
+			// TUI shortcut of their own, so the frozen numbers never move.
+			{number: 0, keys: []string{"noticias", "agenda"}},
 		},
 	},
 	{
