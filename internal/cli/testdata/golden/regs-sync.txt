@@ -5,4 +5,4 @@
   Fallidas: 1
 
 Fuente: Ayuntamiento de Alicante · Portal del Ayuntamiento · consultado hace 10 min
-La sincronización respeta el Crawl-delay: 10 del portal entre peticiones.
+La sincronización respeta el Crawl-delay: 10 del portal entre peticiones, así que una primera pasada tarda varios minutos; las siguientes son incrementales y casi instantáneas.

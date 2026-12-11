@@ -404,7 +404,8 @@ func sampleRegsShowResult() app.RegsShowResult {
 			Path:         []string{"Título I"},
 		}},
 	}
-	notice := "La referencia del boletín se comprueba en el PDF de la norma; la versión oficial es la publicada."
+	// The golden pins the notice the binary emits, not a hand-written one.
+	notice := app.RegsShowNotice
 	meta := output.Meta{
 		Source:      "SRC-NORMA",
 		SourceURL:   base.SourceURL,
@@ -419,7 +420,7 @@ func sampleRegsShowResult() app.RegsShowResult {
 func sampleRegsSyncResult() app.RegsSyncResult {
 	madrid := time.FixedZone("CET", 3600)
 	ret := time.Date(2026, 12, 11, 12, 0, 0, 0, madrid)
-	notice := "La sincronización respeta el Crawl-delay: 10 del portal entre peticiones."
+	notice := app.RegsSyncNotice
 	meta := output.Meta{
 		Source:      "SRC-NORMA",
 		SourceURL:   "https://www.alicante.es/es/normativa",

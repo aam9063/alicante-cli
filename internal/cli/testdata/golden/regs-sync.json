@@ -17,6 +17,6 @@
     "stale": false,
     "license": null,
     "attribution": "Ayuntamiento de Alicante",
-    "notice": "La sincronización respeta el Crawl-delay: 10 del portal entre peticiones."
+    "notice": "La sincronización respeta el Crawl-delay: 10 del portal entre peticiones, así que una primera pasada tarda varios minutos; las siguientes son incrementales y casi instantáneas."
   }
 }

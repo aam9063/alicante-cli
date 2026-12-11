@@ -38,6 +38,9 @@ type RegsStored struct {
 	SHA256      string
 	Source      string
 	SourceURL   string
+	// RetrievedAt is the RFC3339 stamp the sync wrote: the §4 base of the
+	// show answer carries it back, so no command invents a date (P-04).
+	RetrievedAt string
 	Articles    []RegsStoredArticle
 }
 
@@ -87,9 +90,9 @@ type RegsShowResult struct {
 	Meta    output.Meta
 }
 
-// regsShowNotice is the P-05 notice of every show answer: the official
+// RegsShowNotice is the P-05 notice of every show answer: the official
 // version of the norm is the one the bulletin published.
-var regsShowNotice = "La versión oficial de la norma es la publicada en el boletín correspondiente; el texto que sirve este comando proviene del PDF publicado en la web municipal."
+var RegsShowNotice = "La versión oficial de la norma es la publicada en el boletín correspondiente; el texto que sirve este comando proviene del PDF publicado en la web municipal."
 
 // RegsShow answers one norm from the local index: the whole norm or, with
 // --article N, that one article. The index is the only source of the body:
@@ -140,7 +143,7 @@ func (a *App) RegsShow(_ context.Context, q RegsShowQuery) (RegsShowResult, erro
 		SourceURL:   norm.SourceURL,
 		RetrievedAt: a.now().Format(time.RFC3339),
 		Attribution: attribution,
-		Notice:      &regsShowNotice,
+		Notice:      &RegsShowNotice,
 	}
 	meta = meta.WithAge(a.now())
 	res.Meta = meta
@@ -152,15 +155,21 @@ func (a *App) RegsShow(_ context.Context, q RegsShowQuery) (RegsShowResult, erro
 // days (empty stays null, a broken date stops instead of being invented,
 // P-04) and every article with its own base.
 func storedRegulation(id string, stored RegsStored) (model.Regulation, error) {
+	retrievedAt, err := time.Parse(time.RFC3339, stored.RetrievedAt)
+	if err != nil {
+		e := errs.Newf(errs.TypeInternal, "El índice local guarda una norma con una fecha de consulta ilegible (%q).", stored.RetrievedAt)
+		e.Detail = err.Error()
+		return model.Regulation{}, e
+	}
 	norm := model.Regulation{
 		Base: model.Base{
 			ID:        id,
 			Source:    stored.Source,
 			SourceURL: stored.SourceURL,
-			// The stored articles and the norm share the synced-at moment:
-			// the show answer reports its own freshness in Meta, the §4
-			// base keeps the one the sync stamped.
-			RetrievedAt: time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC),
+			// The stored articles and the norm share the moment the sync
+			// stamped: the show answer reports its own freshness in Meta,
+			// and the §4 base keeps the one the source gave (P-04).
+			RetrievedAt: retrievedAt,
 		},
 		Title: stored.Title,
 		Kind:  model.RegulationKind(stored.Kind),
@@ -319,10 +328,10 @@ type RegsSyncResult struct {
 	Meta  output.Meta
 }
 
-// regsSyncNotice is the courtesy notice of the sync answer: the walk is
+// RegsSyncNotice is the courtesy notice of the sync answer: the walk is
 // bounded by the portal's crawl delay, so a first pass takes time on
 // purpose (P-06).
-var regsSyncNotice = "La sincronización respeta el Crawl-delay: 10 del portal entre peticiones, así que una primera pasada tarda varios minutos; las siguientes son incrementales y casi instantáneas."
+var RegsSyncNotice = "La sincronización respeta el Crawl-delay: 10 del portal entre peticiones, así que una primera pasada tarda varios minutos; las siguientes son incrementales y casi instantáneas."
 
 // RegsSync walks the listing and fills the local index (T3): download one
 // norm at a time, skip what is already indexed with the same sha256 and
@@ -348,7 +357,7 @@ func (a *App) RegsSync(ctx context.Context, q RegsSyncQuery) (RegsSyncResult, er
 		SourceURL:   normativa.IndexURL,
 		RetrievedAt: a.now().Format(time.RFC3339),
 		Attribution: attribution,
-		Notice:      &regsSyncNotice,
+		Notice:      &RegsSyncNotice,
 	}
 	meta = meta.WithAge(a.now())
 	return RegsSyncResult{
@@ -467,6 +476,7 @@ func (s *storeRegsIndex) Regulation(id string) (RegsStored, bool, error) {
 		InForceFrom: row.InForceFrom,
 		PDFURL:      row.PDFURL,
 		SHA256:      row.SHA256,
+		RetrievedAt: row.RetrievedAt,
 		Source:      row.Source,
 		SourceURL:   row.SourceURL,
 		Articles:    storedArticles(articles),
@@ -518,9 +528,6 @@ func (s *storeRegsIndex) Put(norm model.Regulation) (bool, error) {
 		SourceURL:      norm.SourceURL,
 		RetrievedAt:    norm.RetrievedAt.Format(time.RFC3339),
 	}
-	if err := s.db.UpsertRegulation(row); err != nil {
-		return false, err
-	}
 	articles := make([]store.ArticleRow, 0, len(norm.Articles))
 	for _, art := range norm.Articles {
 		articles = append(articles, store.ArticleRow{
@@ -530,7 +537,10 @@ func (s *storeRegsIndex) Put(norm model.Regulation) (bool, error) {
 			Path:    strings.Join(art.Path, " > "),
 		})
 	}
-	if err := s.db.ReplaceArticles(norm.ID, articles); err != nil {
+	// One transaction for the norm and its articles: a crash can never leave
+	// a fresh sha256 next to the previous text, which the incremental sync
+	// would then trust for ever.
+	if err := s.db.SaveRegulation(row, articles); err != nil {
 		return false, err
 	}
 	return already, nil

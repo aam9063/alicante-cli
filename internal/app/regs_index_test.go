@@ -80,3 +80,36 @@ func openTempStore(t *testing.T) (*store.DB, error) {
 	t.Cleanup(func() { _ = db.Close() })
 	return db, nil
 }
+
+// TestShowCarriesTheSyncStamp: the retrieved_at the sync wrote into the index
+// travels back into the §4 base of the norm; a show answer never invents a
+// date of its own (S5, P-04).
+func TestShowCarriesTheSyncStamp(t *testing.T) {
+	db, err := openTempStore(t)
+	if err != nil {
+		t.Fatalf("store: %v", err)
+	}
+	index, writer := NewRegsIndex(db)
+	stamp := time.Date(2030, 1, 2, 15, 4, 5, 0, model.Madrid())
+	norm := model.Regulation{
+		Base: model.Base{
+			ID:          "normativa-92",
+			Source:      "SRC-NORMA",
+			SourceURL:   "https://www.alicante.es/es/normativa/x",
+			RetrievedAt: stamp,
+		},
+		Title: "X",
+		Kind:  model.KindOrdenanza,
+	}
+	if _, err := writer.Put(norm); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	a := &App{regsIndex: index, now: func() time.Time { return stamp.Add(time.Hour) }}
+	res, err := a.RegsShow(context.Background(), RegsShowQuery{ID: "normativa-92"})
+	if err != nil {
+		t.Fatalf("RegsShow: %v", err)
+	}
+	if got := res.Norm.RetrievedAt.Format(time.RFC3339); got != stamp.Format(time.RFC3339) {
+		t.Errorf("norm retrieved_at = %s, want the stamp the sync wrote (%s)", got, stamp.Format(time.RFC3339))
+	}
+}

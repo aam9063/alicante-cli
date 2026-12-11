@@ -6,8 +6,19 @@ import (
 )
 
 // UpsertRegulation inserts or updates a regulation by its stable ID.
+// sqlExecer is the slice of *sql.DB and *sql.Tx these writes need, so the
+// same statement runs inside or outside a transaction.
+type sqlExecer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
 func (db *DB) UpsertRegulation(r RegulationRow) error {
-	_, err := db.sql.Exec(`INSERT INTO regulations (
+	return upsertRegulation(db.sql, r)
+}
+
+// upsertRegulation inserts or updates one norm by its stable ID.
+func upsertRegulation(ex sqlExecer, r RegulationRow) error {
+	_, err := ex.Exec(`INSERT INTO regulations (
 			id, title, kind, subkind, area, approved_by, approved_at,
 			bulletin_name, bulletin_number, bulletin_date,
 			in_force_from, pdf_url, sha256, source, source_url, retrieved_at
@@ -38,36 +49,43 @@ func (db *DB) UpsertRegulation(r RegulationRow) error {
 }
 
 // ReplaceArticles stores the current article set of a regulation: it drops
-// the previous rows and their FTS entries, then indexes the new ones. The
-// text is folded in Go before indexing so that accents, case and Valencian
-// diacritics do not hide matches (see foldText).
+// the previous rows and their FTS entries, then indexes the new ones.
 func (db *DB) ReplaceArticles(regulationID string, articles []ArticleRow) error {
 	tx, err := db.sql.Begin()
 	if err != nil {
 		return fmt.Errorf("store: begin ReplaceArticles(%s): %w", regulationID, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := replaceArticles(tx, regulationID, articles); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: commit ReplaceArticles(%s): %w", regulationID, err)
+	}
+	return nil
+}
 
-	if _, err := tx.Exec(`DELETE FROM articles_fts WHERE regulation_id = ?`, regulationID); err != nil {
+// replaceArticles rewrites the articles of one norm and their FTS entries.
+// The text is folded in Go before indexing so that accents, case and
+// Valencian diacritics do not hide matches (see foldText).
+func replaceArticles(ex sqlExecer, regulationID string, articles []ArticleRow) error {
+	if _, err := ex.Exec(`DELETE FROM articles_fts WHERE regulation_id = ?`, regulationID); err != nil {
 		return fmt.Errorf("store: clear FTS for %s: %w", regulationID, err)
 	}
-	if _, err := tx.Exec(`DELETE FROM articles WHERE regulation_id = ?`, regulationID); err != nil {
+	if _, err := ex.Exec(`DELETE FROM articles WHERE regulation_id = ?`, regulationID); err != nil {
 		return fmt.Errorf("store: clear articles of %s: %w", regulationID, err)
 	}
 	for _, a := range articles {
-		if _, err := tx.Exec(`INSERT INTO articles (regulation_id, number, heading, text, path)
+		if _, err := ex.Exec(`INSERT INTO articles (regulation_id, number, heading, text, path)
 			VALUES (?, ?, ?, ?, ?)`,
 			regulationID, a.Number, a.Heading, a.Text, a.Path); err != nil {
 			return fmt.Errorf("store: insert article %s/%s: %w", regulationID, a.Number, err)
 		}
-		if _, err := tx.Exec(`INSERT INTO articles_fts (regulation_id, article_number, heading, body, path)
+		if _, err := ex.Exec(`INSERT INTO articles_fts (regulation_id, article_number, heading, body, path)
 			VALUES (?, ?, ?, ?, ?)`,
 			regulationID, a.Number, foldText(a.Heading), foldText(a.Text), a.Path); err != nil {
 			return fmt.Errorf("store: index article %s/%s: %w", regulationID, a.Number, err)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: commit ReplaceArticles(%s): %w", regulationID, err)
 	}
 	return nil
 }
@@ -140,4 +158,26 @@ func (db *DB) WatchState(watchID string) (entryID, entryHash string, found bool,
 	default:
 		return entryID, entryHash, true, nil
 	}
+}
+
+// SaveRegulation writes one norm and its articles in a single transaction:
+// either the index holds the new norm with its new text, or it keeps the
+// previous one. A crash or a rejected article can never leave a fresh sha256
+// next to stale text, which the incremental sync would then trust forever.
+func (db *DB) SaveRegulation(r RegulationRow, articles []ArticleRow) error {
+	tx, err := db.sql.Begin()
+	if err != nil {
+		return fmt.Errorf("store: begin SaveRegulation(%s): %w", r.ID, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := upsertRegulation(tx, r); err != nil {
+		return err
+	}
+	if err := replaceArticles(tx, r.ID, articles); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: commit SaveRegulation(%s): %w", r.ID, err)
+	}
+	return nil
 }
