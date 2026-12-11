@@ -64,7 +64,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Herramienta MCP: `procedures_search`, `procedure_show` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: CITAS Y TRÁMITES · atajo 2.
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
-- Buscable con `search`: sí (índice procedures, el catálogo local) — pendiente (UX-03).
+- Buscable con `search`: no todavía (el índice de trámites no entra en el buscador en esta rebanada; UX-03 lo declara en su aviso).
 - Código: `internal/app/procedures.go` → `internal/source/tramites/` (client.go, parse.go).
 - Fuente: SRC-TRAMITES · catálogo `https://sedeelectronica.alicante.es/servicios.php` · fichas `www.alicante.es` · caché de 24 h **dentro del proceso** (catálogo y fichas, namespaces `tramites` y `tramites-ficha`); sin caché persistente.
 - Fila legal: docs/legal.md#SRC-TRAMITES (firmada el 2026-12-11).
@@ -114,7 +114,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Herramienta MCP: `regs_list`, `regs_search`, `reg_show`, `regs_drafts` (readOnlyHint: true) — llegan con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 5.
 - Pantalla TUI: ninguna todavía (el detalle de norma con artículos llega con TUI-02).
-- Buscable con `search`: sí (índice regs, FTS5 del índice local) — pendiente (UX-03).
+- Buscable con `search`: sí (índice regs, el FTS5 del índice local; llega con UX-03).
 - Código: `internal/app/regs.go` → `internal/source/normativa/` (client.go, parse.go, parse_ficha.go, drafts.go, drafts_client.go); comando `internal/cli/regs.go`. El motor de extracción de los PDF (NORM-02) vive en `internal/pdftext/`: sello CSV, motor por capas (`pdftotext` xpdf/poppler si el binario existe, Go puro de reserva), calidad (`ok`/`low`/`none`) y partición por artículos a posteriori por regex; `regs` todavía no lo consume.
 - Fuente: SRC-NORMA (y SRC-PROY para `drafts`) · portada `www.alicante.es/es/normativa` (154 normas, un único listado Drupal sin paginación) y 20 filtros por área `www.alicante.es/es/normativa/<área>` (SPIKE-03 §2) · caché 24 h **dentro del proceso** (namespace `normativa-listado`); `drafts` sale de `w3.alicante.es/ayuntamiento/iniciativas-normativas/` (65 iniciativas de la ROP vigente, una sola página sin paginación, SPIKE-URB-PROY §4) · caché 1 h dentro del proceso (namespace `normativa-proyectos`); `w3` no publica `robots.txt`, así que la cortesía la impone el código (P-06).
 - Fila legal: docs/legal.md#SRC-NORMA y docs/legal.md#SRC-PROY (firmadas el 2026-12-11; no se firma desde el código).
@@ -149,7 +149,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Herramienta MCP: `notices_list` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 7.
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
-- Buscable con `search`: sí (índice notices, lo que está en caché) — pendiente (UX-03).
+- Buscable con `search`: no todavía (los edictos no tienen índice en esta rebanada; UX-03 lo declara en su aviso).
 - Código: `internal/app/notices.go` → `internal/source/edictos/` (client.go, parse.go).
 - Fuente: SRC-EDICTOS · `https://sedeelectronica.alicante.es/rss/rss20/edictos.rss` · TTL de 15 min **dentro del proceso** (real en MCP y la TUI, que viven lo bastante: un test lo prueba en `internal/app/notices_test.go`); sin caché persistente para edictos, porque P-07 prohíbe guardar cuerpos con nombres de terceros.
 - Fila legal: docs/legal.md#SRC-EDICTOS (firmada el 2026-12-11).
@@ -165,7 +165,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Herramienta MCP: `news` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
-- Buscable con `search`: no (las noticias no están en ningún índice de `search`; lo decide UX-03).
+- Buscable con `search`: no (las noticias no están en ningún índice de `search`; lo decidió UX-03: solo entran los índices que existen).
 - Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_news.go).
 - Fuente: SRC-NEWS · `https://www.alicante.es/es/noticias` · TTL de 15 min dentro del proceso; sin caché persistente.
 - Fila legal: docs/legal.md#SRC-NEWS (firmada el 2026-12-11).
@@ -181,7 +181,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Herramienta MCP: `events` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
 - Pantalla TUI: ninguna todavía (llega con TUI-01).
-- Buscable con `search`: no (la agenda no está en ningún índice de `search`; lo decide UX-03).
+- Buscable con `search`: no (la agenda no está en ningún índice de `search`; lo decidió UX-03: solo entran los índices que existen).
 - Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_agenda.go).
 - Fuente: SRC-NEWS · `https://www.alicante.es/es/agenda` · TTL de 6 h dentro del proceso; sin caché persistente.
 - Fila legal: docs/legal.md#SRC-NEWS (firmada el 2026-12-11).
@@ -215,7 +215,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Herramienta MCP: `jobs_list`, `job_show` (readOnlyHint: true), llegan con MCP-02.
 - Grupo del índice: EMPLEO PÚBLICO · atajo 9.
 - Pantalla TUI: ninguna todavía (el detalle con historial llega con TUI-02).
-- Buscable con `search`: sí (índice jobs, el último listado en caché) — pendiente (UX-03).
+- Buscable con `search`: no todavía (las oposiciones no tienen índice en esta rebanada; UX-03 lo declara en su aviso).
 - Código: `internal/app/jobs.go` → `internal/source/oposiciones/` (client.go, parse.go).
 - Fuente: SRC-OPO · `w3.alicante.es/rrhh/oposiciones/` · caché 1 h **dentro del proceso** (real en MCP y la TUI, que viven lo bastante: un test lo prueba en `internal/source/oposiciones/client_test.go`); sin caché persistente todavía.
 - Fila legal: docs/legal.md#SRC-OPO (firmada el 2026-12-11).
@@ -706,19 +706,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## search (alias: buscar)
 - Qué es (para la persona): Buscador universal: comandos, normativa, trámites y más.
-- Subcomandos y flags: `search TEXT [--in commands,regs,procedures,jobs,notices,council]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante search "terrazas ruido" --json` (el cuerpo llega con la Ola 2).
-- Herramienta MCP: `search` (readOnlyHint: true).
+- Subcomandos y flags: `search TEXT [--in commands,regs,procedures,jobs,notices,council] [--limit N]`.
+- Cómo reproducir: `bin/alicante search cita --json` (comandos, sin índice previo), `bin/alicante search "terrazas ruido" --json` (artículos; el índice lo llena `regs sync`) y `bin/alicante search cita --in council --json` (el aviso de que los plenos no tienen índice). Los tests lo hacen en `internal/cli/search_test.go` (texto, `--json`, `--jsonl`, goldens `internal/cli/testdata/golden/search.txt`, `search.json` y `search.jsonl`) y en `internal/app/search_test.go` (el caso de uso contra un índice real en temp).
+- Herramienta MCP: `search` (readOnlyHint: true) — llega con MCP-01.
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
-- Pantalla TUI: ninguna todavía (el `/` de la TUI llega con TUI-03).
+- Pantalla TUI: ninguna todavía (el `/` de la TUI llega con TUI-01).
 - Buscable con `search`: no (es el propio buscador).
-- Código: pendiente → `internal/search/` (une el índice de comandos y los índices de contenido, §8.2).
-- Fuente: ninguna (índices locales: sin red; si el índice no está, lo dice y propone `regs sync`).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el pliegue de mayúsculas, tildes y valenciano propio (`inhabil` encuentra `inhàbils`) más FTS5 para contenido.
-- Estado: pendiente (Ola 2 · UX-03).
+- Código: `internal/app/search.go` (caso de uso; el pliegue vive en `internal/filter`) ← `internal/cli/search.go` (cuerpo, render y la proyección del índice de comandos de `internal/cli/index.go` a la app con `app.WithCommandIndex`).
+- Fuente: ninguna (índices locales: sin red; si el bloque de normativa no da resultados, el aviso propone `alicante regs sync`; si el índice no está sincronizado no se inventa nada, P-04).
+- Fila legal: pendiente (no consulta ninguna web; docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente (los tipos del resultado son la vista propia de `internal/app`, sin cambio de modelo ni de esquema; el JSON no lleva esquema dedicado todavía).
+- Capturas: ninguna (índices locales, sin red).
+- Trampas conocidas: **el alcance de esta rebanada son los dos índices que existen** (L2 de odd/tasks/UX-03-search.md): los comandos (el índice agrupado de §5.4, una entrada por clave de fila, con grupo, atajo y fila) y los artículos de normativa (el FTS5 que llena `regs sync`, reutilizando `SearchArticlesIn`). El pliegue de mayúsculas, tildes y valenciano vive en `internal/filter` (`inhabil` encuentra `inhabiles` y `inhàbils`); la coincidencia es por token, subcadena del texto plegado de alias + nombre + descripción. `--in` es vocabulario cerrado: un valor fuera es error de uso; `procedures`, `jobs`, `notices` y `council` se aceptan y el aviso nombra lo que falta («Sin índice todavía: …»), nunca se finge que se buscaron. El bloque de comandos va siempre primero y el de artículos después, en una sola lista; `--limit` corta la lista en el orden. La consulta solo de artículos devuelve el fragmento y el comando que abre el artículo (`alicante normativa show <id> --article <n>`). `--grep`, `--since` y `--until` son error de uso (el texto a buscar es el argumento); `--json --jsonl` también; un texto vacío también. Con `--in commands` la respuesta no lleva el aviso de `regs sync` ni la fuente de normativa en `meta`.
+- Estado: hecho (UX-03 · comandos y artículos en texto, `--json` y `--jsonl`; trámites, oposiciones, edictos y plenos entran cuando cada uno tenga su índice; la TUI llega con TUI-01 y la herramienta MCP con MCP-01).
 
 ## watch (alias: vigilar)
 - Qué es (para la persona): Vigilancias que avisan cuando algo cambia.

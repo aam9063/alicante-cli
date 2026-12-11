@@ -100,6 +100,11 @@ type App struct {
 	regsIndex       RegsIndex
 	regsIndexWriter RegsIndexWriter
 	regsSync        RegsSyncFunc
+	// searchCommands is the command index the universal search matches over
+	// (UX-03): the app's own view of the grouped index, wired by the
+	// composition root. A nil index answers zero command hits, never an
+	// error.
+	searchCommands []SearchCommand
 	// indexOnce opens the local database once per process; indexErr keeps the
 	// failure so every later call answers the same instead of retrying.
 	indexOnce sync.Once
