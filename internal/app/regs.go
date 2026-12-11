@@ -129,7 +129,7 @@ const regsYearNotice = "El listado del portal no lleva la fecha de publicación 
 // RegsDraftsNotice is the P-05 warning every response of `regs drafts`
 // carries: the days the listing publishes are the ones the answer gives and
 // the official version of each norm stays the bulletin one.
-const RegsDraftsNotice = "El plazo es la fecha que el listado da en la fase de exposición pública; las fechas se reproducen tal cual, sin corregir las incoherencias de la fuente, y la versión oficial de cada norma es la publicada en el boletín."
+const RegsDraftsNotice = "La fecha que acompaña a la exposición pública es la del anuncio en el BOP, no el fin del periodo de alegaciones, que el listado no publica; las fechas se reproducen tal cual, sin corregir las incoherencias de la fuente, y la versión oficial de cada norma es la publicada en el boletín."
 
 // draftsNotice is the P-05 warning of every response, addressed once for the
 // meta pointer.
@@ -371,7 +371,7 @@ func (a *App) RegsDrafts(ctx context.Context, q RegsDraftsQuery) (RegsDraftsResu
 		Notice:      &draftsNoticePtr,
 	}
 	if skipped > 0 {
-		notice := fmt.Sprintf("%d iniciativas del listado no publican ninguna fase todavía, así que no se muestran.", skipped)
+		notice := fmt.Sprintf("%s %d iniciativas del listado no publican ninguna fase todavía, así que no se muestran.", RegsDraftsNotice, skipped)
 		meta.Notice = &notice
 	}
 	meta = meta.WithAge(a.now())
@@ -395,9 +395,6 @@ type draftsMapped struct {
 // outside this answer on purpose: the §4 model carries no field for them, so
 // adding them to the JSON contract is a schema change of its own.
 func regsDraft(entry normativa.DraftEntry, listing normativa.DraftsListing) (model.DraftRegulation, error) {
-	if len(entry.Phases) == 0 {
-		return model.DraftRegulation{}, draftsChanged(fmt.Sprintf("la iniciativa «%s» no lleva ninguna fase; el listado capturado (SPIKE-URB-PROY §4) siempre lleva al menos la aprobación inicial, y el vocabulario de ARRANQUE §4 no admite un proyecto sin fase", entry.Title))
-	}
 	mapped := make([]draftsMapped, 0, len(entry.Phases))
 	for _, phase := range entry.Phases {
 		row, ok := draftsStageTable[phase.Class]

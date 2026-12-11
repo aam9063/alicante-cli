@@ -104,7 +104,7 @@ type Client struct {
 	hc      *httpx.Client
 	// draftsBase is the host of the iniciativas listing (SRC-PROY), the
 	// second page this source serves: canonical w3.alicante.es, or the base
-	// the fetch harness sets (DraftsBaseEnv).
+	// the fetch harness sets (ProjectBaseEnv).
 	draftsBase string
 	// sleep is the wait between two requests of the `regs sync` walk.
 	// Production uses time.Sleep; the tests replace it with a recorder, so
