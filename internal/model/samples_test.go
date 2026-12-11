@@ -257,6 +257,44 @@ func sampleJobCall(full bool) JobCall {
 	return j
 }
 
+func sampleNewsItem(full bool) NewsItem {
+	n := NewsItem{
+		Base:  sampleBase("alicante-abre-nuevo-parque-torreta-29-elementos-juego-y-areas-deportivas", "SRC-NEWS", "https://www.alicante.es/es/noticias"),
+		Title: "Alicante abre el nuevo Parque de La Torreta con 29 elementos de juego y áreas deportivas",
+		URL:   "https://www.alicante.es/es/noticias/alicante-abre-nuevo-parque-torreta-29-elementos-juego-y-areas-deportivas",
+	}
+	if full {
+		summary := "El Ayuntamiento ha invertido cinco millones de euros en la zona verde y espacio lúdico intergeneracional."
+		published := time.Date(2026, 12, 10, 0, 0, 0, 0, Madrid())
+		n.Summary = &summary
+		n.PublishedAt = &published
+	}
+	return n
+}
+
+func sampleEvent(full bool) Event {
+	e := Event{
+		Base:  sampleBase("museo-belenes-0", "SRC-NEWS", "https://www.alicante.es/es/agenda"),
+		Title: "Museo de Belenes",
+		URL:   "https://www.alicante.es/es/agenda/museo-belenes-0",
+	}
+	if full {
+		category := "Ocio"
+		starts := time.Date(2026, 6, 1, 0, 0, 0, 0, Madrid())
+		ends := time.Date(2027, 12, 31, 0, 0, 0, 0, Madrid())
+		startTime := "- 10:00 h"
+		endTime := "a 21:30 h"
+		description := "Colección de dioramas navideños de la Asociación de Belenistas de Alicante..."
+		e.Category = &category
+		e.StartsAt = &starts
+		e.EndsAt = &ends
+		e.StartTime = &startTime
+		e.EndTime = &endTime
+		e.Description = &description
+	}
+	return e
+}
+
 func sampleBulletinEntry(full bool) BulletinEntry {
 	b := BulletinEntry{
 		Base:     sampleBase("bop-2026-292-anuncio", "SRC-EDICTOS", "https://www.bop.alicante.es/"),
@@ -614,6 +652,8 @@ var sampleBuilders = map[string]func(full bool) Entity{
 	"appointment":         func(full bool) Entity { return sampleAppointment(full) },
 	"procedure":           func(full bool) Entity { return sampleProcedure(full) },
 	"notice":              func(full bool) Entity { return sampleNotice(full) },
+	"news_item":           func(full bool) Entity { return sampleNewsItem(full) },
+	"event":               func(full bool) Entity { return sampleEvent(full) },
 	"regulation":          func(full bool) Entity { return sampleRegulation(full) },
 	"article":             func(full bool) Entity { return sampleArticle(full) },
 	"draft_regulation":    func(full bool) Entity { return sampleDraftRegulation(full) },

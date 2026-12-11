@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/news_item.json",
+  "title": "NewsItem",
+  "description": "Municipal news entry of the portal listing (ARRANQUE §4, SRC-NEWS).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","title","url"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "description": "the entradilla of the listing, when the row carries one",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "published_at": {
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
