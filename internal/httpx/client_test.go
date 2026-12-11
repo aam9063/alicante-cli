@@ -810,3 +810,27 @@ func TestSlotReleasedAfterCancellation(t *testing.T) {
 		t.Fatalf("fetch after a cancellation on the same host: %v (slot leaked?)", err)
 	}
 }
+
+// TestRequestHeadersAreSent: a source can ask for a representation through a
+// request header (the open-data API of the BOE answers JSON only when the
+// request asks for it), and the header really reaches the server.
+func TestRequestHeadersAreSent(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Accept")
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{}`)
+	}))
+	defer srv.Close()
+	c, _, _ := newTestClient(t, httpx.Options{})
+	if _, err := c.Fetch(context.Background(), httpx.Request{
+		Source:  "boe",
+		URL:     srv.URL + "/sumario",
+		Headers: map[string]string{"Accept": "application/json"},
+	}); err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if got != "application/json" {
+		t.Errorf("the server saw Accept %q, want application/json", got)
+	}
+}

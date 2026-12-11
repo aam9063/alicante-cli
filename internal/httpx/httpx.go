@@ -65,6 +65,12 @@ type Request struct {
 	// is set. Defaults to no header (a GET); the citaprevia writes set
 	// "application/json".
 	ContentType string
+	// Headers are extra request headers, applied after the User-Agent and the
+	// Content-Type so a source can negotiate a representation (the open-data
+	// API of the BOE answers JSON only when the request asks for it). They are
+	// only ever set by the source packages of this repository: a caller never
+	// brings a header from outside.
+	Headers map[string]string
 	// TTL is the cache freshness window of this source (ARRANQUE §7.2). Zero
 	// disables caching for this request: nothing is stored, and under
 	// --offline it fails with source_unavailable because there is nothing to
@@ -364,6 +370,9 @@ func (c *Client) doOnce(ctx context.Context, req Request, method, hostname strin
 	httpReq.Header.Set("User-Agent", c.userAgent)
 	if len(req.Body) > 0 && req.ContentType != "" {
 		httpReq.Header.Set("Content-Type", req.ContentType)
+	}
+	for name, value := range req.Headers {
+		httpReq.Header.Set(name, value)
 	}
 
 	resp, err := c.attemptClient(held, method).Do(httpReq)
