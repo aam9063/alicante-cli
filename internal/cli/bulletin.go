@@ -35,12 +35,15 @@ func registerBulletinBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 const bulletinLong = `Los anuncios del Ayuntamiento en cada boletín oficial.
 
   alicante bulletin boe [--since AAAA-MM-DD] [--grep TEXTO] [--json] [--jsonl]
+  alicante bulletin dogv [--since AAAA-MM-DD] [--grep TEXTO] [--json] [--jsonl]
   alicante boletin            (atajo del BOE)
-  alicante bulletin bop|dogv  (todavía sin implementar)
+  alicante bulletin bop       (todavía sin implementar)
 
 Del BOE se lee el sumario diario de su API de datos abiertos y se quedan solo
-los anuncios del Ayuntamiento de Alicante/Alacant. Sin boletín indicado
-responde el BOE. El texto de cada anuncio se lee en el BOE, no aquí.`
+los anuncios del Ayuntamiento de Alicante/Alacant. Del DOGV se lee el número
+diario de su API y se queda solo lo publicado por el Ayuntamiento de
+Alicante, en su edición en castellano. Sin boletín indicado responde el BOE.
+El texto de cada anuncio se lee en el boletín, no aquí.`
 
 // bulletinArgs validates the boletín argument: bare, `boe` (or the Spanish
 // aliases of the other rows' style are not defined for the bulletins) run
@@ -61,11 +64,12 @@ func (b *builder) runBulletin(c *cobra.Command, args []string) error {
 	if len(args) == 1 {
 		boletin = args[0]
 	}
-	if boletin != "" && boletin != "boe" {
-		e := errs.Newf(errs.TypeUsage, "El boletín %s todavía no está implementado: llega con su tarea (PUB-02 para el BOP, PUB-04 para el DOGV). El BOE responde con `alicante bulletin boe` o el atajo `alicante boletin`.", boletin)
-		return e
+	switch boletin {
+	case "", "boe", "dogv":
+	default:
+		return errs.Newf(errs.TypeUsage, "El boletín %s todavía no está implementado: llega con su tarea (PUB-02 para el BOP). El BOE responde con `alicante bulletin boe` o el atajo `alicante boletin`; el DOGV, con `alicante bulletin dogv`.", boletin)
 	}
-	q, err := bulletinQuery(c)
+	q, err := bulletinQuery(c, boletin)
 	if err != nil {
 		return err
 	}
@@ -73,7 +77,13 @@ func (b *builder) runBulletin(c *cobra.Command, args []string) error {
 		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
 	}
 	a := newApp(b.version)
-	res, err := a.BulletinBOE(context.Background(), q)
+	var res app.BulletinResult
+	switch boletin {
+	case "dogv":
+		res, err = a.BulletinDOGV(context.Background(), q)
+	default:
+		res, err = a.BulletinBOE(context.Background(), q)
+	}
 	if err != nil {
 		return err
 	}
@@ -84,17 +94,48 @@ func (b *builder) runBulletin(c *cobra.Command, args []string) error {
 	if jsonRequested(c.Root()) {
 		return renderBulletinEnvelope(w, res)
 	}
-	return renderBulletinText(w, res)
+	return renderBulletinTextOf(w, boletinLabel(boletin), boletinAPILabel(boletin), boletinEmptyWord(boletin), res)
+}
+
+// boletinEmptyWord is the noun of the empty-day sentence: the BOE serves
+// daily sumarios, the DOGV daily numbers.
+func boletinEmptyWord(boletin string) string {
+	if boletin == "dogv" {
+		return "números consultados"
+	}
+	return "sumarios consultados"
+}
+
+// boletinLabel is the header label of each boletín branch. The bare row and
+// `boe` render exactly as PUB-03 did; `dogv` renders with its own name.
+func boletinLabel(boletin string) string {
+	if boletin == "dogv" {
+		return "DOGV"
+	}
+	return "BOE"
+}
+
+// boletinAPILabel is the footer label of the API each branch reads.
+func boletinAPILabel(boletin string) string {
+	if boletin == "dogv" {
+		return "API del DOGV (dogv.gva.es)"
+	}
+	return "API de datos abiertos del BOE"
 }
 
 // bulletinQuery reads the flags of the command into the use-case query. The
 // --since, --grep, --limit, --refresh and --offline flags of §5.2 are common
 // flags of the root; --until does not apply to a daily API (the row of §5.1
-// does not define it), so asking for it is a usage error, not a no-op.
-func bulletinQuery(c *cobra.Command) (app.BulletinQuery, error) {
+// does not define it), so asking for it is a usage error, not a no-op. The
+// messages name the boletín asked for; the BOE branch keeps the PUB-03
+// wording byte for byte.
+func bulletinQuery(c *cobra.Command, boletin string) (app.BulletinQuery, error) {
 	q := app.BulletinQuery{}
 	var err error
 	if until, err := c.Flags().GetString("until"); err == nil && until != "" {
+		if boletin == "dogv" {
+			return q, errs.New(errs.TypeUsage, "La opción --until no se aplica al DOGV diario: el rango se consulta con --since, hasta el día de hoy.")
+		}
 		return q, errs.New(errs.TypeUsage, "La opción --until no se aplica al sumario diario del BOE: el rango se consulta con --since, hasta el día de hoy.")
 	}
 	if q.Grep, err = c.Flags().GetString("grep"); err != nil {
@@ -113,11 +154,14 @@ func bulletinQuery(c *cobra.Command) (app.BulletinQuery, error) {
 		return q, usageFlag(err)
 	}
 	if q.Offline {
-		// The BOE source has no persistent cache (S7: nothing of the
+		// Neither branch keeps a persistent cache (S7: nothing of the
 		// announcements is written to disk), so in a fresh CLI process
 		// --offline can never serve anything: the honest answer is a usage
 		// error that says so, not the misleading source_unavailable network
 		// failure.
+		if boletin == "dogv" {
+			return q, errs.New(errs.TypeUsage, "El DOGV no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+		}
 		return q, errs.New(errs.TypeUsage, "El BOE no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
 	}
 	if q.Since, err = dateFlag(c, "since"); err != nil {
@@ -139,11 +183,19 @@ func bulletinCount(n int) string {
 // header with what it is and how many there are, one block per announcement,
 // and a footer with the source and the freshness.
 func renderBulletinText(w io.Writer, res app.BulletinResult) error {
-	if _, err := fmt.Fprintf(w, "BOE · %s del Ayuntamiento\n\n", bulletinCount(len(res.Entries))); err != nil {
+	return renderBulletinTextOf(w, "BOE", "API de datos abiertos del BOE", "sumarios consultados", res)
+}
+
+// renderBulletinTextOf writes the readable render of one boletín branch:
+// a one-line header with the boletín and the count, one block per
+// announcement, and a footer with the source, the API and the freshness.
+// The BOE branch keeps the PUB-03 output byte for byte.
+func renderBulletinTextOf(w io.Writer, boletin, apiLabel, emptyWord string, res app.BulletinResult) error {
+	if _, err := fmt.Fprintf(w, "%s · %s del Ayuntamiento\n\n", boletin, bulletinCount(len(res.Entries))); err != nil {
 		return err
 	}
 	if len(res.Entries) == 0 {
-		if _, err := fmt.Fprintln(w, "Sin anuncios del Ayuntamiento en los sumarios consultados."); err != nil {
+		if _, err := fmt.Fprintf(w, "Sin anuncios del Ayuntamiento en los %s.\n", emptyWord); err != nil {
 			return err
 		}
 	}
@@ -162,7 +214,7 @@ func renderBulletinText(w io.Writer, res app.BulletinResult) error {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(w, "Fuente: %s · API de datos abiertos del BOE · %s\n", res.Meta.Attribution, freshness(res.Meta))
+	_, err := fmt.Fprintf(w, "Fuente: %s · %s · %s\n", res.Meta.Attribution, apiLabel, freshness(res.Meta))
 	return err
 }
 
