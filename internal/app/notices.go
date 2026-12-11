@@ -13,6 +13,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
 	"github.com/aam9063/alicante-cli/internal/source/web"
@@ -79,6 +80,7 @@ func defaultProfilesPath() string {
 // App is the use-case layer every presentation package talks to.
 type App struct {
 	edictos  NoticesSource
+	regs     RegsSource
 	news     NewsSource
 	agenda   AgendaSource
 	jobs     JobsSource
@@ -129,6 +131,7 @@ func New(version string, opts ...Option) *App {
 		news:         webClient,
 		agenda:       webClient,
 		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
+		regs:         normativa.NewClient(os.Getenv(regsBaseEnv), version),
 		jobs:         jobsClient(version),
 		sede:         sedeClient,
 		carpeta:      sedeClient,
