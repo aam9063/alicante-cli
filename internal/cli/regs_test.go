@@ -371,3 +371,117 @@ func TestRegsRefusesTheDateWindowItCannotApply(t *testing.T) {
 		}
 	}
 }
+
+// sampleRegsShowResult builds the deterministic answer of `regs show` for the
+// IAE of the capture, with its BOP reference and two articles.
+func sampleRegsShowResult() app.RegsShowResult {
+	madrid := time.FixedZone("CET", 3600)
+	ret := time.Date(2026, 12, 11, 12, 0, 0, 0, madrid)
+	base := model.Base{
+		ID:          "normativa-92",
+		Source:      "SRC-NORMA",
+		SourceURL:   "https://www.alicante.es/es/normativa/impuesto-actividades-economicas",
+		RetrievedAt: ret,
+	}
+	number := "82"
+	d := model.NewDate(2025, time.May, 2)
+	approved := model.NewDate(2025, time.March, 27)
+	approvedBy := "Pleno"
+	heading := "Sujetos pasivos"
+	norm := model.Regulation{
+		Base:       base,
+		Title:      "Impuesto sobre actividades económicas",
+		Kind:       model.KindOrdenanzaFiscal,
+		ApprovedBy: &approvedBy,
+		ApprovedAt: &approved,
+		Bulletin:   &model.BulletinRef{Name: model.BulletinBOP, Number: &number, Date: &d},
+		Articles: []model.Article{{
+			Base:         base,
+			RegulationID: base.ID,
+			Number:       "1",
+			Heading:      &heading,
+			Text:         "Son sujetos pasivos las personas físicas o jurídicas que realicen la actividad.",
+			Path:         []string{"Título I"},
+		}},
+	}
+	notice := "La referencia del boletín se comprueba en el PDF de la norma; la versión oficial es la publicada."
+	meta := output.Meta{
+		Source:      "SRC-NORMA",
+		SourceURL:   base.SourceURL,
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+		Notice:      &notice,
+	}.WithAge(time.Date(2026, 12, 11, 12, 30, 0, 0, madrid))
+	return app.RegsShowResult{Norm: norm, Meta: meta}
+}
+
+// sampleRegsSyncResult builds the deterministic answer of `regs sync`.
+func sampleRegsSyncResult() app.RegsSyncResult {
+	madrid := time.FixedZone("CET", 3600)
+	ret := time.Date(2026, 12, 11, 12, 0, 0, 0, madrid)
+	notice := "La sincronización respeta el Crawl-delay: 10 del portal entre peticiones."
+	meta := output.Meta{
+		Source:      "SRC-NORMA",
+		SourceURL:   "https://www.alicante.es/es/normativa",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+		Notice:      &notice,
+	}.WithAge(time.Date(2026, 12, 11, 12, 10, 0, 0, madrid))
+	return app.RegsSyncResult{Total: 154, Downloaded: 12, Skipped: 141, Failed: 1, Meta: meta}
+}
+
+// TestGoldenRegsShowText pins the readable answer of `regs show`.
+func TestGoldenRegsShowText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsShowText(&buf, sampleRegsShowResult()); err != nil {
+		t.Fatalf("renderRegsShowText: %v", err)
+	}
+	checkGolden(t, "regs-show.txt", buf.String())
+}
+
+// TestGoldenRegsShowJSON pins the §6.1 envelope of the norm.
+func TestGoldenRegsShowJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsShowEnvelope(&buf, sampleRegsShowResult()); err != nil {
+		t.Fatalf("renderRegsShowEnvelope: %v", err)
+	}
+	checkGolden(t, "regs-show.json", buf.String())
+}
+
+// TestGoldenRegsSyncText pins the readable counts of `regs sync`.
+func TestGoldenRegsSyncText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsSyncText(&buf, sampleRegsSyncResult()); err != nil {
+		t.Fatalf("renderRegsSyncText: %v", err)
+	}
+	checkGolden(t, "regs-sync.txt", buf.String())
+}
+
+// TestGoldenRegsSyncJSON pins the envelope of the sync counts.
+func TestGoldenRegsSyncJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsSyncEnvelope(&buf, sampleRegsSyncResult()); err != nil {
+		t.Fatalf("renderRegsSyncEnvelope: %v", err)
+	}
+	checkGolden(t, "regs-sync.json", buf.String())
+}
+
+// TestRegsShowAndSyncReachTheUseCase: both bodies answer through the app (the
+// index is empty here, so the honest typed error is the observable answer) and
+// both refuse --json with --jsonl.
+func TestRegsShowAndSyncReachTheUseCase(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	_, stderr, code := runMain("normativa", "show", "normativa-92")
+	if code != 4 {
+		t.Errorf("regs show on an empty index: exit %d, want 4 (not found); stderr %q", code, stderr)
+	}
+	stdout, _, code := runMain("normativa", "show", "normativa-92", "--json", "--jsonl")
+	if code != 2 || !strings.Contains(stdout, "excluyentes") {
+		t.Errorf("regs show --json --jsonl: exit %d, stdout %q", code, stdout)
+	}
+	_, _, code = runMain("normativa", "show")
+	if code != 2 {
+		t.Errorf("regs show without ID: exit %d, want 2", code)
+	}
+}

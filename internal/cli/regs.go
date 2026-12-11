@@ -31,6 +31,10 @@ import (
 func registerRegsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	delete(cmd.Annotations, annotationNotImplemented)
 	cmd.Long = regsLong
+	// The subcommands of the row live under the row's own group, so the help
+	// of `regs` lists them and P-14 stays satisfied (a visible command always
+	// belongs to a group).
+
 	fs := cmd.PersistentFlags()
 	fs.String("area", "", "solo las normas de esta área del portal (el slug, por ejemplo hacienda)")
 	fs.String("kind", "", "filtra por tipo: ordenanza_fiscal, ordenanza, reglamento, estatutos, instruccion, criterio_urbanistico, decreto, otra")
@@ -42,22 +46,48 @@ func registerRegsBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 		Hidden: true,
 		RunE:   b.runRegsList,
 	}
-	cmd.AddCommand(list)
+	// The three subcommands are hidden like `list`: the index presents the row
+	// `normativa` and its help names the forms, so a subcommand tree never
+	// competes with the grouped index (P-14).
+	show := &cobra.Command{
+		Use:    "show ID",
+		Short:  "Una norma del índice local, completa o un artículo",
+		Hidden: true,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return errs.New(errs.TypeUsage, "Indica la norma: `alicante normativa show normativa-92`. Ejecuta `alicante normativa sync` si el índice está vacío.")
+			}
+			return nil
+		},
+		RunE: b.runRegsShow,
+	}
+	show.Flags().Int("article", 0, "muestra solo este artículo (por su número)")
+	sync := &cobra.Command{
+		Use:    "sync",
+		Short:  "Descarga e indexa la normativa (incremental por sha256)",
+		Hidden: true,
+		RunE:   b.runRegsSync,
+	}
+	cmd.AddCommand(list, show, sync)
 }
 
 // regsLong is the help text of the row: what it answers today and what the
 // next tasks of the wave add.
 const regsLong = `Ordenanzas, reglamentos y ordenanzas fiscales del Ayuntamiento.
 
-Hoy el cuerpo real es el listado del portal (NORM-01):
-
   alicante regs list [--area SLUG] [--kind TIPO] [--year AAAA]
+  alicante regs show ID [--article N] [--offline]
+  alicante regs sync [--refresh]
 
-El tipo de cada norma sale en dos niveles (tipo y subtipo, la taxonomía del
-portal), la referencia de publicación (BOP) todavía no se verifica porque
-solo vive dentro del PDF y cada norma sale marcada
-«unverified_publication: true». La ficha (` + "`regs show`" + `), la búsqueda local
-(` + "`regs search`" + `) y la sincronización (` + "`regs sync`" + `) llegan con NORM-02 y NORM-03.`
+El listado sale del portal con su tipo en dos niveles (tipo y subtipo, la
+taxonomía del portal). La ficha completa —el texto de cada artículo, el
+órgano y la fecha de aprobación y la referencia del BOP— se lee del PDF: la
+rellena ` + "`regs sync`" + `, que descarga e indexa de forma incremental (salta lo
+que ya tiene el mismo sha256) y respeta el Crawl-delay de 10 segundos del
+portal. Mientras una norma no tenga la referencia del boletín sale marcada
+«unverified_publication: true», porque la versión oficial es la publicada.
+
+La búsqueda local sobre esos artículos llega con NORM-04.`
 
 // runRegsList runs the body: query flags in, use case out, render to stdout.
 func (b *builder) runRegsList(c *cobra.Command, _ []string) error {
@@ -258,4 +288,234 @@ func renderRegsJSONL(w io.Writer, res app.RegsResult) error {
 		}
 	}
 	return nil
+}
+
+// runRegsShow answers `regs show ID [--article N]` (T4): the norm the local
+// index holds, whole or one of its articles.
+func (b *builder) runRegsShow(c *cobra.Command, args []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	article, err := c.Flags().GetInt("article")
+	if err != nil {
+		return usageFlag(err)
+	}
+	offline, err := c.Flags().GetBool("offline")
+	if err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	defer func() { _ = a.Close() }()
+	res, err := a.RegsShow(context.Background(), app.RegsShowQuery{ID: args[0], Article: article, Offline: offline})
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderRegsShowJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderRegsShowEnvelope(w, res)
+	}
+	return renderRegsShowText(w, res)
+}
+
+// runRegsSync answers `regs sync` (T3): the walk that fills the local index.
+func (b *builder) runRegsSync(c *cobra.Command, _ []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.RegsSyncQuery{}
+	var err error
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	defer func() { _ = a.Close() }()
+	res, err := a.RegsSync(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderRegsSyncJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderRegsSyncEnvelope(w, res)
+	}
+	return renderRegsSyncText(w, res)
+}
+
+// renderRegsShowText writes the readable answer: the norm with its reference,
+// the whole text or the article asked, and the reminder that the bulletin is
+// the official version (P-05).
+func renderRegsShowText(w io.Writer, res app.RegsShowResult) error {
+	norm := res.Norm
+	if _, err := fmt.Fprintf(w, "%s\n", norm.Title); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "    %s\n", regsTypeLine(norm)); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "    %s\n", regsReferenceLine(norm)); err != nil {
+		return err
+	}
+	if res.Article != nil {
+		if err := writeArticle(w, *res.Article); err != nil {
+			return err
+		}
+	} else {
+		if len(norm.Articles) == 0 {
+			if _, err := fmt.Fprintln(w, "    El texto de esta norma no se pudo partir en artículos."); err != nil {
+				return err
+			}
+		}
+		for _, article := range norm.Articles {
+			if err := writeArticle(w, article); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · Portal del Ayuntamiento · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// writeArticle writes one article of a norm: its number, its path when the
+// source gave one, and its text.
+func writeArticle(w io.Writer, article model.Article) error {
+	number := "s/n"
+	if article.Number != "" {
+		number = article.Number
+	}
+	heading := ""
+	if article.Heading != nil {
+		heading = " " + *article.Heading
+	}
+	if _, err := fmt.Fprintf(w, "\n  Artículo %s%s\n", number, heading); err != nil {
+		return err
+	}
+	if len(article.Path) > 0 {
+		if _, err := fmt.Fprintf(w, "    (%s)\n", strings.Join(article.Path, " › ")); err != nil {
+			return err
+		}
+	}
+	_, err := fmt.Fprintf(w, "    %s\n", strings.TrimSpace(article.Text))
+	return err
+}
+
+// regsReferenceLine names the publication the source verified, or says it is
+// still unverified (P-05).
+func regsReferenceLine(norm model.Regulation) string {
+	if norm.Bulletin != nil {
+		line := string(norm.Bulletin.Name)
+		if norm.Bulletin.Number != nil {
+			line += " nº " + *norm.Bulletin.Number
+		}
+		if norm.Bulletin.Date != nil {
+			line += ", de " + spanishDate(norm.Bulletin.Date.Time())
+		}
+		return line
+	}
+	return "Referencia de publicación sin verificar: la versión oficial es la del boletín."
+}
+
+// renderRegsShowEnvelope writes the §6.1 envelope of the norm.
+func renderRegsShowEnvelope(w io.Writer, res app.RegsShowResult) error {
+	body, err := marshalRegulation(res.Norm)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta})
+}
+
+// renderRegsShowJSONL writes one envelope per line: the norm when the answer
+// is the whole norm, the article when one was asked.
+func renderRegsShowJSONL(w io.Writer, res app.RegsShowResult) error {
+	var body json.RawMessage
+	var err error
+	if res.Article != nil {
+		body, err = marshalArticle(*res.Article)
+	} else {
+		body, err = marshalRegulation(res.Norm)
+	}
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta})
+}
+
+// renderRegsSyncText writes what the walk did: the counts and the courtesy
+// notice of the crawl delay.
+func renderRegsSyncText(w io.Writer, res app.RegsSyncResult) error {
+	if _, err := fmt.Fprintf(w, "Índice de normativa · %d normas vistas\n\n", res.Total); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "  Descargadas: %d\n  Saltadas (ya estaban): %d\n  Fallidas: %d\n\n", res.Downloaded, res.Skipped, res.Failed); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "Fuente: %s · Portal del Ayuntamiento · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// marshalRegulation encodes one norm without HTML escaping.
+func marshalRegulation(norm model.Regulation) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(norm); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// marshalArticle encodes one article without HTML escaping.
+func marshalArticle(article model.Article) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(article); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderRegsSyncEnvelope writes the §6.1 envelope of the sync counts.
+func renderRegsSyncEnvelope(w io.Writer, res app.RegsSyncResult) error {
+	body, err := json.Marshal(regsSyncPayload{Total: res.Total, Downloaded: res.Downloaded, Skipped: res.Skipped, Failed: res.Failed})
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta})
+}
+
+// renderRegsSyncJSONL writes the sync counts as one line.
+func renderRegsSyncJSONL(w io.Writer, res app.RegsSyncResult) error {
+	body, err := json.Marshal(regsSyncPayload{Total: res.Total, Downloaded: res.Downloaded, Skipped: res.Skipped, Failed: res.Failed})
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta})
+}
+
+// regsSyncPayload is the JSON body of a sync answer.
+type regsSyncPayload struct {
+	Total      int `json:"total"`
+	Downloaded int `json:"downloaded"`
+	Skipped    int `json:"skipped"`
+	Failed     int `json:"failed"`
 }
