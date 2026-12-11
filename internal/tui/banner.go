@@ -35,11 +35,11 @@ func bannerArt(cols int) []string {
 		return nil
 	}
 	switch {
-	case cols >= 90:
+	case cols >= 88:
 		return artFor(banner88, bannerPlain88)
-	case cols >= 68:
+	case cols >= 66:
 		return artFor(banner66, bannerPlain66)
-	case cols >= 46:
+	case cols >= 44:
 		return artFor(banner44, bannerPlain44)
 	default:
 		return nil

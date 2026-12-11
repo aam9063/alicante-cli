@@ -307,3 +307,33 @@ func TestRevealIntervalIsShort(t *testing.T) {
 		t.Fatalf("the reveal waits %s per row; it must stay short", revealInterval)
 	}
 }
+
+// TestBannerArtGrowsWithTheTerminal: the widest generated variant that fits
+// a terminal of exactly 88, 66 or 44 columns is that variant; a threshold one
+// column higher would show a narrower drawing on a terminal wide enough for a
+// bigger one.
+func TestBannerArtGrowsWithTheTerminal(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	for _, cols := range []int{88, 66, 44} {
+		art := bannerArt(cols)
+		if len(art) == 0 {
+			t.Fatalf("no art at %d columns", cols)
+		}
+		if got := len([]rune(art[0])); got != cols {
+			t.Errorf("art at %d columns is %d wide, want the %d-column variant", cols, got, cols)
+		}
+	}
+}
+
+// TestDigitsOnTheHelpScreenDoNotOpenARow: the digits are shortcuts of the
+// index, so a digit typed while reading the help must not change the screen.
+func TestDigitsOnTheHelpScreenDoNotOpenARow(t *testing.T) {
+	m := sizedHome(t)
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	for _, r := range "24" {
+		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if v := m.View(); strings.Contains(v, "Uso:") {
+		t.Errorf("a digit typed on the help screen opened a usage line: %q", v)
+	}
+}

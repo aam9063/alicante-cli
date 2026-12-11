@@ -157,6 +157,14 @@ type IndexGroup struct {
 // composition root hands to the TUI home (UX-01). This file owns the index
 // of ARRANQUE §5.4: the data stays here, and internal/cli keeps its own
 // rendering of it.
+// IndexGroupsForHome returns the grouped index the TUI home shows, built
+// from the real command tree. The composition root hands these groups to the
+// TUI and its tests use the same accessor, so a row that the conversion
+// dropped fails a test instead of vanishing from the screen.
+func IndexGroupsForHome(version string) []IndexGroup {
+	return homeGroups(newBuilder(version))
+}
+
 func homeGroups(b *builder) []IndexGroup {
 	out := make([]IndexGroup, 0, len(indexGroups))
 	for _, g := range indexGroups {

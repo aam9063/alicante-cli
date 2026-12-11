@@ -83,3 +83,33 @@ func TestJSONLFlagPrintsTheIndexWithoutBanner(t *testing.T) {
 	}
 	assertIndexWithoutBanner(t, stdout)
 }
+
+// TestHomeSectionsKeepEveryRowOfTheIndex: the TUI receives the index across
+// the composition root, so a row the conversion drops or mangles would
+// disappear from the screen without any test noticing. The bridge is checked
+// against the real command tree, and the rendered home must carry every row's
+// Spanish alias.
+func TestHomeSectionsKeepEveryRowOfTheIndex(t *testing.T) {
+	groups := cli.IndexGroupsForHome("0.1.0")
+	sections := homeSections(groups)
+	if len(sections) != len(groups) {
+		t.Fatalf("sections %d, want the %d groups of the index", len(sections), len(groups))
+	}
+	for i, g := range groups {
+		s := sections[i]
+		if s.Title != g.Title || len(s.Rows) != len(g.Rows) {
+			t.Fatalf("group %d: %q with %d rows, want %q with %d", i, s.Title, len(s.Rows), g.Title, len(g.Rows))
+		}
+		for j, r := range g.Rows {
+			got := s.Rows[j]
+			if got.Number != r.Number || len(got.Keys) != len(r.Keys) || got.Desc != r.Desc {
+				t.Fatalf("row %d/%d of %q: %+v, want %+v", i, j, g.Title, got, r)
+			}
+			for k, key := range r.Keys {
+				if got.Keys[k] != key {
+					t.Fatalf("row %d/%d key %d: %q, want %q", i, j, k, got.Keys[k], key)
+				}
+			}
+		}
+	}
+}

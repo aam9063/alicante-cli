@@ -184,7 +184,10 @@ func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.commitDigits()
 		return m, nil
 	}
-	if len(msg.Runes) == 1 && msg.Runes[0] >= '0' && msg.Runes[0] <= '9' {
+	// Digits are shortcuts of the index, so they only count on the home
+	// screen: typing one while reading the help or a usage line must not open
+	// another row behind the person's back.
+	if m.view == viewHome && len(msg.Runes) == 1 && msg.Runes[0] >= '0' && msg.Runes[0] <= '9' {
 		m.digits += string(msg.Runes[0])
 		return m, tea.Tick(digitCommitDelay, func(time.Time) tea.Msg { return digitTimeout{} })
 	}
