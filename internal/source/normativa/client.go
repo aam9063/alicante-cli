@@ -102,6 +102,10 @@ type Client struct {
 	base    string
 	allowed []string
 	hc      *httpx.Client
+	// sleep is the wait between two requests of the `regs sync` walk.
+	// Production uses time.Sleep; the tests replace it with a recorder, so
+	// the suite never waits ten real seconds.
+	sleep func(time.Duration)
 }
 
 // NewClient builds a client for the portal at base ("" means the canonical
@@ -114,6 +118,7 @@ func NewClient(base, version string) *Client {
 	return &Client{
 		base:    base,
 		allowed: allowedHosts(base),
+		sleep:   time.Sleep,
 		hc: httpx.New(httpx.Options{
 			Version: version,
 			Cache:   httpx.NewCache(nil),
@@ -128,7 +133,7 @@ func NewWithClient(base string, hc *httpx.Client) *Client {
 		base = "https://www.alicante.es"
 	}
 	base = strings.TrimRight(base, "/")
-	return &Client{base: base, allowed: allowedHosts(base), hc: hc}
+	return &Client{base: base, allowed: allowedHosts(base), hc: hc, sleep: time.Sleep}
 }
 
 // ListSourceURL returns the canonical URL of one listing page for the
@@ -223,6 +228,7 @@ func (c *Client) FetchFicha(ctx context.Context, q FichaQuery) (Ficha, error) {
 		return Ficha{}, err
 	}
 	ficha.SourceURL = c.FichaSourceURL(q.Slug)
+	ficha.FromCache = res.FromCache
 	return ficha, nil
 }
 

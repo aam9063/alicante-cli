@@ -79,6 +79,10 @@ type Ficha struct {
 	LastUpdate model.Date
 	PDFs       []FichaPDF
 	SourceURL  string
+	// FromCache says the ficha body came from the in-process cache, not the
+	// network: the walk of `regs sync` waits the crawl delay only after a
+	// request that really hit the portal (P-06).
+	FromCache bool
 }
 
 // parseFicha parses one ficha body into its fields. Every field the spike
