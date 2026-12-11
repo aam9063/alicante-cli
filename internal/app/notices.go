@@ -112,6 +112,17 @@ type App struct {
 	// indexDB is the handle this App opened, so Close can release it.
 	indexDB *store.DB
 
+	// jobsStore holds the observed-history state of `jobs show` (OPO-02,
+	// S5): the real store is the job_status_history table of the local
+	// database, opened lazily at the data path once per process. Tests
+	// replace it with WithJobStore.
+	jobStore     JobStatusStore
+	jobStoreOnce sync.Once
+	jobStoreErr  error
+	// jobStoreDB is the handle `jobs show` opened for the observed history,
+	// so a later Close could release it.
+	jobStoreDB *store.DB
+
 	// slotsMu guards the courtesy memory of T5: the stored availability
 	// answers of the AppointmentSlots use case, keyed by
 	// "<área>/<cola>/<fecha>". One process serves several calls (tests, MCP,

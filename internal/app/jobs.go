@@ -3,19 +3,27 @@ package app
 import (
 	"context"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/aam9063/alicante-cli/internal/config"
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
+	"github.com/aam9063/alicante-cli/internal/store"
 )
 
-// JobsSource is the fetch interface of the oposiciones listing the use case
-// needs; the real implementation lives in internal/source/oposiciones.
+// JobsSource is the fetch interface of the oposiciones source the use cases
+// need; the real implementation lives in internal/source/oposiciones. The
+// listing answers `jobs list` and the ficha of one convocatoria answers
+// `jobs show` (OPO-02): one client, one source package, two pages of the
+// same site.
 type JobsSource interface {
 	Fetch(ctx context.Context, q oposiciones.Query) (oposiciones.Listing, error)
+	FetchFicha(ctx context.Context, q oposiciones.FichaQuery) (oposiciones.Ficha, error)
 }
 
 // jobsBaseURLEnv is the environment variable the fetch harness uses to point
@@ -137,6 +145,261 @@ func jobCallStateKnown(token string) bool {
 		}
 	}
 	return false
+}
+
+// ---- `jobs show` (OPO-02) ----
+
+// JobQuery is the query of the `jobs show YEAR/NCONV` command (§5.1). The
+// identifier is two numbers separated by a slash, the YEAR and the NCONV the
+// listing cards carry; the idconv of the triple is resolved here, never
+// passed by the caller (S3).
+type JobQuery struct {
+	// Identifier is the YEAR/NCONV of the convocatoria.
+	Identifier string
+	// Refresh and Offline are the cache policy flags (§5.2).
+	Refresh bool
+	// Offline is --offline: serve the cache only, never the network.
+	Offline bool
+}
+
+// JobObservation is one state of a convocatoria that THIS program has
+// observed, with the date of the observation (S5). It is never a state
+// published by the Ayuntamiento: the publication dates belong to the source,
+// the observed_at belongs to our readings.
+type JobObservation struct {
+	Status     string    `json:"status"`
+	ObservedAt time.Time `json:"observed_at"`
+}
+
+// JobResult is the answer of `jobs show`: the ficha of the convocatoria with
+// its documents, the observed history and the meta block (§6.1). Observed is
+// false when this program has no earlier observations in store: the history
+// then carries only the state of the current reading, and the output says so.
+type JobResult struct {
+	Job      model.JobCall
+	History  []JobObservation
+	Observed bool
+	Meta     output.Meta
+}
+
+// JobStatusStore is the observed-history persistence `jobs show` reads and
+// appends to: the job_status_history table of the local database (ARRANQUE
+// §7.3). The real implementation lives in internal/store.
+type JobStatusStore interface {
+	AppendJobStatus(s store.JobStatusRow) error
+	JobStatusHistory(jobYear int, nconv string) ([]store.JobStatusRow, error)
+}
+
+// storeJobStatus adapts *store.DB to the JobStatusStore interface.
+type storeJobStatus struct {
+	db *store.DB
+}
+
+func (s storeJobStatus) AppendJobStatus(r store.JobStatusRow) error {
+	return s.db.AppendJobStatus(r)
+}
+
+func (s storeJobStatus) JobStatusHistory(jobYear int, nconv string) ([]store.JobStatusRow, error) {
+	return s.db.JobStatusHistory(jobYear, nconv)
+}
+
+// WithJobStore replaces the observed-history store (tests).
+func WithJobStore(s JobStatusStore) Option {
+	return func(a *App) { a.jobStore = s }
+}
+
+// parseJobIdentifier splits a YEAR/NCONV identifier: two non-empty numeric
+// parts separated by one slash. Anything else is a usage error that shows
+// the expected shape (S9).
+func parseJobIdentifier(id string) (int, string, error) {
+	usage := func() (int, string, error) {
+		return 0, "", errs.Newf(errs.TypeUsage,
+			"El identificador %q no es válido: usa el formato AÑO/NCONV, por ejemplo `alicante jobs show 2025/34`.", id)
+	}
+	year, nconv, ok := strings.Cut(id, "/")
+	if !ok || nconv == "" || strings.Contains(nconv, "/") {
+		return usage()
+	}
+	if len(year) != 4 || !allDigits(year) || !allDigits(nconv) {
+		return usage()
+	}
+	y, err := strconv.Atoi(year)
+	if err != nil {
+		return usage()
+	}
+	return y, nconv, nil
+}
+
+// allDigits reports whether the string is non-empty and only digits.
+func allDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// localJobStore returns the observed-history store, opening the local
+// database at the configured data path the first time a `jobs show` needs
+// it: the file only appears when someone stores an observation (ARRANQUE
+// §7.3). The data directory is created 0700 on first use, the same rule
+// CORE-02 applies to the config and the profiles (P-07).
+func (a *App) localJobStore() (JobStatusStore, error) {
+	if a.jobStore != nil {
+		return a.jobStore, nil
+	}
+	a.jobStoreOnce.Do(func() {
+		paths, err := config.ResolvePaths(nil)
+		if err != nil {
+			e := errs.New(errs.TypeInternal, "No se pudo resolver la ruta de la base local: el historial de estados no está disponible.")
+			e.Detail = err.Error()
+			a.jobStoreErr = e
+			return
+		}
+		if err := paths.EnsureDirs(); err != nil {
+			e := errs.New(errs.TypeInternal, "No se pudo crear la carpeta de la base local del historial de estados.")
+			e.Detail = err.Error()
+			a.jobStoreErr = e
+			return
+		}
+		db, err := store.Open(paths.DataPath)
+		if err != nil {
+			e := errs.New(errs.TypeInternal, "No se pudo abrir la base local del historial de estados.")
+			e.Detail = err.Error()
+			a.jobStoreErr = e
+			return
+		}
+		a.jobStoreDB = db
+		a.jobStore = storeJobStatus{db: db}
+	})
+	if a.jobStoreErr != nil {
+		return nil, a.jobStoreErr
+	}
+	return a.jobStore, nil
+}
+
+// Job answers `jobs show YEAR/NCONV` (OPO-02): it resolves the identifier
+// against the listing, reads the ficha of the resolved triple, and arms the
+// observed history of S5: the states THIS program has seen change, each
+// entry carrying the date of its observation. The history is never the
+// official record of the source and is never deduced from the order of the
+// documents: it comes only from the job_status_history table of the local
+// database, and a first reading records exactly one entry, the state it just
+// saw.
+func (a *App) Job(ctx context.Context, q JobQuery) (JobResult, error) {
+	year, nconv, err := parseJobIdentifier(q.Identifier)
+	if err != nil {
+		return JobResult{}, err
+	}
+	listing, err := a.jobs.Fetch(ctx, oposiciones.Query{Refresh: q.Refresh, Offline: q.Offline})
+	if err != nil {
+		return JobResult{}, err
+	}
+	var card *model.JobCall
+	for i := range listing.Calls {
+		if listing.Calls[i].Year == year && listing.Calls[i].NConv != nil && *listing.Calls[i].NConv == nconv {
+			card = &listing.Calls[i]
+			break
+		}
+	}
+	if card == nil || card.IDConv == nil {
+		return JobResult{}, errs.Newf(errs.TypeNotFound,
+			"La convocatoria %s no está en el listado de oposiciones de w3.alicante.es.", q.Identifier)
+	}
+	idconv := *card.IDConv
+	ficha, err := a.jobs.FetchFicha(ctx, oposiciones.FichaQuery{
+		Year: year, NConv: nconv, IDConv: idconv, Refresh: q.Refresh, Offline: q.Offline,
+	})
+	if err != nil {
+		return JobResult{}, err
+	}
+	fichaURL := oposiciones.FichaURL(year, nconv, idconv)
+	job := *card
+	// The state and the documents of the answer come from the ficha, the
+	// detailed page the command shows; the identity and the rest of the
+	// fields come from the card. The source_url is the page this answer
+	// describes, the same rule `regs show` applies.
+	job.Status = ficha.Status
+	job.Documents = ficha.Documents
+	job.StatusHistory = nil
+	job.Base.SourceURL = fichaURL
+	job.Base.RetrievedAt = ficha.RetrievedAt
+
+	history, observed, err := a.recordJobObservation(year, nconv, ficha.Status, ficha.RetrievedAt)
+	if err != nil {
+		return JobResult{}, err
+	}
+	meta := output.Meta{
+		Source:      oposiciones.SourceID,
+		SourceURL:   fichaURL,
+		RetrievedAt: ficha.RetrievedAt.Format(time.RFC3339),
+		Stale:       ficha.Stale,
+		Attribution: jobsAttribution,
+	}
+	meta = meta.WithAge(a.now())
+	return JobResult{Job: job, History: history, Observed: observed, Meta: meta}, nil
+}
+
+// CloseJobStore releases the local database `jobs show` opened for the
+// observed history, so a process that only showed a ficha leaves no open
+// handle on the file. A store the composition root wired stays open.
+func (a *App) CloseJobStore() error {
+	if a.jobStoreDB == nil {
+		return nil
+	}
+	err := a.jobStoreDB.Close()
+	a.jobStoreDB = nil
+	a.jobStore = nil
+	a.jobStoreOnce = sync.Once{}
+	return err
+}
+
+// recordJobObservation reads the observed history of one call and records
+// the reading when it saw a state this program had not seen as the last one
+// (the first reading is a state change from nothing). It returns the history
+// oldest first, each entry dated by its observation, and whether earlier
+// observations existed before this reading (S5).
+func (a *App) recordJobObservation(year int, nconv, status string, observedAt time.Time) ([]JobObservation, bool, error) {
+	st, err := a.localJobStore()
+	if err != nil {
+		return nil, false, err
+	}
+	rows, err := st.JobStatusHistory(year, nconv)
+	if err != nil {
+		e := errs.New(errs.TypeInternal, "No se pudo leer el historial de estados observados de la base local.")
+		e.Detail = err.Error()
+		return nil, false, e
+	}
+	history := make([]JobObservation, 0, len(rows)+1)
+	for _, r := range rows {
+		t, err := time.Parse(time.RFC3339, r.ObservedAt)
+		if err != nil {
+			e := errs.New(errs.TypeInternal, "El historial de estados observados guarda una fecha ilegible.")
+			e.Detail = err.Error()
+			return nil, false, e
+		}
+		history = append(history, JobObservation{Status: r.Status, ObservedAt: t})
+	}
+	observed := len(rows) > 0
+	if !observed || rows[len(rows)-1].Status != status {
+		row := store.JobStatusRow{
+			JobYear:    year,
+			Nconv:      nconv,
+			Status:     status,
+			ObservedAt: observedAt.Format(time.RFC3339),
+		}
+		if err := st.AppendJobStatus(row); err != nil {
+			e := errs.New(errs.TypeInternal, "No se pudo guardar la observación del estado en la base local.")
+			e.Detail = err.Error()
+			return nil, false, e
+		}
+		history = append(history, JobObservation{Status: status, ObservedAt: observedAt})
+	}
+	return history, observed, nil
 }
 
 // jobCallShifts lists every shift token the convocatorias listing can

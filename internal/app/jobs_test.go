@@ -14,15 +14,19 @@ import (
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
+	"github.com/aam9063/alicante-cli/internal/store"
 )
 
 // stubJobsSource is a fixed answer of the oposiciones listing, with the
 // facts of the committed capture, so the use case tests never touch the
-// network.
+// network. Since OPO-02 it also answers the ficha of one call.
 type stubJobsSource struct {
-	listing oposiciones.Listing
-	err     error
-	got     oposiciones.Query
+	listing  oposiciones.Listing
+	err      error
+	got      oposiciones.Query
+	ficha    oposiciones.Ficha
+	fichaErr error
+	gotFicha oposiciones.FichaQuery
 }
 
 func (s *stubJobsSource) Fetch(_ context.Context, q oposiciones.Query) (oposiciones.Listing, error) {
@@ -31,6 +35,14 @@ func (s *stubJobsSource) Fetch(_ context.Context, q oposiciones.Query) (oposicio
 		return oposiciones.Listing{}, s.err
 	}
 	return s.listing, nil
+}
+
+func (s *stubJobsSource) FetchFicha(_ context.Context, q oposiciones.FichaQuery) (oposiciones.Ficha, error) {
+	s.gotFicha = q
+	if s.fichaErr != nil {
+		return oposiciones.Ficha{}, s.fichaErr
+	}
+	return s.ficha, nil
 }
 
 // madrid builds Madrid times without depending on the machine zone.
@@ -524,4 +536,277 @@ func jsonKeys(t *testing.T, envelope []byte) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// ---- `jobs show` (OPO-02) ----
+
+// stubJobStore is the observed-history store of the tests: rows in memory,
+// nothing on disk, no clock.
+type stubJobStore struct {
+	rows      []store.JobStatusRow
+	appended  []store.JobStatusRow
+	histErr   error
+	appendErr error
+}
+
+func (s *stubJobStore) AppendJobStatus(r store.JobStatusRow) error {
+	if s.appendErr != nil {
+		return s.appendErr
+	}
+	s.appended = append(s.appended, r)
+	return nil
+}
+
+func (s *stubJobStore) JobStatusHistory(jobYear int, nconv string) ([]store.JobStatusRow, error) {
+	if s.histErr != nil {
+		return nil, s.histErr
+	}
+	var out []store.JobStatusRow
+	for _, r := range s.rows {
+		if r.JobYear == jobYear && r.Nconv == nconv {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+// stubFicha builds the fixed answer of one ficha fetch.
+func stubFicha(status string, retrieved time.Time, docs ...model.DocumentRef) oposiciones.Ficha {
+	return oposiciones.Ficha{
+		Status:      status,
+		Documents:   docs,
+		RetrievedAt: retrieved,
+	}
+}
+
+// jobDoc builds a document ref for the tests.
+func jobDoc(title, url string) model.DocumentRef {
+	return model.DocumentRef{Title: title, URL: &url}
+}
+
+// newStubJobApp builds the App for `jobs show` tests: fixed clock, fixed
+// sources and an in-memory observed-history store.
+func newStubJobApp(t *testing.T, s *stubJobsSource, st *stubJobStore, now time.Time) *App {
+	t.Helper()
+	return New("0.1.0",
+		WithClock(func() time.Time { return now }),
+		WithJobsSource(s),
+		WithJobStore(st),
+	)
+}
+
+// TestJobResolvesTheListingAndReadsTheFicha: `jobs show YEAR/NCONV` resolves
+// the identifier against the listing, reads the ficha of the resolved triple
+// and answers the state and documents of the ficha, with the meta pointing
+// at the ficha (T2).
+func TestJobResolvesTheListingAndReadsTheFicha(t *testing.T) {
+	retrieved := madridTime(2026, 12, 10)
+	s := &stubJobsSource{
+		listing: stubListing(sampleJobs(), false),
+		ficha: stubFicha(model.JobCallStatePublicacionBases, retrieved.Add(5*time.Second),
+			jobDoc("BASES GENÉRICAS", "https://w3.alicante.es/rrhh/oposiciones/bases.php?anyo=2025&idconv=37&nconv=18&tipo=g&numero=1&idioma=es"),
+		),
+	}
+	a := newStubJobApp(t, s, &stubJobStore{}, retrieved.Add(time.Minute))
+
+	res, err := a.Job(context.Background(), JobQuery{Identifier: "2025/18"})
+	if err != nil {
+		t.Fatalf("Job: %v", err)
+	}
+	if s.gotFicha != (oposiciones.FichaQuery{Year: 2025, NConv: "18", IDConv: "37"}) {
+		t.Errorf("the ficha was asked with %+v, want the triple of the card", s.gotFicha)
+	}
+	if res.Job.Base.ID != "2025/18/37" {
+		t.Errorf("job id %q, want the identity of the resolved card", res.Job.Base.ID)
+	}
+	if res.Job.Status != model.JobCallStatePublicacionBases {
+		t.Errorf("job status %q, want the state of the ficha", res.Job.Status)
+	}
+	if len(res.Job.Documents) != 1 || res.Job.Documents[0].Title != "BASES GENÉRICAS" {
+		t.Errorf("job documents %+v, want the documents of the ficha", res.Job.Documents)
+	}
+	wantURL := oposiciones.FichaURL(2025, "18", "37")
+	if res.Job.Base.SourceURL != wantURL {
+		t.Errorf("job source_url %q, want the ficha %q", res.Job.Base.SourceURL, wantURL)
+	}
+	if res.Meta.Source != oposiciones.SourceID || res.Meta.SourceURL != wantURL {
+		t.Errorf("meta source/url %q/%q, want the ficha attribution", res.Meta.Source, res.Meta.SourceURL)
+	}
+	if res.Observed {
+		t.Error("the first reading of this call cannot carry earlier observations")
+	}
+	if len(res.History) != 1 {
+		t.Fatalf("history %+v, want only the state of the current reading", res.History)
+	}
+	if res.History[0].Status != model.JobCallStatePublicacionBases {
+		t.Errorf("history state %q, want the state of this reading", res.History[0].Status)
+	}
+	if !res.History[0].ObservedAt.Equal(retrieved.Add(5 * time.Second)) {
+		t.Errorf("history observed_at %v, want the moment of the reading %v", res.History[0].ObservedAt, retrieved.Add(5*time.Second))
+	}
+}
+
+// TestJobUnknownIdentifierIsNotFound: an identifier the listing does not
+// carry is a not_found error (§6.3, exit 4) that names what was searched and
+// where, and never reads the ficha (S9).
+func TestJobUnknownIdentifierIsNotFound(t *testing.T) {
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false)}
+	a := newStubJobApp(t, s, &stubJobStore{}, madridTime(2026, 12, 10))
+	_, err := a.Job(context.Background(), JobQuery{Identifier: "2025/99999"})
+	assertAppErrs(t, err, errs.TypeNotFound)
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v (%T) is not a typed error", err, err)
+	}
+	if !strings.Contains(e.Message, "2025/99999") || !strings.Contains(e.Message, "w3.alicante.es") {
+		t.Errorf("message %q does not name what was searched and where", e.Message)
+	}
+	if (s.gotFicha != oposiciones.FichaQuery{}) {
+		t.Errorf("the ficha was fetched %+v: an unknown identifier must stop at the listing", s.gotFicha)
+	}
+}
+
+// TestJobMalformedIdentifierIsUsage: an identifier without the slash or with
+// non-numeric parts is a usage error (§6.3, exit 2), never a search (S9).
+func TestJobMalformedIdentifierIsUsage(t *testing.T) {
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false)}
+	a := newStubJobApp(t, s, &stubJobStore{}, madridTime(2026, 12, 10))
+	for _, id := range []string{"", "2025", "abc/12", "2025/abc", "2025/12/37", "20/12", "2025/"} {
+		_, err := a.Job(context.Background(), JobQuery{Identifier: id})
+		assertAppErrs(t, err, errs.TypeUsage)
+		var e *errs.Error
+		if !errors.As(err, &e) || !strings.Contains(e.Message, "2025/34") {
+			t.Errorf("identifier %q: message does not show the expected shape: %v", id, err)
+		}
+	}
+}
+
+// TestJobRecordsTheFirstObservation: with no earlier observations, the
+// history carries only the state of the current reading, dated by the
+// observation, and the reading is stored for the next one (S5).
+func TestJobRecordsTheFirstObservation(t *testing.T) {
+	retrieved := madridTime(2026, 12, 10)
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false), ficha: stubFicha(model.JobCallStatePublicacionBases, retrieved)}
+	st := &stubJobStore{}
+	a := newStubJobApp(t, s, st, retrieved)
+	res, err := a.Job(context.Background(), JobQuery{Identifier: "2025/18"})
+	if err != nil {
+		t.Fatalf("Job: %v", err)
+	}
+	if res.Observed {
+		t.Error("no earlier observations exist")
+	}
+	if len(res.History) != 1 {
+		t.Fatalf("history %+v, want the state of this reading only", res.History)
+	}
+	if len(st.appended) != 1 {
+		t.Fatalf("appended %+v, want the observation of this reading", st.appended)
+	}
+	row := st.appended[0]
+	if row.JobYear != 2025 || row.Nconv != "18" || row.Status != model.JobCallStatePublicacionBases {
+		t.Errorf("appended row %+v, want the identity and the state of this reading", row)
+	}
+	want := retrieved.Format(time.RFC3339)
+	if row.ObservedAt != want {
+		t.Errorf("observed_at %q, want the reading moment %q", row.ObservedAt, want)
+	}
+}
+
+// TestJobAppendsWhenTheStateChanges: the history grows with the states this
+// CLI has seen change, each entry carrying the date it was observed (S5).
+func TestJobAppendsWhenTheStateChanges(t *testing.T) {
+	retrieved := madridTime(2026, 12, 10)
+	earlier := retrieved.Add(-48 * time.Hour)
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false),
+		ficha: stubFicha(model.JobCallStatePlazoInstancias, retrieved)}
+	st := &stubJobStore{rows: []store.JobStatusRow{
+		{JobYear: 2025, Nconv: "18", Status: model.JobCallStatePublicacionBases, ObservedAt: earlier.Format(time.RFC3339)},
+	}}
+	a := newStubJobApp(t, s, st, retrieved)
+	res, err := a.Job(context.Background(), JobQuery{Identifier: "2025/18"})
+	if err != nil {
+		t.Fatalf("Job: %v", err)
+	}
+	if !res.Observed {
+		t.Error("earlier observations exist in the store")
+	}
+	if len(res.History) != 2 {
+		t.Fatalf("history %+v, want the earlier state and the state of this reading", res.History)
+	}
+	if res.History[0].Status != model.JobCallStatePublicacionBases || !res.History[0].ObservedAt.Equal(earlier) {
+		t.Errorf("history[0] %+v, want the earlier observation", res.History[0])
+	}
+	if res.History[1].Status != model.JobCallStatePlazoInstancias || !res.History[1].ObservedAt.Equal(retrieved) {
+		t.Errorf("history[1] %+v, want the observation of this reading", res.History[1])
+	}
+	if len(st.appended) != 1 || st.appended[0].Status != model.JobCallStatePlazoInstancias {
+		t.Errorf("appended %+v, want the new state of this reading", st.appended)
+	}
+}
+
+// TestJobKeepsTheHistoryWhenTheStateIsUnchanged: a reading that sees the
+// same state again is not a change: the history does not grow with repeated
+// identical observations (S5: what this CLI has seen *change*).
+func TestJobKeepsTheHistoryWhenTheStateIsUnchanged(t *testing.T) {
+	retrieved := madridTime(2026, 12, 10)
+	earlier := retrieved.Add(-24 * time.Hour)
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false),
+		ficha: stubFicha(model.JobCallStatePublicacionBases, retrieved)}
+	st := &stubJobStore{rows: []store.JobStatusRow{
+		{JobYear: 2025, Nconv: "18", Status: model.JobCallStatePublicacionBases, ObservedAt: earlier.Format(time.RFC3339)},
+	}}
+	a := newStubJobApp(t, s, st, retrieved)
+	res, err := a.Job(context.Background(), JobQuery{Identifier: "2025/18"})
+	if err != nil {
+		t.Fatalf("Job: %v", err)
+	}
+	if len(res.History) != 1 || !res.History[0].ObservedAt.Equal(earlier) {
+		t.Errorf("history %+v, want the unchanged earlier observation", res.History)
+	}
+	if len(st.appended) != 0 {
+		t.Errorf("appended %+v: an unchanged state is not a new observation", st.appended)
+	}
+}
+
+// TestJobPolicyFlagsReachBothFetches: --refresh and --offline travel to the
+// listing and to the ficha (§5.2).
+func TestJobPolicyFlagsReachBothFetches(t *testing.T) {
+	retrieved := madridTime(2026, 12, 10)
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false), ficha: stubFicha(model.JobCallStatePublicacionBases, retrieved)}
+	a := newStubJobApp(t, s, &stubJobStore{}, retrieved)
+	if _, err := a.Job(context.Background(), JobQuery{Identifier: "2025/18", Refresh: true, Offline: true}); err != nil {
+		t.Fatalf("Job: %v", err)
+	}
+	if !s.got.Refresh || !s.got.Offline || !s.gotFicha.Refresh || !s.gotFicha.Offline {
+		t.Errorf("policy flags lost: listing %+v ficha %+v", s.got, s.gotFicha)
+	}
+}
+
+// TestJobStoreFailureIsInternal: a local store that cannot answer is an
+// internal failure, never a silent empty history.
+func TestJobStoreFailureIsInternal(t *testing.T) {
+	retrieved := madridTime(2026, 12, 10)
+	s := &stubJobsSource{listing: stubListing(sampleJobs(), false), ficha: stubFicha(model.JobCallStatePublicacionBases, retrieved)}
+	a := newStubJobApp(t, s, &stubJobStore{histErr: errors.New("disk on fire")}, retrieved)
+	_, err := a.Job(context.Background(), JobQuery{Identifier: "2025/18"})
+	assertAppErrs(t, err, errs.TypeInternal)
+}
+
+// assertAppErrs checks that err is a typed error of internal/errs with that
+// type and its stable exit code.
+func assertAppErrs(t *testing.T, err error, want errs.Type) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("expected a %s error, got nil", want)
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v (%T) is not a typed error of internal/errs", err, err)
+	}
+	if e.Type != want {
+		t.Errorf("error type %q, want %q", e.Type, want)
+	}
+	if code := errs.ExitCode(e.Type); code != errs.ExitCode(want) {
+		t.Errorf("exit code for %q is %d, want %d", e.Type, code, errs.ExitCode(want))
+	}
 }
