@@ -86,6 +86,7 @@ type App struct {
 	news     NewsSource
 	agenda   AgendaSource
 	jobs     JobsSource
+	pools    PoolsSource
 	tramites ProceduresSource
 	sede     HolidaysSource
 	carpeta  CarpetaSource
@@ -170,6 +171,7 @@ func New(version string, opts ...Option) *App {
 		regs:         normativaClient,
 		urban:        normativaClient,
 		jobs:         jobsClient(version),
+		pools:        poolsClient(version),
 		sede:         sedeClient,
 		carpeta:      sedeClient,
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
