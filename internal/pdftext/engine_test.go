@@ -99,12 +99,17 @@ func TestExtractRecordsEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Extract: %v", err)
 	}
-	want := EngineGo
+	// The primary engine answers when the binary exists, whatever its
+	// flavour: xpdf here and poppler on another machine are both pdftotext,
+	// and the test must not demand one of them.
 	if _, lookErr := exec.LookPath("pdftotext"); lookErr == nil {
-		want = EnginePDFToTextXPDF // the MSYS2 xpdf 4.00 binary on this machine
+		if ex.Engine != EnginePDFToTextXPDF && ex.Engine != EnginePDFToTextPoppler {
+			t.Errorf("Engine = %q, want a pdftotext engine when the binary exists", ex.Engine)
+		}
+		return
 	}
-	if ex.Engine != want {
-		t.Errorf("Engine = %q, want %q", ex.Engine, want)
+	if ex.Engine != EngineGo {
+		t.Errorf("Engine = %q, want %q without the binary", ex.Engine, EngineGo)
 	}
 }
 
