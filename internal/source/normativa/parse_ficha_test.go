@@ -282,3 +282,46 @@ func stripFichaBlock(body []byte, marker string) []byte {
 	}
 	return []byte(s[:i])
 }
+
+// TestCapturedFichasKeepEveryPDFInsideTheDocumentFields: the parser reads the
+// document links of the whole ficha, so the shape it relies on is that every
+// PDF of the captures lives in the documento or the anexos field. This test
+// guards that premise: a stray PDF anywhere else in a ficha is a shape the
+// parser must learn about, not a document of the norm it may pick up.
+func TestCapturedFichasKeepEveryPDFInsideTheDocumentFields(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "testdata", "normativa", "ficha.*.html"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no ficha captures: %v", err)
+	}
+	fieldMarks := []string{"field-normativa-documento", "field-normativa-anexos"}
+	for _, path := range paths {
+		body, readErr := os.ReadFile(path)
+		if readErr != nil {
+			t.Fatalf("reading %s: %v", path, readErr)
+		}
+		page := string(body)
+		for _, loc := range pdfLink.FindAllStringIndex(page, -1) {
+			if !insideDocumentField(page, loc[0], fieldMarks) {
+				t.Errorf("%s: a PDF link at byte %d sits outside the document fields", filepath.Base(path), loc[0])
+			}
+		}
+	}
+}
+
+// insideDocumentField reports whether offset falls inside a block that starts
+// at a field boundary naming one of the document fields and ends at the next
+// field boundary.
+func insideDocumentField(page string, offset int, marks []string) bool {
+	const boundary = "field field-name-"
+	start := strings.LastIndex(page[:offset], boundary)
+	if start < 0 {
+		return false
+	}
+	header := page[start:min(len(page), start+200)]
+	for _, mark := range marks {
+		if strings.Contains(header, mark) {
+			return true
+		}
+	}
+	return false
+}

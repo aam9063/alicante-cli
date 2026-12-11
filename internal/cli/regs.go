@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -115,6 +116,19 @@ func regsQuery(c *cobra.Command) (app.RegsQuery, error) {
 	}
 	if q.Offline {
 		return q, errs.New(errs.TypeUsage, "El listado de normativa no tiene caché persistente, así que --offline no puede servir nada: ejecuta la consulta sin --offline.")
+	}
+	// The listing publishes no dates (SPIKE-03 §3), so a date window cannot
+	// filter anything: answering it with the whole corpus and exit 0 would be
+	// a silent no-op, which is exactly what this command refuses elsewhere.
+	for _, name := range []string{"since", "until"} {
+		value, flagErr := c.Flags().GetString(name)
+		if flagErr != nil {
+			return q, usageFlag(flagErr)
+		}
+		if strings.TrimSpace(value) != "" {
+			return q, errs.Newf(errs.TypeUsage,
+				"La opción --%s no puede filtrar nada: el listado de normativa no publica fechas. Usa --year cuando la norma lleve año, o espera a que la referencia y la fecha salgan del PDF (NORM-03).", name)
+		}
 	}
 	return q, nil
 }
