@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -13,6 +14,8 @@ import (
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/boe"
+	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
 	"github.com/aam9063/alicante-cli/internal/store"
 )
@@ -27,6 +30,9 @@ type stubJobsSource struct {
 	ficha    oposiciones.Ficha
 	fichaErr error
 	gotFicha oposiciones.FichaQuery
+	// fichaErrOn answers one error per call identity "YEAR/NCONV" (batch).
+	fichaErrOn      map[string]error
+	gotFichaQueries []oposiciones.FichaQuery
 }
 
 func (s *stubJobsSource) Fetch(_ context.Context, q oposiciones.Query) (oposiciones.Listing, error) {
@@ -39,8 +45,12 @@ func (s *stubJobsSource) Fetch(_ context.Context, q oposiciones.Query) (oposicio
 
 func (s *stubJobsSource) FetchFicha(_ context.Context, q oposiciones.FichaQuery) (oposiciones.Ficha, error) {
 	s.gotFicha = q
+	s.gotFichaQueries = append(s.gotFichaQueries, q)
 	if s.fichaErr != nil {
 		return oposiciones.Ficha{}, s.fichaErr
+	}
+	if err, ok := s.fichaErrOn[fmt.Sprintf("%d/%s", q.Year, q.NConv)]; ok {
+		return oposiciones.Ficha{}, err
 	}
 	return s.ficha, nil
 }
@@ -808,5 +818,523 @@ func assertAppErrs(t *testing.T, err error, want errs.Type) {
 	}
 	if code := errs.ExitCode(e.Type); code != errs.ExitCode(want) {
 		t.Errorf("exit code for %q is %d, want %d", e.Type, code, errs.ExitCode(want))
+	}
+}
+
+// ---- cross of one call with the bulletins and the tablon (OPO-04) ----
+
+// stubCrossBOE is a fixed answer of the BOE day fetch the cross needs; it
+// counts the days it was asked for, so the tests observe the consult.
+type stubCrossBOE struct {
+	day   boe.Day
+	dates []string
+	err   error
+}
+
+func (s *stubCrossBOE) Announcements(_ context.Context, date string, _ boe.Query) (boe.Day, error) {
+	s.dates = append(s.dates, date)
+	if s.err != nil {
+		return boe.Day{}, s.err
+	}
+	return s.day, nil
+}
+
+// crossCard builds one listing card the resolution of the cross needs.
+func crossCard(year int, nconv, idconv, title string) model.JobCall {
+	n, i := nconv, idconv
+	return model.JobCall{
+		Base: model.Base{
+			ID:          fmt.Sprintf("%d/%s/%s", year, nconv, idconv),
+			Source:      oposiciones.SourceID,
+			SourceURL:   oposiciones.ListURL,
+			RetrievedAt: madridTime(2026, 12, 10),
+		},
+		Year:   year,
+		NConv:  &n,
+		IDConv: &i,
+		Title:  title,
+		Status: model.JobCallStatePlazoInstancias,
+	}
+}
+
+// crossDocs are the documents of the Intendente-like ficha of the cross
+// tests: the three bulletin references the ficha itself publishes plus one
+// bases page that is not a bulletin reference.
+func crossDocs() []model.DocumentRef {
+	bop := "https://www.dip-alicante.es/bop2/pdftotal/2026/05/22_95/bop.pdf"
+	boe := "https://www.boe.es/boe/dias/2026/10/14/"
+	dogv := "http://www.dogv.gva.es/datos/2026/10/06/pdf/docv_10466.pdf"
+	bases := "https://w3.alicante.es/rrhh/oposiciones/bases.php?anyo=2025&idconv=20&nconv=10&tipo=g&numero=1&idioma=es"
+	return []model.DocumentRef{
+		{Title: "B.O.P. nº 95 (22/05/2026)", URL: &bop},
+		{Title: "B.O.E. nº 255 (14/10/2026)", URL: &boe},
+		{Title: "D.O.G.V. nº10466 (06/10/2026)", URL: &dogv},
+		{Title: "BASES GENÉRICAS", URL: &bases},
+	}
+}
+
+// crossListing builds a listing with one call in it.
+func crossListing(year int, nconv, idconv, title string) oposiciones.Listing {
+	return oposiciones.Listing{
+		Calls:       []model.JobCall{crossCard(year, nconv, idconv, title)},
+		RetrievedAt: madridTime(2026, 12, 10),
+	}
+}
+
+// boeTestDay is one BOE sumario day the emisor criterion already filtered:
+// the Alicante announcement of the committed capture of 2026-10-14, whose
+// title does not name any call and carries no identifier of the ficha.
+func boeTestDay() boe.Day {
+	return boe.Day{
+		Date:        "20261014",
+		Number:      "255",
+		Total:       400,
+		RetrievedAt: time.Date(2026, 12, 10, 16, 15, 6, 0, time.UTC),
+		Items: []boe.Announcement{
+			{
+				ID:       "BOE-A-2026-21368",
+				Title:    "Resolución de 8 de octubre de 2026, del Ayuntamiento de Alicante/Alacant, referente a la convocatoria para proveer varias plazas.",
+				Section:  "III. OTRAS DISPOSICIONES",
+				Epigraph: "Administración Local",
+				Issuer:   "Ayuntamiento de Alicante/Alacant",
+				URL:      "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21368",
+			},
+		},
+	}
+}
+
+// countingEdictos is an edictos feed stub of this file (notices_test.go owns
+// the plain stubSource): it counts the fetches so the batch tests observe
+// that the tablon is asked once for the whole batch (S5).
+type countingEdictos struct {
+	feed    edictos.Feed
+	fetches int
+}
+
+func (s *countingEdictos) Fetch(_ context.Context, _ edictos.Query) (edictos.Feed, error) {
+	s.fetches++
+	return s.feed, nil
+}
+
+// newStubCrossApp builds the App the cross tests use: fixed clock, the
+// oposiciones stub, the edictos stub, the BOE stub, the DOGV stub and an
+// in-memory observed-history store.
+func newStubCrossApp(t *testing.T, jobs *stubJobsSource, feed NoticesSource, boe *stubCrossBOE, dogv *stubDOGV, st *stubJobStore) *App {
+	t.Helper()
+	return New("0.1.0",
+		WithClock(func() time.Time { return madridTime(2026, 12, 10) }),
+		WithJobsSource(jobs),
+		WithEdictosSource(feed),
+		WithBOESource(boe),
+		WithDOGVSource(dogv),
+		WithJobStore(st),
+	)
+}
+
+// crossEdictosFeed builds the edictos feed of the cross tests: one notice
+// per title, all of them municipal edictos of yesterday.
+func crossEdictosFeed(titles ...string) *stubSource {
+	return &stubSource{feed: stubFeed(edictoTitles(titles...), false)}
+}
+
+// edictoTitles builds the notices of the feed from their titles.
+func edictoTitles(titles ...string) []model.Notice {
+	notes := make([]model.Notice, 0, len(titles))
+	for i, title := range titles {
+		notes = append(notes, edictoOf(title, i))
+	}
+	return notes
+}
+
+// edictoOf builds one notice of the tablon from its title.
+func edictoOf(title string, seq ...int) model.Notice {
+	n := 0
+	if len(seq) > 0 {
+		n = seq[0]
+	}
+	return model.Notice{
+		Base: model.Base{
+			ID:          fmt.Sprintf("guid-%d", n),
+			Source:      edictos.SourceID,
+			SourceURL:   edictos.FeedURL,
+			RetrievedAt: madridTime(2026, 12, 10),
+		},
+		Title:       title,
+		Category:    model.CategoryMunicipal,
+		PublishedAt: ptrTime(madrid(2026, 12, 9)),
+		URL:         fmt.Sprintf("https://sedeelectronica.alicante.es/documento_edicto.php?guid=%d", n),
+		RawTitle:    title,
+	}
+}
+
+// noCrossSources guards T1's silence rule: classification reads the ficha
+// alone, and the cross only asks a bulletin for a day the ficha itself
+// links.
+func TestJobCrossClassifiesTheFichaLinksWithoutAskingTheBOP(t *testing.T) {
+	ficha := stubFicha(model.JobCallStateListasProvisionales, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial"), ficha: ficha}
+	boeStub := &stubCrossBOE{day: boeTestDay()}
+	dogvStub := &stubDOGV{}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), boeStub, dogvStub, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10"})
+	if err != nil {
+		t.Fatalf("JobCross: %v", err)
+	}
+	if len(res.Items) != 1 {
+		t.Fatalf("items %+v, want one", res.Items)
+	}
+	item := res.Items[0]
+	if item.Title != "Ingeniero Industrial" || item.Year != 2025 || item.NConv != "10" {
+		t.Errorf("identity %+v, want the resolved call", item)
+	}
+	if len(item.Links) != 3 {
+		t.Fatalf("links %+v, want the three bulletin references of the ficha", item.Links)
+	}
+	want := []struct {
+		bulletin, number, date, url string
+	}{
+		{"bop", "95", "2026-05-22", "https://www.dip-alicante.es/bop2/pdftotal/2026/05/22_95/bop.pdf"},
+		{"boe", "255", "2026-10-14", "https://www.boe.es/boe/dias/2026/10/14/"},
+		{"dogv", "10466", "2026-10-06", "http://www.dogv.gva.es/datos/2026/10/06/pdf/docv_10466.pdf"},
+	}
+	for i, w := range want {
+		l := item.Links[i]
+		if l.Bulletin != w.bulletin || l.Number == nil || *l.Number != w.number {
+			t.Errorf("link %d = %s/%v, want %s/%s", i, l.Bulletin, l.Number, w.bulletin, w.number)
+		}
+		if l.Date == nil || l.Date.String() != w.date {
+			t.Errorf("link %d date %v, want %s", i, l.Date, w.date)
+		}
+		if l.URL != w.url {
+			t.Errorf("link %d url %q, want %q", i, l.URL, w.url)
+		}
+		if l.Reference == "" {
+			t.Errorf("link %d carries no reference the ficha itself prints", i)
+		}
+	}
+	for _, l := range item.Links {
+		if l.Bulletin != "bop" {
+			continue
+		}
+		if !strings.Contains(l.Reference, "95") {
+			t.Errorf("the BOP reference %q does not carry the reference the ficha prints", l.Reference)
+		}
+	}
+	// The bases page is not a bulletin reference, and nothing was asked of
+	// the DOGV for a day its link names (2026-10-06) is served by the stub.
+	if len(dogvStub.dates) != 1 || dogvStub.dates[0] != "2026-10-06" {
+		t.Errorf("the DOGV was asked %v, want exactly the day the ficha links", dogvStub.dates)
+	}
+	if len(boeStub.dates) != 1 || boeStub.dates[0] != "20261014" {
+		t.Errorf("the BOE was asked %v, want exactly the day the ficha links", boeStub.dates)
+	}
+}
+
+// TestJobCrossBOEConsultsTheLinkedDayAndStaysSilent pins the weak-title rule
+// (S2): the sumario of the day the ficha links was consulted, but its only
+// Alicante announcement names no identifier and shares no term with the call
+// title, so the cross answers silence, never a maybe.
+func TestJobCrossBOEConsultsTheLinkedDayAndStaysSilent(t *testing.T) {
+	ficha := stubFicha(model.JobCallStateListasProvisionales, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial"), ficha: ficha}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{day: boeTestDay()}, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10"})
+	if err != nil {
+		t.Fatalf("JobCross: %v", err)
+	}
+	var boeCheck *JobCrossCheck
+	for i := range res.Items[0].Checks {
+		if res.Items[0].Checks[i].Source == boe.SourceID {
+			boeCheck = &res.Items[0].Checks[i]
+		}
+	}
+	if boeCheck == nil {
+		t.Fatalf("checks %+v, want the BOE part", res.Items[0].Checks)
+	}
+	if !boeCheck.Checked {
+		t.Error("the BOE part was consulted, checked must be true")
+	}
+	if len(boeCheck.Matches) != 0 {
+		t.Errorf("matches %+v, want silence: the announcement shares no term with the call", boeCheck.Matches)
+	}
+	if len(boeCheck.Consulted) != 1 || boeCheck.Consulted[0] != "2026-10-14" {
+		t.Errorf("consulted %v, want the linked day", boeCheck.Consulted)
+	}
+	if boeCheck.Note == nil || !strings.Contains(*boeCheck.Note, "2026-10-14") {
+		t.Errorf("note %+v must say what was consulted and that nothing matched", boeCheck.Note)
+	}
+}
+
+// TestJobCrossMatchesTheTablonByIdentifier (S5): an edicto whose title
+// carries the AÑO/NCONV reference of the call matches by identifier, and the
+// output says how.
+func TestJobCrossMatchesTheTablonByIdentifier(t *testing.T) {
+	ficha := stubFicha(model.JobCallStatePlazoInstancias, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial"), ficha: ficha}
+	feed := crossEdictosFeed(
+		"Anuncio de resolución de la convocatoria 2025/10 de prueba selectiva",
+		"Edicto de notificación de liquidaciones tributarias",
+	)
+	a := newStubCrossApp(t, jobs, feed, &stubCrossBOE{day: boeTestDay()}, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10"})
+	if err != nil {
+		t.Fatalf("JobCross: %v", err)
+	}
+	var edCheck *JobCrossCheck
+	for i := range res.Items[0].Checks {
+		if res.Items[0].Checks[i].Source == edictos.SourceID {
+			edCheck = &res.Items[0].Checks[i]
+		}
+	}
+	if edCheck == nil {
+		t.Fatalf("checks %+v, want the edictos part", res.Items[0].Checks)
+	}
+	if len(edCheck.Matches) != 1 {
+		t.Fatalf("matches %+v, want the identifier match only", edCheck.Matches)
+	}
+	m := edCheck.Matches[0]
+	if m.MatchedBy != "identificador" {
+		t.Errorf("matched_by %q, want identificador", m.MatchedBy)
+	}
+	if !strings.Contains(m.Detail, "2025/10") {
+		t.Errorf("detail %q must say how it matched", m.Detail)
+	}
+	if !strings.Contains(m.Title, "2025/10") {
+		t.Errorf("match title %q, want the edicto that carried the reference", m.Title)
+	}
+	if m.PublishedAt == nil || *m.PublishedAt != "2026-12-09" {
+		t.Errorf("published_at %v, want the edicto date", m.PublishedAt)
+	}
+}
+
+// TestJobCrossMatchesTheTablonByTitle (S2, S5): an edicto whose normalized
+// title contains every significant term of the call title matches by title,
+// and a feed the tablon already serves stays on the fly (P-07).
+func TestJobCrossMatchesTheTablonByTitle(t *testing.T) {
+	ficha := stubFicha(model.JobCallStateFechaPrimerExamen, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2024, "4", "10", "Diplomado/a en Filosofía y Letras"), ficha: ficha}
+	feed := crossEdictosFeed(
+		"Anuncio n. 1 de convocatoria de lectura del primer ejercicio de la Convocatoria de Diplomado/a en Filosofía y Letras, turno promoción interna",
+	)
+	a := newStubCrossApp(t, jobs, feed, &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2024/4"})
+	if err != nil {
+		t.Fatalf("JobCross: %v", err)
+	}
+	var edCheck *JobCrossCheck
+	for i := range res.Items[0].Checks {
+		if res.Items[0].Checks[i].Source == edictos.SourceID {
+			edCheck = &res.Items[0].Checks[i]
+		}
+	}
+	if len(edCheck.Matches) != 1 {
+		t.Fatalf("matches %+v, want the title match", edCheck.Matches)
+	}
+	m := edCheck.Matches[0]
+	if m.MatchedBy != "titulo" {
+		t.Errorf("matched_by %q, want titulo", m.MatchedBy)
+	}
+	if !strings.Contains(m.Detail, "diplomado") {
+		t.Errorf("detail %q must name the terms that matched", m.Detail)
+	}
+}
+
+// TestJobCrossPartialTitleSimilarityIsSilence pins the threshold of S2: an
+// edicto that shares some terms of the call title but not all of them is
+// silence, never a maybe.
+func TestJobCrossPartialTitleSimilarityIsSilence(t *testing.T) {
+	ficha := stubFicha(model.JobCallStatePublicacionBases, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2025, "32", "28", "Profesor Superior de la Banda de Música"), ficha: ficha}
+	feed := crossEdictosFeed(
+		"Edicto de resolución de la convocatoria del concurso de méritos para la provisión de los puestos de profesor/a Solista Banda Municipal para la especialidad de Saxofón",
+	)
+	a := newStubCrossApp(t, jobs, feed, &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/32"})
+	if err != nil {
+		t.Fatalf("JobCross: %v", err)
+	}
+	for _, c := range res.Items[0].Checks {
+		if len(c.Matches) != 0 {
+			t.Errorf("check %s matched %+v: the edicto misses terms of the call title, the similarity is silence", c.Source, c.Matches)
+		}
+	}
+}
+
+// TestJobCrossDegradedSourceSaysSo (S6): a BOE that does not answer does not
+// break the cross: the command answers, the BOE part reports that it could
+// not be checked, and meta.notice says which part failed.
+func TestJobCrossDegradedSourceSaysSo(t *testing.T) {
+	ficha := stubFicha(model.JobCallStateListasProvisionales, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial"), ficha: ficha}
+	boeStub := &stubCrossBOE{err: errors.New("boom")}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), boeStub, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10"})
+	if err != nil {
+		t.Fatalf("a down BOE must not fail the cross: %v", err)
+	}
+	var boeCheck *JobCrossCheck
+	for i := range res.Items[0].Checks {
+		if res.Items[0].Checks[i].Source == boe.SourceID {
+			boeCheck = &res.Items[0].Checks[i]
+		}
+	}
+	if boeCheck.Checked {
+		t.Error("the BOE part did not answer: checked must be false")
+	}
+	if boeCheck.Note == nil || !strings.Contains(*boeCheck.Note, "no se pudo comprobar") {
+		t.Errorf("note %+v must say the part could not be checked", boeCheck.Note)
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "BOE") {
+		t.Errorf("meta.notice %+v must name the part that could not be checked (S6)", res.Meta.Notice)
+	}
+}
+
+// TestJobCrossFichaFailureFailsTheCommand (S6, S10): only the ficha failure
+// fails the cross, with the typed error the fetch produced.
+func TestJobCrossFichaFailureFailsTheCommand(t *testing.T) {
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial"),
+		fichaErr: errs.New(errs.TypeUpstreamUnavailable, "el BOE no responde")}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+
+	_, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10"})
+	assertAppErrs(t, err, errs.TypeUpstreamUnavailable)
+}
+
+// TestJobCrossUnknownCallIsNotFound: the identifier resolution of the cross
+// is the one of `jobs show`: an unknown AÑO/NCONV is not_found (exit 4).
+func TestJobCrossUnknownCallIsNotFound(t *testing.T) {
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial")}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+	_, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/99999"})
+	assertAppErrs(t, err, errs.TypeNotFound)
+}
+
+// TestJobCrossBatchIsCapped (S7): a batch without --limit is capped at the
+// cross's own bound, the cap is said in meta.notice, and the fichas beyond
+// the cap are never fetched.
+func TestJobCrossBatchIsCapped(t *testing.T) {
+	calls := make([]model.JobCall, 0, 7)
+	for i := 1; i <= 7; i++ {
+		calls = append(calls, crossCard(2025, fmt.Sprintf("%d", i), fmt.Sprintf("%d", i), "Plaza de prueba "+fmt.Sprint(i)))
+	}
+	jobs := &stubJobsSource{listing: oposiciones.Listing{Calls: calls, RetrievedAt: madridTime(2026, 12, 10)},
+		ficha: stubFicha(model.JobCallStatePlazoInstancias, madridTime(2026, 12, 10), crossDocs()...)}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Open: true})
+	if err != nil {
+		t.Fatalf("JobCross batch: %v", err)
+	}
+	if len(res.Items) != 5 {
+		t.Fatalf("batch produced %d items, want the 5 the cap bounds", len(res.Items))
+	}
+	if len(jobs.gotFichaQueries) != 5 {
+		t.Errorf("the ficha was fetched %d times, want 5: nothing beyond the cap is fetched", len(jobs.gotFichaQueries))
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "5") {
+		t.Errorf("meta.notice %+v must state the cap (S7)", res.Meta.Notice)
+	}
+}
+
+// TestJobCrossBatchSharesTheTablon (S4, S5, S7): the batch asks the tablon
+// once and reuses the feed for every call of the batch.
+func TestJobCrossBatchSharesTheTablon(t *testing.T) {
+	calls := []model.JobCall{crossCard(2025, "1", "1", "Plaza uno"), crossCard(2025, "2", "2", "Plaza dos")}
+	jobs := &stubJobsSource{listing: oposiciones.Listing{Calls: calls, RetrievedAt: madridTime(2026, 12, 10)},
+		ficha: stubFicha(model.JobCallStatePlazoInstancias, madridTime(2026, 12, 10), crossDocs()...)}
+	feed := &countingEdictos{feed: stubFeed([]model.Notice{
+		edictoOf("Edicto que no casa con ninguna convocatoria del lote"),
+	}, false)}
+	a := newStubCrossApp(t, jobs, feed, &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Open: true, Limit: 2})
+	if err != nil {
+		t.Fatalf("JobCross batch: %v", err)
+	}
+	if len(res.Items) != 2 {
+		t.Fatalf("batch produced %d items, want 2", len(res.Items))
+	}
+	if feed.fetches != 1 {
+		t.Errorf("the tablon was fetched %d times, want once for the whole batch (S5)", feed.fetches)
+	}
+}
+
+// TestJobCrossBatchFichaFailureIsRecorded (S6 in batch): a call of the batch
+// whose ficha fails does not break the batch: the item carries the failure,
+// the others answer, and meta.notice says how many fichas could not be read.
+func TestJobCrossBatchFichaFailureIsRecorded(t *testing.T) {
+	calls := []model.JobCall{crossCard(2025, "1", "1", "Plaza uno"), crossCard(2025, "2", "2", "Plaza dos")}
+	jobs := &stubJobsSource{listing: oposiciones.Listing{Calls: calls, RetrievedAt: madridTime(2026, 12, 10)},
+		ficha:      stubFicha(model.JobCallStatePlazoInstancias, madridTime(2026, 12, 10), crossDocs()...),
+		fichaErrOn: map[string]error{"2025/2": errors.New("disk on fire")},
+	}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Open: true, Limit: 2})
+	if err != nil {
+		t.Fatalf("JobCross batch: %v", err)
+	}
+	if len(res.Items) != 2 {
+		t.Fatalf("items %+v, want both calls, the failed one included", res.Items)
+	}
+	var failed, ok *JobCrossItem
+	for i := range res.Items {
+		if res.Items[i].NConv == "2" {
+			failed = &res.Items[i]
+		} else {
+			ok = &res.Items[i]
+		}
+	}
+	if ok == nil || ok.Err != nil || len(ok.Checks) == 0 {
+		t.Errorf("the readable call must answer its checks: %+v", ok)
+	}
+	if failed == nil || failed.Err == nil {
+		t.Fatalf("the failed call must carry the failure: %+v", failed)
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "1") {
+		t.Errorf("meta.notice %+v must say one ficha could not be read", res.Meta.Notice)
+	}
+}
+
+// TestJobCrossQueriesAreValidated: a negative --limit and the mixed scopes
+// of §7 are usage errors, never silent answers (S10).
+func TestJobCrossQueriesAreValidated(t *testing.T) {
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial")}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{}, &stubDOGV{}, &stubJobStore{})
+
+	if _, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10", Limit: -1}); err == nil {
+		t.Error("a negative --limit went through")
+	}
+	if _, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10", Open: true}); err == nil {
+		t.Error("an identifier together with the batch mode went through")
+	}
+	if _, err := a.JobCross(context.Background(), JobCrossQuery{}); err == nil {
+		t.Error("a cross without identifier and without batch filters went through")
+	}
+	if len(jobs.gotFichaQueries) != 0 {
+		t.Errorf("a rejected query fetched %d fichas", len(jobs.gotFichaQueries))
+	}
+}
+
+// TestJobCrossDoesNotRecordObservations: the cross is a reading for the
+// cross's sake; it does not feed the observed history `jobs show` owns (S5
+// of OPO-02).
+func TestJobCrossDoesNotRecordObservations(t *testing.T) {
+	ficha := stubFicha(model.JobCallStatePlazoInstancias, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial"), ficha: ficha}
+	st := &stubJobStore{}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{}, &stubDOGV{}, st)
+
+	if _, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10"}); err != nil {
+		t.Fatalf("JobCross: %v", err)
+	}
+	if len(st.appended) != 0 {
+		t.Errorf("the cross recorded observations %+v: only `jobs show` owns the history", st.appended)
 	}
 }
