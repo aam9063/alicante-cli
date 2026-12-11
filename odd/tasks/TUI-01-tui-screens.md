@@ -47,5 +47,6 @@ Rama: `al/tui-01` · Propietario: Albert (`aam9063`) · Ola 2 / Ola 8 de ARRANQU
 
 - **L1** (petición del humano, verbatim): «Continúa alicante-cli siguiendo la hoja de ruta. Lee mem_context, luego docs/ARRANQUE.md §15 y docs/feature-map.md. El estado y las decisiones vigentes están en memoria. Sigue con TUI-01 y las olas 4–6 más MCP-01; task → verificación con el binario → odd/reviews/<ID>.md → PR a dev → merge cuando el CI esté verde. No pares, no preguntes.»
 - **L2** (decisión de sesión anterior, vigente): el release va sin el asistente de navegador; `tramitar` es release posterior. Por eso la pantalla de trámite de TUI-01 es de solo lectura y handoff, igual que el comando.
+- **L5** (cierre): los commits de la tarea son `e02da2e` (T1, T2, T3, T4, T5: pantallas y loader), `94b938f` (T6: tests y goldens), `379c81b` (T7, T8: Feature Map y `make preview`) y el `fix(tui)` que sigue a la revisión (T2: resultado de una carga abandonada). Informe en `odd/reviews/TUI-01.md`.
 - **L4** (petición del humano, verbatim): «cuando tengas una preview de la tui para ver el banner y eso quiero que me la enseñes» → T8 y S13: `make preview`.
 - **L3** (estado al abrir la tarea, `dev` = 6e2a50b): la TUI tiene banner, nombre, índice agrupado, ayuda y línea de uso; no hay pantalla por grupo ni detalle, y `/` no busca todavía (UX-03 hizo el comando `search`, no la pantalla).
