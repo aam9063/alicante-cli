@@ -540,16 +540,17 @@ func exportedMethodsOf(c *Client) []string {
 // that downloads anything but the listing, and no source file of this
 // package may build the URLs of the lists.
 func TestParserNeverFetchesTheAdmittedLists(t *testing.T) {
-	// The exported surface of the Client: exactly the listing fetch and the
-	// canonical URL. A method like FetchList or FetchAdmitted would show up
-	// here.
+	// The exported surface of the Client: the listing fetch, the ficha
+	// fetch (OPO-02, the ficha of one convocatoria is a public page) and
+	// the canonical URL. A method like FetchList or FetchAdmitted would
+	// show up here.
 	methods := exportedMethodsOf(&Client{})
-	if len(methods) != 2 {
-		t.Errorf("the Client exposes %d exported methods %v, want exactly Fetch and SourceURL", len(methods), methods)
+	if len(methods) != 3 {
+		t.Errorf("the Client exposes %d exported methods %v, want exactly Fetch, FetchFicha and SourceURL", len(methods), methods)
 	}
 	for _, name := range methods {
 		switch name {
-		case "Fetch", "SourceURL":
+		case "Fetch", "FetchFicha", "SourceURL":
 		default:
 			t.Errorf("the Client exposes the unexpected method %q (T6: no method fetches the lists of names)", name)
 		}
