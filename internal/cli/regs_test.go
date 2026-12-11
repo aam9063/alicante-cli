@@ -1,0 +1,354 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/output"
+)
+
+// normativaE2EServer serves the committed captures of the normativa listing
+// over 127.0.0.1: the tests never touch the network beyond the loopback
+// (ARRANQUE §10).
+func normativaE2EServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(dir, name string) []byte {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join("..", "..", "testdata", "normativa", dir, name))
+		if err != nil {
+			t.Fatalf("reading the committed capture %s: %v", name, err)
+		}
+		return b
+	}
+	index := read("listado", "normativa.index.html")
+	hacienda := read("listado", "area.hacienda.html")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		switch r.URL.Path {
+		case "/es/normativa":
+			_, _ = w.Write(index)
+		case "/es/normativa/hacienda":
+			_, _ = w.Write(hacienda)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// sampleRegsResult builds a deterministic result of three norms, so the
+// goldens never depend on the clock or the network: an ordenanza fiscal with
+// subtype and area, a reglamento without either, and an instrucción.
+func sampleRegsResult() app.RegsResult {
+	notice := app.RegsNotice
+	ret := time.Date(2026, 12, 11, 8, 0, 0, 0, time.FixedZone("CET", 3600))
+	base := func(id string) model.Base {
+		return model.Base{
+			ID:          id,
+			Source:      "SRC-NORMA",
+			SourceURL:   "https://www.alicante.es/es/normativa",
+			RetrievedAt: ret,
+		}
+	}
+	impuesto := "impuesto"
+	hacienda := "hacienda"
+	norms := []model.Regulation{
+		{
+			Base:    base("normativa-90"),
+			Title:   "Impuesto sobre bienes inmuebles",
+			Kind:    model.KindOrdenanzaFiscal,
+			Subkind: &impuesto,
+			Area:    &hacienda,
+		},
+		{
+			Base:  base("normativa-41"),
+			Title: "Reglamento Orgánico de los Distritos y de Participación Ciudadana",
+			Kind:  model.KindReglamento,
+		},
+		{
+			Base:  base("normativa-118"),
+			Title: `Instrucción 2/2017 - Definición del concepto "patio ingles"`,
+			Kind:  model.KindInstruccion,
+		},
+	}
+	meta := output.Meta{
+		Source:      "SRC-NORMA",
+		SourceURL:   "https://www.alicante.es/es/normativa",
+		RetrievedAt: ret.Format(time.RFC3339),
+		Attribution: "Ayuntamiento de Alicante",
+		Notice:      &notice,
+	}.WithAge(time.Date(2026, 12, 11, 9, 0, 0, 0, time.FixedZone("CET", 3600)))
+	return app.RegsResult{Norms: norms, Meta: meta}
+}
+
+// TestRegsRowRegistered: the row exists under its English name and its
+// Spanish alias, its nested path of §5.1 runs, and it is a real body.
+func TestRegsRowRegistered(t *testing.T) {
+	root := New("0.1.0")
+	for _, name := range []string{"regs", "normativa"} {
+		if findByInvocation(root, name) == nil {
+			t.Errorf("the regs row is not reachable as %q", name)
+		}
+	}
+}
+
+// TestGoldenRegsText pins the readable render: header with the count, one
+// block per norm (title, type line, ficha URL), footer with source,
+// freshness and the P-05 notice.
+func TestGoldenRegsText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsText(&buf, sampleRegsResult()); err != nil {
+		t.Fatalf("renderRegsText: %v", err)
+	}
+	checkGolden(t, "regs-list.txt", buf.String())
+}
+
+// TestGoldenRegsJSON pins the §6.1 envelope of the same result.
+func TestGoldenRegsJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsEnvelope(&buf, sampleRegsResult()); err != nil {
+		t.Fatalf("renderRegsEnvelope: %v", err)
+	}
+	checkGolden(t, "regs-list.json", buf.String())
+}
+
+// TestGoldenRegsJSONL pins the one-envelope-per-line render.
+func TestGoldenRegsJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderRegsJSONL(&buf, sampleRegsResult()); err != nil {
+		t.Fatalf("renderRegsJSONL: %v", err)
+	}
+	checkGolden(t, "regs-list.jsonl", buf.String())
+}
+
+// TestRegsEndToEnd: `alicante regs list --json` and its nested and Spanish
+// paths against the capture served on loopback answer the §6.1 envelope
+// with the 154 norms of the front listing (S2, S3).
+func TestRegsEndToEnd(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_NORMATIVA", normativaE2EServer(t).URL)
+	for _, args := range [][]string{{"regs", "list", "--json"}, {"normativa", "list", "--json"}, {"normativa", "--json"}} {
+		stdout, stderr, code := runMain(args...)
+		if code != 0 {
+			t.Fatalf("alicante %v: exit code %d, stderr %q", args, code, stderr)
+		}
+		var envelope struct {
+			SchemaVersion string `json:"schema_version"`
+			Data          []struct {
+				ID    string  `json:"id"`
+				Title string  `json:"title"`
+				Kind  string  `json:"kind"`
+				Area  *string `json:"area"`
+			} `json:"data"`
+			Meta struct {
+				Source string  `json:"source"`
+				Notice *string `json:"notice"`
+			} `json:"meta"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+			t.Fatalf("alicante %v: stdout is not an envelope: %v\n%s", args, err, stdout)
+		}
+		if envelope.SchemaVersion != "1" {
+			t.Errorf("alicante %v: schema_version %q, want 1", args, envelope.SchemaVersion)
+		}
+		if len(envelope.Data) != 154 {
+			t.Errorf("alicante %v: data holds %d norms, want the 154 of the capture", args, len(envelope.Data))
+		}
+		if envelope.Meta.Source != "SRC-NORMA" {
+			t.Errorf("alicante %v: meta source %q, want SRC-NORMA", args, envelope.Meta.Source)
+		}
+		// P-04 and P-05 through the binary: every norm carries the id, the
+		// title and the kind the capture gives, without an invented area,
+		// and the notice says the publication reference is not verified.
+		for _, norm := range envelope.Data {
+			if norm.ID == "" || norm.Title == "" || norm.Kind == "" {
+				t.Errorf("alicante %v: norm %+v lost its id, title or kind", args, norm)
+			}
+			if norm.Area != nil {
+				t.Errorf("alicante %v: norm %s carries area %q without an area filter", args, norm.ID, *norm.Area)
+			}
+		}
+		if envelope.Meta.Notice == nil || !strings.Contains(*envelope.Meta.Notice, "boletín") {
+			t.Errorf("alicante %v: the meta must carry the P-05 notice: %v", args, envelope.Meta.Notice)
+		}
+	}
+}
+
+// TestRegsEndToEndAreaFilter: `regs list --area hacienda --json` answers the
+// 42 norms of the hacienda filter, stamped with its area (S3).
+func TestRegsEndToEndAreaFilter(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_NORMATIVA", normativaE2EServer(t).URL)
+	stdout, stderr, code := runMain("regs", "list", "--area", "hacienda", "--json")
+	if code != 0 {
+		t.Fatalf("regs list --area hacienda: exit %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			ID   string  `json:"id"`
+			Kind string  `json:"kind"`
+			Area *string `json:"area"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 42 {
+		t.Fatalf("got %d norms, want the 42 of the hacienda filter", len(envelope.Data))
+	}
+	for _, norm := range envelope.Data {
+		if norm.Area == nil || *norm.Area != "hacienda" {
+			t.Errorf("norm %s carries area %v, want hacienda", norm.ID, norm.Area)
+		}
+	}
+}
+
+// TestRegsEndToEndKindFilter: `regs list --kind reglamento --json` keeps the
+// 32 reglamentos of the front listing.
+func TestRegsEndToEndKindFilter(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_NORMATIVA", normativaE2EServer(t).URL)
+	stdout, stderr, code := runMain("regs", "list", "--kind", "reglamento", "--json")
+	if code != 0 {
+		t.Fatalf("regs list --kind reglamento: exit %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			Kind string `json:"kind"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 32 {
+		t.Fatalf("got %d norms, want the 32 reglamentos of the capture", len(envelope.Data))
+	}
+	for _, norm := range envelope.Data {
+		if norm.Kind != "reglamento" {
+			t.Errorf("kind %q, want reglamento", norm.Kind)
+		}
+	}
+}
+
+// TestRegsEndToEndLimit: the common --limit caps the listing.
+func TestRegsEndToEndLimit(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_NORMATIVA", normativaE2EServer(t).URL)
+	stdout, stderr, code := runMain("regs", "list", "--limit", "2", "--json")
+	if code != 0 {
+		t.Fatalf("regs list --limit 2: exit %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v", err)
+	}
+	if len(envelope.Data) != 2 {
+		t.Fatalf("got %d norms, want 2", len(envelope.Data))
+	}
+}
+
+// TestRegsUsageErrors pins the usage failures of the row (§6.3, exit 2):
+// --offline without a persistent cache, --json with --jsonl, an unknown
+// --kind and an unknown --area.
+func TestRegsUsageErrors(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_NORMATIVA", normativaE2EServer(t).URL)
+	for _, args := range [][]string{
+		{"regs", "list", "--offline", "--json"},
+		{"regs", "list", "--json", "--jsonl"},
+		{"regs", "list", "--kind", "directivo", "--json"},
+		{"regs", "list", "--area", "no-existe", "--json"},
+		{"regs", "list", "--year", "-5", "--json"},
+		{"regs", "list", "--limit", "-1", "--json"},
+	} {
+		stdout, _, code := runMain(args...)
+		if code != 2 {
+			t.Errorf("alicante %v: exit code %d, want 2 (usage)", args, code)
+		}
+		var envelope struct {
+			Error struct {
+				Type    string `json:"type"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+			t.Fatalf("alicante %v: stdout is not an error envelope: %v\n%s", args, err, stdout)
+		}
+		if envelope.Error.Type != "usage" {
+			t.Errorf("alicante %v: error type %q, want usage", args, envelope.Error.Type)
+		}
+	}
+	// --offline must say why it cannot serve anything.
+	stdout, _, _ := runMain("regs", "list", "--offline", "--json")
+	if !strings.Contains(stdout, "caché persistente") {
+		t.Errorf("--offline does not say it has no persistent cache: %s", stdout)
+	}
+}
+
+// TestRegsTextModeHasNoJSONGarbage: the readable mode answers with the
+// header, the norms and the footer, never with an envelope.
+func TestRegsTextModeHasNoJSONGarbage(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_NORMATIVA", normativaE2EServer(t).URL)
+	stdout, stderr, code := runMain("regs", "list")
+	if code != 0 {
+		t.Fatalf("regs list: exit %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "Normativa municipal") {
+		t.Errorf("the readable output does not carry the header: %q", stdout[:min(200, len(stdout))])
+	}
+	if strings.Contains(stdout, "schema_version") {
+		t.Error("the readable output carries JSON garbage")
+	}
+}
+
+// TestRegsHelpNamesTheImplementedSubcommand: the help of the row names what
+// is implemented today and what arrives later, and exits 0.
+func TestRegsHelpNamesTheImplementedSubcommand(t *testing.T) {
+	stdout, _, code := runMain("normativa", "--help")
+	if code != 0 {
+		t.Fatalf("normativa --help: exit code %d", code)
+	}
+	if !strings.Contains(stdout, "list") {
+		t.Errorf("the help of the row does not name the list body: %s", stdout)
+	}
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// TestRenderRegsTextNeverPresentsTheListingAsTheNorm: the model carries no
+// per-norm URL (ARRANQUE §4 has none for Regulation), so the readable block
+// never prints the listing address as if it were the norm's page; the PDF
+// of the ficha is shown when the source gives it.
+func TestRenderRegsTextNeverPresentsTheListingAsTheNorm(t *testing.T) {
+	pdf := "https://www.alicante.es/sites/default/files/documentos/iae.pdf"
+	res := app.RegsResult{
+		Norms: []model.Regulation{
+			{Base: model.Base{ID: "normativa-92", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa", RetrievedAt: time.Date(2026, 12, 11, 9, 0, 0, 0, model.Madrid())}, Title: "Impuesto sobre actividades económicas", Kind: model.KindOrdenanzaFiscal},
+			{Base: model.Base{ID: "normativa-93", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa", RetrievedAt: time.Date(2026, 12, 11, 9, 0, 0, 0, model.Madrid())}, Title: "Ordenanza de limpieza", Kind: model.KindOrdenanza, PDFURL: &pdf},
+		},
+		Meta: output.Meta{Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa", RetrievedAt: "2026-12-11T09:00:00+01:00", Attribution: "Ayuntamiento de Alicante"},
+	}
+	var buf bytes.Buffer
+	if err := renderRegsText(&buf, res); err != nil {
+		t.Fatalf("renderRegsText: %v", err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "https://www.alicante.es/es/normativa") {
+		t.Errorf("the readable output carries the listing address as a norm's page:\n%s", out)
+	}
+	if !strings.Contains(out, pdf) {
+		t.Errorf("the PDF of the ficha is missing from the block:\n%s", out)
+	}
+}

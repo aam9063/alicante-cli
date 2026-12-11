@@ -98,19 +98,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## regs (alias: normativa)
 - Qué es (para la persona): Ordenanzas, reglamentos y ordenanzas fiscales.
-- Subcomandos y flags: `list [--kind] [--area]`, `show ID [--article N]`, `search TEXT [--kind] [--area]`, `drafts`, `sync`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante regs list --json` (el cuerpo llega con la Ola 3).
-- Herramienta MCP: `regs_list`, `regs_search`, `reg_show`, `regs_drafts` (readOnlyHint: true).
+- Subcomandos y flags: `list [--area SLUG] [--kind TIPO] [--year AAAA]` (más los comunes de §5.2), `show ID [--article N]`, `search TEXT [--kind] [--area]`, `drafts`, `sync` (show/search/drafts/sync llegan con NORM-02/NORM-03).
+- Cómo reproducir: `ALICANTE_BASE_URL_NORMATIVA=http://127.0.0.1:<puerto> bin/alicante regs list --json` contra las capturas de `testdata/normativa/` servidas en loopback (el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `regs_list`, `regs_search`, `reg_show`, `regs_drafts` (readOnlyHint: true) — llegan con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 5.
 - Pantalla TUI: ninguna todavía (el detalle de norma con artículos llega con TUI-02).
-- Buscable con `search`: sí (índice regs, FTS5 del índice local).
-- Código: pendiente → `internal/source/normativa/` y `internal/search/` (§8.3).
-- Fuente: SRC-NORMA (y SRC-PROY para `drafts`) · `www.alicante.es/es/normativa/<área>` · caché 24 h (índice).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Buscable con `search`: sí (índice regs, FTS5 del índice local) — pendiente (UX-03).
+- Código: `internal/app/regs.go` → `internal/source/normativa/` (client.go, parse.go, parse_ficha.go); comando `internal/cli/regs.go`. `internal/search/` llega con NORM-03.
+- Fuente: SRC-NORMA (y SRC-PROY para `drafts`) · portada `www.alicante.es/es/normativa` (154 normas, un único listado Drupal sin paginación) y 20 filtros por área `www.alicante.es/es/normativa/<área>` (SPIKE-03 §2) · caché 24 h **dentro del proceso** (namespace `normativa-listado`); la fila legal de `docs/legal.md` sigue pendiente de firma por el responsable.
+- Fila legal: docs/legal.md#SRC-NORMA (pendiente de firma; no se firma desde el código).
 - Esquema: `schemas/regulation.json`, `schemas/article.json`, `schemas/draft_regulation.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el sello vertical de validación (CSV) de los PDF sale como letras sueltas y hay que limpiarlo (SPIKE-03).
-- Estado: pendiente (Ola 3 · NORM-01..05).
+- Capturas: `testdata/normativa/listado/` (portada + 20 áreas, con sus `*.entries.json`) y `testdata/normativa/ficha.*.html` (15 fichas), capturadas por SPIKE-03.
+- Trampas conocidas: el tipo es una taxonomía de dos niveles (`h3.lineage-item`, portada y áreas); la tabla que lo mapea al vocabulario `kind`/`subkind` de ARRANQUE §4 es cerrada y un tipo nuevo para con `source_changed` (exit 7), igual que una fila que pierde su id `node-normativa-<n>`, su alias o su título. La portada y las áreas no llevan fechas: `--year` no puede filtrar todavía (aviso en `meta.notice`) y nunca se inventa una fecha (P-04). La referencia de publicación (BOP) solo vive dentro del PDF (SPIKE-03 §3): `regs list` entrega `bulletin: null` y `unverified_publication: true` (P-05) hasta que NORM-02/NORM-03 lean el PDF; el sello vertical de validación (CSV) de esos PDF sale como letras sueltas y habrá que limpiarlo. `--area` solo admite los 20 slugs documentados (18 áreas + `el-ayuntamiento` + `la-ciudad`, su unión es exactamente la portada); `--kind` solo admite el vocabulario de §4; ambos fuera de catálogo son error de uso (exit 2). `--offline` es error de uso: la caché del listado vive dentro del proceso y no hay caché persistente. El parser de ficha (`parse_ficha.go`, base de `regs show`) exige tipo completo, áreas, última actualización y al menos un PDF; el Servicio responsable es el único campo opcional (una ficha puede llevar dos). `--json` y `--jsonl` juntas son error de uso; `--limit` negativo también.
+- Estado: `list` hecho (Ola 3 · NORM-01 · texto, `--json`, `--jsonl`, filtros); `show`, `search`, `drafts` y `sync` llegan con NORM-02/NORM-03; la herramienta MCP llega con MCP-01.
 
 ## urban (alias: urbanismo)
 - Qué es (para la persona): Normativa urbanística y criterios.

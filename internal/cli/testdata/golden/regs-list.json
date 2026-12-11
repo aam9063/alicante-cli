@@ -1,0 +1,70 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "normativa-90",
+      "source": "SRC-NORMA",
+      "source_url": "https://www.alicante.es/es/normativa",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Impuesto sobre bienes inmuebles",
+      "kind": "ordenanza_fiscal",
+      "subkind": "impuesto",
+      "area": "hacienda",
+      "approved_by": null,
+      "approved_at": null,
+      "bulletin": null,
+      "in_force_from": null,
+      "pdf_url": null,
+      "sha256": null,
+      "articles": null,
+      "unverified_publication": true
+    },
+    {
+      "id": "normativa-41",
+      "source": "SRC-NORMA",
+      "source_url": "https://www.alicante.es/es/normativa",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Reglamento Orgánico de los Distritos y de Participación Ciudadana",
+      "kind": "reglamento",
+      "subkind": null,
+      "area": null,
+      "approved_by": null,
+      "approved_at": null,
+      "bulletin": null,
+      "in_force_from": null,
+      "pdf_url": null,
+      "sha256": null,
+      "articles": null,
+      "unverified_publication": true
+    },
+    {
+      "id": "normativa-118",
+      "source": "SRC-NORMA",
+      "source_url": "https://www.alicante.es/es/normativa",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Instrucción 2/2017 - Definición del concepto \"patio ingles\"",
+      "kind": "instruccion",
+      "subkind": null,
+      "area": null,
+      "approved_by": null,
+      "approved_at": null,
+      "bulletin": null,
+      "in_force_from": null,
+      "pdf_url": null,
+      "sha256": null,
+      "articles": null,
+      "unverified_publication": true
+    }
+  ],
+  "meta": {
+    "source": "SRC-NORMA",
+    "source_url": "https://www.alicante.es/es/normativa",
+    "retrieved_at": "2026-12-11T08:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 3600,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La referencia de publicación (BOP) todavía no se verifica desde el listado: la versión oficial de cada norma es la publicada en el boletín."
+  }
+}
