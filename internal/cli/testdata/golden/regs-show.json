@@ -1,0 +1,52 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "normativa-92",
+      "source": "SRC-NORMA",
+      "source_url": "https://www.alicante.es/es/normativa/impuesto-actividades-economicas",
+      "retrieved_at": "2026-12-11T12:00:00+01:00",
+      "title": "Impuesto sobre actividades económicas",
+      "kind": "ordenanza_fiscal",
+      "subkind": null,
+      "area": null,
+      "approved_by": "Pleno",
+      "approved_at": "2025-03-27",
+      "bulletin": {
+        "name": "BOP",
+        "number": "82",
+        "date": "2025-05-02"
+      },
+      "in_force_from": null,
+      "pdf_url": null,
+      "sha256": null,
+      "articles": [
+        {
+          "id": "normativa-92",
+          "source": "SRC-NORMA",
+          "source_url": "https://www.alicante.es/es/normativa/impuesto-actividades-economicas",
+          "retrieved_at": "2026-12-11T12:00:00+01:00",
+          "regulation_id": "normativa-92",
+          "number": "1",
+          "heading": "Sujetos pasivos",
+          "text": "Son sujetos pasivos las personas físicas o jurídicas que realicen la actividad.",
+          "path": [
+            "Título I"
+          ]
+        }
+      ],
+      "unverified_publication": false
+    }
+  ],
+  "meta": {
+    "source": "SRC-NORMA",
+    "source_url": "https://www.alicante.es/es/normativa/impuesto-actividades-economicas",
+    "retrieved_at": "2026-12-11T12:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 1800,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La referencia del boletín se comprueba en el PDF de la norma; la versión oficial es la publicada."
+  }
+}

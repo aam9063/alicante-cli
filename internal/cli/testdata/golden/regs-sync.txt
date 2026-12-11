@@ -1,0 +1,8 @@
+Índice de normativa · 154 normas vistas
+
+  Descargadas: 12
+  Saltadas (ya estaban): 141
+  Fallidas: 1
+
+Fuente: Ayuntamiento de Alicante · Portal del Ayuntamiento · consultado hace 10 min
+La sincronización respeta el Crawl-delay: 10 del portal entre peticiones.
