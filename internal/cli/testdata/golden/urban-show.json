@@ -1,0 +1,34 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "urban-impuesto-construcciones-instalaciones-y-obras",
+      "source": "SRC-URB",
+      "source_url": "https://www.alicante.es/es/normativa/impuesto-construcciones-instalaciones-y-obras",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Impuesto sobre construcciones, instalaciones y obras",
+      "kind": "ordenanza_fiscal",
+      "subkind": "impuesto",
+      "area": "hacienda",
+      "approved_by": null,
+      "approved_at": null,
+      "bulletin": null,
+      "in_force_from": null,
+      "pdf_url": "https://www.alicante.es/sites/default/files/documentos/202312/ordenanza-impuesto-construcciones-instalaciones-y-obras.pdf",
+      "sha256": null,
+      "articles": null,
+      "unverified_publication": true
+    }
+  ],
+  "meta": {
+    "source": "SRC-URB",
+    "source_url": "https://www.alicante.es/es/normativa/impuesto-construcciones-instalaciones-y-obras",
+    "retrieved_at": "2026-12-11T08:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 3600,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La referencia de publicación (BOP) no sale del listado ni de la ficha urbanística: la versión oficial de cada norma es la publicada en el boletín."
+  }
+}

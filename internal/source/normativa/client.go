@@ -233,6 +233,8 @@ func (c *Client) FetchFicha(ctx context.Context, q FichaQuery) (Ficha, error) {
 		return Ficha{}, err
 	}
 	ficha.SourceURL = c.FichaSourceURL(q.Slug)
+	ficha.RetrievedAt = res.RetrievedAt.Truncate(time.Second)
+	ficha.Stale = res.Stale
 	ficha.FromCache = res.FromCache
 	return ficha, nil
 }

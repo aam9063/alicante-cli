@@ -78,7 +78,18 @@ type Ficha struct {
 	Services   []FichaService
 	LastUpdate model.Date
 	PDFs       []FichaPDF
-	SourceURL  string
+	// Description is the field-normativa-descripcion of the ficha: the
+	// datum some fichas write over the document (the URCI expediente of the
+	// interpretación criterios, SPIKE-URB-PROY §3). Optional: empty when the
+	// ficha carries none (P-04).
+	Description string
+	SourceURL   string
+	// RetrievedAt is the moment the ficha body was fetched, for the Base of
+	// the answers the use case builds over it (P-08).
+	RetrievedAt time.Time
+	// Stale is the freshness verdict of internal/httpx for the fetch, so the
+	// meta of the answers the use case builds cannot lie (P-08).
+	Stale bool
 	// FromCache says the ficha body came from the in-process cache, not the
 	// network: the walk of `regs sync` waits the crawl delay only after a
 	// request that really hit the portal (P-06).
@@ -125,10 +136,27 @@ func parseFicha(body []byte, slug string) (Ficha, error) {
 	if f.LastUpdate, err = parseLastUpdate(body); err != nil {
 		return Ficha{}, err
 	}
+	f.Description = parseDescription(body)
 	if f.PDFs, err = parsePDFs(body); err != nil {
 		return Ficha{}, err
 	}
 	return f, nil
+}
+
+// parseDescription extracts the field-normativa-descripcion of the ficha.
+// The field is optional: a ficha without it answers an empty description,
+// never an invented one (P-04).
+func parseDescription(body []byte) string {
+	block := fieldBlock(body, "field-name-field-normativa-descripcion", "</div></div>")
+	if block == nil {
+		return ""
+	}
+	// The block starts inside the class attribute of the field div: past the
+	// end of the opening tag is where the content begins.
+	if gt := bytes.IndexByte(block, '>'); gt >= 0 {
+		block = block[gt+1:]
+	}
+	return text(block)
 }
 
 // parseTipo extracts the full taxonomy of the field-normativa-tipo block.

@@ -82,6 +82,7 @@ func defaultProfilesPath() string {
 type App struct {
 	edictos  NoticesSource
 	regs     RegsSource
+	urban    UrbanSource
 	news     NewsSource
 	agenda   AgendaSource
 	jobs     JobsSource
@@ -151,6 +152,7 @@ func New(version string, opts ...Option) *App {
 		agenda:       webClient,
 		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
 		regs:         normativaClient,
+		urban:        normativaClient,
 		jobs:         jobsClient(version),
 		sede:         sedeClient,
 		carpeta:      sedeClient,
