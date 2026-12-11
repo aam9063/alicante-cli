@@ -68,6 +68,11 @@ go test ./...
 # The import-architecture rules of AGENTS.md §5.1 (QA-01) are part of the test
 # suite: internal/archtest runs with `go test ./...` above.
 
+# The golden screens of the TUI home (UX-01, S4) run separately: teatest is
+# slower than a plain test, and the Makefile exposes them as `make tui-smoke`.
+step "tui-smoke"
+go test ./internal/tui/ -run TestSmoke
+
 # The five QA-01 checks report every failure instead of stopping at the first:
 # the owner fixes all the missing docs/scrubs in one pass.
 check_failed=0
