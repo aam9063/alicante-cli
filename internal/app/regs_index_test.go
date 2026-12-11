@@ -113,3 +113,68 @@ func TestShowCarriesTheSyncStamp(t *testing.T) {
 		t.Errorf("norm retrieved_at = %s, want the stamp the sync wrote (%s)", got, stamp.Format(time.RFC3339))
 	}
 }
+
+// TestRegsSearchOverTheRealIndex is the seam of NORM-04: two norms with their
+// articles go into the real database, and the search finds them with the
+// accent folding of the index, honouring the kind and the area filters.
+func TestRegsSearchOverTheRealIndex(t *testing.T) {
+	db, err := openTempStore(t)
+	if err != nil {
+		t.Fatalf("store: %v", err)
+	}
+	index, writer := NewRegsIndex(db)
+	stamp := time.Date(2026, 12, 11, 9, 0, 0, 0, model.Madrid())
+	mk := func(id, title, kind, area, number, text string) model.Regulation {
+		base := model.Base{ID: id, Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/" + id, RetrievedAt: stamp}
+		norm := model.Regulation{Base: base, Title: title, Kind: model.RegulationKind(kind)}
+		if area != "" {
+			areaCopy := area
+			norm.Area = &areaCopy
+		}
+		norm.Articles = []model.Article{{Base: base, RegulationID: id, Number: number, Text: text}}
+		return norm
+	}
+	for _, norm := range []model.Regulation{
+		mk("normativa-120", "Ordenanza de contaminación acústica", "ordenanza", "medio-ambiente", "23", "Las terrazas no podrán superar los límites de ruido."),
+		mk("normativa-121", "Ordenanza fiscal de la tasa de terrazas", "ordenanza_fiscal", "hacienda", "4", "La tasa de terrazas se devenga por la ocupación."),
+	} {
+		if _, err := writer.Put(norm); err != nil {
+			t.Fatalf("Put(%s): %v", norm.ID, err)
+		}
+	}
+
+	a := &App{regsIndex: index, now: func() time.Time { return stamp.Add(time.Hour) }}
+	res, err := a.RegsSearch(context.Background(), RegsSearchQuery{Text: "terrazas"})
+	if err != nil {
+		t.Fatalf("RegsSearch: %v", err)
+	}
+	if len(res.Hits) != 2 {
+		t.Fatalf("got %d hits, want the two norms that mention terrazas", len(res.Hits))
+	}
+	if res.Hits[0].Title == "" || res.Hits[0].Fragment == "" {
+		t.Errorf("the hit carries no title or fragment: %+v", res.Hits[0])
+	}
+	filtered, err := a.RegsSearch(context.Background(), RegsSearchQuery{Text: "terrazas", Kind: "ordenanza_fiscal"})
+	if err != nil {
+		t.Fatalf("RegsSearch kind: %v", err)
+	}
+	if len(filtered.Hits) != 1 || filtered.Hits[0].RegulationID != "normativa-121" {
+		t.Errorf("kind filter kept %+v", filtered.Hits)
+	}
+	byArea, err := a.RegsSearch(context.Background(), RegsSearchQuery{Text: "terrazas", Area: "medio-ambiente"})
+	if err != nil {
+		t.Fatalf("RegsSearch area: %v", err)
+	}
+	if len(byArea.Hits) != 1 || byArea.Hits[0].RegulationID != "normativa-120" {
+		t.Errorf("area filter kept %+v", byArea.Hits)
+	}
+	// The accent folding of the index: the text has no accent in the query
+	// and the article carries it.
+	accented, err := a.RegsSearch(context.Background(), RegsSearchQuery{Text: "limites"})
+	if err != nil {
+		t.Fatalf("RegsSearch accented: %v", err)
+	}
+	if len(accented.Hits) == 0 {
+		t.Error("an unaccented query must find the accented text of the article")
+	}
+}

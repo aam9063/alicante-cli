@@ -58,6 +58,12 @@ type RegsIndex interface {
 	// Regulation answers one stored norm, found=false when the index has
 	// none (the honest empty of `regs show --offline`).
 	Regulation(id string) (RegsStored, bool, error)
+	// SearchArticlesIn answers the full-text search of `regs search`,
+	// narrowed by the kind and the area of the norm (NORM-04).
+	SearchArticlesIn(query, kind, area string, limit int) ([]store.ArticleHit, error)
+	// RegulationKindArea names the kind and the area of a stored norm, so a
+	// hit can carry the norm it belongs to.
+	RegulationKindArea(id string) (title, kind, area string, found bool, err error)
 }
 
 // RegsIndexWriter is the writable half of the index: what the sync walk
@@ -454,6 +460,19 @@ func NewRegsIndex(db *store.DB) (RegsIndex, RegsIndexWriter) {
 }
 
 // Regulation answers one stored norm (T4).
+func (s *storeRegsIndex) SearchArticlesIn(query, kind, area string, limit int) ([]store.ArticleHit, error) {
+	return s.db.SearchArticlesIn(query, kind, area, limit)
+}
+
+// RegulationKindArea reads the three fields a search hit shows about its norm.
+func (s *storeRegsIndex) RegulationKindArea(id string) (string, string, string, bool, error) {
+	row, found, err := s.db.Regulation(id)
+	if err != nil || !found {
+		return "", "", "", found, err
+	}
+	return row.Title, row.Kind, row.Area, true, nil
+}
+
 func (s *storeRegsIndex) Regulation(id string) (RegsStored, bool, error) {
 	row, found, err := s.db.Regulation(id)
 	if err != nil || !found {

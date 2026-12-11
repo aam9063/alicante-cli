@@ -8,6 +8,7 @@ import (
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/store"
 )
 
 // NORM-03 T3/T4 use-case tests: `regs show` reads the local index and the
@@ -56,6 +57,20 @@ type regsStoredArticle = RegsStoredArticle
 
 func newFakeRegsIndex() *fakeRegsIndex {
 	return &fakeRegsIndex{rows: map[string]regsStoredRow{}}
+}
+
+// SearchArticlesIn answers no hit: the show tests do not search.
+func (f *fakeRegsIndex) SearchArticlesIn(string, string, string, int) ([]store.ArticleHit, error) {
+	return nil, nil
+}
+
+// RegulationKindArea answers from the same rows the show tests seed.
+func (f *fakeRegsIndex) RegulationKindArea(id string) (string, string, string, bool, error) {
+	row, ok := f.rows[id]
+	if !ok {
+		return "", "", "", false, nil
+	}
+	return row.reg.title, row.reg.kind, row.reg.area, true, nil
 }
 
 func (f *fakeRegsIndex) Regulation(id string) (RegsStored, bool, error) {

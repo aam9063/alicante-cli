@@ -64,9 +64,22 @@ func ftsQuery(tokens []string) string {
 // hits, best first. Every query token must match (implicit AND). A limit of
 // zero or less returns all matches.
 func (db *DB) SearchArticles(query string, limit int) ([]ArticleHit, error) {
+	return db.SearchArticlesIn(query, "", "", limit)
+}
+
+// SearchArticlesIn is SearchArticles narrowed by the kind and the area of the
+// norm (the filters of `regs search`): an empty filter keeps every norm. The
+// narrowing runs on the stored regulation rows, so a hit never comes from a
+// norm the caller did not ask for.
+func (db *DB) SearchArticlesIn(query, kind, area string, limit int) ([]ArticleHit, error) {
 	tokens := searchTokens(query)
 	if len(tokens) == 0 {
 		return nil, nil
+	}
+	if limit <= 0 {
+		// SQLite reads LIMIT 0 as "no rows"; the documented contract of this
+		// method is that zero or less means every match.
+		limit = -1
 	}
 
 	rows, err := db.sql.Query(`SELECT f.regulation_id, f.article_number, a.heading, a.path, a.text
@@ -74,9 +87,11 @@ func (db *DB) SearchArticles(query string, limit int) ([]ArticleHit, error) {
 		JOIN articles AS a
 			ON a.regulation_id = f.regulation_id AND a.number = f.article_number
 		WHERE articles_fts MATCH ?
+			AND (? = '' OR f.regulation_id IN (SELECT id FROM regulations WHERE kind = ?))
+			AND (? = '' OR f.regulation_id IN (SELECT id FROM regulations WHERE area = ?))
 		ORDER BY rank
 		LIMIT ?`,
-		ftsQuery(tokens), limit)
+		ftsQuery(tokens), kind, kind, area, area, limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: search articles: %w", err)
 	}
