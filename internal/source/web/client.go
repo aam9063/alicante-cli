@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -314,17 +313,4 @@ func mapFetchError(err error, messages map[string]string) error {
 	e := errs.New(t, message)
 	e.Detail = hxErr.Error()
 	return e
-}
-
-// baseFromEnv is the environment variable the fetch harness uses to point
-// the source at a local fixture server (AGENTS.md §2: `make e2e`).
-const baseFromEnv = "ALICANTE_BASE_URL_WEB"
-
-// BaseFromEnvOrDefault returns the base URL the composition root should use:
-// the fetch harness override when set, the canonical host otherwise.
-func BaseFromEnvOrDefault() string {
-	if v := os.Getenv(baseFromEnv); v != "" {
-		return v
-	}
-	return "https://www.alicante.es"
 }
