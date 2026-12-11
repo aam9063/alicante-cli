@@ -17,6 +17,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
 	"github.com/aam9063/alicante-cli/internal/source/web"
+	"github.com/aam9063/alicante-cli/internal/store"
 )
 
 // NoticesSource is the fetch interface of the edictos feed the use case
@@ -90,6 +91,21 @@ type App struct {
 	cita     CitaSource
 	now      func() time.Time
 
+	// regsIndex is the local norm index `regs show` reads (NORM-03 T4);
+	// regsIndexWriter is its writable half, the sink `regs sync` fills
+	// (T3); regsSync is the walk the sync use case runs. The composition
+	// root wires all three; a nil regsIndex makes `regs show` answer an
+	// internal failure instead of panicking.
+	regsIndex       RegsIndex
+	regsIndexWriter RegsIndexWriter
+	regsSync        RegsSyncFunc
+	// indexOnce opens the local database once per process; indexErr keeps the
+	// failure so every later call answers the same instead of retrying.
+	indexOnce sync.Once
+	indexErr  error
+	// indexDB is the handle this App opened, so Close can release it.
+	indexDB *store.DB
+
 	// slotsMu guards the courtesy memory of T5: the stored availability
 	// answers of the AppointmentSlots use case, keyed by
 	// "<área>/<cola>/<fecha>". One process serves several calls (tests, MCP,
@@ -127,11 +143,13 @@ func New(version string, opts ...Option) *App {
 	// One portal client serves both pages of the source: the news listing
 	// and the agenda (PUB-01), each with its own cache namespace.
 	webClient := web.NewClient(os.Getenv(webBaseEnv), version)
+	// The normativa client serves the listing and the sync walk of NORM-03.
+	normativaClient := normativa.NewClient(os.Getenv(regsBaseEnv), version)
 	a := &App{
 		news:         webClient,
 		agenda:       webClient,
 		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
-		regs:         normativa.NewClient(os.Getenv(regsBaseEnv), version),
+		regs:         normativaClient,
 		jobs:         jobsClient(version),
 		sede:         sedeClient,
 		carpeta:      sedeClient,
@@ -140,6 +158,7 @@ func New(version string, opts ...Option) *App {
 		slotsMemo:    map[string]slotsEntry{},
 		profilesPath: defaultProfilesPath(),
 	}
+	a.regsSync = normativaClient.SyncList
 	for _, o := range opts {
 		o(a)
 	}
