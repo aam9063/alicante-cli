@@ -471,6 +471,8 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Trampas conocidas: cada paso del cómputo cita su artículo de la Ley 39/2015 (30.1 exclusiones, 30.2 naturales explícitos, 30.3 inicio y mes sin día equivalente, 30.4 prórroga del último día inhábil); el modo `--business` es el defecto de los plazos por días (art. 30.1) y `--natural` nunca sale por defecto (art. 30.2); agosto se cuenta como hábil y la salida lo dice cuando el cómputo lo toca, con su art. 43.4 (S7: ninguna fuente capturada lo declara inhábil para Alicante); `--days`, `--months` y `--years` son excluyentes (una cantidad por consulta) y `--business`/`--natural` solo aplican a `--days`; una fecha de `--from` o un vencimiento fuera de los años publicados es error tipado (exit 4) que lista los años cubiertos, igual que `holidays`, y el cómputo no continúa (S6); `--offline` es error de uso (la fuente no tiene caché persistente); `--json` y `--jsonl` juntas son error de uso.
 - Estado: implementado (Ola 3 · PLZ-01).
 
+- Interpretación documentada (PLZ-01): el vencimiento por meses o años se ancla al número de día de la notificación (de fecha a fecha: notificado el 15, vence el 15; notificado el 31 de enero, el 28 de febrero por el art. 30.3), que es la lectura dominante y la que hace coherente la regla del día sin equivalente. El «día siguiente» como primer día contado se aplica igual en días y en meses, así que vence = notificación + cantidad. La cita del paso de inicio es el art. 30.3 en todos los casos: ese artículo rige los plazos de meses y años, y para los días la regla del día siguiente llega por doctrina, no por los arts. 30.1-30.4; se cita el 30.3 porque es el único que la enuncia.
+
 ## CIUDAD
 
 ## bus

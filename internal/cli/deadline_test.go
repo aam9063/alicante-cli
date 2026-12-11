@@ -272,7 +272,7 @@ func TestDeadlineUsageErrors(t *testing.T) {
 		{"plazo", "--from", "2026-01-01", "--days", "-3"},                           // negative
 		{"plazo", "--from", "2026-01-01", "--days", "3", "--business", "--natural"}, // two modes
 		{"plazo", "--from", "2026-01-01", "--months", "1", "--natural"},             // mode without days
-		{"plazo", "--from", "2026-01-01", "--offline"},                              // no persistent cache
+		{"plazo", "--from", "2026-01-01", "--days", "3", "--offline"},               // no persistent cache
 		{"plazo", "--from", "2026-01-01", "--days", "3", "--json", "--jsonl"},       // two contracts
 		{"plazo", "--from", "2026-01-01", "--days", "3", "extra"},                   // positional arg
 	} {
