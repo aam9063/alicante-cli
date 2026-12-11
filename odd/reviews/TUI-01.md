@@ -99,6 +99,30 @@ norma y de oposición (TUI-02), y la vista de sesión de `tramitar` (TRAMITA-07)
    `Procedure`, `Regs`, `Jobs`, `Notices`), y reservar, anular o presentar
    siguen en el CLI con `--confirm`.
 
+6. **El banner no coincidía con su dibujo (L6, S14).** *Causa confirmada.* Dos
+   defectos encadenados. Primero, `tools/img2blocks.go` muestreaba la imagen de
+   704x176 un píxel por celda: a 88 columnas cada celda cubre 8x8 px y a 66
+   10,67 px (2,67 celdas del dibujo, no entero), así que el mosaico salía con
+   barras verticales y chevrones (moiré). Corregido dibujando cada ancho **en su
+   propia rejilla** desde la escena única (`tools/drawbanner/banner`), sin
+   remuestrear: 44x11, 66x17 y 88x22 celdas, y el PNG maestro se valida contra
+   la misma escena al generar. Segundo, aun sin moiré el mosaico seguía siendo
+   un damero: el dibujo tesela sus baldosas y su onda mueve las bandas una banda
+   entera, lo que se lee como bandas a 44 filas pero a 22 (o 17) convierte cada
+   fila en una alternancia de colores cada 3-7 celdas. Corregido escalando la
+   amplitud de la onda a la rejilla (tres cuartos de banda fuera del dibujo
+   maestro; el PNG no cambia ni un byte). *Evidencia*: `TestBannerMosaicReadsAsBands`
+   falla con el arte anterior en 11 filas (18 cambios de color por fila a 44
+   columnas) y pasa después; `TestBannerArtIsTheSceneOfItsGrid` y
+   `TestBannerMosaicFollowsTheDrawing` pinzan el arte contra la escena; y el PNG
+   rendido se miró al lado de `assets/banner/banner.png` en las dos iteraciones.
+
+7. **Trabajo de banner en un solo commit.** *Riesgo de revisión aceptado.* La
+   extracción de la escena, la generación por rejilla y el escalado de la
+   amplitud viajan juntos (947 líneas) porque la corrección se hizo sobre la
+   rejilla ya compartida; separarlos exigía inventar un estado intermedio que
+   nunca pasó por revisión. Se avisa en el PR como carga de revisión.
+
 ## Lo que no se pudo verificar
 
 - **La TUI en un terminal real.** Esta sesión no tiene TTY: no se observó la
