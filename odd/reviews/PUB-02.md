@@ -39,6 +39,31 @@ reencuadrada a lo que la fuente permite.
   en origen el valor está en el cruce. No se crea `internal/source/bop/` hasta
   que exista una forma confirmada de listar.
 
+## Hallazgos
+
+**Sin bloqueos, y ninguno de código.**
+
+1. **La fila legal prometía un mecanismo que no existe.** *Causa confirmada.*
+   «go condicionado» estaba condicionado a «cómo listar por fecha y emisor sin
+   certificado», y la lectura en origen demuestra que no hay forma: `robots.txt`
+   prohíbe las siete rutas del BOP y `/bop2/` responde 403 sin identificación.
+   No es un defecto de la implementación —no la hay— sino de la premisa de la
+   fila, y por eso el corte correcto era parar y preguntar, como se hizo.
+2. **La anotación legal del escritor es correcta y no toca lo que no debe.**
+   *Hecho observado.* Las celdas de «Texto legal leído» y `robots.txt` quedaron
+   con la evidencia y la fecha de las capturas; Decisión, Condiciones y Firma
+   siguieron intactas hasta que el propietario decidió, y su instrucción es lo
+   único que ahora cambia esas dos celdas.
+3. **Una decisión legal no se delega ni se firma por un agente.** *Hecho
+   observado.* El agente podía haber escrito el paquete ignorando el `Disallow`
+   y «ya veríamos»; paró. Es el comportamiento que AGENTS.md pide en «Cuándo
+   parar y preguntar» y en «Nunca: firmar o dar por firmada una fila».
+4. **El reencuadre deja el comando sin listado propio.** *Consecuencia asumida.*
+   `bulletin bop` enlaza lo que el Ayuntamiento publica; no habrá paquete
+   `internal/source/bop/` mientras no exista una forma confirmada de listar. Es
+   lo que la fila dice ahora, y evita un paquete que nacería pidiendo rutas
+   prohibidas.
+
 ## Verificación ejecutada
 
 - `bash scripts/check_legal.sh` → `check_legal: OK`.
