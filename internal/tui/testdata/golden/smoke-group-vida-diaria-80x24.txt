@@ -1,0 +1,8 @@
+
+  VIDA DIARIA
+
+  > 25  farmacias   Farmacias de guardia ahora
+    26  reciclaje   Ecopuntos, ecoparques y enseres
+    27  agua        Cortes de agua programados
+  Uso: alicante farmacias [flags]
+  ↑/↓  mover       enter  abrir       esc  volver       q  salir

@@ -66,3 +66,60 @@ func TestSmokeHomeNoBanner80x24(t *testing.T) {
 	tm := teatest.NewTestModel(t, smokeModel(), teatest.WithInitialTermSize(80, 24))
 	checkGolden(t, "smoke-80x24-no-banner.txt", quitAfterRender(t, tm))
 }
+
+// The screens below the index are pinned from the model, driven at the fixed
+// size of the golden, and not through teatest: the output stream of teatest
+// is drained by whoever polls it, so a second screen read from it depends on
+// the timing of the renderer's repaints (see quitAfterRender). The model
+// state a person really reaches is the same one these goldens capture.
+
+// screenModel builds the model of the screens below the index at 80x24: the
+// fixture index of the home goldens and the stand-in loader of the
+// navigation tests.
+func screenModel() *homeModel {
+	return NewHome(testSections(), testUsage, WithoutAnimation(), WithSize(80, 24), WithLoader(testLoader())).(*homeModel)
+}
+
+// drive sends one key and runs the loader that key starts, so a golden never
+// waits on the timer of the shortcut buffer.
+func drive(t *testing.T, m *homeModel, msg tea.KeyMsg) *homeModel {
+	t.Helper()
+	next, cmd := m.Update(msg)
+	m = next.(*homeModel)
+	if cmd == nil || !m.loading {
+		return m
+	}
+	next, _ = m.Update(cmd())
+	return next.(*homeModel)
+}
+
+// TestSmokeGroupScreens pins one screen per group of the fixture index at
+// 80x24 (S4): the title of the group, its rows with the cursor on the row
+// whose shortcut was typed, and the usage line of that row.
+func TestSmokeGroupScreens(t *testing.T) {
+	cases := []struct{ name, keys, golden string }{
+		{"citas y trámites", "1", "smoke-group-citas-80x24.txt"},
+		{"ciudad", "24", "smoke-group-ciudad-80x24.txt"},
+		{"vida diaria", "25", "smoke-group-vida-diaria-80x24.txt"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("NO_COLOR", "1")
+			m := screenModel()
+			typeKeys(m, c.keys)
+			m = drive(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+			checkGolden(t, c.golden, m.View())
+		})
+	}
+}
+
+// TestSmokeNodeScreen pins the screen of a command at 80x24 (S4): the title,
+// the freshness note of the source and the items one Enter drills into.
+func TestSmokeNodeScreen(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := screenModel()
+	typeKeys(m, "1")
+	m = drive(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = drive(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	checkGolden(t, "smoke-node-cita-80x24.txt", m.View())
+}
