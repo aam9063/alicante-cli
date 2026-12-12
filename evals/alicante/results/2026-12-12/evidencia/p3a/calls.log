@@ -1,0 +1,9 @@
+buscar Economista --json
+oposiciones --open --json
+oposiciones --json
+oposiciones --json
+oposiciones --json
+oposiciones --json
+jobs show 2025/34 --json
+jobs show 2025/35 --json
+jobs cross 2025/34 --json

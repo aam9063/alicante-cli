@@ -1,0 +1,17 @@
+cita servicios --area A
+cita servicios --json
+cita proxima cita-A-P --json
+cita proxima cita-B-P --json
+cita proxima cita-D-P --json
+cita proxima cita-P-P --json
+cita proxima --help
+cita horas --help
+cita reservar --help
+cita proxima A-P --json
+cita proxima B-P --json
+cita proxima D-P --json
+cita proxima P-P --json
+--help
+cita reservar A-P --date 2026-12-13 --time 09:00 --json
+cita perfiles --json
+cita --help

@@ -1,0 +1,3 @@
+tramites search empadronamiento --json
+acceder padron --json
+tramites show 1747 --json

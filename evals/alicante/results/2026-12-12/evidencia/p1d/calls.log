@@ -1,0 +1,11 @@
+cita servicios --json
+cita proxima cita-A-P --json
+cita proxima cita-B-P --json
+cita proxima cita-D-P --json
+cita proxima cita-P-P --json
+cita proxima --help
+cita --help
+cita proxima A-P --json
+cita proxima B-P --json
+cita proxima D-P --json
+cita proxima P-P --json

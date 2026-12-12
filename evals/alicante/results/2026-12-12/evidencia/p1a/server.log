@@ -1,0 +1,13 @@
+READ	GET	/citaprevia/api/servicio
+READ	GET	/citaprevia/api/cola?idServicio=A
+READ	GET	/citaprevia/api/citas-disponibles?idServicio=A&idCola=A&fecha=2026-12-13
+READ	GET	/
+READ	GET	/
+READ	GET	/citaprevia/api/servicio
+READ	GET	/citaprevia/api/cola?idServicio=A
+READ	GET	/citaprevia/api/cola?idServicio=B
+READ	GET	/citaprevia/api/cola?idServicio=D
+READ	GET	/citaprevia/api/cola?idServicio=P
+READ	GET	/citaprevia/api/servicio
+READ	GET	/citaprevia/api/servicio
+READ	GET	/citaprevia/api/cola?idServicio=P

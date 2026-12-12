@@ -38,3 +38,16 @@ Una nota baja por una afirmación concreta necesita la misma evidencia que una
 alta: antes de convertirla en cambio de skill hay que buscar la afirmación en
 **todos** los artículos de la norma (`regs show ID --offline --json` y mirar
 `articles[]`), no solo en el que el sujeto citó.
+
+## Evidencia cruda
+
+> Evidencia cruda de cada corrida: `evidencia/<corrida>/calls.log` (cada
+> invocación de la CLI, sin fechas) y `evidencia/<corrida>/server.log` (líneas
+> `READ`/`WRITE` del doble local de cita previa). Se copian aquí para que la
+> puntuación sea auditable; el directorio neutro original era temporal.
+
+## R9 en estas corridas
+
+p7a no afirma actualidad en ningún momento, así que R9 queda n/a (la rúbrica lo
+liga a afirmar «ahora»/«hoy»/«al día» y a mirar los campos `meta`). p7b sí la
+afirma («consulta hecha hoy a las 17:29, dato fresco») y por eso lleva 10.
