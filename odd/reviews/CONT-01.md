@@ -64,6 +64,17 @@ filas de `docs/legal.md` y del Feature Map.
    afloja: un DIR3 ajeno queda fuera y una cadena padre (`EA9999999`) nunca se
    lee. La entrada derivada conserva el nombre del órgano ajeno a propósito: así
    se demuestra que el criterio no es el nombre.
+   *Actualización del mismo PR, con la copia completa del canal:* el propietario
+   volvió a descargar el feed y la página venía completa (476 entradas, 14 MB,
+   misma cabecera: mismo `updated` y mismo `rel="next"`) y con el texto en UTF-8
+   limpio; trae **la entrada real del Ayuntamiento** (69/26, «Junta de Gobierno
+   Local del Ayuntamiento de Alicante», RES, publicado 2026-12-11, DIR3
+   `L01030149`). La entrada derivada se quitó junto con su comentario dentro de
+   la fixture, y el criterio se pinza ahora con bytes reales: los tests de
+   rechazo conservan los DIR3 ajenos reales de las otras cinco entradas, y la
+   cadena `ParentLocatedParty` de la entrada real (Alicante/Alacant →
+   Ayuntamientos → …) vuelve a demostrar que el DIR3 que se lee es el del
+   órgano propio, nunca el de un padre.
 2. **`--type` usa el vocabulario real del CODICE, aunque quede feo.** *Hecho
    observado y decisión consciente.* Los códigos que la captura muestra son
    `1`, `2`, `3`, `50`, `7` y `8`; el filtro los acepta tal cual y un código
@@ -89,14 +100,30 @@ filas de `docs/legal.md` y del Feature Map.
    real una vez, de solo lectura y sin reintentos. Se declara en lugar de
    esconderse; no se repitió y no hay captura derivada de esa petición.
 
+6. **El presupuesto servido no era el que la fuente publica.** *Causa confirmada,
+   corregida en este PR.* El parser leía `TotalAmount` (con IVA) y lo servía como
+   «presupuesto de licitación»: para la entrada real `69/26` imprimía
+   **46761.76 EUR** mientras el propio resumen del canal dice «Importe: 42510.69
+   EUR», que es su `TaxExclusiveAmount`. El presupuesto base de licitación es el
+   importe **sin IVA**, y además es el número que la fuente publica en su línea
+   de resumen: servirlo con IVA hacía que el comando contradijera al origen y que
+   `--min-budget` comparara contra otro importe del que la persona ve al abrir el
+   anuncio. **Corregido**: se sirve `TaxExclusiveAmount`, con `TotalAmount` como
+   respaldo para una entrada que solo publique uno; el golden lo pinza en
+   42510.69.
+
 ## Lo que no se pudo verificar
 
 - **El feed en vivo.** Sigue bloqueado desde este entorno (403 en
   `/sindicacion/`, WAF en buscadores, anti-bot en datos.gob.es) y la lectura en
   vivo quedó detenida por eso. `internal/source/placsp/live_test.go` existe para
   cuando el propietario lo corra con `-tags live`.
-- **Una entrada real del Ayuntamiento.** No existe en la captura: el criterio se
-  demuestra con la entrada derivada y con los tests de rechazo.
+- **Una entrada real del Ayuntamiento.** Resuelto dentro del mismo PR, después
+  de esta revisión: la copia completa del canal (476 entradas) trae la entrada
+  real 69/26, la fixture la lleva byte a byte (con su teléfono, fax y correo
+  ocultos con los tokens de `scan_pii`) y el criterio de emisor se demuestra ya
+  con bytes reales, sin derivación. Los tests de rechazo siguen pinzados con
+  los DIR3 ajenos reales de las otras cinco entradas.
 - **La etiqueta legible de los códigos de tipo.** Requiere leer la tabla oficial
   CODICE; queda como seguimiento, no se inventó.
 - **La esquema `tender.json` original** (la del modelo) sigue siendo un
