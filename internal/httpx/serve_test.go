@@ -44,7 +44,7 @@ func TestBearerGuardAnswers401WithAFixedBody(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "protocolo")
 	})
-	const presented = "presented-secret-value"
+	const presented = "valor-presentado-de-prueba"
 	for _, c := range []struct {
 		name      string
 		authz     string
