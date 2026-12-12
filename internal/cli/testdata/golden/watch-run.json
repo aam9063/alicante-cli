@@ -1,0 +1,37 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "watch_id": "vigilancia-notice-ordenanza",
+      "type": "notice",
+      "changed": true,
+      "baseline": "edicto-anterior",
+      "last_entry_id": "edicto-nuevo",
+      "entries_seen": 3,
+      "delivered": {
+        "stdout": 1
+      },
+      "notice": "La entrada vigilada cambió: aviso entregado."
+    },
+    {
+      "watch_id": "vigilancia-water-calle",
+      "type": "water",
+      "changed": false,
+      "last_entry_id": "salida-1",
+      "entries_seen": 1,
+      "delivered": {},
+      "notice": "Sin cambios desde la última ejecución."
+    }
+  ],
+  "meta": {
+    "source": "watch",
+    "source_url": "local://alicante-cli/watch",
+    "retrieved_at": "2026-12-12T09:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El estado de las vigilancias vive en la base local: solo el identificador y el hash de la última entrada vista."
+  }
+}
