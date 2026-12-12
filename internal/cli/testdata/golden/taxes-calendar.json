@@ -1,0 +1,60 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "tributos-padron-de-vados-2026",
+      "source": "SRC-TRIB",
+      "source_url": "https://www.alicante.es/es/contenidos/calendario-del-contribuyente",
+      "retrieved_at": "2026-12-12T09:00:46Z",
+      "tax": "Padrón de Vados",
+      "from": "2026-03-01",
+      "to": "2026-04-30",
+      "direct_debit_date": "2026-04-03",
+      "rule_note": null
+    },
+    {
+      "id": "tributos-padron-de-impuesto-sobre-bienes-inmuebles-urbanos-i-b-i-2026",
+      "source": "SRC-TRIB",
+      "source_url": "https://www.alicante.es/es/contenidos/calendario-del-contribuyente",
+      "retrieved_at": "2026-12-12T09:00:46Z",
+      "tax": "Padrón de Impuesto sobre Bienes Inmuebles Urbanos (I.B.I.)",
+      "from": "2026-03-15",
+      "to": "2026-06-30",
+      "direct_debit_date": "2026-06-03",
+      "rule_note": null
+    },
+    {
+      "id": "tributos-padron-de-impuesto-sobre-bienes-inmuebles-rusticos-2026",
+      "source": "SRC-TRIB",
+      "source_url": "https://www.alicante.es/es/contenidos/calendario-del-contribuyente",
+      "retrieved_at": "2026-12-12T09:00:46Z",
+      "tax": "Padrón de Impuesto sobre Bienes Inmuebles rústicos",
+      "from": "2026-09-01",
+      "to": "2026-10-31",
+      "direct_debit_date": "2026-10-03",
+      "rule_note": null
+    },
+    {
+      "id": "tributos-sistemas-especiales-de-pago-para-el-impuesto-sobre-bienes-inmuebles-fraccionamiento-abril-2026",
+      "source": "SRC-TRIB",
+      "source_url": "https://www.alicante.es/es/contenidos/calendario-del-contribuyente",
+      "retrieved_at": "2026-12-12T09:00:46Z",
+      "tax": "Sistemas especiales de pago para el impuesto sobre bienes inmuebles (fraccionamiento, abril)",
+      "from": null,
+      "to": null,
+      "direct_debit_date": "2026-04-03",
+      "rule_note": null
+    }
+  ],
+  "meta": {
+    "source": "SRC-TRIB",
+    "source_url": "https://www.alicante.es/es/contenidos/calendario-del-contribuyente",
+    "retrieved_at": "2026-12-12T09:00:46Z",
+    "published_at": "2021-03-09T00:00:00+01:00",
+    "age_seconds": 360,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El calendario se publica recurrente («de cada año»): las fechas se sirven con el año 2026. Regla publicada por la fuente: Cuando coincida el último día del período voluntario o la fecha de cargo del recibo domiciliado con día festivo o inhábil a nivel nacional o de la Comunidad Valenciana, se trasladará al día hábil posterior. Este comando no computa vencimientos ni traslada fechas por festivos; eso lo hace `deadline` (PLZ-01)."
+  }
+}
