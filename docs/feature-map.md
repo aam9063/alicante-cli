@@ -776,20 +776,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecho el servidor stdio, su registro de lectura, los resources de normativa y los prompts, y el transporte HTTP con su token (Ola 8 · MCP-01/MCP-02/MCP-03); tramitar (MCP-04) pendiente, que con `--http` exigirá además `--token` en loopback (§9).
 
 ## skills
-- Qué es (para la persona): Skills para agentes.
-- Subcomandos y flags: sin subcomandos todavía (§5.1 define `skills` sin flags).
-- Cómo reproducir: sin implementar todavía.
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): Skills para agentes: la SKILL.md del producto.
+- Subcomandos y flags: `skills`, sin subcomandos ni flags propios (§5.1). `--json` y `--jsonl` son error de uso (código 2): la skill es un documento Markdown, no el `data` de §6.1, y no hay fuente que nombrar en `meta`.
+- Cómo reproducir: `bin/alicante skills` imprime `internal/agentdocs/SKILL.md` byte por byte (golden `internal/cli/testdata/golden/skills.txt`, idéntico al fichero); `bin/alicante skills > SKILL.md` lo deja listo para el directorio de skills de un agente; `bin/alicante skills --json; echo $?` sale 2.
+- Herramienta MCP: ninguna (no es una fuente de datos; §9 no la lista).
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
 - Pantalla TUI: ninguna todavía.
-- Buscable con `search`: no todavía.
-- Código: pendiente → `internal/agentdocs/` (sirve `internal/agentdocs/SKILL.md`).
-- Fuente: ninguna (documentación embebida en el binario).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: la rúbrica de `SKILL.md` incluye tramitar: permiso antes de empezar, nunca credenciales, `--confirm` solo tras el «sí».
-- Estado: pendiente (Ola 8 · AGENT-01).
+- Buscable con `search`: sí (índice comandos: nombre, alias y descripción).
+- Código: `internal/agentdocs/` (embed de `SKILL.md` y su frontmatter) → `internal/app/skills.go` (caso de uso) → `internal/cli/skills.go` (cuerpo de la fila, AGENT-01).
+- Fuente: ninguna (documento embebido en el binario, sin red ni caché).
+- Fila legal: no aplica (no lee ninguna fuente).
+- Esquema: no aplica (documento Markdown, no `data` de §6.1).
+- Capturas: ninguna.
+- Trampas conocidas: el documento solo promete lo que el binario hace, así que los comandos que siguen siendo stubs (`tramitar`, `vivienda`, `deportes`, `playas`, `reciclaje`, `vigilar`, `doctor`) no aparecen y la skill dice qué hacer cuando un comando contesta que no está implementado; la rúbrica es la de AGENTS.md §7 y las evals viven en `evals/alicante/` con su fecha.
+- Estado: hecho (Ola 8 · AGENT-01).
 
 ## schema
 - Qué es (para la persona): Esquemas JSON de la salida.
