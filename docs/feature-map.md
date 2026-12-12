@@ -398,20 +398,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecho (Ola 5 · CONT-01 · T2–T4; la herramienta MCP llega con MCP-01).
 
 ## grants (alias: subvenciones)
-- Qué es (para la persona): Convocatorias (BDNS).
-- Subcomandos y flags: `grants [--open]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante grants --open --json` (el cuerpo llega con la Ola 5).
-- Herramienta MCP: `grants_list` (readOnlyHint: true).
+- Qué es (para la persona): Convocatorias de subvenciones del Ayuntamiento y sus organismos en la BDNS.
+- Subcomandos y flags: `grants [--open]`; flags del lote: `--limit`, `--json`, `--jsonl`, `--refresh`, `--offline` (rechazada: la fuente no tiene caché persistente).
+- Cómo reproducir: `ALICANTE_BASE_URL_BDNS=http://127.0.0.1:PUERTO bin/alicante grants --json` contra un servidor que sirva `testdata/bdns/` (los tests lo hacen en `internal/cli/grants_test.go` y `internal/app/grants_test.go`).
+- Herramienta MCP: ninguna todavía (`grants_list` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 20.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/bdns/` (§8.3).
-- Fuente: EXT-BDNS · `infosubvenciones.es` (API REST JSON) · caché 6 h.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/grant.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el filtro por órgano del Ayuntamiento va en SPIKE-08.
-- Estado: pendiente (Ola 5 · SUBV-01).
+- Código: `internal/app/grants.go` → `internal/source/bdns/` (client.go, parse.go, filter.go).
+- Fuente: EXT-BDNS · `infosubvenciones.es` API REST JSON (`/bdnstrans/api/convocatorias/busqueda?vpd=GE` y `/bdnstrans/api/convocatorias?numConv=…`) · caché 6 h.
+- Fila legal: `docs/legal.md` EXT-BDNS (firmada el 2026-12-11; aviso legal y `robots.txt` leídos en origen el 2026-12-12, P-12).
+- Esquema: `schemas/bdns_grant.json` (el de `schemas/grant.json` es el marcador de la entidad §4 del estatuto, que no alcanza a llevar los campos del órgano que el criterio de emisor publica; esta implementación lo sustituye).
+- Capturas: `testdata/bdns/` (12-12-2026: dos páginas de la búsqueda y el detalle de la 948274 de Almoradí, con sus cabeceras; el shell de la SPA, el `robots.txt` rechazado por el WAF y el aviso legal del propio portal).
+- Trampas conocidas: el criterio de emisor es el par que la API publica en cada fila — `nivel2` (municipio: `ALICANTE`) y `nivel3` (órgano: `AYUNTAMIENTO DE ALICANTE`) — comparado exacto, **nunca el parecido del título** (las capturas llevan convocatorias de Almoradí cuyo extracto se publica en el B.O.P. de Alicante); los organismos autónomos del Ayuntamiento quedan pendientes de derivar de la propia API (SPIKE-08) y entran añadiendo su `nivel3` a `internal/source/bdns/filter.go`, nunca aflojando el criterio; el `nivel2` del Ayuntamiento no salió en la ventana de captura (las dos páginas llevan las convocatorias del día, ninguna del emisor) y su lado positivo lleva test construido. La lectura es acotada: **dos páginas de la búsqueda** (las más recientes, page 0 y 1) y **un detalle por convocatoria que pasa el criterio**, cada una una petición por ventana de caché; el API reporta 67083 páginas y nada las recorre. La búsqueda trae filas finas (sin plazo ni importe ni URL): el plazo (`fechaInicioSolicitud`/`fechaFinSolicitud`), el importe (`presupuestoTotal`) y los beneficiarios vienen del detalle, y una convocatoria sin plazo publicado se sirve con nulos — la captura 948274 publica el suyo solo como prosa (`textInicio`/`textFin`), que no se interpreta. `--open` filtra por el plazo publicado (cubre hoy); si la fuente no publica plazo, meta.notice lo dice y no se inventa ninguna apertura. La URL es la ficha de la convocatoria en el portal (`bdnstrans/GE/es/convocatorias/<código>`, la ruta de la propia aplicación del portal); el detalle trae además `anuncios` y `documentos`, **vacíos en la captura**: su forma no está documentada y no se lee hasta tener captura. El aviso legal manda citar «Origen de los datos: Intervención General de la Administración del Estado» (la `attribution` lo lleva literal) y el API estampa en cada respuesta su advertencia de datos dinámicos (en `meta.notice`). Para capturas futuras: el `robots.txt` del host **no existe** (el WAF de Hacienda responde «Autorización Requerida») y los ficheros estáticos de la SPA exigen `Referer` («Acceso Denegado» sin él); el API no lo necesita.
+- Estado: hecho (Ola 5 · SUBV-01 · T1–T4; la herramienta MCP llega con MCP-01).
 
 ## budget (alias: presupuesto)
 - Qué es (para la persona): Presupuesto, modificaciones de crédito y liquidación del ejercicio que publica el portal de gobierno abierto, cada documento con su fecha y su enlace, y los importes por capítulo de los PDF «resumen por capítulos» del presupuesto municipal.

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/bdns_grant.json",
+  "title": "BdnsGrant",
+  "description": "Convocatoria of the Ayuntamiento published in the BDNS API (SUBV-01, EXT-BDNS). Nothing is computed or guessed in: a field the source does not publish stays null, and the url links to the ficha of the convocatoria in the SNPSAP portal. The name keeps the source prefix because schemas/grant.json is the charter marker of the §4 Grant entity (internal/model), whose shape cannot carry the órgano fields the emisor criterion is pinned to (S5); the charter schema stays until its task rewrites it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","bdns_code","title","organ","municipality","received_at","url"],
+  "properties": {
+    "id": {
+      "description": "the numeric id the search row publishes",
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bdns_code": {
+      "description": "the BDNS code of the convocatoria (numeroConvocatoria of the row, codigoBDNS of the detail)",
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "title": {
+      "description": "the descripcion, byte for byte what the source publishes (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "organ": {
+      "description": "the órgano the source publishes (nivel3): the value the emisor criterion matched (S5)",
+      "type": "string",
+      "minLength": 1
+    },
+    "municipality": {
+      "description": "the municipio the source publishes (nivel2): the other half of the emisor criterion (S5)",
+      "type": "string",
+      "minLength": 1
+    },
+    "received_at": {
+      "description": "the fechaRecepcion the source publishes, byte for byte",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "budget": {
+      "description": "the presupuestoTotal the detail publishes; null when the convocatoria publishes none",
+      "type": ["number","null"]
+    },
+    "open_from": {
+      "description": "the fechaInicioSolicitud the detail publishes, null when it publishes none (the capture publishes one window only as prose: textInicio/textFin)",
+      "type": ["string","null"],
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "open_to": {
+      "description": "the fechaFinSolicitud the detail publishes, null when it publishes none",
+      "type": ["string","null"],
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "beneficiaries": {
+      "description": "the tipos de beneficiario the detail publishes, null when it publishes none",
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "url": {
+      "description": "the page of the convocatoria in the SNPSAP portal (the route the portal's own application serves), where the anuncio and the extracto are published",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
