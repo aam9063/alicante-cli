@@ -55,11 +55,10 @@ func (v Violation) String() string {
 	return fmt.Sprintf("%s: %s: %s", v.Package, v.Rule, v.Detail)
 }
 
-// TODO(MCP-01): AGENTS.md §5.1 also pins the mutating-MCP-tool safeguards
-// (S8: readOnlyHint without --allow-tramitar, no book/cancel, elicitation for
-// tramitar_click) with internal/mcp/registry_test.go as their home. That test
-// cannot exist yet: internal/mcp does not exist until MCP-01. When that task
-// creates the package, the test goes there — do not fake a registry here.
+// The mutating-MCP-tool safeguards of AGENTS.md §5.1 (readOnlyHint without
+// --allow-tramitar, no book/cancel of cita) live with their registry, in
+// internal/mcp/registry_test.go; the TODO(MCP-01) that deferred them is
+// closed.
 
 // goPackage mirrors the fields of `go list -json` that the rules need.
 type goPackage struct {
