@@ -382,20 +382,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecho (Ola 4 · PLENO-01 · T1–T4; la herramienta MCP llega con MCP-01).
 
 ## contracts (alias: contratos)
-- Qué es (para la persona): Licitaciones (PLACSP).
-- Subcomandos y flags: `contracts [--open] [--min-budget] [--type]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante contracts --open --json` (el cuerpo llega con la Ola 5).
-- Herramienta MCP: `contracts_list` (readOnlyHint: true).
+- Qué es (para la persona): Licitaciones del Ayuntamiento en PLACSP.
+- Subcomandos y flags: `contracts [--open] [--min-budget IMPORTE] [--type CODIGO]`; flags del lote: `--limit`, `--json`, `--jsonl`, `--refresh`, `--offline` (rechazada: la fuente no tiene caché persistente).
+- Cómo reproducir: `ALICANTE_BASE_URL_PLACSP=http://127.0.0.1:PUERTO bin/alicante contracts --json` contra un servidor que sirva `testdata/publicaciones/placsp/` (los tests lo hacen en `internal/cli/contracts_test.go` y `internal/app/contracts_test.go`).
+- Herramienta MCP: `contracts_list` (readOnlyHint: true; llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 19.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/placsp/` (§8.3).
-- Fuente: EXT-PLACSP · `contrataciondelestado.es/sindicacion/...` (ATOM) · caché 6 h.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/tender.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: sindicación ATOM con 500 entradas por fichero encadenadas con `next`; filtro por órgano (DIR3 L01030149) en SPIKE-08.
-- Estado: pendiente (Ola 5 · CONT-01).
+- Código: `internal/app/contracts.go` → `internal/source/placsp/` (client.go, parse.go, filter.go).
+- Fuente: EXT-PLACSP · `contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom` (ATOM/CODICE) · caché 6 h.
+- Fila legal: `docs/legal.md` EXT-PLACSP (firmada el 2026-12-11; aviso legal y `robots.txt` leídos en origen el 2026-12-12, P-12).
+- Esquema: `schemas/placsp_tender.json` (el de `schemas/tender.json` es el marcador de la entidad SRC-TRANSP del estatuto, que esta implementación sustituye).
+- Capturas: `testdata/publicaciones/placsp/licitaciones.fixture.atom.txt` (derivada, 2026-12-12: 5 entradas reales del feed que el propietario aportó + 1 derivada para el criterio de emisor, DIR3 cambiado a `L01030149`; teléfonos, correos y NIE ocultos con tokens) y las lecturas del portal (`aviso_legal.html`, `robots.txt`, rechazos del WAF).
+- Trampas conocidas: el criterio de emisor es el **DIR3** que publica el feed en `cac:LocatedContractingParty/cac:Party` (`L01030149`), nunca el parecido del nombre; los DIR3 de la cadena `ParentLocatedParty` son de otros órganos y no se leen; los organismos autónomos del Ayuntamiento quedan pendientes de derivar del propio feed. El canal sirve ficheros de 500 entradas encadenados con `rel="next"`: el comando lee **solo la primera página** (la más reciente) y no rastrea (P-12: `robots.txt` con `Disallow: /`). El plazo es solo `TenderSubmissionDeadlinePeriod`: las mismas entradas llevan `DocumentAvailabilityPeriod` y `ParticipationRequestReceptionPeriod`. La captura del propietario va con la codificación doble del texto («Ã³»): el parser sirve los bytes tal cual (P-04) y el render legible plega los saltos de línea del título. `--type` compara el `TypeCode` de CODICE tal cual (el vocabulario real de la captura: 1, 2, 3, 7, 8, 50).
+- Estado: hecho (Ola 5 · CONT-01 · T2–T4; la herramienta MCP llega con MCP-01).
 
 ## grants (alias: subvenciones)
 - Qué es (para la persona): Convocatorias (BDNS).
