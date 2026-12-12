@@ -414,20 +414,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 5 · SUBV-01).
 
 ## budget (alias: presupuesto)
-- Qué es (para la persona): Presupuesto y modificaciones.
-- Subcomandos y flags: `budget [--year]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante budget --json` (el cuerpo llega con la Ola 5).
-- Herramienta MCP: `budget_show` (readOnlyHint: true).
+- Qué es (para la persona): Presupuesto, modificaciones de crédito y liquidación del ejercicio que publica el portal de gobierno abierto, cada documento con su fecha y su enlace, y los importes por capítulo de los PDF «resumen por capítulos» del presupuesto municipal.
+- Subcomandos y flags: `budget [--year AAAA]` (y la fila en pelo, `alicante presupuesto`); flags comunes `--limit`, `--grep`, `--refresh`, `--json`, `--jsonl`; `--offline` es error de uso (sin caché persistente no hay nada que servir) y `--json --jsonl` juntas también.
+- Cómo reproducir: `ALICANTE_BASE_URL_TRANSPARENCIA=<servidor-de-capturas> bin/alicante budget --year 2025 --json` (y `presupuesto`); sin red, contra las capturas de `testdata/transparencia/` (los tests lo hacen en `internal/cli/budget_test.go` y `internal/app/budget_test.go`).
+- Herramienta MCP: ninguna todavía (`budget_list` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 21.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/transparencia/` (§8.3).
-- Fuente: SRC-TRANSP · `www.alicante.es/es/gobierno-abierto` · caché 6 h (aplica la fila de «boletines, pleno, contratos, subvenciones» de §7.2 por ser portal de publicación).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 5 · TRIB-02).
+- Código: `internal/app/budget.go` → `internal/source/transparencia/`.
+- Fuente: SRC-TRANSP · `www.alicante.es/es/gobierno-abierto` · caché 6 h (aplica la fila de «boletines, pleno, contratos, subvenciones» de §7.2 por ser portal de publicación) **dentro del proceso** (namespace `transparencia`); sin caché persistente.
+- Fila legal: SRC-TRANSP (docs/legal.md, firmada el 2026-12-11; aviso legal y `robots.txt` leídos en origen el 2026-12-12, TRIB-02).
+- Esquema: `schemas/budget_item.json`.
+- Capturas: `testdata/transparencia/` (página del portal, listado de presupuestos, página del ejercicio 2025, listado de modificaciones y los dos PDF «resumen por capítulos» de 2025, TRIB-02, 2026-12-12) más el aviso legal y el `robots.txt` del portal (capturados por TRIB-01 en `testdata/tributos/`).
+- Trampas conocidas: el portal publica el presupuesto **por ejercicio** como una página de documentos (listado «Presupuestos generales», una fila por ejercicio: 2018–2026, la prórroga de 2022 cuenta como ejercicio 2023) y las modificaciones como expedientes enlazados (listado «Modificaciones presupuestarias», el año va en cada título); los importes por capítulo solo están en los PDF «Ingresos/Gastos resumen por capítulos» de la sección municipal, que la fuente baja y lee con `pdftext` (los mismos títulos existen en cada organismo autónomo y ahí son solo enlaces). `--year` sin coincidencia es lista vacía (exit 0), no error. Nada se calcula (S6): ni totales fuera del publicado, ni desviaciones, ni porcentajes de ejecución. Solo se conoce la forma de la página de ejercicio capturada (2025); una página de otro año con otra forma para con `source_changed` (exit 7) en vez de inventarse. La fila legal está firmada «sin lectura en origen»; el aviso legal y el `robots.txt` se leyeron el 2026-12-12 (TRIB-02) y están anotados en la fila.
+- Estado: implementado (Ola 5 · TRIB-02).
 
 ## taxes (alias: tributos)
 - Qué es (para la persona): Calendario del contribuyente: periodos de pago voluntario por tributo y fecha de cargo de los domiciliados.
