@@ -4,9 +4,9 @@
 //
 // This entry point builds the command tree of UX-02: the grouped index, the
 // help template and `help TEMA`. It is also the composition root of the TUI
-// home (UX-01) and of the MCP stdio server (MCP-01): internal/cli cannot
-// import internal/tui or internal/mcp (AGENTS.md §5.1), so both cross hooks
-// installed here.
+// home (UX-01) and of the MCP server (MCP-01 stdio, MCP-03 HTTP):
+// internal/cli cannot import internal/tui or internal/mcp (AGENTS.md §5.1),
+// so both cross hooks installed here.
 package main
 
 import (
@@ -36,15 +36,25 @@ func main() {
 		defer func() { _ = a.Close() }()
 		return tui.Run(stdin, stdout, stderr, homeSections(groups), usage, tui.WithLoader(screenLoader(a)))
 	}
-	// The MCP stdio server of MCP-01 (ARRANQUE §9): the read-only tools over
-	// internal/app, served on the streams the `mcp` row passes in. stdout is
-	// the protocol channel; the use-case layer owns one App for the time the
+	// The MCP server of MCP-01 (stdio, ARRANQUE §9) and MCP-03 (streamable
+	// HTTP): the read-only tools over internal/app, served on the streams
+	// the `mcp` row passes in. In stdio, stdout is the protocol channel; in
+	// HTTP nothing is written to stdout and the token never appears in any
+	// output (S5, S8). The use-case layer owns one App for the time the
 	// server lives, so its in-process caches survive between calls.
-	cli.RunMCP = func(version string, commands []app.SearchCommand, stdin io.Reader, stdout, stderr io.Writer) error {
+	cli.RunMCP = func(version string, commands []app.SearchCommand, opts cli.MCPOptions, stdin io.Reader, stdout, stderr io.Writer) error {
 		a := app.New(version, app.WithCommandIndex(commands))
 		defer func() { _ = a.Close() }()
 		r, err := mcp.NewRegistry(a)
 		if err != nil {
+			return err
+		}
+		if opts.HTTP {
+			_, err := mcp.RunHTTP(context.Background(), r, version, mcp.HTTPOptions{
+				Addr:  opts.HTTPAddr,
+				Token: opts.Token,
+				Diag:  stderr,
+			})
 			return err
 		}
 		return mcp.Run(context.Background(), r, version, stdin, stdout, stderr)
