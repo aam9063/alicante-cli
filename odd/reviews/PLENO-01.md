@@ -82,6 +82,34 @@ estructurado, y la herramienta MCP (MCP-02).
    fuente, no de la posición en la lista: dos sesiones del mismo día no se
    confunden (`TestCouncilShowWithTheOtherSessionOfTheSameDay`).
 
+## El CI rojo del PR 53, y qué era de verdad
+
+El primer CI de este PR falló en los dos runners. Mi diagnóstico inicial
+—finales de línea— **era falso**, y se descartó con evidencia: el mensaje «el
+índice de sesiones ya no responde» lo comparte el camino de la agenda, así que
+apuntaba al sitio equivocado. Lo real eran dos diferencias de entorno:
+
+1. **Linux no tiene `pdftotext`**: `next` y `show` respondían `source_changed`
+   —que es la respuesta honesta— y tres tests no tenían `skip` para ese caso; el
+   que sí lo tenía leía un campo `detail` que el sobre de error nunca emite, así
+   que nunca se disparaba.
+2. **Windows CI sí tiene `pdftotext`, pero de otra variante** (poppler, no el
+   xpdf de esta máquina): extrae **24 puntos** del PDF de PortaFirmas y los
+   tests exigían 34.
+
+**Corregido en los tests, sin tocar código de producto ni el contrato**: la
+detección del motor es del mismo tipo que ya usaban los tests del paquete, el
+volumen y la numeración exactos se pinzan **solo** donde la extracción de
+referencia está disponible, y donde no, `skip` con el motivo y con el conteo
+observado. Y añadí el invariante que vale en toda máquina: **una agenda que se
+lee trae puntos numerados por secciones**; si viene vacía o sin numeración, el
+test falla, no salta.
+
+Dos límites que quedan dichos: con un motor que da 24, el conteo exacto no se
+comprueba (solo el invariante y el resto de aserciones de contenido cuando sí
+hay 34), y no se pudo inspeccionar el texto de ese poppler para juzgar si el
+parser debería entenderlo — queda como seguimiento con la captura del job de CI.
+
 ## Lo que no se pudo verificar
 
 - **Más de una sesión con agenda capturada.** Hay un PDF real (la sesión del
