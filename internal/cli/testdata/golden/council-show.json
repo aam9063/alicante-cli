@@ -1,0 +1,33 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "pleno-2026-11-26-s1",
+      "source": "SRC-PLENO",
+      "source_url": "https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=1&fecha=26%2F11%2F2026&sesion=1",
+      "retrieved_at": "2026-12-10T16:18:12+01:00",
+      "body": "pleno",
+      "number": 16,
+      "kind": "ordinaria",
+      "date": "2026-11-26",
+      "agenda": [
+        "I-1. ACTA DE LA SESIÓN ANTERIOR",
+        "I-1.1. Aprobación de las actas números 13, 14 y 15/2026, correspondientes a las sesiones ordinaria, extraordinaria y extraordinaria y urgente celebradas los días 29 de octubre, 3 de noviembre y 6 de noviembre, respectivamente.",
+        "II-3.1. Ruego del Grupo Vox por el que se solicita el mantenimiento urgente y la reparación de la calzada de la calle Canalejas. (D. Juan Utrera Utrera)"
+      ],
+      "stream_url": null,
+      "minutes_url": null
+    }
+  ],
+  "meta": {
+    "source": "SRC-PLENO",
+    "source_url": "https://w3.alicante.es/ayuntamiento/plenos/",
+    "retrieved_at": "2026-12-10T16:18:12+01:00",
+    "published_at": null,
+    "age_seconds": 360,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El orden del día se lee del PDF firmado de la sesión: este programa no lo guarda ni lo enriquece."
+  }
+}
