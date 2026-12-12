@@ -727,19 +727,27 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## watch (alias: vigilar)
 - Qué es (para la persona): Vigilancias que avisan cuando algo cambia.
-- Subcomandos y flags: `watch add|list|run|rm`.
-- Cómo reproducir: sin implementar todavía; cuando llegue, vigilancias contra capturas (dos capturas consecutivas dan exactamente los eventos esperados).
+- Subcomandos y flags: `watch add --type TIPO --subject ASUNTO --every PERIODO --sink CANAL [--sink CANAL...] [--id ID]`, `watch list`, `watch run [ID]`, `watch rm ID`. `--every` es una duración (`30m`, `6h`, `24h`); `--sink` es repetible (`file`, `stdout`, `desktop`, `smtp`, `telegram`, `ntfy`, `webhook`).
+- Cómo reproducir: `bin/alicante watch list` (sin red), `bin/alicante watch add --type notice --subject ordenanza --every 30m --sink stdout` y `bin/alicante watch run` contra `ALICANTE_BASE_URL_EDICTOS` (doble `httptest` en los tests); con `--json`/`--jsonl` los sobre de §6.1. Los tests lo hacen en `internal/cli/watch_test.go` (texto, sobre, goldens `internal/cli/testdata/golden/watch-*.txt|json|jsonl`) y en `internal/app/watch_test.go` (caso de uso, reloj fijo y estado en memoria).
 - Herramienta MCP: ninguna.
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/watch/` (§8.3).
-- Fuente: ninguna (vigila las fuentes ya definidas por tipo, §5.3; sinks ntfy, Telegram, webhook, stdout).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: un aviso nunca incluye datos personales ni el texto completo de un edicto con nombres de terceros (P-07).
-- Estado: pendiente (Ola 7 · WATCH-01, WATCH-02).
+- Código: `internal/watch/` (motor, tipos, intervalos, sinks y cargas HTTP) ← `internal/app/watch.go` (caso de uso: probes por tipo, credenciales del entorno, config 0600 y `store.watch_state`) ← `internal/cli/watch.go` (cuerpo, render y goldens).
+- Fuente: ninguna propia (vigila las fuentes ya servidas por tipo, §5.3; los tipos con fuente pendiente —`ecopoint`, `water`, `service-online`, `housing-*`, `sports-*`, `track`, `sports-school`— se registran con su intervalo y su asunto, y `watch run` rechaza consultarlos nombrando su tarea, no se inventa nada).
+- Fila legal: pendiente (no consulta ninguna web nueva; los sinks apuntan a donde la persona configure).
+- Esquema: `schemas/watch.json` (la vigilancia guardada) y `schemas/watch_event.json` (el aviso que entrega un sink).
+- Capturas: ninguna todavía (los dobles de test viven en el código: `httptest` para webhook/telegram/ntfy, binario falso en el PATH para desktop, servidor SMTP mínimo en 127.0.0.1).
+- Trampas conocidas: un aviso nunca incluye datos personales, ni el texto completo de un edicto con nombres de terceros, ni documento o teléfono — solo título recortado (≤120 caracteres, una línea) y enlace oficial (P-07). Las calles de `water`/`ecopoint` viven solo en la config local 0600 (S4). Un sink sin su credencial FALLA CERRADO (código 2) con el nombre de la variable; nunca envía por otro canal ni silencia:
+  - `file`: `ALICANTE_WATCH_FILE`
+  - `webhook`: `ALICANTE_WATCH_WEBHOOK_URL`
+  - `smtp`: `ALICANTE_WATCH_SMTP_HOST`, `ALICANTE_WATCH_SMTP_PORT`, `ALICANTE_WATCH_SMTP_FROM`, `ALICANTE_WATCH_SMTP_TO`, `ALICANTE_WATCH_SMTP_USER`, `ALICANTE_WATCH_SMTP_PASS`
+  - `telegram`: `ALICANTE_WATCH_TELEGRAM_TOKEN`, `ALICANTE_WATCH_TELEGRAM_CHAT`
+  - `ntfy`: `ALICANTE_WATCH_NTFY_TOPIC`, `ALICANTE_WATCH_NTFY_SERVER` (opcional), `ALICANTE_WATCH_NTFY_TOKEN` (opcional)
+  - `desktop`: ninguna (usa el notificador del SO: `notify-send`, `osascript` o `powershell`; si falta, error claro)
+  - `stdout`: ninguna
+- Estado: hecho (Ola 7 · WATCH-01, WATCH-02 · motor, tipos de §5.3 con intervalos mínimos, P-07 en el contenido y todos los sinks con dobles locales; la TUI del índice llega con TUI-01 y la herramienta MCP con MCP-01).
+
 
 ## doctor
 - Qué es (para la persona): Diagnóstico: fuentes, Cl@ve, caché y esquemas.
