@@ -1338,3 +1338,34 @@ func TestJobCrossDoesNotRecordObservations(t *testing.T) {
 		t.Errorf("the cross recorded observations %+v: only `jobs show` owns the history", st.appended)
 	}
 }
+
+// TestCloseReleasesBothStores: Close releases the normativa index and the
+// observed history of `jobs show`. Both are opened lazily, so a long-lived
+// process —the MCP server— must not depend on a caller remembering the second
+// one; a second Close is safe and releases nothing.
+func TestCloseReleasesBothStores(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a := New("test")
+	if _, err := a.localIndex(); err != nil {
+		t.Fatalf("opening the normativa index: %v", err)
+	}
+	if _, err := a.localJobStore(); err != nil {
+		t.Fatalf("opening the job store: %v", err)
+	}
+	if a.indexDB == nil || a.jobStoreDB == nil {
+		t.Fatal("the two stores were not opened")
+	}
+	if err := a.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if a.indexDB != nil {
+		t.Error("Close left the normativa index open")
+	}
+	if a.jobStoreDB != nil {
+		t.Error("Close left the observed history open")
+	}
+	if err := a.Close(); err != nil {
+		t.Errorf("a second Close must be safe: %v", err)
+	}
+}

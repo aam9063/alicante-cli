@@ -395,15 +395,22 @@ func WithRegsSync(sync RegsSyncFunc) Option {
 // Close releases the local database when this App opened it, so a process
 // that finishes its command never leaves the file locked (Windows keeps the
 // handle until close). An App wired with an outside index closes nothing.
+// Close releases every store handle the App opened: the normativa index and
+// the observed history of `jobs show`. Both are opened lazily, so a long-lived
+// process (the MCP server) must not depend on a caller remembering the second
+// one; a second Close is safe and releases nothing.
 func (a *App) Close() error {
-	if a.indexDB == nil {
-		return nil
+	var first error
+	if a.indexDB != nil {
+		first = a.indexDB.Close()
+		a.indexDB = nil
+		a.regsIndex = nil
+		a.regsIndexWriter = nil
 	}
-	err := a.indexDB.Close()
-	a.indexDB = nil
-	a.regsIndex = nil
-	a.regsIndexWriter = nil
-	return err
+	if err := a.CloseJobStore(); err != nil && first == nil {
+		first = err
+	}
+	return first
 }
 
 // localIndex returns the local index, opening the database at the configured
