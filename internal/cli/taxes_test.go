@@ -163,14 +163,14 @@ func TestTaxesCalendarEndToEnd(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("tributos calendario --json: exit code %d, stderr %q", code, stderr)
 	}
-	if aliasOut != stdout {
+	if !sameAnswerWithoutFreshness(t, stdout, aliasOut) {
 		t.Errorf("the alias path and the English path print different things")
 	}
 	bareOut, stderr, code := runMain("tributos", "--json")
 	if code != 0 {
 		t.Fatalf("tributos --json: exit code %d, stderr %q", code, stderr)
 	}
-	if bareOut != stdout {
+	if !sameAnswerWithoutFreshness(t, stdout, bareOut) {
 		t.Errorf("the bare row and the calendar path print different things")
 	}
 	var envelope struct {
@@ -344,4 +344,28 @@ func firstLine(s string) string {
 		return strings.TrimSpace(s[:i])
 	}
 	return strings.TrimSpace(s)
+}
+
+// sameAnswerWithoutFreshness compares two JSON answers ignoring the freshness
+// stamps. Two invocations are two readings: they can land on different seconds,
+// and the alias question is whether they answer the same thing, not whether
+// they were read at the same instant (the budget end-to-end test does the same).
+func sameAnswerWithoutFreshness(t *testing.T, a, b string) bool {
+	t.Helper()
+	normalise := func(in string) string {
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(in), &doc); err != nil {
+			t.Fatalf("the answer is not JSON: %v", err)
+		}
+		if meta, ok := doc["meta"].(map[string]any); ok {
+			delete(meta, "retrieved_at")
+			delete(meta, "age_seconds")
+		}
+		out, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatalf("re-encoding the answer: %v", err)
+		}
+		return string(out)
+	}
+	return normalise(a) == normalise(b)
 }
