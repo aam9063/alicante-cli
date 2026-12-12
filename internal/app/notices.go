@@ -25,6 +25,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/tributos"
 	"github.com/aam9063/alicante-cli/internal/source/web"
 	"github.com/aam9063/alicante-cli/internal/store"
+	"github.com/aam9063/alicante-cli/internal/watch"
 )
 
 // NoticesSource is the fetch interface of the edictos feed the use case
@@ -149,6 +150,18 @@ type App struct {
 	// (0600, CORE-02): where --profile NAME reads the person from. A profile
 	// is only ever read, never written here.
 	profilesPath string
+
+	// watchComposition is the wiring of the `watch` row (WATCH-01/02): the
+	// engine runner (nil in production until the first run arms it, set by
+	// tests), the lazy watch_state store and its handle.
+	watchRunner     *watch.Runner
+	watchStateField watch.StateStore
+	watchStateOnce  sync.Once
+	watchStateErr   error
+	watchStoreDB    *store.DB
+	// watchConfigPathOverride resolves the config the vigilances live in;
+	// the tests set it (the hook style of the profiles path).
+	watchConfigPathOverride func() (string, error)
 }
 
 // Option configures the app in tests and composition roots.

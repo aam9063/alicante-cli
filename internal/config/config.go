@@ -56,6 +56,23 @@ type Config struct {
 	// (docs/ARRANQUE.md §7.2); the source IDs live with internal/httpx.
 	// An empty map means "use the compiled TTLs".
 	Cache map[string]Duration `toml:"cache"`
+	// Watches are the saved vigilances of the `watch` row (docs/ARRANQUE.md
+	// §5.3, WATCH-01/02). They live in this config file — 0600, like the
+	// rest — because the subject can carry what the person watches (the
+	// street of a water outage, the enrolment date of the housing census,
+	// P-07/S4) and nothing of it may leave the machine beyond its own sink.
+	Watches []Watch `toml:"watches"`
+}
+
+// Watch is one saved vigilance in the config file: the TOML form of
+// watch.Spec, with the duration as a string ("30m", "6h", "24h") the way
+// the cache TTLs already travel.
+type Watch struct {
+	ID      string   `toml:"id"`
+	Type    string   `toml:"type"`
+	Subject string   `toml:"subject"`
+	Every   string   `toml:"every"`
+	Sinks   []string `toml:"sinks"`
 }
 
 // Duration is a time.Duration that marshals to and from TOML as a duration

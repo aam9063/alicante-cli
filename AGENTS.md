@@ -151,7 +151,7 @@ Las capas 1 y 2 ponen el CI en **rojo**. Las 3 a 5 son blandas: se olvidan. Nada
 | Restricción | La impone |
 |---|---|
 | Cada fuente vive en un solo paquete: `internal/source/<fuente>/`. Ningún otro paquete conoce su HTML, RSS, JSON o PDF | `internal/archtest` (test de imports) |
-| Solo `internal/httpx` importa `net/http`. Solo `internal/source/*` importa `internal/httpx` | `internal/archtest` |
+| Solo `internal/httpx` importa `net/http`. Solo `internal/source/*` importa `internal/httpx` (dos excepciones fijadas y pinneadas en `internal/archtest`: `internal/mcp` para el transporte HTTP de MCP-03, `internal/watch` para los sinks HTTP de las vigilancias, WATCH-01) | `internal/archtest` |
 | `cli`, `mcp` y `tui` solo hablan con `internal/app` | `internal/archtest` |
 | `internal/deadline` y `internal/model` no importan red, reloj global ni `os` | `internal/archtest` |
 | Sin `--allow-tramitar`, ninguna herramienta MCP es mutante (todas `readOnlyHint: true`); con él, solo aparecen las de tramitar; `book`/`cancel` de cita no se registran nunca; `tramitar_click` que presenta exige elicitation y no acepta un `confirm` del agente | `internal/mcp/registry_test.go` |

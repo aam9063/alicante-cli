@@ -407,6 +407,13 @@ func (a *App) Close() error {
 		a.regsIndex = nil
 		a.regsIndexWriter = nil
 	}
+	if a.watchStoreDB != nil {
+		if err := a.watchStoreDB.Close(); err != nil && first == nil {
+			first = err
+		}
+		a.watchStoreDB = nil
+		a.watchStateField = nil
+	}
 	if err := a.CloseJobStore(); err != nil && first == nil {
 		first = err
 	}

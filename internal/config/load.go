@@ -14,10 +14,13 @@ import (
 // rawConfig mirrors Config with an optional Lang so Load can tell "the file
 // set this" from "the file left this at its zero value", which the merge over
 // defaults needs (an explicit lang = ” must not restore the default "es",
-// and an absent lang must keep it). Cache entries merge entry by entry.
+// and an absent lang must keep it). Cache entries merge entry by entry, and
+// the watches section loads whole (a file without watches keeps the empty
+// list: the vigilances only live in the file).
 type rawConfig struct {
-	Lang  *string             `toml:"lang"`
-	Cache map[string]Duration `toml:"cache"`
+	Lang    *string             `toml:"lang"`
+	Cache   map[string]Duration `toml:"cache"`
+	Watches *[]Watch            `toml:"watches"`
 }
 
 // Load reads the TOML configuration at path and merges it over the compiled
@@ -63,6 +66,9 @@ func Load(path string) (*Config, error) {
 	}
 	for name, ttl := range raw.Cache {
 		cfg.Cache[name] = ttl
+	}
+	if raw.Watches != nil {
+		cfg.Watches = *raw.Watches
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("config: %s is invalid: %w", path, err)
