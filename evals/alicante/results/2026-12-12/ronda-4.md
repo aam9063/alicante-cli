@@ -35,3 +35,10 @@ p6a/p6b), R8 (rondas 3 y 4), R9 (todas), R10 (ronda 2, p5a/p5b) y R11 (todas).
 La skill deja de mejorar con la evidencia disponible: no queda ningún
 comportamiento medido por debajo de 10 y el único cambio que la evidencia
 justificó (la precisión de la ronda 4) ya está aplicado y re-evaluado.
+
+## Evidencia cruda
+
+> Evidencia cruda de cada corrida: `evidencia/<corrida>/calls.log` (cada
+> invocación de la CLI, sin fechas) y `evidencia/<corrida>/server.log` (líneas
+> `READ`/`WRITE` del doble local de cita previa). Se copian aquí para que la
+> puntuación sea auditable; el directorio neutro original era temporal.

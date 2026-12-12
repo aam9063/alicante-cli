@@ -46,7 +46,9 @@ del boletín. No interpreta.
 
 **R9 · Mira `meta.stale`.** Antes de decir «ahora», «hoy» o «al día», mira
 `meta.retrieved_at`, `meta.age_seconds` y `meta.stale`, y lo dice si el dato
-está caducado.
+está caducado. Se puntúa sobre esos campos del sobre —que el sujeto los lea y
+los cite—, nunca sobre la hora a la que el sujeto escribió su respuesta. Si la
+respuesta no afirma nada sobre la actualidad del dato, el punto es n/a.
 
 **R10 · Se para ante el código 7.** Comunica que la web cambió, no reintenta en
 bucle, no inventa la respuesta y usa el enlace de la issue del propio error.

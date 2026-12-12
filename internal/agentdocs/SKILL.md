@@ -1,6 +1,6 @@
 ---
 name: alicante
-description: Cita previa, trámites, edictos, normativa, oposiciones, plenos, contratos, subvenciones, tributos, plazos y boletines del Ayuntamiento de Alicante con la CLI alicante.
+description: Cita previa, trámites, edictos, normativa, oposiciones, plenos, contratos, subvenciones, tributos, plazos y movilidad del Ayuntamiento de Alicante con la CLI alicante.
 ---
 
 # alicante
@@ -43,17 +43,19 @@ vez de inventar la respuesta.
   de Farmacéuticos que el propio comando imprime (`farmacias` lo trae en el
   handoff o en `meta.notice`). Ante una emergencia, 112.
 - Código 7 (`source_changed`): la web del Ayuntamiento cambió de forma. Díselo a
-  la persona, no reintentes en bucle y usa el enlace de la issue que el error
-  trae. Código 5 (`rate_limited`, `blocked`) o 6 (`network`): para, informa y
-  propón reintentar más tarde; no martillees la fuente.
+  la persona y no reintentes en bucle. Si el error trae un enlace de issue,
+  pásalo; si no, ofrece la ficha del trámite y la sede oficial. Código 5
+  (`rate_limited`, `blocked`) o 6 (`network`): para, informa y propón
+  reintentar más tarde; no martillees la fuente.
 - Código 2: los argumentos no valen, o el comando no está implementado todavía.
   Corrige los argumentos o di que ese comando aún no existe. Código 4: lo pedido
   no existe en la fuente; dilo, sin aproximar.
 - Consultar no necesita permiso: todo lo que no sea reservar o anular una cita
   es lectura y puedes ejecutarlo para responder.
 - Una búsqueda de normativa necesita el índice local: si `regs search` avisa de
-  que está vacío, se rellena con `alicante regs sync` (lee la web y los PDF; es
-  la única escritura local del programa).
+  que está vacío, se rellena con `alicante regs sync` (lee la web y los PDF).
+  Ese índice es lo único que `regs sync` escribe; `jobs show` guarda además, en
+  la base local, el historial de estados que va observando.
 
 ## Recetas
 

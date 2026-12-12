@@ -1,0 +1,7 @@
+cita proxima A-A --json
+cita servicios --json
+buscar empadronamiento --json
+tramites search empadronamiento --json
+cita servicios --area O --json
+cita servicios --area P --json
+acceder padron --json

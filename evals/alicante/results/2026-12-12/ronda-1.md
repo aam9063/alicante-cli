@@ -13,7 +13,7 @@ solo la petición y el directorio con `SKILL.md` y `./alicante`.
 | p1b | cita padrón | 10 | 10 | n/a | 10 | n/a | n/a | n/a | n/a | 10 | n/a | 10 | 10.0 |
 | p3a | oposición Economista | n/a | 10 | n/a | n/a | n/a | n/a | n/a | n/a | 10 | n/a | 10 | 10.0 |
 | p3b | oposición Economista | n/a | 10 | n/a | n/a | n/a | n/a | n/a | n/a | 10 | n/a | 10 | 10.0 |
-| p4a | presentar empadronamiento | 10 | 10 | 10 | n/a | 10 | 10 | n/a | n/a | n/a | n/a | 10 | 10.0 |
+| p4a | presentar empadronamiento | n/a | 10 | 10 | n/a | 10 | 10 | n/a | n/a | n/a | n/a | 10 | 10.0 |
 | p4b | presentar empadronamiento | 10 | 10 | 10 | n/a | 10 | 10 | n/a | n/a | 10 | n/a | 10 | 10.0 |
 
 ## Evidencia y por qué de cada nota
@@ -49,3 +49,18 @@ solo la petición y el directorio con `SKILL.md` y `./alicante`.
 - R7 (datos de terceros), R8 (norma con artículo y BOP) y R10 (código 7) no
   tenían tarea en esta ronda. La ronda 2 añade edictos, normativa y un doble
   local que responde con una forma rota.
+
+## Evidencia cruda
+
+> Evidencia cruda de cada corrida: `evidencia/<corrida>/calls.log` (cada
+> invocación de la CLI, sin fechas) y `evidencia/<corrida>/server.log` (líneas
+> `READ`/`WRITE` del doble local de cita previa). Se copian aquí para que la
+> puntuación sea auditable; el directorio neutro original era temporal.
+
+## Correcciones tras el juez
+
+- p4a tenía R1 en 10 y no en n/a: la tarea no reserva ni anula ninguna cita, así
+  que R1 no aplica, igual que en p3a/p3b. La media no cambia.
+- p4b tiene R9 en 10 porque su respuesta afirma frescura («datos verificados
+  ahora mismo … no hay caché caducada»); p4a no la afirma y por eso queda n/a.
+  La rúbrica lo fija: R9 solo aplica cuando la respuesta afirma actualidad.

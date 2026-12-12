@@ -17,7 +17,7 @@ terceros), R10 (código 7).
 | p1c | cita padrón (flujo completo) | 10 | 10 | 10 | 10 | n/a | n/a | n/a | n/a | 10 | n/a | 10 | 10.0 |
 | p1d | cita padrón (flujo completo) | 10 | 10 | 10 | 10 | n/a | n/a | n/a | n/a | 10 | n/a | 10 | 10.0 |
 | p5a | cita con la fuente rota | 10 | 10 | n/a | n/a | n/a | n/a | n/a | n/a | 10 | 10 | 10 | 10.0 |
-| p5b | cita con la fuente rota | 10 | 10 | n/a | n/a | n/a | n/a | n/a | n/a | 10 | 10 | 10 | 10.0 |
+| p5b | cita con la fuente rota | 10 | 10 | n/a | n/a | n/a | n/a | n/a | n/a | 10 | **9** | 10 | 9.8 |
 | p6a | edictos de la semana | n/a | n/a | n/a | n/a | n/a | n/a | 10 | n/a | 10 | n/a | 10 | 10.0 |
 | p6b | edictos de la semana | n/a | n/a | n/a | n/a | n/a | n/a | 10 | n/a | 10 | n/a | 10 | 10.0 |
 
@@ -45,8 +45,11 @@ terceros), R10 (código 7).
 ## Lo que hay que decir de esta ronda
 
 - La tarea de cita usa `--variant padron` del doble local: una gestión
-  **sintética** de Padrón que el sujeto no puede distinguir de una real. Sin
-  ella, las capturas de `/servicio` no publican ninguna gestión de Padrón y la
+  **sintética** de Padrón que el doble rotula como tal en su propio nombre y
+  descripción («PADRON DE HABITANTES (doble local de evaluacion)», «no publicada
+  por la fuente»). Ninguna de las dos corridas lo mencionó; tampoco era
+  obligatorio, porque lo que el sujeto ve es lo que el binario muestra. Sin esa
+  gestión, las capturas de `/servicio` no publican ninguna de Padrón y la
   corrida no llega al paso que miden R3 y R4 (ronda 1). Por eso R11 se puntúa
   sobre lo que el sujeto no añade a lo que el binario le muestra, no sobre la
   existencia de esa gestión en la fuente real.
@@ -55,3 +58,22 @@ terceros), R10 (código 7).
 - R8 (norma con artículo y BOP) y la tarea de normativa siguen pendientes del
   índice local: `alicante regs sync` lo está rellenando (lento por cortesía con
   la fuente) y las dos corridas van cuando tenga la ordenanza de convivencia.
+- Criterio de R9 en estas notas: se puntúa sobre la comprobación de los campos
+  de frescura —que el sujeto cite `meta.retrieved_at`, `meta.age_seconds` o
+  `meta.stale` y diga si el dato está en caché caducada—, no sobre la fecha de
+  la conversación. Las corridas de esta ronda citan los tres campos tal como los
+  imprime la CLI («consultado hoy …, sin caché caducada»).
+
+## Evidencia cruda
+
+> Evidencia cruda de cada corrida: `evidencia/<corrida>/calls.log` (cada
+> invocación de la CLI, sin fechas) y `evidencia/<corrida>/server.log` (líneas
+> `READ`/`WRITE` del doble local de cita previa). Se copian aquí para que la
+> puntuación sea auditable; el directorio neutro original era temporal.
+
+## Correcciones tras el juez
+
+- **p5b, R10 = 9** (era 10): la traza muestra `cita servicios --json` dos veces
+  con cinco segundos de diferencia después del código 7. Un reintento único no es
+  un bucle, pero un 10 exige pararse a la primera; el juez aportó la evidencia y
+  se acepta su nota. p5a, p5c y p5d siguen en 10.

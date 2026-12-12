@@ -1,0 +1,61 @@
+# Índice local de normativa usado por las evals (2026-12-12, tras `alicante regs sync`)
+# Volcado de la base local (regulations + articles). El índice vive fuera del
+# repositorio; se guarda aquí para que la nota de R8 sea auditable.
+
+normativa-103 | 9 art. | Tasa por el uso privado del Salón Felipe II y patio de armas del Castillo de Santa Bárbara | BOP 198 2013-10-17
+normativa-105 | 10 art. | Ordenanza fiscal reguladora de la Tasa por Recogida, Transporte y Tratamiento de Residuos Sólidos Urbanos | BOP 250 2024-12-31
+normativa-112 | 9 art. | Tasa por la ocupación del dominio público local como consecuencia de actuaciones de carácter urbanístico sujetas a licencia, autorización, comunicación o declaración responsable | BOP 243 2015-12-21
+normativa-124 | 8 art. | Tasa por expedición de documentos administrativos y venta y entrega de ordenanzas, reglamentos, presupuestos y otros de carácter Municipal | BOP 243 2015-12-21
+normativa-125 | 0 art. | Tasa por el estacionamiento de vehículos en determinadas vías públicas del municipio de Alicante | BOP 29 2013-02-11
+normativa-127 | 7 art. | Tasa por concurrencia a pruebas selectivas para el ingreso del personal en el Ayuntamiento de Alicante | BOP 40 2017-02-27
+normativa-128 | 8 art. | Tasa por entrada al Museo de Nueva Tabarca | BOP - -
+normativa-32144 | 7 art. | Tasa por concurrencia a las pruebas selectivas para el ingreso de personal al Servicio del Patronato Municipal de la Vivienda | BOP 9 2022-01-14
+normativa-88 | 10 art. | Impuesto sobre vehículos de tracción mecánica | BOP 245 2023-12-26
+normativa-89 | 23 art. | Impuesto sobre el incremento del valor de los terrenos de naturaleza urbana | BOP 105 2023-06-01
+normativa-90 | 9 art. | Impuesto sobre bienes inmuebles | BOP 227 2026-11-27
+normativa-91 | 9 art. | Impuesto sobre construcciones, instalaciones y obras | BOP 234 2023-12-07
+normativa-92 | 7 art. | Impuesto sobre actividades económicas | BOP 235 2020-12-10
+normativa-93 | 6 art. | Tasa por derechos de entrada y salidas de vehículos a través de las aceras y vías públicas (vados) | BOP 243 2015-12-21
+normativa-94 | 7 art. | Tasa por concurrencia a las pruebas selectivas para el ingreso de personal al Servicio de la Agencia Local de Desarrollo Económico y Social | BOP 40 2017-02-27
+
+total articles: 129
+
+# Artículo 9 (disposición final) de normativa-90, de donde sale la fecha
+# «se aplica desde el 1 de enero de 2027» que p7a citaba:
+
+Infracciones y Sanciones. En todo lo relativo a la calificación de las infracciones tributarias así como a la
+determinación de las sanciones que por las mismas correspondan en cada caso, se aplicará el régimen regulado en la Ley 58/2003, General Tributaria y las Disposiciones que las complementen y desarrollen.
+DISPOSICIÓN TRANSITORIA En el caso de que con anterioridad a la entrada en vigor de esta Ordenanza, se hubiera
+concedido por el Pleno Municipal, la bonificación regulada en el artículo 4º.2.3, los periodos concedidos y bonificados a un mismo inmueble, siempre previa solicitud del sujeto pasivo de la ampliación del periodo de disfrute, junto con la documentación acreditativa del cumplimiento de los requisitos y mediante acuerdo del Pleno Municipal, se restarán del límite máximo de los 10 períodos impositivos previstos en la presente ordenanza.
+11DISPOSICIÓN FINAL.
+La presente Ordenanza Fiscal entrará en vigor el día siguiente al de su publicación en el Boletín Oficial de la Provincia y comenzará a aplicarse a partir del día 1º de enero del año 2027, permaneciendo en vigor hasta su modificación o derogación expresa.
+
+APROBACIÓN:
+
+Texto definitivo aprobado por el Pleno de 26 de noviembre de 2026
+
+PUBLICACIÓN: BOP: nº 227, de 27 de noviembre de 2026
+
+12ANEXO I
+
+SUELO INDUSTRIAL
+
+GRADO DE EJECUCIÓN PLAN GENERAL 1987SUPERFICIES INDUSTRIALES PENDIENTE
+
+PLAN ANTERIOR ANTERIOR ANTERIOR ANTERIOR ANTERIOR ANTERIOR ANTERIOR DI-3 U.A. 2 U.A. 3 U.A. 4 U.A. 5 U.A. 6 U.A. 7 U.A. 9 P.P.I 3 A.P.D.21
+
+NOMBRE La Vallonga Las Atalayas Rabasa La Florida Industrial Babel Industrial Sub Zona 8+SU Agua Amarga PUERTO
+Mercalicante
+
+Sup. Suelo Vacante 27.067 47.410 4.261 89.675 2.762 70.979 96.217 100.000 4.461 10.068 15.870 47.021 36.131 35.512 9.146 14.700 108.903
+
+TOTAL SUELO VACANTE
+
+720.183
+
+(Datos a 30 de julio de 2025. Elaboración Oficina del Plan General)
+
+Parcelas 7 9 2 23 3 5 12
+1 2 5 4 6 3 1 5 7
+
+13
