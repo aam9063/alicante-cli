@@ -56,31 +56,31 @@ func sampleContractsResult() app.ContractsResult {
 }
 
 func sampleAlicanteTender() app.Tender {
-	date, hour := "2026-12-18", "13:00:00"
-	typeCode, budget := "50", "37290"
+	date, hour := "2026-08-31", "13:00:00"
+	typeCode, budget := "2", "42510.69"
 	currency := "EUR"
-	// El título y el órgano son los bytes de la captura derivada: la página
-	// que el propietario aportó el 2026-12-12 lleva el texto del canal con
-	// la codificación doble que la captura muestra, y el parser sirve los
-	// bytes tal cual (P-04). Los escapes son los caracteres que la captura
-	// contiene (Ã³ = U+00C3 U+00B3, etc.).
+	// El título y el órgano son los bytes de la entrada real del Ayuntamiento
+	// de la captura: la copia completa del canal que el propietario descargó
+	// después llega en UTF-8 limpio, y el parser sirve los bytes tal cual
+	// (P-04). Las cinco entradas de otros órganos conservan, en cambio, la
+	// codificación doble de la primera copia («Ã³» = U+00C3 U+00B3).
 	return app.Tender{
-		ID:           "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/21097736",
+		ID:           "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20067846",
 		Source:       "EXT-PLACSP",
 		SourceURL:    "https://contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom",
 		RetrievedAt:  contractsGoldenTime,
-		Expediente:   "349/2026-2",
-		Title:        "el arrendamiento correspondientes a los aprovechamientos de los pastos y labor de la finca r\u00c3\u00bastica de titularidad de este Ayuntamiento denominada VACOSA, calificados como bienes patrimoniales de propios y ubicada en el Pol\u00c3\u00adgono 6 parcelas n\u00c3\u00bamero 1 y 211 del \r\nt\u00c3\u00a9rmino municipal de Chill\u00c3\u00b3n, calificados como bienes patrimoniales de propios,",
-		Organ:        "Pleno del Ayuntamiento de Chill\u00c3\u00b3n",
+		Expediente:   "69/26",
+		Title:        "Servicio transporte discrecional de autobús con conductor para salidas culturales de los socios/as de los centros municipales de mayores en el municipio de Alicante de la Concejalía de Mayores y de transporte discrecional de participantes en actividades comunitarias organizadas por los servicios sociales de la Concejalía de Bienestar Social del Ayuntamiento de Alicante",
+		Organ:        "Junta de Gobierno Local del Ayuntamiento de Alicante",
 		DIR3:         "L01030149",
 		TypeCode:     &typeCode,
 		BudgetAmount: &budget,
 		Currency:     &currency,
-		Status:       "PUB",
-		PublishedAt:  "2026-12-11T19:50:09.841+01:00",
+		Status:       "RES",
+		PublishedAt:  "2026-12-11T14:10:14.290+01:00",
 		DeadlineDate: &date,
 		DeadlineTime: &hour,
-		URL:          "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=N38uqWP0pBri0Kd8%2Brcp6w%3D%3D",
+		URL:          "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=Ylxvkifs5wQ4NavIWzMcHA%3D%3D",
 	}
 }
 
@@ -188,8 +188,8 @@ func TestContractsAliasEqualsRow(t *testing.T) {
 }
 
 // TestContractsEndToEndJSON: over the fixture served on loopback, the
-// envelope carries the one tender that passes the DIR3 criterion, its meta
-// names the source and the P-07 rule (S8).
+// envelope carries the one tender that passes the DIR3 criterion — the real
+// Alicante entry 69/26 —, its meta names the source and the P-07 rule (S8).
 func TestContractsEndToEndJSON(t *testing.T) {
 	withFixedClock(t)
 	t.Setenv("ALICANTE_BASE_URL_PLACSP", placspFixtureServer(t, placspFixtureBytes(t)))
@@ -218,11 +218,11 @@ func TestContractsEndToEndJSON(t *testing.T) {
 	if envelope.SchemaVersion != "1" {
 		t.Errorf("schema_version %q, want 1", envelope.SchemaVersion)
 	}
-	if len(envelope.Data) != 1 || envelope.Data[0].Expediente != "349/2026-2" {
-		t.Fatalf("data %+v, want only the derived Alicante entry", envelope.Data)
+	if len(envelope.Data) != 1 || envelope.Data[0].Expediente != "69/26" {
+		t.Fatalf("data %+v, want only the real Alicante entry", envelope.Data)
 	}
 	td := envelope.Data[0]
-	if td.DIR3 != "L01030149" || td.Status != "PUB" || td.TypeCode == nil || *td.TypeCode != "50" || td.Budget == nil || *td.Budget != "37290" {
+	if td.DIR3 != "L01030149" || td.Status != "RES" || td.TypeCode == nil || *td.TypeCode != "2" || td.Budget == nil || *td.Budget != "42510.69" {
 		t.Errorf("the tender fields are not what the capture publishes: %+v", td)
 	}
 	if envelope.Meta.Source != "EXT-PLACSP" {
@@ -234,10 +234,10 @@ func TestContractsEndToEndJSON(t *testing.T) {
 }
 
 // TestContractsEmisorCriterionPinned (S5): of the six entries the fixture
-// carries — five real (Chillón, Ejército, Écija, Carmona, Lozoyuela) and the
-// derived Alicante one — only the one with DIR3 L01030149 enters, and the
-// name of its órgano is untouched: the criterion is the DIR3, never the
-// name.
+// carries — five real of other órganos (Chillón, Ejército, Écija, Carmona,
+// Lozoyuela) and the real Alicante one (69/26, de la copia completa del
+// canal) — only the one with DIR3 L01030149 enters, and the name of its
+// órgano is untouched: the criterion is the DIR3, never the name.
 func TestContractsEmisorCriterionPinned(t *testing.T) {
 	withFixedClock(t)
 	t.Setenv("ALICANTE_BASE_URL_PLACSP", placspFixtureServer(t, placspFixtureBytes(t)))
@@ -254,10 +254,10 @@ func TestContractsEmisorCriterionPinned(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
 		t.Fatalf("stdout is not an envelope: %v", err)
 	}
-	if len(envelope.Data) != 1 || envelope.Data[0].Expediente != "349/2026-2" || envelope.Data[0].DIR3 != "L01030149" {
-		t.Fatalf("data %+v, want only 349/2026-2 with DIR3 L01030149", envelope.Data)
+	if len(envelope.Data) != 1 || envelope.Data[0].Expediente != "69/26" || envelope.Data[0].DIR3 != "L01030149" {
+		t.Fatalf("data %+v, want only 69/26 with DIR3 L01030149", envelope.Data)
 	}
-	for _, foreign := range []string{"2026/ETSAE0921/00001111E", "13831/2026", "2026/000662-PeN", "681/2026"} {
+	for _, foreign := range []string{"349/2026-2", "2026/ETSAE0921/00001111E", "13831/2026", "2026/000662-PeN", "681/2026"} {
 		if strings.Contains(stdout, foreign) {
 			t.Errorf("the foreign expediente %s entered the answer", foreign)
 		}
@@ -269,22 +269,23 @@ func TestContractsEmisorCriterionPinned(t *testing.T) {
 func TestContractsFlagsFilterOverWhatWasRead(t *testing.T) {
 	withFixedClock(t)
 	t.Setenv("ALICANTE_BASE_URL_PLACSP", placspFixtureServer(t, placspFixtureBytes(t)))
-	// The one Alicante tender of the fixture is PUB, 37290 EUR, type 50.
-	stdout, _, code := runMain("contracts", "--open", "--json")
+	// The one Alicante tender of the fixture is RES, 42510.69 EUR, type 2:
+	// RES is not en plazo, so --open answers the empty list with its meta.
+	stdout, _, code := runMain("contracts", "--open")
 	if code != 0 {
 		t.Fatalf("--open: exit code %d", code)
 	}
-	if !strings.Contains(stdout, "349/2026-2") {
-		t.Errorf("--open lost the PUB entry: %s", stdout)
+	if !strings.Contains(stdout, "0 licitaciones") {
+		t.Errorf("--open let the RES entry in: %s", stdout)
 	}
 	stdout, _, code = runMain("contracts", "--min-budget", "10000", "--json")
 	if code != 0 {
 		t.Fatalf("--min-budget: exit code %d", code)
 	}
-	if !strings.Contains(stdout, "349/2026-2") {
-		t.Errorf("--min-budget 10000 lost the 37290 entry: %s", stdout)
+	if !strings.Contains(stdout, "69/26") {
+		t.Errorf("--min-budget 10000 lost the 42510.69 entry: %s", stdout)
 	}
-	for _, args := range [][]string{{"--type", "2"}, {"--min-budget", "50000"}} {
+	for _, args := range [][]string{{"--type", "99"}, {"--type", "1"}, {"--min-budget", "50000"}} {
 		stdout, _, code = runMain(append([]string{"contracts"}, args...)...)
 		if code != 0 {
 			t.Fatalf("%v: exit code %d", args, code)
@@ -292,6 +293,13 @@ func TestContractsFlagsFilterOverWhatWasRead(t *testing.T) {
 		if !strings.Contains(stdout, "0 licitaciones") {
 			t.Errorf("%v: the output %q does not announce the empty result", args, stdout)
 		}
+	}
+	stdout, _, code = runMain("contracts", "--type", "2", "--json")
+	if code != 0 {
+		t.Fatalf("--type 2: exit code %d", code)
+	}
+	if !strings.Contains(stdout, "69/26") {
+		t.Errorf("--type 2 lost the type-2 entry: %s", stdout)
 	}
 }
 

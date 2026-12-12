@@ -36,21 +36,26 @@ func newContractsTestApp(src *stubPlacsp) *App {
 	return New("0.1-test", WithPlacspSource(src), WithClock(func() time.Time { return contractsRetrieved.Add(time.Minute) }))
 }
 
-// sampleContract builds a tender with the real facts of the derived capture
-// (the derived Alicante entry: 349/2026-2, PUB, type 50, 37290 EUR).
+// sampleContract builds a tender with the real facts of the capture (the
+// real Alicante entry of the Ayuntamiento: 69/26, RES, type 2, 42510.69 EUR
+// of TotalAmount, submission deadline 2026-08-31 13:00:00). The variety
+// entries of sampleContracts reuse this shape with the expedientes, states,
+// types and budgets of the four other real entries of the capture: the use
+// case receives the tenders the source already filtered (S5), so every
+// sample carries the emisor's DIR3.
 func sampleContract(expediente, status, typeCode, budget string) placsp.Tender {
 	t := placsp.Tender{
-		ID:          "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/21097736",
+		ID:          "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20067846",
 		Source:      placsp.SourceID,
 		SourceURL:   placsp.FeedURL,
 		RetrievedAt: contractsRetrieved,
 		Expediente:  expediente,
-		Title:       "el arrendamiento correspondientes a los aprovechamientos de los pastos",
-		Organ:       "Pleno del Ayuntamiento de Chillón",
+		Title:       "Servicio transporte discrecional de autobús con conductor para salidas culturales de los socios/as de los centros municipales de mayores",
+		Organ:       "Junta de Gobierno Local del Ayuntamiento de Alicante",
 		DIR3:        "L01030149",
 		Status:      status,
-		PublishedAt: "2026-12-11T19:50:09.841+01:00",
-		URL:         "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=N38uqWP0pBri0Kd8%2Brcp6w%3D%3D",
+		PublishedAt: "2026-12-11T14:10:14.290+01:00",
+		URL:         "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=Ylxvkifs5wQ4NavIWzMcHA%3D%3D",
 	}
 	if typeCode != "" {
 		code := typeCode
@@ -62,20 +67,21 @@ func sampleContract(expediente, status, typeCode, budget string) placsp.Tender {
 		currency := "EUR"
 		t.Currency = &currency
 	}
-	if status == "PUB" {
-		date, hour := "2026-12-18", "13:00:00"
-		t.DeadlineDate, t.DeadlineTime = &date, &hour
-	}
+	// The real entry carries a submission deadline even in RES: its
+	// TenderSubmissionDeadlinePeriod ended 2026-08-31 (past), as published.
+	date, hour := "2026-08-31", "13:00:00"
+	t.DeadlineDate, t.DeadlineTime = &date, &hour
 	return t
 }
 
-// sampleContracts mirrors the states and types the derived capture really
-// carries (PUB/EV/ADJ/RES, types 1/2/3/50), every entry with the DIR3 of the
-// emisor because the criterion runs inside the source (S5): what reaches the
-// use case has already been filtered.
+// sampleContracts mirrors the capture: the real Alicante entry first (69/26,
+// RES, type 2), then the variety entries shaped like the four other real
+// entries of the capture (PUB/EV/RES/ADJ, types 1/2/3), every one with the
+// DIR3 of the emisor because the criterion runs inside the source (S5): what
+// reaches the use case has already been filtered.
 func sampleContracts() []placsp.Tender {
 	return []placsp.Tender{
-		sampleContract("349/2026-2", "PUB", "50", "37290"),
+		sampleContract("69/26", "RES", "2", "42510.69"),
 		sampleContract("2026/ETSAE0921/00001111E", "EV", "2", "3655285.38"),
 		sampleContract("13831/2026", "PUB", "1", "39960"),
 		sampleContract("2026/000662-PeN", "RES", "2", "186340.50"),
@@ -161,8 +167,8 @@ func TestContractsOpenFilter(t *testing.T) {
 			t.Errorf("an entry with state %s answered --open", td.Status)
 		}
 	}
-	if len(res.Tenders) != 2 {
-		t.Fatalf("tenders %d, want the two PUB entries", len(res.Tenders))
+	if len(res.Tenders) != 1 {
+		t.Fatalf("tenders %d, want the one PUB entry (the real Alicante entry is RES)", len(res.Tenders))
 	}
 }
 
@@ -212,8 +218,8 @@ func TestContractsTypeFilterUsesTheRealVocabulary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Contracts: %v", err)
 	}
-	if len(res.Tenders) != 2 {
-		t.Fatalf("tenders %d, want the two type-2 entries", len(res.Tenders))
+	if len(res.Tenders) != 3 {
+		t.Fatalf("tenders %d, want the three type-2 entries (the real entry, EV and RES)", len(res.Tenders))
 	}
 	res, err = a.Contracts(context.Background(), ContractsQuery{Type: "99"})
 	if err != nil {

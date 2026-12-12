@@ -21,8 +21,10 @@
 // the local database (S8, P-07: adjudicatarios are served as published, on
 // the fly): the only cache is the in-process one of internal/httpx.
 //
-// The capture the parser is pinned to is the derived one the owner's live
-// feed made possible (testdata/publicaciones/placsp/
-// licitaciones.fixture.atom.txt, 2026-12-12): five real entries plus one
-// entry derived for the emisor criterion, whose only change is its DIR3.
+// The capture the parser is pinned to is the recorte of the owner's feed
+// (testdata/publicaciones/placsp/licitaciones.fixture.atom.txt,
+// 2026-12-12): five real entries of other órganos plus the real entry of
+// the Ayuntamiento de Alicante (69/26) from the complete copy of the same
+// channel snapshot — the emisor criterion is pinned by real bytes, not by a
+// derivation.
 package placsp
