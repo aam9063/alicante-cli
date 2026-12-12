@@ -16,6 +16,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
+	"github.com/aam9063/alicante-cli/internal/source/placsp"
 	"github.com/aam9063/alicante-cli/internal/source/pleno"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
@@ -93,6 +94,7 @@ type App struct {
 	jobs     JobsSource
 	pools    PoolsSource
 	pleno    CouncilSource
+	placsp   PlacspSource
 	tramites ProceduresSource
 	sede     HolidaysSource
 	carpeta  CarpetaSource
@@ -186,6 +188,7 @@ func New(version string, opts ...Option) *App {
 		jobs:         jobsClient(version),
 		pools:        poolsClient(version),
 		pleno:        pleno.NewClient(os.Getenv(plenoBaseEnv), version),
+		placsp:       placsp.NewClient(os.Getenv(placspBaseURLEnv), version),
 		sede:         sedeClient,
 		carpeta:      sedeClient,
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
