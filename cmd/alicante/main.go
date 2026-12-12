@@ -4,17 +4,19 @@
 //
 // This entry point builds the command tree of UX-02: the grouped index, the
 // help template and `help TEMA`. It is also the composition root of the TUI
-// home (UX-01): internal/cli and internal/tui cannot import each other
-// (AGENTS.md §5.1), so the index data crosses here, converted from the cli
-// shape to the tui one.
+// home (UX-01) and of the MCP stdio server (MCP-01): internal/cli cannot
+// import internal/tui or internal/mcp (AGENTS.md §5.1), so both cross hooks
+// installed here.
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/cli"
+	"github.com/aam9063/alicante-cli/internal/mcp"
 	"github.com/aam9063/alicante-cli/internal/tui"
 )
 
@@ -33,6 +35,19 @@ func main() {
 		a := app.New(version)
 		defer func() { _ = a.Close() }()
 		return tui.Run(stdin, stdout, stderr, homeSections(groups), usage, tui.WithLoader(screenLoader(a)))
+	}
+	// The MCP stdio server of MCP-01 (ARRANQUE §9): the read-only tools over
+	// internal/app, served on the streams the `mcp` row passes in. stdout is
+	// the protocol channel; the use-case layer owns one App for the time the
+	// server lives, so its in-process caches survive between calls.
+	cli.RunMCP = func(version string, commands []app.SearchCommand, stdin io.Reader, stdout, stderr io.Writer) error {
+		a := app.New(version, app.WithCommandIndex(commands))
+		defer func() { _ = a.Close() }()
+		r, err := mcp.NewRegistry(a)
+		if err != nil {
+			return err
+		}
+		return mcp.Run(context.Background(), r, version, stdin, stdout, stderr)
 	}
 	os.Exit(cli.Main(version, os.Args[1:], os.Stdout, os.Stderr))
 }
