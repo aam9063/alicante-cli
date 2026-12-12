@@ -1,0 +1,14 @@
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 09:36:23 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+X-Content-Type-Options: nosniff
+Last-Modified: Tue, 29 Apr 2025 11:38:29 GMT
+ETag: "5752-633e93d4b3740"
+Accept-Ranges: bytes
+Content-Length: 22354
+Cache-Control: max-age=1209600
+Expires: Sat, 26 Dec 2026 09:36:23 GMT
+Content-Type: application/pdf
+Set-Cookie: cookiesession1=678A3F3C2287443A58D5385C3A1129A9;Expires=Sun, 12 Dec 2027 09:36:23 GMT;Path=/;Secure;HttpOnly
+

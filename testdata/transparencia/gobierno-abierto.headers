@@ -1,0 +1,20 @@
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 09:34:42 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/gobierno-abierto
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/gobierno-abierto>; rel="canonical",<https://www.alicante.es/es/gobierno-abierto>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1797067959-0"
+Last-Modified: Sat, 12 Dec 2026 09:32:39 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C0B02CDFFFF574CEC66922994;Expires=Sun, 12 Dec 2027 09:34:42 GMT;Path=/;Secure;HttpOnly
+content-length: 48381
+
