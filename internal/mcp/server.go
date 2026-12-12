@@ -3,10 +3,12 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -42,6 +44,12 @@ func Run(ctx context.Context, r *Registry, version string, stdin io.Reader, stdo
 	for _, tool := range r.Tools() {
 		server.AddTool(sdkTool(tool), callHandler(tool))
 	}
+	for _, res := range r.Resources() {
+		server.AddResourceTemplate(sdkResourceTemplate(res), resourceHandler(res))
+	}
+	for _, prompt := range r.Prompts() {
+		server.AddPrompt(sdkPrompt(prompt), promptHandler(prompt))
+	}
 	transport := &mcp.IOTransport{
 		Reader: readCloser(stdin),
 		Writer: writeCloser(stdout),
@@ -69,6 +77,97 @@ func sdkTool(t Tool) *mcp.Tool {
 		Description: t.Description,
 		InputSchema: json.RawMessage(t.InputSchema),
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !t.Mutating},
+	}
+}
+
+// sdkResourceTemplate converts one registry resource into the SDK template:
+// the same URI shape, the same name and description, and the MIME type of
+// the indexed text.
+func sdkResourceTemplate(res Resource) *mcp.ResourceTemplate {
+	return &mcp.ResourceTemplate{
+		URITemplate: res.URITemplate,
+		Name:        res.Name,
+		Description: res.Description,
+		MIMEType:    res.MIMEType,
+	}
+}
+
+// resourceHandler adapts a registry resource to the SDK handler: the
+// indexed text becomes one text resource content, and an honest failure of
+// the use case becomes the resource-not-found protocol error (SEP-2164),
+// never a content the agent could quote as norm text.
+func resourceHandler(res Resource) mcp.ResourceHandler {
+	return func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		out, err := res.Handler(ctx, req.Params.URI)
+		if err != nil {
+			return nil, resourceError(req.Params.URI, err)
+		}
+		return &mcp.ReadResourceResult{
+			Contents: []*mcp.ResourceContents{
+				{URI: out.URI, MIMEType: out.MIMEType, Text: out.Text},
+			},
+		}, nil
+	}
+}
+
+// resourceError maps a typed error of the use case onto the protocol: the
+// shapes a client can fix (an unknown norm or article, a URI outside the
+// two shapes) answer the resource-not-found error of SEP-2164 with our
+// message; anything else is an internal failure the SDK reports as such.
+func resourceError(uri string, err error) error {
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		return err
+	}
+	switch e.Type {
+	case errs.TypeNotFound, errs.TypeSourceUnavailable, errs.TypeUsage:
+		return resourceNotFound(uri, e)
+	default:
+		return err
+	}
+}
+
+// resourceNotFound builds the resource-not-found error of SEP-2164 (code
+// -32602, data with the URI) with the message the use case answered, so the
+// client sees the honest refusal and the URI it asked for.
+func resourceNotFound(uri string, e *errs.Error) error {
+	data, _ := json.Marshal(struct {
+		URI    string `json:"uri"`
+		Detail string `json:"detail,omitempty"`
+	}{URI: uri, Detail: e.Detail})
+	return &jsonrpc.Error{
+		Code:    jsonrpc.CodeInvalidParams,
+		Message: e.Message,
+		Data:    json.RawMessage(data),
+	}
+}
+
+// sdkPrompt converts one registry prompt into the SDK prompt: the same
+// name, the same description and the same arguments.
+func sdkPrompt(p Prompt) *mcp.Prompt {
+	args := make([]*mcp.PromptArgument, 0, len(p.Args))
+	for _, a := range p.Args {
+		args = append(args, &mcp.PromptArgument{Name: a.Name, Description: a.Description, Required: a.Required})
+	}
+	return &mcp.Prompt{Name: p.Name, Description: p.Description, Arguments: args}
+}
+
+// promptHandler adapts a registry prompt to the SDK handler: each message
+// becomes one text content with its role.
+func promptHandler(p Prompt) mcp.PromptHandler {
+	return func(ctx context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		out, err := p.Handler(ctx, req.Params.Arguments)
+		if err != nil {
+			return nil, err
+		}
+		messages := make([]*mcp.PromptMessage, 0, len(out.Messages))
+		for _, m := range out.Messages {
+			messages = append(messages, &mcp.PromptMessage{
+				Role:    mcp.Role(m.Role),
+				Content: &mcp.TextContent{Text: m.Text},
+			})
+		}
+		return &mcp.GetPromptResult{Messages: messages}, nil
 	}
 }
 

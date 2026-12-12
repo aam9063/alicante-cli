@@ -69,6 +69,8 @@ func WithAllowTramitar(v bool) Option {
 type Registry struct {
 	allowTramitar bool
 	tools         []Tool
+	resources     []Resource
+	prompts       []Prompt
 }
 
 // NewRegistry builds the registry over the use-case layer and registers the
@@ -81,6 +83,16 @@ func NewRegistry(a *app.App, opts ...Option) (*Registry, error) {
 	r := &Registry{allowTramitar: o.allowTramitar}
 	for _, build := range readTools() {
 		if err := r.add(build(a)); err != nil {
+			return nil, err
+		}
+	}
+	for _, build := range readResources() {
+		if err := r.addResource(build(a)); err != nil {
+			return nil, err
+		}
+	}
+	for _, prompt := range readPrompts() {
+		if err := r.addPrompt(prompt); err != nil {
 			return nil, err
 		}
 	}

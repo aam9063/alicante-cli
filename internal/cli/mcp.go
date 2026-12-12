@@ -10,13 +10,14 @@ import (
 )
 
 // This file holds the body of the `mcp` row (HERRAMIENTAS, MCP-01): the
-// stdio server of ARRANQUE §9. The body refuses --allow-tramitar until
-// MCP-04 and hands the process stdio to the hook the composition root
-// installs: stdout is the protocol channel, so this command prints no
-// index, no banner and no diagnostic of its own — everything it says goes
-// to stderr (S7). internal/cli cannot import internal/mcp (AGENTS.md §5.1,
-// the same reason the TUI crosses a RunTUI hook), so the server crosses
-// this hook from cmd/alicante.
+// stdio server of ARRANQUE §9 — its tools (MCP-01) and, since MCP-02, its
+// resources of normativa and its three prompts. The body refuses
+// --allow-tramitar until MCP-04 and hands the process stdio to the hook the
+// composition root installs: stdout is the protocol channel, so this
+// command prints no index, no banner and no diagnostic of its own —
+// everything it says goes to stderr (S7). internal/cli cannot import
+// internal/mcp (AGENTS.md §5.1, the same reason the TUI crosses a RunTUI
+// hook), so the server crosses this hook from cmd/alicante.
 
 // RunMCP serves the MCP stdio server (MCP-01). The composition root
 // (cmd/alicante) installs it; internal/cli and internal/mcp cannot import
@@ -40,9 +41,12 @@ const mcpLong = `Servidor MCP para agentes, sobre la entrada y la salida estánd
   alicante mcp < tools.jsonl            (un agente conecta por stdio)
 
 Las herramientas son solo de lectura y cada una declara readOnlyHint: true;
-la lista completa sale de tools/list. Cada respuesta es el JSON del
-contrato: el sobre de §6.1 en éxito y el sobre de §6.3 en error, con sus
-códigos de salida.
+la lista completa sale de tools/list. Los resources alicante://regs/<id> y
+alicante://regs/<id>/articles/<n> sirven el texto indexado de la normativa,
+sin reescribir, y los prompts (normativa_pregunta, oposicion_estado,
+cita_preparar) arman el mensaje del agente sin ejecutar nada. Cada
+respuesta es el JSON del contrato: el sobre de §6.1 en éxito y el sobre de
+§6.3 en error, con sus códigos de salida.
 
 La salida estándar es el canal del protocolo: este comando no imprime el
 índice ni el banner, y el diagnóstico va a la salida de error.
