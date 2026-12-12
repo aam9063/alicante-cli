@@ -146,6 +146,12 @@ type Budget struct {
 	AgeSeconds  int
 	Stale       bool
 	FromCache   bool
+	// ChapterNotes are the reasons the chapter amounts of the municipal
+	// summaries could not be read on this machine, one per unreadable
+	// chapter-summary PDF (the engine's layout, never a changed source);
+	// empty when every summary read. The documents of the exercise serve
+	// anyway: one part that cannot be read does not sink the answer.
+	ChapterNotes []string
 }
 
 // Client fetches and parses the portal pages and the chapter-summary PDFs.
@@ -230,6 +236,7 @@ func (c *Client) Fetch(ctx context.Context, q Query) (Budget, error) {
 	}
 	out.Items = append(exercise.Items, mods.Items...)
 	out.UpdatedAt = exercise.UpdatedAt
+	out.ChapterNotes = exercise.ChapterNotes
 	// The freshness of the answer is the most recent of the fetches that
 	// contributed: the documents come from the exercise page and the
 	// modifications listing, not from the listing that named the exercise.
@@ -370,8 +377,12 @@ func (c *Client) fetchExercise(ctx context.Context, pageURL string, year int, q 
 		if !isChapterSummary(d) {
 			continue
 		}
-		if err := c.fillChapters(ctx, d, year, q); err != nil {
+		note, err := c.fillChapters(ctx, d, year, q)
+		if err != nil {
 			return Budget{}, err
+		}
+		if note != "" {
+			b.ChapterNotes = append(b.ChapterNotes, note)
 		}
 	}
 	b.Items = docs
@@ -405,24 +416,33 @@ func chapterSide(lowerTitle string) string {
 
 // fillChapters downloads one chapter-summary PDF and fills the document
 // with the chapters and the total the PDF publishes. A PDF the extraction
-// cannot read, one without a text layer, or one whose rows the parser
-// cannot pair stops with source_changed, never with invented amounts.
-func (c *Client) fillChapters(ctx context.Context, d *Document, year int, q Query) error {
+// cannot read, one without a text layer, or one whose identity no longer
+// matches the exercise page stops with source_changed, never with invented
+// amounts. A PDF whose identity checks pass but whose rows the local engine
+// cannot separate is the engine's layout, not a changed shape: the document
+// stays a link without amounts and the returned note carries the reason, so
+// the answer degrades instead of sinking (one part that cannot be read does
+// not sink the answer).
+func (c *Client) fillChapters(ctx context.Context, d *Document, year int, q Query) (string, error) {
 	res, err := c.fetch(ctx, d.URL, q)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return changed(fmt.Sprintf("HTTP %d en el PDF de resumen por capítulos %s", res.StatusCode, d.URL))
+		return "", changed(fmt.Sprintf("HTTP %d en el PDF de resumen por capítulos %s", res.StatusCode, d.URL))
 	}
 	chapters, total, err := parseChapterPDF(res.Body, chapterSide(strings.ToLower(d.Title)), year)
 	if err != nil {
-		return err
+		var u *chapterUnreadable
+		if errors.As(err, &u) {
+			return u.detail, nil
+		}
+		return "", err
 	}
 	d.Currency = "EUR"
 	d.Chapters = chapters
 	d.Total = total
-	return nil
+	return "", nil
 }
 
 // fetchModifications reads the credit-modifications listing and returns the

@@ -182,6 +182,60 @@ func TestBudgetQueryFlags(t *testing.T) {
 	}
 }
 
+// TestBudgetNoticeWhenChaptersAreUnreadable: when the source could not read
+// the chapter summaries on this machine, the answer still serves (the
+// degradation rule: one part that cannot be read does not sink the answer)
+// and the notice names what is missing and why, keeping the no-computation
+// rule, the default-year note and the rest of the meta contract untouched.
+func TestBudgetNoticeWhenChaptersAreUnreadable(t *testing.T) {
+	answer := sampleBudgetAnswer()
+	// The degraded answer of the source: the documents of the exercise
+	// serve, the summaries stay links without amounts, and the reason rides
+	// on ChapterNotes.
+	answer.Items[0].Currency = ""
+	answer.Items[0].Chapters = nil
+	answer.Items[0].Total = nil
+	answer.ChapterNotes = []string{
+		"el PDF de ingresos del ejercicio 2025 declara su ejercicio y su total, pero el motor de extracción local (go) no separa sus filas de capítulo: no se sirve ningún importe",
+	}
+	stubs := []*stubBudget{{answer: answer}, {answer: answer}}
+	queries := []BudgetQuery{{Year: 2025}, {}}
+	for i, stub := range stubs {
+		a := New("0.0-test", WithBudgetSource(stub), WithClock(fixedClock()))
+		res, err := a.Budget(context.Background(), queries[i])
+		if err != nil {
+			t.Fatalf("Budget: %v", err)
+		}
+		if res.Meta.Notice == nil {
+			t.Fatal("the answer carries no notice")
+		}
+		if !strings.Contains(*res.Meta.Notice, "Los importes por capítulo no se han podido leer en esta máquina") {
+			t.Errorf("the notice does not say the chapter amounts could not be read: %q", *res.Meta.Notice)
+		}
+		if !strings.Contains(*res.Meta.Notice, "motor de extracción local (go) no separa sus filas de capítulo") {
+			t.Errorf("the notice does not carry the reason: %q", *res.Meta.Notice)
+		}
+		if !strings.Contains(*res.Meta.Notice, "No se calcula nada") {
+			t.Errorf("the degraded notice drops the no-computation rule: %q", *res.Meta.Notice)
+		}
+	}
+	// With the year asked implicitly, the notice keeps the default-year note.
+	a := New("0.0-test", WithBudgetSource(stubs[1]), WithClock(fixedClock()))
+	res, err := a.Budget(context.Background(), BudgetQuery{})
+	if err != nil {
+		t.Fatalf("Budget: %v", err)
+	}
+	if !strings.Contains(*res.Meta.Notice, "más reciente que el portal publica") {
+		t.Errorf("the degraded default-year notice drops the exercise note: %q", *res.Meta.Notice)
+	}
+	// The document the source served without amounts stays without them: no
+	// currency, no chapters, no total (nothing invented, S6).
+	first := res.Items[0]
+	if first.Currency != nil || first.Chapters != nil || first.Total != nil {
+		t.Errorf("the degraded answer carries amounts it did not read: %+v", first)
+	}
+}
+
 // TestBudgetImplausibleYearIsUsage: --year 3000 is a usage error (§6.3,
 // exit 2), never a served list.
 func TestBudgetImplausibleYearIsUsage(t *testing.T) {
