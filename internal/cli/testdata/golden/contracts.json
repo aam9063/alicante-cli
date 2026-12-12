@@ -2,22 +2,22 @@
   "schema_version": "1",
   "data": [
     {
-      "id": "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/21097736",
+      "id": "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20067846",
       "source": "EXT-PLACSP",
       "source_url": "https://contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom",
       "retrieved_at": "2026-12-11T20:25:53+01:00",
-      "expediente": "349/2026-2",
-      "title": "el arrendamiento correspondientes a los aprovechamientos de los pastos y labor de la finca rÃºstica de titularidad de este Ayuntamiento denominada VACOSA, calificados como bienes patrimoniales de propios y ubicada en el PolÃ­gono 6 parcelas nÃºmero 1 y 211 del \r\ntÃ©rmino municipal de ChillÃ³n, calificados como bienes patrimoniales de propios,",
-      "organ": "Pleno del Ayuntamiento de ChillÃ³n",
+      "expediente": "69/26",
+      "title": "Servicio transporte discrecional de autobús con conductor para salidas culturales de los socios/as de los centros municipales de mayores en el municipio de Alicante de la Concejalía de Mayores y de transporte discrecional de participantes en actividades comunitarias organizadas por los servicios sociales de la Concejalía de Bienestar Social del Ayuntamiento de Alicante",
+      "organ": "Junta de Gobierno Local del Ayuntamiento de Alicante",
       "dir3": "L01030149",
-      "type_code": "50",
-      "budget_amount": "37290",
+      "type_code": "2",
+      "budget_amount": "42510.69",
       "currency": "EUR",
-      "status": "PUB",
-      "published_at": "2026-12-11T19:50:09.841+01:00",
-      "deadline_date": "2026-12-18",
+      "status": "RES",
+      "published_at": "2026-12-11T14:10:14.290+01:00",
+      "deadline_date": "2026-08-31",
       "deadline_time": "13:00:00",
-      "url": "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=N38uqWP0pBri0Kd8%2Brcp6w%3D%3D"
+      "url": "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=Ylxvkifs5wQ4NavIWzMcHA%3D%3D"
     }
   ],
   "meta": {

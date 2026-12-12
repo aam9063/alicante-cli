@@ -8,10 +8,14 @@ import (
 
 // The XML shapes of the syndication channel. The capture the parser is
 // pinned to is testdata/publicaciones/placsp/licitaciones.fixture.atom.txt
-// (2026-12-12, derived from the 139-entry page the owner provided): Atom
-// entry with a CODICE cac-place-ext:ContractFolderStatus inside. The element
-// names are namespace-prefixed in the feed; the struct tags match local
-// names only, so the namespaces the channel prefixes never break the parse.
+// (2026-12-12): the channel header, five real entries of other órganos from
+// the truncated copy the owner provided, and the real entry of the
+// Ayuntamiento de Alicante (69/26) from the complete copy of the same
+// snapshot — the provenance comment inside the file says what came from
+// each copy. Atom entry with a CODICE cac-place-ext:ContractFolderStatus
+// inside. The element names are namespace-prefixed in the feed; the struct
+// tags match local names only, so the namespaces the channel prefixes never
+// break the parse.
 
 // parsedFeed is the whole page before the emisor filter: the channel stamps
 // and every entry it carried.
@@ -112,11 +116,14 @@ type procurementProject struct {
 	Budget   budgetAmount `xml:"BudgetAmount"`
 }
 
-// budgetAmount carries the amounts as published: TotalAmount (with its
-// currencyID attribute) is the presupuesto de licitación the summary line
-// names («Importe: 37290 EUR»); the other amounts are read and dropped.
+// budgetAmount carries the two amounts the source publishes. The presupuesto
+// base de licitación is TaxExclusiveAmount —the amount without VAT, and the one
+// the channel's own summary line names («Importe: 42510.69 EUR» for the entry
+// 69/26, whose TotalAmount with VAT is 46761.76)— so that is the amount served,
+// with TotalAmount as the fallback for an entry that publishes only one.
 type budgetAmount struct {
-	Total moneyValue `xml:"TotalAmount"`
+	TaxExclusive moneyValue `xml:"TaxExclusiveAmount"`
+	Total        moneyValue `xml:"TotalAmount"`
 }
 
 // moneyValue is one amount: the currencyID attribute and the value.
@@ -213,11 +220,15 @@ func parseEntry(entry atomEntry) (rawTender, error) {
 		url:         href,
 		typeCode:    strings.TrimSpace(entry.Folder.Project.TypeCode),
 	}
-	if total := entry.Folder.Project.Budget.Total; total.Value != "" || total.Currency != "" {
-		amount := strings.TrimSpace(total.Value)
-		currency := strings.TrimSpace(total.Currency)
-		tender.budgetAmount = amount
-		tender.currency = currency
+	// The presupuesto base de licitación is the amount without VAT; an entry
+	// that only publishes the total with VAT still gets its amount served.
+	amount := entry.Folder.Project.Budget.TaxExclusive
+	if amount.Value == "" && amount.Currency == "" {
+		amount = entry.Folder.Project.Budget.Total
+	}
+	if amount.Value != "" || amount.Currency != "" {
+		tender.budgetAmount = strings.TrimSpace(amount.Value)
+		tender.currency = strings.TrimSpace(amount.Currency)
 	}
 	// The órgano of the entry: the first LocatedContractingParty's own
 	// cac:Party, with its DIR3 (the criterion, S5) and its published name.

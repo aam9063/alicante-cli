@@ -8,10 +8,13 @@ import (
 )
 
 // fixtureBytes is the derived capture the repository keeps
-// (testdata/publicaciones/placsp/licitaciones.fixture.atom.txt): five real
-// entries of the syndication feed the owner provided on 2026-12-12 plus the
-// channel header, with one entry derived for the emisor criterion (S5: only
-// its DIR3 changed to L01030149; see the derivation comment inside the file).
+// (testdata/publicaciones/placsp/licitaciones.fixture.atom.txt): the channel
+// header plus six real entries — five of other órganos from the truncated
+// copy the owner provided on 2026-12-12, and the real entry of the
+// Ayuntamiento de Alicante (69/26) from the complete copy of the same
+// channel snapshot he downloaded afterwards. Nothing is derived any more:
+// the emisor criterion is pinned by the real entry (the provenance comment
+// inside the file says what came from each copy).
 func fixtureBytes(t *testing.T) []byte {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "publicaciones", "placsp", "licitaciones.fixture.atom.txt"))
@@ -23,7 +26,8 @@ func fixtureBytes(t *testing.T) []byte {
 
 // TestFixtureIsACaptureNotAHandWrittenFeed pins the derivation rule (CONT-01
 // hard constraint): the fixture carries the real feed namespaces, the real
-// channel header and six entries, and its comments say what was derived.
+// channel header and six entries, and its comment says what came from each
+// copy of the feed.
 func TestFixtureIsACaptureNotAHandWrittenFeed(t *testing.T) {
 	body := string(fixtureBytes(t))
 	for _, want := range []string{
@@ -33,14 +37,14 @@ func TestFixtureIsACaptureNotAHandWrittenFeed(t *testing.T) {
 		`rel="next"`,
 		`<at:deleted-entry `,
 		"Captura derivada (CONT-01 T1/T2, 2026-12-12)",
-		"Derivación de la primera entrada de este fichero (CONT-01 S5)",
+		"entrada real del Ayuntamiento de Alicante (69/26",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the derived capture misses %q", want)
 		}
 	}
 	if got := strings.Count(body, "<entry>"); got != 6 {
-		t.Errorf("the derived capture carries %d entries, want 6 (5 real + 1 derived)", got)
+		t.Errorf("the derived capture carries %d entries, want 6 (5 foreign + the real Alicante one)", got)
 	}
 }
 
@@ -73,7 +77,7 @@ func TestParseFeedReadsTheRealShape(t *testing.T) {
 		t.Errorf("typeCode %q, want the TypeCode the feed publishes", e.typeCode)
 	}
 	if e.budgetAmount != "37290" || e.currency != "EUR" {
-		t.Errorf("budget %q %q, want the TotalAmount as published", e.budgetAmount, e.currency)
+		t.Errorf("budget %q %q, want the TaxExclusiveAmount, the presupuesto base de licitación the source itself summarises", e.budgetAmount, e.currency)
 	}
 	if e.url != "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=N38uqWP0pBri0Kd8%2Brcp6w%3D%3D" {
 		t.Errorf("url %q", e.url)
@@ -95,7 +99,56 @@ func TestParseFeedReadsTheRealShape(t *testing.T) {
 	}
 }
 
-// TestParseFeedKeepsEveryStateAndTypeInTheCapture: the five real entries
+// TestParseFeedPinsTheRealAlicanteEntry (S5): the emisor criterion is no
+// longer pinned by a derivation — the capture carries the real entry of the
+// Ayuntamiento, byte for byte as the complete copy of the channel publishes
+// it. Its DIR3 is the órgano's own, never a parent's, and its fields are the
+// ones the feed really carries (69/26, RES, type 2, 42510.69 EUR).
+func TestParseFeedPinsTheRealAlicanteEntry(t *testing.T) {
+	parsed, err := parseFeed(fixtureBytes(t))
+	if err != nil {
+		t.Fatalf("parseFeed: %v", err)
+	}
+	for _, e := range parsed.entries {
+		if e.expediente != "69/26" {
+			continue
+		}
+		if e.id != "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20067846" {
+			t.Errorf("id %q", e.id)
+		}
+		if e.status != "RES" {
+			t.Errorf("status %q, want RES as the feed publishes", e.status)
+		}
+		if e.typeCode != "2" {
+			t.Errorf("typeCode %q, want the TypeCode the feed publishes", e.typeCode)
+		}
+		if e.budgetAmount != "42510.69" || e.currency != "EUR" {
+			t.Errorf("budget %q %q, want the TaxExclusiveAmount, the presupuesto base de licitación the source itself summarises", e.budgetAmount, e.currency)
+		}
+		if e.organ != "Junta de Gobierno Local del Ayuntamiento de Alicante" {
+			t.Errorf("organ %q, want the published name untouched", e.organ)
+		}
+		if e.dir3 != "L01030149" {
+			t.Errorf("dir3 %q, want the órgano's own DIR3, not a parent's", e.dir3)
+		}
+		if !strings.HasPrefix(e.publishedAt, "2026-12-11T14:10:14") {
+			t.Errorf("publishedAt %q", e.publishedAt)
+		}
+		if e.deadlineDate == nil || *e.deadlineDate != "2026-08-31" || e.deadlineTime == nil || *e.deadlineTime != "13:00:00" {
+			t.Fatalf("deadline %v/%v, want the TenderSubmissionDeadlinePeriod of the entry", e.deadlineDate, e.deadlineTime)
+		}
+		if e.url != "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=Ylxvkifs5wQ4NavIWzMcHA%3D%3D" {
+			t.Errorf("url %q", e.url)
+		}
+		if !strings.HasPrefix(e.title, "Servicio transporte discrecional de autobús") {
+			t.Errorf("title %q is not the entry title trimmed", e.title)
+		}
+		return
+	}
+	t.Fatal("the real Alicante entry 69/26 is not in the parsed capture")
+}
+
+// TestParseFeedKeepsEveryStateAndTypeInTheCapture: the six real entries
 // cover the states (PUB, EV, ADJ, RES) and types (1, 2, 3, 50) the page of
 // 2026-12-12 really shows (L5); none is invented.
 func TestParseFeedKeepsEveryStateAndTypeInTheCapture(t *testing.T) {

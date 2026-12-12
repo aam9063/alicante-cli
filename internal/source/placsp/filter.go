@@ -8,7 +8,10 @@ package placsp
 // órgano's name: the capture carries entries of «Ayuntamiento de Chillón»,
 // «Ayuntamiento de Écija» and organisms with «Alicante» nowhere in their
 // name, and a name match would either let them in or cut real entries of the
-// Ayuntamiento out.
+// Ayuntamiento out. The positive side is pinned by real bytes too: the
+// capture carries the real entry of the Ayuntamiento (69/26, Junta de
+// Gobierno Local del Ayuntamiento de Alicante, from the complete copy of
+// the channel the owner downloaded on 2026-12-12).
 //
 // L01030149 is the DIR3 of the Ayuntamiento de Alicante, verified in
 // ARRANQUE §2 (the identifier of the Pleno's signed documents,

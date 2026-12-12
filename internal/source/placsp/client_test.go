@@ -54,8 +54,9 @@ func newTestClient(srv *fixtureServer) *Client {
 }
 
 // TestTendersReadTheFixtureAndApplyTheDIR3Criterion: the feed of the capture
-// carries six entries; only the derived one (DIR3 L01030149, Ayuntamiento de
-// Alicante) enters, whatever its órgano says (S5).
+// carries six entries; only the real one of the Ayuntamiento (DIR3 L01030149,
+// expediente 69/26) enters — the five real entries of other órganos stay out
+// (S5).
 func TestTendersReadTheFixtureAndApplyTheDIR3Criterion(t *testing.T) {
 	srv := newFixtureServer(t, fixtureBytes(t))
 	client := newTestClient(srv)
@@ -67,9 +68,12 @@ func TestTendersReadTheFixtureAndApplyTheDIR3Criterion(t *testing.T) {
 		t.Errorf("Total %d, want the six entries the feed carried", feed.Total)
 	}
 	if len(feed.Tenders) != 1 {
-		t.Fatalf("tenders %d, want only the derived Alicante entry", len(feed.Tenders))
+		t.Fatalf("tenders %d, want only the real Alicante entry", len(feed.Tenders))
 	}
 	td := feed.Tenders[0]
+	if td.Expediente != "69/26" {
+		t.Errorf("expediente %q, want the real Alicante entry", td.Expediente)
+	}
 	if td.DIR3 != "L01030149" {
 		t.Errorf("dir3 %q, want L01030149", td.DIR3)
 	}
@@ -91,9 +95,9 @@ func TestTendersReadTheFixtureAndApplyTheDIR3Criterion(t *testing.T) {
 }
 
 // TestTendersForeignDIR3StaysOut is the test that fails if the emisor
-// criterion loosens (S5): every DIR3 of the real entries — the city councils
-// of Chillón, Écija, Carmona and the army office of the capture — stays out,
-// and a name that says «Ayuntamiento» is never enough.
+// criterion loosens (S5): every DIR3 of the foreign entries — the city
+// councils of Chillón, Écija, Carmona and the army office of the capture —
+// stays out, and a name that says «Ayuntamiento» is never enough.
 func TestTendersForeignDIR3StaysOut(t *testing.T) {
 	parsed, err := parseFeed(fixtureBytes(t))
 	if err != nil {
@@ -114,17 +118,18 @@ func TestTendersForeignDIR3StaysOut(t *testing.T) {
 			t.Errorf("the foreign DIR3 %s of expediente %s entered the emisor criterion", dir3, expediente)
 		}
 	}
-	// The derived entry itself: its órgano still says «Chillón», because the
-	// criterion is the DIR3 and never the name (S5).
+	// The real Alicante entry: the criterion is still the DIR3, and the
+	// published name of its órgano comes untouched in the real bytes the
+	// complete copy of the channel carries (S5).
 	for _, e := range parsed.entries {
-		if e.dir3 == "L01030149" && isEmisor(e.dir3) {
-			if e.organ != "Pleno del Ayuntamiento de Chill\u00c3\u00b3n" { // los bytes de la captura, sin retoques
-				t.Fatalf("the derived entry was edited beyond its DIR3: organ %q", e.organ)
+		if e.expediente == "69/26" && isEmisor(e.dir3) {
+			if e.organ != "Junta de Gobierno Local del Ayuntamiento de Alicante" { // los bytes de la captura, sin retoques
+				t.Fatalf("the real Alicante entry was edited: organ %q", e.organ)
 			}
 			return
 		}
 	}
-	t.Fatal("the derived Alicante entry is not in the parsed capture")
+	t.Fatal("the real Alicante entry 69/26 is not in the parsed capture")
 }
 
 // TestTendersCriterionAcceptsEveryDIR3OfTheEmisor: the Ayuntamiento and its
