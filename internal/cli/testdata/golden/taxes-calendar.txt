@@ -1,0 +1,12 @@
+Calendario del contribuyente · 4 periodos de pago voluntario
+
+ 1  Padrón de Vados
+    Periodo voluntario: del 2026-03-01 al 2026-04-30 · cargo domiciliado: 2026-04-03
+ 2  Padrón de Impuesto sobre Bienes Inmuebles Urbanos (I.B.I.)
+    Periodo voluntario: del 2026-03-15 al 2026-06-30 · cargo domiciliado: 2026-06-03
+ 3  Padrón de Impuesto sobre Bienes Inmuebles rústicos
+    Periodo voluntario: del 2026-09-01 al 2026-10-31 · cargo domiciliado: 2026-10-03
+ 4  Sistemas especiales de pago para el impuesto sobre bienes inmuebles (fraccionamiento, abril)
+    cargo domiciliado: 2026-04-03
+
+Fuente: Ayuntamiento de Alicante · consultado hace 6 min · El calendario se publica recurrente («de cada año»): las fechas se sirven con el año 2026. Regla publicada por la fuente: Cuando coincida el último día del período voluntario o la fecha de cargo del recibo domiciliado con día festivo o inhábil a nivel nacional o de la Comunidad Valenciana, se trasladará al día hábil posterior. Este comando no computa vencimientos ni traslada fechas por festivos; eso lo hace `deadline` (PLZ-01).

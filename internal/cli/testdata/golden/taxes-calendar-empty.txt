@@ -1,0 +1,5 @@
+Calendario del contribuyente · 0 periodos de pago voluntario
+
+Sin periodos con los filtros indicados.
+
+Fuente: Ayuntamiento de Alicante · consultado hace 6 min · El calendario se publica recurrente («de cada año»): las fechas se sirven con el año 2026. Regla publicada por la fuente: Cuando coincida el último día del período voluntario o la fecha de cargo del recibo domiciliado con día festivo o inhábil a nivel nacional o de la Comunidad Valenciana, se trasladará al día hábil posterior. Este comando no computa vencimientos ni traslada fechas por festivos; eso lo hace `deadline` (PLZ-01).
