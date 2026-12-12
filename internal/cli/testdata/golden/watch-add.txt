@@ -1,0 +1,7 @@
+Vigilancia guardada · vigilancia-notice-ordenanza
+  Tipo: notice
+  Asunto: ordenanza
+  Periodo: cada 30m0s
+  Sinks: stdout, file
+
+Guardada en la configuración local (0600). Ejecuta `alicante watch run vigilancia-notice-ordenanza` para la primera lectura: guarda la referencia y no avisa de nada.

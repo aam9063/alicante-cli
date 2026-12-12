@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/watch_event.json",
+  "title": "WatchEvent",
+  "description": "One notification a `watch run` delivers to a sink (WATCH-01). It carries the trimmed title (≤120 characters, one line) and the official URL of the entry, and never a summary or any body text: a third-party name or a full edict can never reach a channel (P-07, D4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["watch_id", "type", "title", "url", "served_at"],
+  "properties": {
+    "watch_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The vigilance that produced the event."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "appointment", "job", "jobs-new", "notice", "regs", "bulletin",
+        "council", "contracts", "ecopoint", "water", "taxes",
+        "service-online", "housing-promo", "housing-call", "sports-window",
+        "sports-course", "sports-grant", "track", "sports-school",
+        "housing-renewal"
+      ],
+      "description": "The kind of the vigilance."
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "The trimmed title of the entry: one line, at most 120 characters, cut with an ellipsis when the source published more."
+    },
+    "url": {
+      "type": "string",
+      "description": "The official URL of the entry, where the person reads the rest."
+    },
+    "served_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The moment the run saw the change."
+    }
+  }
+}

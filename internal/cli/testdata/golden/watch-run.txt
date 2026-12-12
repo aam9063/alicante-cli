@@ -1,0 +1,10 @@
+Vigilancias ejecutadas · 2 ejecutadas
+
+vigilancia-notice-ordenanza (notice)
+  La entrada vigilada cambió: aviso entregado.
+  Última entrada: edicto-nuevo · Avisos: stdout×1
+vigilancia-water-calle (water)
+  Sin cambios desde la última ejecución.
+  Última entrada: salida-1 · Avisos: ninguno
+
+Los avisos solo llevan el título recortado y el enlace oficial · consultado hace 1 min · El estado de las vigilancias vive en la base local: solo el identificador y el hash de la última entrada vista.
