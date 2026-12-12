@@ -1,0 +1,19 @@
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 21:47:56 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 54654
+Connection: keep-alive
+Cache-Control: private
+Server: cloudflare
+Set-Cookie: [SCRUBBED]
+x-frame-options: SAMEORIGIN
+access-control-allow-origin: http://www.idrometeo.es, https://www.idrometeo.es, http://idrometeo.es, https://idrometeo.es
+access-control-allow-headers: Content-Type, Accept, Authorization, x-requested-with
+access-control-allow-credentials: true
+access-control-allow-methods: POST,GET,OPTIONS,DELETE,UPDATE
+cf-cache-status: DYNAMIC
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=mQeyK%2Bo3YxP2spyLYPJAjW09VefqfoFh3G56SLo0cboNIozR0%2FuwYAj%2FaVJMnYemYRhXWg3tWElqVqpV0G0tAzCamrv30RhY%2FMIO03WttJu1qFxYAEIQB6p44F9W04hiZiEbmoEBcsZKRT0%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+CF-RAY: a68fee299f3a4579-MAD
+alt-svc: h3=":443"; ma=86400
+
