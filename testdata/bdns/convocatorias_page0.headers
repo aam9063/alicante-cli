@@ -1,0 +1,20 @@
+HTTP/1.1 200 
+Date: Sat, 12 Dec 2026 15:07:08 GMT
+Content-Type: application/json
+Connection: keep-alive
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Set-Cookie: XSRF-TOKEN=5235358b-2edf-4a6e-9e1a-4a2c9e88ebce; Path=/bdnstrans; Version=1; Secure
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+X-XSS-Protection: 1; mode=block
+X-Content-Type-Options: nosniff
+Strict-Transport-Security: max-age=15552000; includeSubDomains
+Referrer-Policy: strict-origin-when-cross-origin
+Set-Cookie: TS01bc68c4=01b3ae6da83dd293b6a0952b5588885c721a234591073c74ddb592ff3af243e687e21f18f014360b7e76e40e8c0b96ff986b57acfc; Path=/; Secure; HttpOnly
+Set-Cookie: TS014c174a=01b3ae6da83dd293b6a0952b5588885c721a234591073c74ddb592ff3af243e687e21f18f014360b7e76e40e8c0b96ff986b57acfc; path=/bdnstrans; HttpOnly; Secure
+Transfer-Encoding: chunked
+

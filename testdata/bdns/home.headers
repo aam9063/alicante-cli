@@ -1,0 +1,5 @@
+HTTP/1.0 302 Moved Temporarily
+Location: https://www.infosubvenciones.es/bdnstrans/GE/es/inicio
+Connection: Keep-Alive
+Content-Length: 0
+
