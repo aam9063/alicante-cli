@@ -58,7 +58,7 @@ Las dos tareas van juntas y en este orden: primero el motor y los sinks
 
 **S11.** El dueño pide los canales «todos los alcanzables» y se le pregunta qué credenciales o URLs usar: **no se supone ninguna**. Los nombres de las variables van en el README y en `docs/feature-map.md`, y una de ellas ausente es un fallo cerrado con su nombre escrito.
 
-**S12.** Informe de review en `odd/reviews/WATCH-01-02.md` con `## Veredicto` y `## Hallazgos`.
+**S12.** Informe de review en `odd/reviews/WATCH-01.md` y `odd/reviews/WATCH-02.md` (uno por ID, como exige `scripts/require_review.sh`), cada uno con `## Veredicto` y `## Hallazgos`.
 
 ## Decisiones de diseño (fijadas; no se reabren sin parar y preguntar)
 
