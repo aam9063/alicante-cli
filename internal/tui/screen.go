@@ -30,6 +30,11 @@ type Node struct {
 	Lines []string
 	Items []Item
 	Note  string
+	// Anchors lists the indexes into Lines where a section of a long text
+	// begins (TUI-02: the articles of a norm). When it is set, up and down
+	// walk the screen section by section, inside the same screen, keeping
+	// the section the person is reading visible.
+	Anchors []int
 }
 
 // Item is one selectable line of a screen. Next loads the screen the item

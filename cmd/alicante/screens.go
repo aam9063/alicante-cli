@@ -13,6 +13,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/model"
@@ -188,7 +189,10 @@ func procedureDetail(ctx context.Context, a *app.App, proc model.Procedure) (tui
 	return n, nil
 }
 
-// regulationList lists the normas the local index knows.
+// regulationList lists the normas the portal listing carries, each one
+// with its detail screen one Enter away. The detail reads the local index
+// (RegsShow), not the listing: the text of its articles is the indexed one,
+// verbatim (P-04, TUI-02 S4).
 func regulationList(ctx context.Context, a *app.App) (tui.Node, error) {
 	res, err := a.Regs(ctx, app.RegsQuery{Limit: listLimit})
 	if err != nil {
@@ -196,19 +200,89 @@ func regulationList(ctx context.Context, a *app.App) (tui.Node, error) {
 	}
 	n := tui.Node{Title: "Normativa · normas", Note: metaNote(res.Meta)}
 	for _, norm := range res.Norms {
-		line := norm.Title
-		if norm.ApprovedAt != nil {
-			line += "  ·  " + norm.ApprovedAt.String()
+		row := norm
+		item := tui.Item{Label: row.Title}
+		if row.ApprovedAt != nil {
+			item.Hint = row.ApprovedAt.String()
 		}
-		n.Lines = append(n.Lines, line)
+		item.Next = func(ctx context.Context) (tui.Node, error) {
+			return regulationDetail(ctx, a, row.ID)
+		}
+		n.Items = append(n.Items, item)
 	}
-	if len(n.Lines) == 0 {
-		n.Lines = append(n.Lines, "el índice local está vacío: `alicante normativa sincronizar`")
+	if len(n.Items) == 0 {
+		n.Lines = append(n.Lines, "el listado del portal no devolvió normas; el índice local se llena con `alicante normativa sync`")
 	}
 	return n, nil
 }
 
-// jobList lists the convocatorias of empleo público with their state.
+// regulationDetail shows one norm of the local index (TUI-02 S4): its
+// title, its bulletin reference and its articles, each one anchored so the
+// screen walks them article by article with the keys it already has. The
+// article text is the indexed text, verbatim: no summary, no rewrite
+// (P-04). When the norm is not in the index the use case answers the
+// error the screen shows in its note: it says so and names the sync
+// command, instead of showing a norm that looks empty.
+func regulationDetail(ctx context.Context, a *app.App, id string) (tui.Node, error) {
+	res, err := a.RegsShow(ctx, app.RegsShowQuery{ID: id})
+	if err != nil {
+		return tui.Node{Title: id}, err
+	}
+	norm := res.Norm
+	n := tui.Node{Title: norm.Title, Note: metaNote(res.Meta)}
+	n.Lines = append(n.Lines, regsReference(norm))
+	if len(norm.Articles) == 0 {
+		n.Lines = append(n.Lines, "", "El texto de esta norma no se pudo partir en artículos.")
+		return n, nil
+	}
+	for i, article := range norm.Articles {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Anchors = append(n.Anchors, len(n.Lines))
+		n.Lines = append(n.Lines, regsArticleHeader(article), strings.TrimSpace(article.Text))
+	}
+	if res.Meta.Notice != nil {
+		n.Lines = append(n.Lines, "", *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// regsArticleHeader is the header of one article, the same words the CLI
+// renders for it: its number and the heading the source gave.
+func regsArticleHeader(article model.Article) string {
+	number := "s/n"
+	if article.Number != "" {
+		number = article.Number
+	}
+	heading := ""
+	if article.Heading != nil && *article.Heading != "" {
+		heading = " · " + *article.Heading
+	}
+	return "Artículo " + number + heading
+}
+
+// regsReference is the publication reference the CLI renders for a norm:
+// the bulletin it names, or the sentence that says the reference is still
+// unverified (P-05).
+func regsReference(norm model.Regulation) string {
+	if norm.Bulletin == nil {
+		return "Referencia de publicación sin verificar: la versión oficial es la del boletín."
+	}
+	line := string(norm.Bulletin.Name)
+	if norm.Bulletin.Number != nil {
+		line += " nº " + *norm.Bulletin.Number
+	}
+	if norm.Bulletin.Date != nil {
+		line += ", de " + spanishDay(norm.Bulletin.Date.Time())
+	}
+	return line
+}
+
+// jobList lists the convocatorias of empleo público with their state and
+// their seats, each one with its ficha and its observed history one Enter
+// away (TUI-02 S5). A card without NCONV cannot be resolved to a ficha,
+// so it stays a leaf of the listing.
 func jobList(ctx context.Context, a *app.App) (tui.Node, error) {
 	res, err := a.Jobs(ctx, app.JobsQuery{Limit: listLimit})
 	if err != nil {
@@ -216,16 +290,91 @@ func jobList(ctx context.Context, a *app.App) (tui.Node, error) {
 	}
 	n := tui.Node{Title: "Oposiciones · convocatorias", Note: metaNote(res.Meta)}
 	for _, call := range res.Jobs {
-		line := fmt.Sprintf("%d  %s  ·  %s", call.Year, call.Title, call.Status)
-		if call.Seats != nil {
-			line += fmt.Sprintf("  ·  %d plazas", *call.Seats)
+		row := call
+		item := tui.Item{
+			Label: fmt.Sprintf("%d  %s", row.Year, row.Title),
+			Hint:  jobState(row.Status),
 		}
-		n.Lines = append(n.Lines, line)
+		if row.Seats != nil {
+			item.Hint += fmt.Sprintf(" · %d plazas", *row.Seats)
+		}
+		if row.NConv != nil && *row.NConv != "" {
+			ident := fmt.Sprintf("%d/%s", row.Year, *row.NConv)
+			item.Next = func(ctx context.Context) (tui.Node, error) {
+				return jobDetail(ctx, a, ident)
+			}
+		}
+		n.Items = append(n.Items, item)
 	}
-	if len(n.Lines) == 0 {
+	if len(n.Items) == 0 {
 		n.Lines = append(n.Lines, "la fuente no devolvió convocatorias")
 	}
 	return n, nil
+}
+
+// jobDetail shows one convocatoria (TUI-02 S5): its state and the history
+// of states THIS program has observed, each entry with the date of its
+// observation, in the same sentences the CLI prints (OPO-02). The history
+// is what this program saw, never an official record of the source; a
+// first reading says it is the first.
+func jobDetail(ctx context.Context, a *app.App, ident string) (tui.Node, error) {
+	res, err := a.Job(ctx, app.JobQuery{Identifier: ident})
+	if err != nil {
+		return tui.Node{Title: ident}, err
+	}
+	j := res.Job
+	n := tui.Node{
+		Title: fmt.Sprintf("Convocatoria %s · %s", j.Base.ID, j.Title),
+		Note:  metaNote(res.Meta),
+	}
+	n.Lines = append(n.Lines, "Estado: "+jobState(j.Status), "")
+	n.Lines = append(n.Lines, "Historial de estados observado por este programa · el más antiguo primero:")
+	for _, o := range res.History {
+		n.Lines = append(n.Lines, fmt.Sprintf("- %s · observado el %s", jobState(o.Status), spanishDay(o.ObservedAt)))
+	}
+	if !res.Observed {
+		n.Lines = append(n.Lines, "Sin observaciones anteriores: esta lectura es la primera que este programa guarda.")
+	}
+	return n, nil
+}
+
+// jobState is the Spanish phrase of each normalized publication state of a
+// convocatoria, the same words the CLI renders (the helpers of internal/cli
+// are unexported, so the composition root keeps its own mirror).
+func jobState(status string) string {
+	switch status {
+	case model.JobCallStatePublicacionBases:
+		return "publicación de bases"
+	case model.JobCallStatePlazoInstancias:
+		return "plazo de instancias abierto"
+	case model.JobCallStateFinPlazoInstancias:
+		return "plazo de instancias cerrado"
+	case model.JobCallStateListasProvisionales:
+		return "listas provisionales"
+	case model.JobCallStateListasDefinitivas:
+		return "listas definitivas"
+	case model.JobCallStateFechaPrimerExamen:
+		return "fecha del primer examen publicada"
+	case model.JobCallStateCalificacionOposicion:
+		return "calificación de la oposición publicada"
+	case model.JobCallStateCalificacionGlobal:
+		return "calificación global publicada"
+	default:
+		return status
+	}
+}
+
+// jobMonths are the Spanish month names the readable dates use (UX-04),
+// the same list the CLI renders dates with.
+var jobMonths = []string{
+	"enero", "febrero", "marzo", "abril", "mayo", "junio",
+	"julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+}
+
+// spanishDay renders an instant as its calendar day in Spanish (UX-04),
+// the same words the CLI prints for the dates of a history entry.
+func spanishDay(t time.Time) string {
+	return fmt.Sprintf("%d de %s de %d", t.Day(), jobMonths[t.Month()-1], t.Year())
 }
 
 // noticeList lists the edictos of the electronic seat. It renders the title

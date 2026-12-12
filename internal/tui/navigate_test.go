@@ -22,10 +22,60 @@ func screenHome() *homeModel {
 
 // testLoader is a stand-in of the loader the composition root installs: a
 // service with a day and a slot under it, a phone-only service, a listing of
-// a command that has no screen yet and a source that is down.
+// a command that has no screen yet, a norm with two indexed articles (TUI-02)
+// and a convocatoria with its observed history, plus a source that is down.
 func testLoader() Loader {
 	return func(_ context.Context, key string) (Node, error) {
 		switch key {
+		case "normativa":
+			return Node{
+				Title: "Normativa · normas",
+				Note:  "fuente: normativa · leído: 2026-12-11T09:00:00Z",
+				Items: []Item{{
+					Label: "Ordenanza reguladora de terrazas",
+					Hint:  "BOP nº 92, de 11 de diciembre de 2026",
+					Next: func(context.Context) (Node, error) {
+						return Node{
+							Title: "Ordenanza reguladora de terrazas",
+							Note:  "fuente: normativa · leído: 2026-12-11T09:00:00Z",
+							Lines: []string{
+								"BOP nº 92, de 11 de diciembre de 2026",
+								"",
+								"Artículo 1 · Objeto",
+								"Esta ordenanza regula la instalación de terrazas en el",
+								"término municipal.",
+								"",
+								"Artículo 2 · Licencia",
+								"Toda terraza necesita licencia municipal y ocupa solo la",
+								"anchura autorizada.",
+							},
+							Anchors: []int{2, 5},
+						}, nil
+					},
+				}},
+			}, nil
+		case "oposiciones":
+			return Node{
+				Title: "Oposiciones · convocatorias",
+				Note:  "fuente: oposiciones · leído: 2026-12-11T09:00:00Z",
+				Items: []Item{{
+					Label: "2025  Bombero",
+					Hint:  "plazo de instancias abierto",
+					Next: func(context.Context) (Node, error) {
+						return Node{
+							Title: "Convocatoria 2025/34 · Bombero",
+							Note:  "fuente: oposiciones · leído: 2026-12-11T09:00:00Z",
+							Lines: []string{
+								"Estado: plazo de instancias abierto",
+								"",
+								"Historial de estados observado por este programa · el más antiguo primero:",
+								"- publicación de bases · observado el 1 de diciembre de 2026",
+								"- plazo de instancias abierto · observado el 11 de diciembre de 2026",
+							},
+						}, nil
+					},
+				}},
+			}, nil
 		case "cita":
 			return Node{
 				Title: "Cita previa · servicios",
