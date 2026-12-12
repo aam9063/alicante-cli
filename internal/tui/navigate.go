@@ -199,6 +199,48 @@ func (m *homeModel) move(d int) {
 	}
 }
 
+// step answers one movement key: on a screen with anchored sections (the
+// articles of a norm, TUI-02) it walks section to section inside the same
+// screen; everywhere else it moves the cursor or the body as TUI-01 does.
+func (m *homeModel) step(d int) {
+	if m.view == viewNode && len(m.node.Anchors) > 0 {
+		m.jumpAnchor(d)
+		return
+	}
+	m.move(d)
+}
+
+// jumpAnchor moves between the anchored sections of the screen and puts the
+// view on the section the cursor points at.
+func (m *homeModel) jumpAnchor(d int) {
+	n := len(m.node.Anchors)
+	if n == 0 {
+		return
+	}
+	m.cursor += d
+	if m.cursor < 0 {
+		m.cursor = 0
+	}
+	if m.cursor > n-1 {
+		m.cursor = n - 1
+	}
+	m.offset = m.anchorRow(m.cursor)
+	if m.offset < 0 {
+		m.offset = 0
+	}
+}
+
+// anchorRow is the body row the i-th anchored section sits on, with the
+// layout nodeView renders: the three header lines, the note line when it
+// is shown, and then the lines of the screen.
+func (m *homeModel) anchorRow(i int) int {
+	row := 3
+	if !m.loading && m.node.Note != "" {
+		row++
+	}
+	return row + m.node.Anchors[i]
+}
+
 // screenKey handles one key press on a screen below the index.
 func (m *homeModel) screenKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
@@ -211,10 +253,10 @@ func (m *homeModel) screenKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		return m, m.enter()
 	case "up", "k":
-		m.move(-1)
+		m.step(-1)
 		return m, nil
 	case "down", "j":
-		m.move(1)
+		m.step(1)
 		return m, nil
 	case "pgup":
 		m.offset -= m.bodyHeight()
@@ -290,13 +332,41 @@ func (m *homeModel) nodeView() string {
 	if !m.loading && m.node.Note != "" {
 		body = append(body, "  "+m.node.Note)
 	}
-	for _, l := range m.node.Lines {
-		body = append(body, "  "+l)
+	// The body row of every anchored section, so the movement keys can keep
+	// the section the person is reading on screen (TUI-02).
+	var anchorRows []int
+	if len(m.node.Anchors) > 0 {
+		anchored := make([]bool, len(m.node.Lines))
+		for _, a := range m.node.Anchors {
+			if a >= 0 && a < len(m.node.Lines) {
+				anchored[a] = true
+			}
+		}
+		for i, l := range m.node.Lines {
+			if anchored[i] {
+				anchorRows = append(anchorRows, len(body))
+			}
+			body = append(body, "  "+l)
+		}
+	} else {
+		for _, l := range m.node.Lines {
+			body = append(body, "  "+l)
+		}
 	}
 	if len(m.node.Lines) > 0 && len(m.node.Items) > 0 {
 		body = append(body, "")
 	}
 	cursorRow := len(body)
+	if len(anchorRows) > 0 {
+		i := m.cursor
+		if i < 0 {
+			i = 0
+		}
+		if i > len(anchorRows)-1 {
+			i = len(anchorRows) - 1
+		}
+		cursorRow = anchorRows[i]
+	}
 	for i, it := range m.node.Items {
 		mark := "  "
 		if i == m.cursor {
