@@ -759,19 +759,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## mcp
 - Qué es (para la persona): Servidor MCP para agentes.
-- Subcomandos y flags: `mcp [--http] [--bind] [--token] [--allow-tramitar]`.
-- Cómo reproducir: sin implementar todavía; cuando llegue, `make mcp-smoke` (cliente del SDK contra capturas).
-- Herramienta MCP: es el servidor entero (§9).
+- Subcomandos y flags: `mcp [--allow-tramitar]` (MCP-01: solo stdio; `--http`, `--bind` y `--token` llegan con MCP-03, y `--allow-tramitar` se rechaza con un error de uso que nombra MCP-04 hasta entonces).
+- Cómo reproducir: `bin/alicante mcp` con un cliente MCP por stdio (inicialice, tools/list, tools/call contra capturas en loopback con `ALICANTE_BASE_URL_EDICTOS` y `ALICANTE_BASE_URL_OPOSICIONES`); cuando llegue su tarea, `make mcp-smoke`.
+- Herramienta MCP: es el servidor entero (§9). Registradas hoy (26, todas readOnlyHint: true): `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show`, `procedures_search`, `procedure_show`, `access_link`, `notices_list`, `regs_list`, `regs_search`, `reg_show`, `regs_drafts`, `urban_regs_search`, `jobs_list`, `job_show`, `bulletin_list` (boe|dogv), `council_next`, `council_show`, `contracts_list`, `budget_show`, `taxes_calendar`, `holidays`, `deadline_compute`, `news`, `events`, `search`. Esperan a su tarea: `grants_list` (SUBV-01), `transit_arrivals`, `air` y `beaches` (Ola 6), `doctor` (sin caso de uso en internal/app). Nunca en MCP: `appointments_book`, `appointments_cancel` (D-05). Con MCP-04: `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura) y `tramitar_start`, `tramitar_fill`, `tramitar_click` (destructiveHint) solo con `--allow-tramitar` (D-16).
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/mcp/` (§8.3).
-- Fuente: ninguna (expone las herramientas de §9).
+- Código: `internal/mcp/` (registro con salvaguardas, servidor sobre el SDK oficial, adaptadores por fila) + `internal/cli/mcp.go` (cuerpo de la fila) → el gancho `cli.RunMCP` lo instala `cmd/alicante/main.go`, porque cli y mcp no se importan (AGENTS.md §5.1).
+- Fuente: ninguna (expone las herramientas de §9, cada una habla con internal/app).
 - Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: sin `--allow-tramitar`, ninguna herramienta es mutante y `book`/`cancel` de cita no se registran nunca; transporte HTTP con token obligatorio fuera de loopback.
-- Estado: pendiente (Ola 8 · MCP-01..04).
+- Esquema: el sobre de §6.1/§6.3 de cada comando (la respuesta de cada herramienta es el JSON del contrato de su comando de CLI).
+- Capturas: las de cada fuente (`testdata/edictos/`, `testdata/oposiciones/`, …): las herramientas se prueban contra ellas en loopback.
+- Trampas conocidas: stdout es el canal del protocolo: ni el índice, ni el banner, ni una línea de diagnóstico (el SDK manda sus logs a stderr); sin `--allow-tramitar`, ninguna herramienta es mutante y `book`/`cancel` de cita no se registran nunca; `regs sync` (que escribe el índice) no es herramienta de lectura, el agente lo ejecuta desde la CLI; transporte HTTP con token obligatorio fuera de loopback llega con MCP-03.
+- Estado: hecho el servidor stdio y su registro de lectura (Ola 8 · MCP-01); resources y prompts (MCP-02), HTTP (MCP-03) y tramitar (MCP-04) pendientes.
 
 ## skills
 - Qué es (para la persona): Skills para agentes.
