@@ -1,6 +1,7 @@
 package pleno
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -121,6 +122,31 @@ func TestParseSessionsPageStopsOnShapeChange(t *testing.T) {
 				t.Errorf("error type %s, want source_changed", err.(*errs.Error).Type)
 			}
 		})
+	}
+}
+
+// TestParseSessionsPageIsLineEndingAgnostic: the same index with CRLF line
+// endings parses to the same sessions as the LF capture, because the parser
+// reads the shape of the cards, never the line terminators: a checkout that
+// carries CRLF and one that carries LF answer the same sessions.
+func TestParseSessionsPageIsLineEndingAgnostic(t *testing.T) {
+	lf := fixtureIndexHTML(t)
+	crlf := bytes.ReplaceAll(lf, []byte("\n"), []byte("\r\n"))
+	_, want, err := parseSessionsPage(lf, SessionsURL)
+	if err != nil {
+		t.Fatalf("parseSessionsPage (LF): %v", err)
+	}
+	_, got, err := parseSessionsPage(crlf, SessionsURL)
+	if err != nil {
+		t.Fatalf("parseSessionsPage (CRLF): %v", err)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("CRLF parse got %d sessions, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("session %d with CRLF:\n got %+v\nwant %+v", i, got[i], want[i])
+		}
 	}
 }
 
