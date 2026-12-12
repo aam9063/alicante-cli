@@ -1,0 +1,18 @@
+HTTP/1.1 200 200 OK
+Date: Sat, 12 Dec 2026 09:00:46 GMT
+Content-Location: https://www.alicante.es/es/es/contenidos/calendario-del-contribuyente
+X-Frame-Options: SAMEORIGIN
+Etag: "1797064633-1"
+Last-Modified: Sat, 12 Dec 2026 08:37:13 GMT
+Server: Apache
+Content-Language: es
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/contenidos/calendario-del-contribuyente>; rel="canonical",<https://www.alicante.es/es/node/1500>; rel="shortlink"
+X-Drupal-Cache: HIT
+Cache-Control: public, max-age=3600
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C37C3361722F629951A5456BD;Expires=Sun, 12 Dec 2027 09:00:47 GMT;Path=/;Secure;HttpOnly
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
