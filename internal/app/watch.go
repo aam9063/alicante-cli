@@ -1,0 +1,707 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/aam9063/alicante-cli/internal/config"
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/store"
+	"github.com/aam9063/alicante-cli/internal/watch"
+)
+
+// This file holds the use case of the `watch` row (WATCH-01/02, alias
+// `vigilar`): add, list, run and remove of the vigilances of ARRANQUE
+// §5.3. The engine and the sinks live in internal/watch (the one pinned
+// httpx allowance, D1); this layer composes them with the real sources'
+// probes, reads the credentials of the environment into the sinks and
+// persists the specs in the local config 0600 and the engine state in
+// store.watch_state (D2: id + hash, nothing else).
+
+// The `watch` row's vocabulary, re-exported so internal/cli keeps talking
+// only to internal/app (AGENTS.md §5.1). The engine and the sinks own the
+// definitions; the CLI parses, renders and validates them.
+type (
+	WatchKind        = watch.Kind
+	WatchSpec        = watch.Spec
+	WatchSubjectKind = watch.SubjectKind
+)
+
+// WatchSubjectNone is the subject shape of the kinds that take none (taxes).
+const WatchSubjectNone = watch.SubjectNone
+
+// WatchSubjectShape reports the subject shape a kind expects.
+func WatchSubjectShape(k WatchKind) (WatchSubjectKind, bool) { return watch.SubjectShape(k) }
+
+// WatchPendingTask reports the pending task of a kind whose source does not
+// exist yet (L3), so the CLI can name it without importing internal/watch.
+func WatchPendingTask(k WatchKind) (string, bool) { return watch.PendingTask(k) }
+
+// The composition fields the App carries for the watch row live on the App
+// itself, so the whole watch wiring stays in one file (notices.go holds the
+// struct and its doc).
+
+// WatchAddQuery is the query of `watch add` (§5.1).
+type WatchAddQuery struct {
+	// Kind is --type: one of the kinds of §5.3.
+	Kind watch.Kind
+	// Subject is the what the vigilance watches; its shape is per kind
+	// (watch.SubjectShape).
+	Subject string
+	// Every is --every: the period, parsed by the CLI from "30m"/"6h"/"24h".
+	Every time.Duration
+	// Sinks is --sink, repeatable; at least one.
+	Sinks []string
+	// ID is the optional --id; the config derives one from the kind and
+	// subject when empty.
+	ID string
+}
+
+// WatchRunQuery is the query of `watch run [ID]`; empty ID runs every saved
+// vigilance.
+type WatchRunQuery struct {
+	ID string
+}
+
+// watchConfigPath resolves the local config path; the tests override it
+// with watchConfigPathOverride, the same hook style profilesPath uses.
+func (a *App) watchConfigPath() (string, error) {
+	if a.watchConfigPathOverride != nil {
+		return a.watchConfigPathOverride()
+	}
+	paths, err := config.ResolvePaths(nil)
+	if err != nil {
+		return "", err
+	}
+	return paths.ConfigPath, nil
+}
+
+// watchErrorType maps the engine failure classes onto the §6.3 types: a
+// missing credential, a pending source and a spec problem are usage (2); an
+// unknown vigilance is not_found (4); a delivery failure is the closest
+// upstream answer (5, source_unavailable — the sink could not be reached).
+func watchErrorType(code watch.ErrorCode) errs.Type {
+	switch code {
+	case watch.ErrMissingCredential, watch.ErrPendingSource, watch.ErrValidation:
+		return errs.TypeUsage
+	case watch.ErrUnknownWatch:
+		return errs.TypeNotFound
+	case watch.ErrDelivery:
+		return errs.TypeSourceUnavailable
+	default:
+		return errs.TypeInternal
+	}
+}
+
+// watchErrorFrom maps a watch.Error onto a typed errs.Error; any other
+// error travels untouched.
+func watchErrorFrom(err error) error {
+	we, ok := watchErrorAs(err)
+	if !ok {
+		return err
+	}
+	e := errs.New(watchErrorType(we.Code), we.Message)
+	return e
+}
+
+// watchErrorAs unwraps a watch.Error from an error chain (the engine wraps
+// its failures in fmt.Errorf paths); any other error does not match.
+func watchErrorAs(err error) (*watch.Error, bool) {
+	var we *watch.Error
+	if errors.As(err, &we) {
+		return we, true
+	}
+	return nil, false
+}
+
+// WatchAdd saves one vigilance in the local config (0600): the spec is
+// validated against the table of §5.3 (D5: the interval floor), the id is
+// derived when the person gave none, and the config round-trips through the
+// strict TOML of internal/config.
+func (a *App) WatchAdd(_ context.Context, q WatchAddQuery) (watch.Spec, error) {
+	spec := watch.Spec{
+		ID:      q.ID,
+		Kind:    q.Kind,
+		Subject: q.Subject,
+		Every:   q.Every,
+		Sinks:   q.Sinks,
+	}
+	if spec.ID == "" {
+		spec.ID = deriveWatchID(spec.Kind, spec.Subject)
+	}
+	if err := spec.Validate(); err != nil {
+		return watch.Spec{}, watchErrorFrom(watchValidation(err))
+	}
+	path, err := a.watchConfigPath()
+	if err != nil {
+		return watch.Spec{}, watchConfigError(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		return watch.Spec{}, watchConfigError(err)
+	}
+	stored := configWatchOf(spec)
+	replaced := false
+	for i, existing := range cfg.Watches {
+		if existing.ID == spec.ID {
+			// Replace the vigilance of the same id: add is an upsert, the
+			// same way the profiles file is.
+			cfg.Watches[i] = stored
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		cfg.Watches = append(cfg.Watches, stored)
+	}
+	if err := config.Save(path, cfg); err != nil {
+		return watch.Spec{}, watchConfigError(err)
+	}
+	return spec, nil
+}
+
+// configWatchOf maps the engine spec onto the config row.
+func configWatchOf(spec watch.Spec) config.Watch {
+	return config.Watch{
+		ID:      spec.ID,
+		Type:    string(spec.Kind),
+		Subject: spec.Subject,
+		Every:   spec.Every.String(),
+		Sinks:   spec.Sinks,
+	}
+}
+
+// specOfConfig maps a config row back onto the engine spec, parsing the
+// duration. A row with an unparsable duration is a config bug the load
+// should have caught: the honest answer is an internal failure, never a
+// guessed interval.
+func specOfConfig(w config.Watch) (watch.Spec, error) {
+	d, err := time.ParseDuration(w.Every)
+	if err != nil {
+		return watch.Spec{}, watchConfigError(fmt.Errorf("la vigilancia %s lleva un intervalo ilegible (%q): %w", w.ID, w.Every, err))
+	}
+	return watch.Spec{
+		ID:      w.ID,
+		Kind:    watch.Kind(w.Type),
+		Subject: w.Subject,
+		Every:   d,
+		Sinks:   w.Sinks,
+	}, nil
+}
+
+// deriveWatchID builds the id the config keys the vigilance by: the kind
+// and a folded form of the subject («vigilancia-noticia-ordenanza»). The
+// fold keeps letters, digits and hyphens.
+func deriveWatchID(kind watch.Kind, subject string) string {
+	var b strings.Builder
+	b.WriteString("vigilancia-")
+	b.WriteString(string(kind))
+	folded := foldRunes(subject)
+	if len(folded) > 0 {
+		b.WriteString("-")
+		b.WriteString(string(folded))
+	}
+	return b.String()
+}
+
+// foldRunes maps a subject onto the id alphabet: letters and digits to
+// lowercase, everything else to a hyphen, runs collapsed.
+func foldRunes(subject string) []rune {
+	var out []rune
+	lastHyphen := true
+	for _, r := range strings.ToLower(subject) {
+		isWord := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || (r >= 'à' && r <= 'ž' && r != '·')
+		switch {
+		case isWord:
+			out = append(out, r)
+			lastHyphen = false
+		case !lastHyphen:
+			out = append(out, '-')
+			lastHyphen = true
+		}
+	}
+	for len(out) > 0 && out[len(out)-1] == '-' {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
+// watchValidation wraps a spec validation failure as the engine's usage
+// error, so the mapping to §6.3 stays in one place.
+func watchValidation(err error) *watch.Error {
+	return &watch.Error{Code: watch.ErrValidation, Message: err.Error()}
+}
+
+// watchConfigError wraps a config failure as an internal error with the
+// detail for stderr.
+func watchConfigError(err error) error {
+	e := errs.New(errs.TypeInternal, "No se pudo leer o escribir la configuración local de las vigilancias.")
+	e.Detail = err.Error()
+	return e
+}
+
+// WatchList returns the saved vigilances in config order, never touching
+// the network.
+func (a *App) WatchList() ([]watch.Spec, error) {
+	path, err := a.watchConfigPath()
+	if err != nil {
+		return nil, watchConfigError(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		return nil, watchConfigError(err)
+	}
+	specs := make([]watch.Spec, 0, len(cfg.Watches))
+	for _, w := range cfg.Watches {
+		spec, err := specOfConfig(w)
+		if err != nil {
+			return nil, err
+		}
+		specs = append(specs, spec)
+	}
+	return specs, nil
+}
+
+// WatchRemove deletes the vigilance with that id; an unknown id is
+// not_found (§6.3), never silence.
+func (a *App) WatchRemove(id string) (bool, error) {
+	path, err := a.watchConfigPath()
+	if err != nil {
+		return false, watchConfigError(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		return false, watchConfigError(err)
+	}
+	kept := make([]config.Watch, 0, len(cfg.Watches))
+	removed := false
+	for _, s := range cfg.Watches {
+		if s.ID == id {
+			removed = true
+			continue
+		}
+		kept = append(kept, s)
+	}
+	if !removed {
+		return false, watchErrorFrom(watchUnknown(id))
+	}
+	cfg.Watches = kept
+	if err := config.Save(path, cfg); err != nil {
+		return false, watchConfigError(err)
+	}
+	return true, nil
+}
+
+// watchUnknown is the not_found answer for an unknown vigilance id.
+func watchUnknown(id string) *watch.Error {
+	return &watch.Error{
+		Code: watch.ErrUnknownWatch,
+		Message: fmt.Sprintf(
+			"La vigilancia «%s» no existe: ejecuta `alicante watch list` para ver las guardadas.", id),
+	}
+}
+
+// watchState returns the engine's state store, opening the local database
+// the first time a run needs it (the same lazy rule the normativa index and
+// the job history follow; the file only appears when someone runs).
+func (a *App) watchState() (watch.StateStore, error) {
+	if a.watchRunner != nil && a.watchStateField != nil {
+		return a.watchStateField, nil
+	}
+	a.watchStateOnce.Do(func() {
+		paths, err := config.ResolvePaths(nil)
+		if err != nil {
+			e := errs.New(errs.TypeInternal, "No se pudo resolver la ruta de la base local: el estado de las vigilancias no está disponible.")
+			e.Detail = err.Error()
+			a.watchStateErr = e
+			return
+		}
+		if err := paths.EnsureDirs(); err != nil {
+			e := errs.New(errs.TypeInternal, "No se pudo crear la carpeta de la base local del estado de las vigilancias.")
+			e.Detail = err.Error()
+			a.watchStateErr = e
+			return
+		}
+		db, err := store.Open(paths.DataPath)
+		if err != nil {
+			e := errs.New(errs.TypeInternal, "No se pudo abrir la base local del estado de las vigilancias.")
+			e.Detail = err.Error()
+			a.watchStateErr = e
+			return
+		}
+		a.watchStoreDB = db
+		a.watchStateField = storeWatchState{db: db}
+	})
+	if a.watchStateErr != nil {
+		return nil, a.watchStateErr
+	}
+	return a.watchStateField, nil
+}
+
+// storeWatchState adapts *store.DB to the engine's StateStore (D2: only the
+// id and the hash travel, the store's own P-07 test pins the shape).
+type storeWatchState struct {
+	db *store.DB
+}
+
+func (s storeWatchState) Load(id string) (string, string, bool, error) {
+	entryID, entryHash, found, err := s.db.WatchState(id)
+	if err != nil {
+		return "", "", false, err
+	}
+	return entryID, entryHash, found, nil
+}
+
+func (s storeWatchState) Save(id, entryID, hash, updatedAt string) error {
+	return s.db.SetWatchState(id, entryID, hash, updatedAt)
+}
+
+// WatchRun executes one vigilance (by id) or every saved one. The specs
+// come from the config, the engine state from watch_state, and the sinks
+// are armed with the credentials of the environment at run time (S11: none
+// is assumed; a missing one fails closed, D3).
+func (a *App) WatchRun(ctx context.Context, q WatchRunQuery) ([]WatchRunResult, error) {
+	specs, err := a.WatchList()
+	if err != nil {
+		return nil, err
+	}
+	if q.ID != "" {
+		found := false
+		for _, s := range specs {
+			if s.ID == q.ID {
+				specs = []watch.Spec{s}
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, watchErrorFrom(watchUnknown(q.ID))
+		}
+	}
+	return a.watchRunSpecs(ctx, specs)
+}
+
+// WatchRunAll runs every saved vigilance (the `watch run` bare form).
+func (a *App) WatchRunAll(ctx context.Context) ([]WatchRunResult, error) {
+	specs, err := a.WatchList()
+	if err != nil {
+		return nil, err
+	}
+	return a.watchRunSpecs(ctx, specs)
+}
+
+// watchRunSpecs is the shared run: arm the engine, run, map the errors.
+func (a *App) watchRunSpecs(ctx context.Context, specs []watch.Spec) ([]WatchRunResult, error) {
+	if len(specs) == 0 {
+		return nil, errs.New(errs.TypeUsage, "No hay vigilancias guardadas: guarda una con `alicante watch add --type TIPO --subject ASUNTO ...`.")
+	}
+	runner, err := a.watchRunnerFor(ctx, specs)
+	if err != nil {
+		return nil, err
+	}
+	results, runErr := runner.RunAll(ctx, specs)
+	out := make([]WatchRunResult, 0, len(results))
+	for _, r := range results {
+		out = append(out, WatchRunResult{
+			WatchID:     r.WatchID,
+			Kind:        r.Kind,
+			Changed:     r.Changed,
+			Baseline:    r.Baseline,
+			LastEntryID: r.LastEntryID,
+			EntriesSeen: r.EntriesSeen,
+			Delivered:   r.Delivered,
+			Notice:      r.Notice,
+		})
+	}
+	// The closed failures of the batch surface after the results: a run
+	// reports what it served and fails closed for what it could not (D3:
+	// never silence).
+	if runErr != nil {
+		return out, watchErrorFrom(runErr)
+	}
+	return out, nil
+}
+
+// WatchRunResult is the answer of one executed vigilance, the shape the
+// renderer and the envelope carry.
+type WatchRunResult struct {
+	WatchID     string         `json:"watch_id"`
+	Kind        watch.Kind     `json:"type"`
+	Changed     bool           `json:"changed"`
+	Baseline    string         `json:"baseline,omitempty"`
+	LastEntryID string         `json:"last_entry_id"`
+	EntriesSeen int            `json:"entries_seen"`
+	Delivered   map[string]int `json:"delivered"`
+	Notice      string         `json:"notice"`
+}
+
+// watchMeta is the meta of the watch answers: local state, no source, no
+// network beyond the sinks the run arms.
+func (a *App) watchMeta() output.Meta {
+	return output.Meta{
+		Source:      "watch",
+		SourceURL:   "local://alicante-cli/watch",
+		RetrievedAt: a.now().Format(time.RFC3339),
+		Attribution: attribution,
+	}.WithAge(a.now())
+}
+
+// Meta exposes the meta of the watch answers for the renderer.
+func (a *App) WatchMeta() output.Meta { return a.watchMeta() }
+
+// WatchSpecs is the JSON shape of one saved vigilance in the list answer:
+// the spec plus the interval floor and the pending marker, so a person (and
+// an agent) sees what the kind demands without a second call.
+type WatchSpecs struct {
+	Specs   []watch.Spec    `json:"specs"`
+	Minimap []WatchKindInfo `json:"kinds"`
+}
+
+// WatchKindInfo documents one kind of the table for the list answer.
+type WatchKindInfo struct {
+	Kind    watch.Kind `json:"type"`
+	Min     string     `json:"min_interval"`
+	Pending string     `json:"pending_task,omitempty"`
+	Subject string     `json:"subject_shape"`
+}
+
+// WatchKinds lists the kinds with their floors and pending tasks, the
+// data behind `watch add` errors and the list answer.
+func WatchKinds() []WatchKindInfo {
+	kinds := watch.KnownKinds()
+	out := make([]WatchKindInfo, 0, len(kinds))
+	for _, k := range kinds {
+		min, _ := watch.MinInterval(k)
+		info := WatchKindInfo{
+			Kind:    k,
+			Min:     min.String(),
+			Subject: string(watchSubjectShape(k)),
+		}
+		if task, ok := watch.PendingTask(k); ok {
+			info.Pending = task
+		}
+		out = append(out, info)
+	}
+	return out
+}
+
+// watchSubjectShape is the string form of the subject shape of one kind.
+func watchSubjectShape(k watch.Kind) watch.SubjectKind {
+	shape, _ := watch.SubjectShape(k)
+	return shape
+}
+
+// sortedSinkNames returns the sink names in the stable order the run
+// reports (the delivered map's iteration is otherwise random).
+func sortedSinkNames(delivered map[string]int) []string {
+	names := make([]string, 0, len(delivered))
+	for n := range delivered {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// armEnv is the environment read the sinks get; the tests swap it.
+var armEnv = os.Getenv
+
+// watchProbes arms the read side of the served kinds (L3): every probe
+// reads through the use case of its own source, exactly like the command
+// the person would run, and reports only the minimum the engine needs per
+// entry: id, state, day and the P-07 pair (title, URL). The probes never
+// invent a consultation for a kind whose source does not exist: those kinds
+// never get here (the runner answers the pending-source error first).
+func (a *App) watchProbes() map[watch.Kind]watch.Probe {
+	return map[watch.Kind]watch.Probe{
+		// notice: the edictos feed, one entry per edict (P-07 pair only).
+		"notice": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			feed, err := a.edictos.Fetch(ctx, edictos.Query{Refresh: false, Offline: false})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(feed.Notices))
+			for _, n := range feed.Notices {
+				if spec.Subject != "" && !strings.Contains(strings.ToLower(n.Title), strings.ToLower(spec.Subject)) {
+					continue
+				}
+				entry := watch.Entry{ID: n.ID, Title: n.Title, URL: n.URL}
+				if n.PublishedAt != nil {
+					entry.Day = *n.PublishedAt
+				}
+				out = append(out, entry)
+			}
+			return out, nil
+		},
+		// job: the observed state of one convocatoria (the ficha's status).
+		"job": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.Job(ctx, JobQuery{Identifier: spec.Subject})
+			if err != nil {
+				return nil, err
+			}
+			return []watch.Entry{{
+				ID:    res.Job.ID,
+				State: res.Job.Status,
+				Title: res.Job.Title,
+				URL:   res.Job.SourceURL,
+			}}, nil
+		},
+		// jobs-new: the listing filtered by the subject text.
+		"jobs-new": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.Jobs(ctx, JobsQuery{Grep: spec.Subject})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Jobs))
+			for _, j := range res.Jobs {
+				out = append(out, watch.Entry{
+					ID:    j.ID,
+					State: j.Status,
+					Title: j.Title,
+					URL:   j.SourceURL,
+				})
+			}
+			return out, nil
+		},
+		// regs: the front listing of the portal, folded match on the subject.
+		"regs": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.Regs(ctx, RegsQuery{Grep: spec.Subject})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Norms))
+			for _, n := range res.Norms {
+				entry := watch.Entry{ID: n.ID, Title: n.Title}
+				if n.PDFURL != nil {
+					entry.URL = *n.PDFURL
+				}
+				if n.ApprovedAt != nil {
+					entry.Day = n.ApprovedAt.Time()
+				}
+				out = append(out, entry)
+			}
+			return out, nil
+		},
+		// bulletin: the BOE walk of today, folded match on the subject.
+		"bulletin": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.BulletinBOE(ctx, BulletinQuery{Grep: spec.Subject})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Entries))
+			for _, b := range res.Entries {
+				out = append(out, watch.Entry{
+					ID:    b.ID,
+					Title: b.Title,
+					URL:   b.URL,
+					Day:   b.Date.Time(),
+				})
+			}
+			return out, nil
+		},
+		// council: the next session's agenda (the orden del día is the state).
+		"council": func(ctx context.Context, _ watch.Spec) ([]watch.Entry, error) {
+			res, err := a.Council(ctx, CouncilQuery{Mode: CouncilNext})
+			if err != nil {
+				return nil, err
+			}
+			if res.Session == nil {
+				return nil, nil
+			}
+			s := res.Session
+			return []watch.Entry{{
+				ID:    s.ID,
+				State: fmt.Sprintf("puntos-%d", len(s.Agenda)),
+				Title: fmt.Sprintf("Sesión %s", s.Date.String()),
+				URL:   s.SourceURL,
+				Day:   s.Date.Time(),
+			}}, nil
+		},
+		// contracts: the PLACSP feed filtered by the subject text.
+		"contracts": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.Contracts(ctx, ContractsQuery{Refresh: false})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Tenders))
+			subject := strings.ToLower(spec.Subject)
+			for _, tender := range res.Tenders {
+				if subject != "" && !strings.Contains(strings.ToLower(tender.Title), subject) {
+					continue
+				}
+				out = append(out, watch.Entry{
+					ID:    tender.ID,
+					State: tender.Status,
+					Title: tender.Title,
+					URL:   tender.URL,
+				})
+			}
+			return out, nil
+		},
+		// taxes: the local reminder of the calendar (no network: the
+		// windows of the voluntary periods are computed from the calendar
+		// the `taxes` command serves, cached).
+		"taxes": func(ctx context.Context, _ watch.Spec) ([]watch.Entry, error) {
+			res, err := a.TaxesCalendar(ctx, TaxesQuery{})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Periods))
+			for _, p := range res.Periods {
+				entry := watch.Entry{
+					ID:    p.ID,
+					Title: fmt.Sprintf("Periodo voluntario de %s", p.Tax),
+					URL:   p.SourceURL,
+				}
+				if p.To != nil {
+					entry.Day = p.To.Time()
+					entry.State = p.To.String()
+				}
+				out = append(out, entry)
+			}
+			return out, nil
+		},
+	}
+}
+
+// watchRunnerFor arms the engine: probes for the served kinds, sinks with
+// the credentials of the environment, and the state store. The composition
+// is rebuilt per run so the credentials are read at run time (S11: the
+// environment may change between runs).
+func (a *App) watchRunnerFor(_ context.Context, _ []watch.Spec) (*watch.Runner, error) {
+	if a.watchRunner != nil {
+		return a.watchRunner, nil
+	}
+	state, err := a.watchState()
+	if err != nil {
+		return nil, err
+	}
+	// The HTTP sinks build their own httpx client inside internal/watch (the
+	// one pinned allowance of D1): this layer composes and reads credentials,
+	// it does not do HTTP.
+	runner := &watch.Runner{
+		Probes: a.watchProbes(),
+		Sinks: map[string]watch.Deliverer{
+			"stdout":   watch.StdoutSink{Out: os.Stdout},
+			"file":     watch.FileSink{Path: armEnv(watch.FileEnv)},
+			"desktop":  watch.NewDesktopSink(),
+			"smtp":     watch.NewSMTPSink(),
+			"telegram": watch.NewTelegramSink(nil),
+			"ntfy":     watch.NewNtfySink(nil),
+			"webhook":  watch.NewWebhookSink(nil),
+		},
+		State: state,
+		Now:   a.now,
+	}
+	return runner, nil
+}
+
+// unused keeps the linter honest about the helpers the shape of the
+// delivered map uses in the renderer (cli side reports by name).
+var _ = sortedSinkNames

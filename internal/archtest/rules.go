@@ -212,11 +212,17 @@ func checkNetHTTP(own, imp string, v *[]Violation) {
 // wave) or any other package appears in go list output; nothing needs to be
 // registered here, because the scan is derived from `go list ./...`.
 //
-// One allowance, pinned by TestMCPHTTPXAllowanceIsPinned (MCP-03): the MCP
-// HTTP transport serves its server over the same network stack the CLI's
+// Two allowances, each pinned by its own test (the same pattern, QA-01): the
+// MCP HTTP transport serves its server over the same network stack the CLI's
 // HTTP client uses (ARRANQUE §9, D-11), so internal/mcp is allowed to import
 // internal/httpx — and only internal/mcp; the listening plumbing lives there
-// precisely so internal/mcp itself never imports net/http.
+// precisely so internal/mcp itself never imports net/http. And, since
+// WATCH-01 (owner decision 2026-12-12, AGENTS.md §5.1), internal/watch may
+// import internal/httpx for the delivery sinks: the engine builds its loads
+// as pure data (URL, headers, body) and hands them to httpx.Request, which
+// owns the network stack. No other package may widen either allowance; the
+// pinning tests fail when one of them disappears or when the rule is relaxed
+// for anyone else.
 func checkOnlySourceImportsHTTPX(modPath, own, imp string, v *[]Violation) {
 	rimped := relImport(modPath, imp)
 	if rimped != "internal/httpx" && !strings.HasPrefix(rimped, "internal/httpx/") {
@@ -228,8 +234,11 @@ func checkOnlySourceImportsHTTPX(modPath, own, imp string, v *[]Violation) {
 	if own == "internal/mcp" {
 		return
 	}
+	if own == "internal/watch" {
+		return
+	}
 	addViolation(v, own, RuleOnlySourceImportsHTTPX,
-		"imports %s; only packages under internal/source/ may import internal/httpx (internal/mcp is the one pinned exception, MCP-03)", imp)
+		"imports %s; only packages under internal/source/ may import internal/httpx (internal/mcp is the MCP-03 allowance, internal/watch the WATCH-01 allowance)", imp)
 }
 
 // layerContract lists the internal packages internal/cli, internal/mcp and

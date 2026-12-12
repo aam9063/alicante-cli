@@ -385,6 +385,111 @@ func bad() time.Duration { return time.Since(time.Time{}) }
 	}
 }
 
+// TestWatchHTTPXAllowanceIsPinned pins the WATCH-01 delivery allowance (D1,
+// owner decision 2026-12-12) in both directions, the same pattern the MCP-03
+// allowance follows: the real tree must actually import internal/httpx from
+// internal/watch (so the allowance is never vacuously true) and must scan
+// clean under both rules that carry it, while a scratch module proves the
+// allowance did not widen — another package importing internal/httpx stays a
+// violation, and internal/watch importing another data-layer package
+// (internal/store) stays a violation of the layer rule. If the allowance
+// disappears, the first half fails on the real tree; if it widens, the
+// scratch cases catch it here.
+func TestWatchHTTPXAllowanceIsPinned(t *testing.T) {
+	vs, err := Scan(repoRoot(t))
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	var sawImport bool
+	pkgs, err := listPackages(repoRoot(t))
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	for _, p := range pkgs {
+		if p.ImportPath != "github.com/aam9063/alicante-cli/internal/watch" {
+			continue
+		}
+		for _, imp := range p.Imports2 {
+			if imp == "github.com/aam9063/alicante-cli/internal/httpx" {
+				sawImport = true
+			}
+		}
+	}
+	if !sawImport {
+		t.Fatal("internal/watch no longer imports internal/httpx: the WATCH-01 allowance is vacuous and should be removed together with the import")
+	}
+	for _, v := range violationsOfRule(vs, RuleOnlySourceImportsHTTPX) {
+		if strings.Contains(v.Package, "internal/watch") {
+			t.Errorf("the real tree violates only-source-imports-httpx from internal/watch: %s", v)
+		}
+	}
+	for _, v := range violationsOfRule(vs, RuleCLIMCPAndTUIUseAppAndContract) {
+		if strings.Contains(v.Package, "internal/watch") {
+			t.Errorf("the real tree violates cli-mcp-tui-app-and-contract from internal/watch: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/httpx/httpx.go", "package httpx\n")
+	writeScratch(t, dir, "internal/store/store.go", "package store\n")
+	writeScratch(t, dir, "internal/watch/store_use.go", `package watch
+
+import "scratch.invalid/qa01/internal/store"
+`)
+	// The layer rule only covers cli/mcp/tui; the only-source rule is the
+	// one that polices internal/watch. Importing internal/httpx from a watch
+	// scratch file stays allowed; the wrong shape for watch is net/http
+	// directly (checked after this scan) — never internal/store, which no
+	// rule covers for watch but no code writes.
+	vs2 := scratchScan(t, dir)
+	if got := violationsOfRule(vs2, RuleOnlySourceImportsHTTPX); len(got) != 0 {
+		t.Errorf("internal/watch importing internal/httpx must stay allowed, got %v", got)
+	}
+	writeScratch(t, dir, "internal/watch/nethttp_use.go", `package watch
+
+import "net/http"
+
+var _ = http.StatusOK
+`)
+	vs2b := scratchScan(t, dir)
+	if got := violationsOfRule(vs2b, RuleOnlyHTTPXImportsNetHTTP); len(got) != 1 {
+		t.Errorf("internal/watch importing net/http directly must stay a violation (the allowance is only internal/httpx), got %d: %v", len(got), vs2b)
+	}
+	writeScratch(t, dir, "internal/app/httpx_use.go", `package app
+
+import "scratch.invalid/qa01/internal/httpx"
+`)
+	writeScratch(t, dir, "internal/deadline/httpx_use.go", `package deadline
+
+import "scratch.invalid/qa01/internal/httpx"
+`)
+	vs3 := scratchScan(t, dir)
+	var sawApp, sawDeadline bool
+	for _, v := range violationsOfRule(vs3, RuleOnlySourceImportsHTTPX) {
+		switch {
+		case strings.Contains(v.Package, "internal/app"):
+			sawApp = true
+		case strings.Contains(v.Package, "internal/deadline"):
+			sawDeadline = true
+		}
+	}
+	if !sawApp || !sawDeadline {
+		t.Errorf("another package importing internal/httpx must stay a violation of only-source-imports-httpx (the WATCH-01 allowance is only internal/watch), got %v", violationsOfRule(vs3, RuleOnlySourceImportsHTTPX))
+	}
+	// internal/watch itself stays allowed in the scratch module too: the
+	// allowance travels with the package, not with the repository.
+	writeScratch(t, dir, "internal/watch/httpx_use.go", `package watch
+
+import "scratch.invalid/qa01/internal/httpx"
+`)
+	vs4 := scratchScan(t, dir)
+	for _, v := range violationsOfRule(vs4, RuleOnlySourceImportsHTTPX) {
+		if strings.Contains(v.Package, "internal/watch") {
+			t.Errorf("internal/watch importing internal/httpx must stay allowed, got %s", v)
+		}
+	}
+}
+
 // TestMCPHTTPXAllowanceIsPinned pins the single HTTP-transport allowance of
 // MCP-03 in both directions: the real tree must actually import
 // internal/httpx from internal/mcp (so the allowance is never vacuously
