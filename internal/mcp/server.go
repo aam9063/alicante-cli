@@ -31,14 +31,30 @@ const (
 // carries the diagnostics, never the protocol. A nil error means the client
 // closed the session, which exits 0.
 func Run(ctx context.Context, r *Registry, version string, stdin io.Reader, stdout, stderr io.Writer) error {
+	server := newServer(r, version, stderr)
+	transport := &mcp.IOTransport{
+		Reader: readCloser(stdin),
+		Writer: writeCloser(stdout),
+	}
+	if err := server.Run(ctx, transport); err != nil {
+		return runError(err)
+	}
+	return nil
+}
+
+// newServer builds the SDK server over the registry (S3): the same server
+// both transports serve — one server, one tool per registered entry with its
+// readOnlyHint annotation, the resources and the prompts. The SDK
+// diagnostics join ours on the writer the caller passes: stderr in stdio,
+// where stdout is the protocol, and the diagnostic writer in HTTP — never
+// stdout in either transport (S8).
+func newServer(r *Registry, version string, diag io.Writer) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    serverName,
 		Title:   serverTitle,
 		Version: version,
 	}, &mcp.ServerOptions{
-		// The SDK diagnostics join ours on stderr: on a stdio server stdout
-		// is the protocol, so nothing of the activity logging may reach it.
-		Logger:       slog.New(slog.NewTextHandler(stderr, nil)),
+		Logger:       slog.New(slog.NewTextHandler(diag, nil)),
 		Instructions: "Herramientas de solo lectura del Ayuntamiento de Alicante. Cada respuesta es el JSON del contrato de la CLI (ARRANQUE §6.1 en éxito, §6.3 en error).",
 	})
 	for _, tool := range r.Tools() {
@@ -50,14 +66,7 @@ func Run(ctx context.Context, r *Registry, version string, stdin io.Reader, stdo
 	for _, prompt := range r.Prompts() {
 		server.AddPrompt(sdkPrompt(prompt), promptHandler(prompt))
 	}
-	transport := &mcp.IOTransport{
-		Reader: readCloser(stdin),
-		Writer: writeCloser(stdout),
-	}
-	if err := server.Run(ctx, transport); err != nil {
-		return runError(err)
-	}
-	return nil
+	return server
 }
 
 // runError wraps a failed server run into the typed error the CLI reports

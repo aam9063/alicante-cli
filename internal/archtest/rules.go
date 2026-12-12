@@ -211,6 +211,12 @@ func checkNetHTTP(own, imp string, v *[]Violation) {
 // The rule starts applying the moment internal/source/ (first source task, SRC
 // wave) or any other package appears in go list output; nothing needs to be
 // registered here, because the scan is derived from `go list ./...`.
+//
+// One allowance, pinned by TestMCPHTTPXAllowanceIsPinned (MCP-03): the MCP
+// HTTP transport serves its server over the same network stack the CLI's
+// HTTP client uses (ARRANQUE §9, D-11), so internal/mcp is allowed to import
+// internal/httpx — and only internal/mcp; the listening plumbing lives there
+// precisely so internal/mcp itself never imports net/http.
 func checkOnlySourceImportsHTTPX(modPath, own, imp string, v *[]Violation) {
 	rimped := relImport(modPath, imp)
 	if rimped != "internal/httpx" && !strings.HasPrefix(rimped, "internal/httpx/") {
@@ -219,8 +225,11 @@ func checkOnlySourceImportsHTTPX(modPath, own, imp string, v *[]Violation) {
 	if own == "internal/source" || strings.HasPrefix(own, "internal/source/") {
 		return
 	}
+	if own == "internal/mcp" {
+		return
+	}
 	addViolation(v, own, RuleOnlySourceImportsHTTPX,
-		"imports %s; only packages under internal/source/ may import internal/httpx", imp)
+		"imports %s; only packages under internal/source/ may import internal/httpx (internal/mcp is the one pinned exception, MCP-03)", imp)
 }
 
 // layerContract lists the internal packages internal/cli, internal/mcp and
@@ -269,6 +278,15 @@ func checkLayerTalksToApp(own, rimp, origin string, v *[]Violation) {
 		return
 	}
 	if rimp == "internal/app" || strings.HasPrefix(rimp, "internal/app/") {
+		return
+	}
+	// The one layer allowance, pinned by TestMCPHTTPXAllowanceIsPinned
+	// (MCP-03): the MCP HTTP transport serves its server over the same
+	// network stack the CLI's HTTP client uses (ARRANQUE §9, D-11), so
+	// internal/mcp may import internal/httpx — only internal/mcp, and only
+	// internal/httpx; internal/cli and internal/tui keep the strict rule,
+	// and the data layer stays off limits for every layer package.
+	if rimp == "internal/httpx" && own == "internal/mcp" {
 		return
 	}
 	for _, allowed := range layerContract {
