@@ -85,3 +85,32 @@ y las filas de `docs/legal.md` y del Feature Map.
   una tarea aparte con su captura.
 - **La fuente en vivo más allá de las siete páginas capturadas.** No se rastreó ni
   se paginó nada.
+
+## Seguimiento: CI en ubuntu (sin `pdftotext`) · corrección del producto
+
+El CI de ubuntu-latest fallaba porque la máquina no lleva `pdftotext`: el motor
+Go de `pdftext` extrae el texto de los dos PDF «resumen por capítulos», pero su
+layout junta cada fila en una sola línea («…Año 20251IMPUESTOS DIRECTOS.
+133.176.863,60») y el parser no encuentra ninguna fila de capítulo; el paquete
+respondía `source_changed` (exit 7) y hundía la respuesta entera. Era un defecto
+de producto, no solo de tests: una máquina sin motor de PDF no recibía el
+presupuesto.
+
+**Regla nueva (el cambio):** si los PDF de resumen declaran su identidad (el
+ejercicio y la fila de total que la página enlaza) pero el motor local no
+separa sus filas, es el layout del motor, no una forma cambiada. La respuesta
+se degrada: los documentos del ejercicio (del HTML, sin PDF) se sirven igualmente,
+los resúmenes quedan como enlaces sin importes, la razón viaja en
+`transparencia.Budget.ChapterNotes` y sale en `meta.notice` («Los importes por
+capítulo no se han podido leer en esta máquina: …»), y el comando sale 0.
+`source_changed` queda para una página cuya forma cambió, nunca para un motor
+que no puede leer.
+
+**Verificado en ambos entornos** (con y sin `pdftotext` en el PATH):
+`go test ./internal/source/transparencia/ ./internal/app/ ./internal/cli/
+-count=1` en verde; los tests de importes pinzan los valores publicados en la
+máquina con motor (PASS, no skip) y en la sin motor asertan el camino degradado
+(documentos servidos, notice presente, exit 0). A mano sobre el servidor de
+capturas en loopback, con el motor escondido: exit 0, 47 documentos, ningún
+importe, `meta.notice` con la razón; con el motor: mismos documentos con sus
+importes y el total publicado, y el notice normal.

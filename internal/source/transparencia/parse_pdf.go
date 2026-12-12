@@ -2,6 +2,7 @@ package transparencia
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -18,8 +19,11 @@ import (
 // the total as «TOTAL PRESUPUESTO DE INGRESOS/GASTOS:», and prints the
 // amounts after the «Euros» header, one per chapter and the total last. The
 // extracted text order pairs chapter rows and amounts positionally; a PDF
-// whose rows the parser cannot pair stops with source_changed instead of
-// inventing or mispairing an amount.
+// whose rows the parser cannot pair while its identity checks pass (the
+// exercise and the total row it declares) is the local engine's layout, not
+// a changed source: the answer degrades with a chapterUnreadable outcome
+// instead of inventing or mispairing an amount, and source_changed stays
+// for an identity that no longer matches.
 
 // pdfYearRe marks the header the PDF publishes for its exercise.
 var pdfYearRe = regexp.MustCompile(`Ejercicio Económico del Año (\d{4})`)
@@ -39,6 +43,26 @@ var numberLineRe = regexp.MustCompile(`^([1-9])$`)
 // pdfNoiseRe matches the structural words of the table the chapter names
 // never start with.
 var pdfNoiseRe = regexp.MustCompile(`^(Capítulo|Capitulo|Descripcion|Descripción|Euros|Página .*)$`)
+
+// errNoChapterRows marks the outcome of an extracted text with no legible
+// chapter row at all. The document identity is already checked by then
+// (exercise and total row), so this is the layout of the local engine
+// merging the table, not a changed source: the answer degrades instead of
+// declaring source_changed.
+var errNoChapterRows = errors.New("sin filas de capítulo legibles")
+
+// chapterUnreadable is the outcome of a chapter-summary PDF whose identity
+// checks pass — it declares the exercise and the total the exercise page
+// links it as — but whose rows the local extraction engine cannot separate:
+// the engine's layout, not a changed shape. The caller degrades (the
+// documents of the exercise still serve, with the reason in the meta
+// notice); source_changed stays for a page whose shape changed, never for
+// an engine that cannot read.
+type chapterUnreadable struct {
+	detail string
+}
+
+func (e *chapterUnreadable) Error() string { return e.detail }
 
 // parseChapterPDF reads one chapter-summary PDF into its chapter rows and
 // its published total. The amounts are served verbatim: no conversion, no
@@ -70,6 +94,11 @@ func parseChapterPDF(body []byte, side string, year int) ([]Chapter, *string, er
 	}
 	chapters, err := chaptersOf(text, side)
 	if err != nil {
+		if errors.Is(err, errNoChapterRows) {
+			return nil, nil, &chapterUnreadable{detail: fmt.Sprintf(
+				"el PDF de %s del ejercicio %d declara su ejercicio y su total, pero el motor de extracción local (%s) no separa sus filas de capítulo: no se sirve ningún importe",
+				side, year, ex.Engine)}
+		}
 		return nil, nil, err
 	}
 	amounts, ok := amountsAfterEuros(text)
@@ -139,7 +168,7 @@ func chaptersOf(text, side string) ([]Chapter, error) {
 		chapters = append(chapters, Chapter{Side: side, Number: number, Name: name})
 	}
 	if len(chapters) == 0 {
-		return nil, changed(fmt.Sprintf("el PDF de %s ya no lleva filas de capítulo legibles", side))
+		return nil, errNoChapterRows
 	}
 	return chapters, nil
 }

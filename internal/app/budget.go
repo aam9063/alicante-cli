@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -21,14 +22,34 @@ type BudgetSource interface {
 // point the transparencia source at a local fixture server (AGENTS.md §2).
 const transparenciaBaseEnv = "ALICANTE_BASE_URL_TRANSPARENCIA"
 
-// budgetNotice is the meta notice of every `budget` answer: what the command
-// serves, where the amounts come from, and the rule it never breaks — the
-// portal publishes, the command cites (S6: nothing is computed).
-const budgetNotice = "El comando sirve la documentación del ejercicio y las modificaciones de crédito tal como las publica el portal, cada una con su enlace. Los importes por capítulo son los que publican los PDF «resumen por capítulos» del presupuesto municipal, con el total que la fuente publica. No se calcula nada: ni desviaciones, ni porcentajes de ejecución."
+// budgetNoticePrefix is the first sentence of every `budget` answer: what
+// the command serves, whatever the chapter amounts read or not.
+const budgetNoticePrefix = "El comando sirve la documentación del ejercicio y las modificaciones de crédito tal como las publica el portal, cada una con su enlace. "
 
-// budgetDefaultYearNoticeFmt is the meta notice when no year is asked: the
-// exercise served is the newest one the portal publishes.
-const budgetDefaultYearNoticeFmt = "Sin --year se sirve el ejercicio %d, el más reciente que el portal publica. " + budgetNotice
+// budgetNoticeAmounts is the amounts sentence when the chapter summaries
+// read: where the amounts come from, and the published total.
+const budgetNoticeAmounts = "Los importes por capítulo son los que publican los PDF «resumen por capítulos» del presupuesto municipal, con el total que la fuente publica. "
+
+// budgetNoticeTail is the last sentence of every `budget` answer: the rule
+// it never breaks — the portal publishes, the command cites (S6: nothing is
+// computed).
+const budgetNoticeTail = "No se calcula nada: ni desviaciones, ni porcentajes de ejecución."
+
+// budgetNotice is the meta notice of a `budget` answer whose chapter
+// summaries read.
+const budgetNotice = budgetNoticePrefix + budgetNoticeAmounts + budgetNoticeTail
+
+// budgetChaptersUnreadableFmt is the amounts sentence when the chapter
+// summaries could not be read on this machine (no pdftotext, or an engine
+// that lays their table out differently): the documents of the exercise
+// still serve, the amounts do not, and the reasons say why — the same
+// degradation rule the rest of the repository follows: one part that cannot
+// be read does not sink the answer.
+const budgetChaptersUnreadableFmt = "Los importes por capítulo no se han podido leer en esta máquina: %s. Los documentos del ejercicio se sirven igualmente, sin importes. "
+
+// budgetDefaultYearPrefixFmt is the note prepended when no year is asked:
+// the exercise served is the newest one the portal publishes.
+const budgetDefaultYearPrefixFmt = "Sin --year se sirve el ejercicio %d, el más reciente que el portal publica. "
 
 // WithBudgetSource replaces the transparencia source (tests).
 func WithBudgetSource(s BudgetSource) Option {
@@ -191,7 +212,7 @@ func (a *App) Budget(ctx context.Context, q BudgetQuery) (BudgetResult, error) {
 		RetrievedAt: b.RetrievedAt.Format(time.RFC3339),
 		Stale:       b.Stale,
 		Attribution: attribution,
-		Notice:      budgetNoticePtr(q.Year, b.Year),
+		Notice:      budgetNoticePtr(q.Year, b.Year, b.ChapterNotes),
 	}
 	if b.UpdatedAt != nil {
 		published := b.UpdatedAt.Format(time.RFC3339)
@@ -200,12 +221,17 @@ func (a *App) Budget(ctx context.Context, q BudgetQuery) (BudgetResult, error) {
 	return BudgetResult{Year: b.Year, Items: items, Meta: meta.WithAge(a.now())}, nil
 }
 
-// budgetNoticePtr addresses the meta notice: the default-year note when no
-// year was asked, the plain one otherwise.
-func budgetNoticePtr(asked, served int) *string {
+// budgetNoticePtr addresses the meta notice: the amounts sentence follows
+// what the machine could read — the published ones, or the reasons the
+// chapter summaries did not — and the default-year note rides when no year
+// was asked.
+func budgetNoticePtr(asked, served int, chapterNotes []string) *string {
 	n := budgetNotice
+	if len(chapterNotes) > 0 {
+		n = budgetNoticePrefix + fmt.Sprintf(budgetChaptersUnreadableFmt, strings.Join(chapterNotes, "; ")) + budgetNoticeTail
+	}
 	if asked <= 0 {
-		n = fmt.Sprintf(budgetDefaultYearNoticeFmt, served)
+		n = fmt.Sprintf(budgetDefaultYearPrefixFmt, served) + n
 	}
 	return &n
 }

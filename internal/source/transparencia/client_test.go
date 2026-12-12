@@ -42,10 +42,34 @@ func fixtureServer(t *testing.T) *httptest.Server {
 	return srv
 }
 
+// chaptersReadableHere reports whether the local engine pairs the rows of
+// the captured chapter summaries, the way the sibling sources detect their
+// engine (internal/source/pleno): the pure Go engine merges the table rows
+// of these PDFs and cannot pair them; a pdftotext engine lays the table out
+// and the amounts pair. The probe is the product's own parse of the
+// capture, so the test branches on what this machine can honestly do.
+func chaptersReadableHere(t *testing.T) bool {
+	t.Helper()
+	_, _, err := parseChapterPDF(capture(t, "ingresos-resumen-capitulos-2025.pdf"), SideIngresos, 2025)
+	if err == nil {
+		return true
+	}
+	var u *chapterUnreadable
+	if errors.As(err, &u) {
+		return false
+	}
+	t.Fatalf("the captured ingresos summary failed with an unexpected error: %v", err)
+	return false
+}
+
 // TestFetchAssemblesTheExercise: one query over the captures returns the 37
 // documents of the exercise page and the 10 published documents of the
 // modifications of 2025, with the chapters of the municipal summaries filled
-// from their PDFs (S5).
+// from their PDFs (S5). On a machine whose local engine cannot pair the
+// rows of those PDFs, the documents of the exercise still serve — they come
+// from the HTML, no PDF needed — the summaries stay links without amounts,
+// and the answer carries the reason (the degradation rule: one part that
+// cannot be read does not sink the answer).
 func TestFetchAssemblesTheExercise(t *testing.T) {
 	client := NewClient(fixtureServer(t).URL, "0.0-test")
 	b, err := client.Fetch(testContext(t), Query{Year: 2025})
@@ -74,6 +98,25 @@ func TestFetchAssemblesTheExercise(t *testing.T) {
 	}
 	if ingresos == nil || gastos == nil {
 		t.Fatal("the chapter summaries of the municipal section are missing from the answer")
+	}
+	if !chaptersReadableHere(t) {
+		if len(ingresos.Chapters) != 0 || ingresos.Total != nil || ingresos.Currency != "" ||
+			len(gastos.Chapters) != 0 || gastos.Total != nil || gastos.Currency != "" {
+			t.Errorf("the summaries carry amounts the local engine did not read")
+		}
+		if len(b.ChapterNotes) != 2 {
+			t.Fatalf("the degraded answer carries %d notes, want one per unreadable summary", len(b.ChapterNotes))
+		}
+		for _, note := range b.ChapterNotes {
+			if !strings.Contains(note, "motor de extracción local") || !strings.Contains(note, "no separa sus filas de capítulo") {
+				t.Errorf("the note does not say why and by whom: %q", note)
+			}
+		}
+		joined := strings.Join(b.ChapterNotes, " ")
+		if !strings.Contains(joined, "ingresos") || !strings.Contains(joined, "gastos") {
+			t.Errorf("the notes do not name both unreadable summaries: %v", b.ChapterNotes)
+		}
+		return
 	}
 	if len(ingresos.Chapters) != 8 || len(gastos.Chapters) != 9 {
 		t.Errorf("chapters: ingresos %d, gastos %d, want 8 and 9 as the PDFs publish them", len(ingresos.Chapters), len(gastos.Chapters))

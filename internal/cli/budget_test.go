@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -210,10 +211,28 @@ func TestBudgetValidatesAgainstItsSchema(t *testing.T) {
 	}
 }
 
+// budgetEnginePresent reports whether this machine has the pdftotext
+// binary, the way the sibling sources detect the engine for their pinned
+// volumes (internal/source/pleno, internal/source/boe): with it the chapter
+// amounts of the captures pair and pin; without it the answer degrades and
+// the degraded path asserts instead of failing.
+func budgetEnginePresent(t *testing.T) bool {
+	t.Helper()
+	_, err := exec.LookPath("pdftotext")
+	return err == nil
+}
+
+// budgetDegradedNotice is the sentence the meta notice carries when the
+// chapter amounts could not be read on this machine; the cli asserts the
+// same fragment the use case builds.
+const budgetDegradedNotice = "Los importes por capítulo no se han podido leer en esta máquina"
+
 // TestBudgetEndToEnd: `alicante budget --json` and the alias path
 // `presupuesto --json` against the captures served on loopback return the
 // §6.1 envelope with the documents normalized, and the two paths print the
-// same thing (S1).
+// same thing (S1). Without the PDF engine, the documents still serve with
+// exit 0 and the notice names the unreadable amounts (the degradation rule:
+// one part that cannot be read does not sink the answer).
 func TestBudgetEndToEnd(t *testing.T) {
 	t.Setenv("ALICANTE_BASE_URL_TRANSPARENCIA", budgetFixtureServer(t).URL)
 	stdout, stderr, code := runMain("budget", "--year", "2025", "--json")
@@ -261,6 +280,18 @@ func TestBudgetEndToEnd(t *testing.T) {
 	if !strings.Contains(envelope.Meta.Notice, "No se calcula nada") {
 		t.Errorf("the notice does not carry the no-computation rule: %q", envelope.Meta.Notice)
 	}
+	if !budgetEnginePresent(t) {
+		// Degraded path: exit 0 (checked above), the documents of the
+		// exercise serve, and the notice says the chapter amounts could not
+		// be read and why — never source_changed for a missing tool.
+		if !strings.Contains(envelope.Meta.Notice, budgetDegradedNotice) {
+			t.Errorf("the degraded notice is missing: %q", envelope.Meta.Notice)
+		}
+		if !strings.Contains(envelope.Meta.Notice, "motor de extracción local") {
+			t.Errorf("the degraded notice does not say why: %q", envelope.Meta.Notice)
+		}
+		return
+	}
 }
 
 // sameEnvelope compares two §6.1 envelopes modulo the freshness stamps: two
@@ -292,8 +323,12 @@ func sameEnvelope(a, b string) bool {
 
 // TestBudgetEndToEndChapters: the amounts of the municipal summaries are the
 // ones the PDFs publish, verbatim, with the published total (S5, S6).
+// Without the PDF engine the summaries stay links without amounts, the
+// documents still serve with exit 0, and the notice names the unreadable
+// amounts.
 func TestBudgetEndToEndChapters(t *testing.T) {
 	t.Setenv("ALICANTE_BASE_URL_TRANSPARENCIA", budgetFixtureServer(t).URL)
+	degraded := !budgetEnginePresent(t)
 	stdout, stderr, code := runMain("budget", "--year", "2025", "--json")
 	if code != 0 {
 		t.Fatalf("budget --year 2025 --json: exit code %d, stderr %q", code, stderr)
@@ -312,9 +347,40 @@ func TestBudgetEndToEndChapters(t *testing.T) {
 			Year       int    `json:"year"`
 			ApprovedOn string `json:"approved_on"`
 		} `json:"data"`
+		Meta struct {
+			Notice string `json:"notice"`
+		} `json:"meta"`
 	}
 	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
 		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if degraded {
+		// Degraded path: the documents of the exercise serve (the first one
+		// is the ingresos summary, with the dates the page publishes), the
+		// summaries carry no amounts the engine did not read, and the notice
+		// says why.
+		first := envelope.Data[0]
+		if first.Title != "Ingresos resumen por capítulos" || first.ApprovedOn != "2025-04-08" {
+			t.Errorf("the first document is %+v", first)
+		}
+		if first.Currency != "" || first.Chapters != nil || first.Total != "" {
+			t.Errorf("the degraded answer carries amounts it did not read: %+v", first)
+		}
+		for _, d := range envelope.Data {
+			if d.Currency != "" || d.Chapters != nil || d.Total != "" {
+				t.Errorf("document %q carries amounts the engine did not read", d.Title)
+			}
+		}
+		if !strings.Contains(envelope.Meta.Notice, budgetDegradedNotice) {
+			t.Errorf("the degraded notice is missing: %q", envelope.Meta.Notice)
+		}
+		return
+	}
+	// A pdftotext variant that lays the captured table out differently
+	// cannot pin the volume; it degrades honestly instead, the way the
+	// sibling sources skip their reference volumes.
+	if strings.Contains(envelope.Meta.Notice, "no se han podido leer") {
+		t.Skipf("the local pdftotext lays the captured table out differently and the amounts degrade: the volume cannot be pinned on this machine")
 	}
 	var ingresos, gastos int
 	for _, d := range envelope.Data {
@@ -435,7 +501,8 @@ func TestBudgetLimitEndToEnd(t *testing.T) {
 
 // TestBudgetTextModeEndToEnd: the readable render through the binary names
 // the documents as the pages publish them, and stdout carries only the
-// result.
+// result. Without the PDF engine the documents still list, with no amount
+// line the render never invented.
 func TestBudgetTextModeEndToEnd(t *testing.T) {
 	t.Setenv("ALICANTE_BASE_URL_TRANSPARENCIA", budgetFixtureServer(t).URL)
 	stdout, stderr, code := runMain("presupuesto", "--year", "2025")
@@ -447,6 +514,15 @@ func TestBudgetTextModeEndToEnd(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "Ingresos resumen por capítulos") {
 		t.Errorf("the summary document is missing: %q", firstLine(stdout))
+	}
+	if !budgetEnginePresent(t) {
+		if strings.Contains(stdout, "Capítulo 1 ") || strings.Contains(stdout, "Total publicado por la fuente") {
+			t.Errorf("the degraded render carries amounts the engine could not read")
+		}
+		if strings.Contains(stdout, "error") {
+			t.Errorf("stdout carries a diagnostic: %q", firstLine(stdout))
+		}
+		return
 	}
 	if !strings.Contains(stdout, "Capítulo 1 IMPUESTOS DIRECTOS. — 133.176.863,60 EUR") {
 		t.Errorf("the published chapter amount is missing")
