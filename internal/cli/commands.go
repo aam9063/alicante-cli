@@ -117,6 +117,7 @@ var commandSpecs = []cmdSpec{
 // not-implemented.
 var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"notices":      registerNoticesBody,
+	"contracts":    registerContractsBody,
 	"bulletin":     registerBulletinBody,
 	"council":      registerCouncilBody,
 	"news":         registerNewsBody,
