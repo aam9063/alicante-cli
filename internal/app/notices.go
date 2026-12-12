@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"os"
 	"strings"
 	"sync"
@@ -152,8 +153,10 @@ type App struct {
 	profilesPath string
 
 	// watchComposition is the wiring of the `watch` row (WATCH-01/02): the
-	// engine runner (nil in production until the first run arms it, set by
-	// tests), the lazy watch_state store and its handle.
+	// engine runner (nil in production, where watchRunnerFor arms a fresh one
+	// per run so the credentials are read at run time; the tests inject a
+	// runner with their own probes and sinks), the lazy watch_state store and
+	// its handle.
 	watchRunner     *watch.Runner
 	watchStateField watch.StateStore
 	watchStateOnce  sync.Once
@@ -162,6 +165,9 @@ type App struct {
 	// watchConfigPathOverride resolves the config the vigilances live in;
 	// the tests set it (the hook style of the profiles path).
 	watchConfigPathOverride func() (string, error)
+	// watchStdout is the stream the stdout sink writes to; nil means the
+	// process stdout (WithWatchOutput sets it).
+	watchStdout io.Writer
 }
 
 // Option configures the app in tests and composition roots.

@@ -1,6 +1,9 @@
 package watch
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Error is the typed failure the engine and the sinks return. The use-case
 // layer maps the codes onto the §6.3 table of ARRANQUE: MissingCredential
@@ -60,6 +63,9 @@ func pendingSource(kind Kind, task string) *Error {
 
 // delivery wraps a sink failure that is not a missing credential.
 func delivery(sink, detail string) *Error {
+	// The details are sentences, so they already end in a full stop: adding
+	// another one showed «…: v %v..» to the person.
+	detail = strings.TrimSuffix(detail, ".")
 	return &Error{
 		Code:    ErrDelivery,
 		Message: fmt.Sprintf("El sink «%s» no pudo entregar el aviso: %s.", sink, detail),

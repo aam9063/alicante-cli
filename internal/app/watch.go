@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
-	"sort"
 	"strings"
 	"time"
 
@@ -47,6 +47,13 @@ func WatchPendingTask(k WatchKind) (string, bool) { return watch.PendingTask(k) 
 // The composition fields the App carries for the watch row live on the App
 // itself, so the whole watch wiring stays in one file (notices.go holds the
 // struct and its doc).
+
+// WithWatchOutput points the stdout sink at out. The CLI uses it to keep the
+// §6.1 contract: with --json or --jsonl the notices of the stdout sink go to
+// stderr, because stdout carries only the result (AGENTS.md §5.1).
+func WithWatchOutput(out io.Writer) Option {
+	return func(a *App) { a.watchStdout = out }
+}
 
 // WatchAddQuery is the query of `watch add` (§5.1).
 type WatchAddQuery struct {
@@ -402,7 +409,7 @@ func (a *App) watchRunSpecs(ctx context.Context, specs []watch.Spec) ([]WatchRun
 	if len(specs) == 0 {
 		return nil, errs.New(errs.TypeUsage, "No hay vigilancias guardadas: guarda una con `alicante watch add --type TIPO --subject ASUNTO ...`.")
 	}
-	runner, err := a.watchRunnerFor(ctx, specs)
+	runner, err := a.watchRunnerFor()
 	if err != nil {
 		return nil, err
 	}
@@ -498,19 +505,13 @@ func watchSubjectShape(k watch.Kind) watch.SubjectKind {
 	return shape
 }
 
-// sortedSinkNames returns the sink names in the stable order the run
-// reports (the delivered map's iteration is otherwise random).
-func sortedSinkNames(delivered map[string]int) []string {
-	names := make([]string, 0, len(delivered))
-	for n := range delivered {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	return names
-}
-
 // armEnv is the environment read the sinks get; the tests swap it.
 var armEnv = os.Getenv
+
+// citaBookingURL is the page a person opens to book: the API the CLI reads
+// lives under the same site (SPIKE-01), and a notice about a free slot has to
+// point at somewhere a person can use.
+const citaBookingURL = "https://citaprevia.alicante.es/"
 
 // watchProbes arms the read side of the served kinds (L3): every probe
 // reads through the use case of its own source, exactly like the command
@@ -520,6 +521,37 @@ var armEnv = os.Getenv
 // never get here (the runner answers the pending-source error first).
 func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 	return map[watch.Kind]watch.Probe{
+		// appointment: the first free slot of one gestión (CITA-01). The
+		// subject is the SERVICIO of `cita` — the pair (área, cola) the
+		// source identifies a gestión with, written R-A — and the entry is
+		// that slot: an earlier slot appearing is a change, and so is one
+		// that disappears.
+		"appointment": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			area, queue, ok := strings.Cut(strings.TrimSpace(spec.Subject), "-")
+			if !ok || area == "" || queue == "" {
+				return nil, &watch.Error{
+					Code:    watch.ErrValidation,
+					Message: "La vigilancia appointment necesita el SERVICIO de cita como asunto: ÁREA-COLA, por ejemplo R-A.",
+				}
+			}
+			res, err := a.AppointmentNext(ctx, NextQuery{Area: area, Queue: queue})
+			if err != nil {
+				return nil, err
+			}
+			if res.Slot == nil {
+				// No free slot in the horizon the gestión publishes: zero
+				// entries, which is data and never an error.
+				return nil, nil
+			}
+			slot := res.Slot
+			return []watch.Entry{{
+				ID:    fmt.Sprintf("hueco-%s-%s-%s-%s", slot.AreaID, slot.QueueID, slot.Date, slot.Time),
+				State: "libre",
+				Day:   slot.Date.Time(),
+				Title: fmt.Sprintf("Hueco libre de %s el %s a las %s", strings.ToUpper(spec.Subject), slot.Date, slot.Time),
+				URL:   citaBookingURL,
+			}}, nil
+		},
 		// notice: the edictos feed, one entry per edict (P-07 pair only).
 		"notice": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
 			feed, err := a.edictos.Fetch(ctx, edictos.Query{Refresh: false, Offline: false})
@@ -670,11 +702,21 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 	}
 }
 
+// watchStdoutOrStdout returns the writer of the stdout sink: the one the CLI
+// installed, or the process stdout for a caller that did not (a bare app in a
+// test or the MCP server).
+func (a *App) watchStdoutOrStdout() io.Writer {
+	if a.watchStdout != nil {
+		return a.watchStdout
+	}
+	return os.Stdout
+}
+
 // watchRunnerFor arms the engine: probes for the served kinds, sinks with
 // the credentials of the environment, and the state store. The composition
 // is rebuilt per run so the credentials are read at run time (S11: the
 // environment may change between runs).
-func (a *App) watchRunnerFor(_ context.Context, _ []watch.Spec) (*watch.Runner, error) {
+func (a *App) watchRunnerFor() (*watch.Runner, error) {
 	if a.watchRunner != nil {
 		return a.watchRunner, nil
 	}
@@ -688,7 +730,7 @@ func (a *App) watchRunnerFor(_ context.Context, _ []watch.Spec) (*watch.Runner, 
 	runner := &watch.Runner{
 		Probes: a.watchProbes(),
 		Sinks: map[string]watch.Deliverer{
-			"stdout":   watch.StdoutSink{Out: os.Stdout},
+			"stdout":   watch.StdoutSink{Out: a.watchStdoutOrStdout()},
 			"file":     watch.FileSink{Path: armEnv(watch.FileEnv)},
 			"desktop":  watch.NewDesktopSink(),
 			"smtp":     watch.NewSMTPSink(),
@@ -701,7 +743,3 @@ func (a *App) watchRunnerFor(_ context.Context, _ []watch.Spec) (*watch.Runner, 
 	}
 	return runner, nil
 }
-
-// unused keeps the linter honest about the helpers the shape of the
-// delivered map uses in the renderer (cli side reports by name).
-var _ = sortedSinkNames

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -158,6 +157,17 @@ func parseWatchEvery(value string) (time.Duration, error) {
 	return d, nil
 }
 
+// watchNoticesWriter is the stream the stdout sink writes its notices to:
+// stdout in text mode (they are part of the readable answer) and stderr with
+// --json or --jsonl, because then stdout carries only the envelope of §6.1
+// (AGENTS.md §5.1: stdout is the result, diagnostics go to stderr).
+func watchNoticesWriter(c *cobra.Command) io.Writer {
+	if jsonRequested(c.Root()) || jsonlRequested(c.Root()) {
+		return c.ErrOrStderr()
+	}
+	return c.OutOrStdout()
+}
+
 // runWatchAdd runs `watch add`: flags in, spec saved in the local config.
 func (b *builder) runWatchAdd(c *cobra.Command, _ []string) error {
 	kind, err := watchFlagString(c, "type")
@@ -226,12 +236,17 @@ type specsEnvelope struct {
 // watchEnvelopeData builds the data items of the §6.1 envelope for the
 // list/add answers: the saved spec (or specs) plus the kind table.
 func watchEnvelopeData(env specsEnvelope) ([]json.RawMessage, error) {
-	specs, err := env.a.WatchList()
-	if err != nil {
-		return nil, err
-	}
+	var specs []app.WatchSpec
 	if env.spec != nil {
+		// `watch add` already holds the spec it just saved: reading the
+		// config again would be a second disk read of the same answer.
 		specs = []app.WatchSpec{*env.spec}
+	} else {
+		list, err := env.a.WatchList()
+		if err != nil {
+			return nil, err
+		}
+		specs = list
 	}
 	items := make([]json.RawMessage, 0, len(specs))
 	for _, s := range specs {
@@ -310,7 +325,7 @@ func (b *builder) runWatchRun(c *cobra.Command, args []string) error {
 	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
 		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
 	}
-	a := newApp(b.version)
+	a := newApp(b.version, app.WithWatchOutput(watchNoticesWriter(c)))
 	defer func() { _ = a.Close() }()
 	var (
 		results []app.WatchRunResult
@@ -618,6 +633,3 @@ type watchRemovedItem struct {
 	ID      string `json:"id"`
 	Removed bool   `json:"removed"`
 }
-
-// unusedStr is a placeholder the table renderer keeps.
-var _ = strconv.Itoa
