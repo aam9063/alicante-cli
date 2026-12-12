@@ -11,6 +11,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/bdns"
 	"github.com/aam9063/alicante-cli/internal/source/boe"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
@@ -97,6 +98,7 @@ type App struct {
 	pools    PoolsSource
 	pleno    CouncilSource
 	placsp   PlacspSource
+	grants   GrantsSource
 	taxes    TaxesSource
 	budget   BudgetSource
 	tramites ProceduresSource
@@ -193,6 +195,7 @@ func New(version string, opts ...Option) *App {
 		pools:        poolsClient(version),
 		pleno:        pleno.NewClient(os.Getenv(plenoBaseEnv), version),
 		placsp:       placsp.NewClient(os.Getenv(placspBaseURLEnv), version),
+		grants:       bdns.NewClient(os.Getenv(bdnsBaseURLEnv), version),
 		taxes:        tributos.NewClient(os.Getenv(tributosBaseEnv), version),
 		budget:       transparencia.NewClient(os.Getenv(transparenciaBaseEnv), version),
 		sede:         sedeClient,
