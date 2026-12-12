@@ -206,7 +206,9 @@ func TestPoolsRowAliasAndFamilyPathPrintTheSame(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("jobs pools --json: exit code %d", code)
 	}
-	if alias != row || family != row {
+	// Two invocations are two readings: compare what they answer, not the
+	// freshness stamps (reviews CHORE-01; same fix as the calendar test).
+	if !sameAnswerWithoutFreshness(t, row, alias) || !sameAnswerWithoutFreshness(t, row, family) {
 		t.Errorf("the three ways to call the command disagree (S1):\nrow:     %s\nalias:   %s\nfamily:  %s", row, alias, family)
 	}
 	// The readable mode agrees too, on the nested path.
