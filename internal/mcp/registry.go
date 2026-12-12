@@ -1,0 +1,128 @@
+// Package mcp serves the MCP server of ARRANQUE §9: `alicante mcp` speaks
+// the MCP protocol over stdio with the official Go SDK, and exposes the
+// read-only tools whose use case exists in internal/app. Tools talk only to
+// internal/app (AGENTS.md §5.1): every tool answer is the JSON contract of
+// the CLI command — the §6.1 envelope on success, the §6.3 envelope on a
+// typed error — and every tool declares readOnlyHint: true.
+//
+// The registry is the safeguard, not the caller's discipline: a mutating
+// tool is refused unless the server was built with --allow-tramitar (D-16,
+// MCP-04), and the two cita writes never register under any flag (D-05):
+// the agent hands the person the CLI command instead.
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/aam9063/alicante-cli/internal/app"
+)
+
+// ToolResult is what a tool handler answers: Text carries the JSON contract
+// (the §6.1 envelope, or the §6.3 envelope on a typed error) and IsError
+// marks it as a tool error for the MCP client.
+type ToolResult struct {
+	Text    string
+	IsError bool
+}
+
+// Handler answers one tools/call for a tool. args is the raw JSON object
+// the client sent (possibly empty); a returned error is a protocol error,
+// so handlers convert their failures into IsError results instead.
+type Handler func(ctx context.Context, args json.RawMessage) (ToolResult, error)
+
+// Tool is one registered tool: its name, its Spanish description, its input
+// schema and its mutating state. Mutating stays false for every read-only
+// tool of §9; the tramitar writes of MCP-04 will set it.
+type Tool struct {
+	Name        string
+	Description string
+	// InputSchema is the JSON Schema (draft 2020-12, type object) of the
+	// tool arguments.
+	InputSchema json.RawMessage
+	// Mutating marks a tool that writes to a third party. It can only be
+	// registered with --allow-tramitar.
+	Mutating bool
+	Handler  Handler
+}
+
+// Option configures the registry in tests and the server builder.
+type Option func(*options)
+
+// options is the mutable configuration NewRegistry reads.
+type options struct {
+	allowTramitar bool
+}
+
+// WithAllowTramitar opens the registration of mutating tools (D-16). It is
+// the MCP counterpart of `alicante mcp --allow-tramitar`; without it, no
+// mutating tool can ever enter the registry.
+func WithAllowTramitar(v bool) Option {
+	return func(o *options) { o.allowTramitar = v }
+}
+
+// Registry holds the tools of one server. It enforces the safeguards of
+// ARRANQUE §9 at registration time, so a mutating tool that appears later
+// (MCP-04) cannot be registered without the flag and the cita writes cannot
+// be registered at all.
+type Registry struct {
+	allowTramitar bool
+	tools         []Tool
+}
+
+// NewRegistry builds the registry over the use-case layer and registers the
+// read-only tools of §9 whose use case exists today (S6).
+func NewRegistry(a *app.App, opts ...Option) (*Registry, error) {
+	o := options{}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	r := &Registry{allowTramitar: o.allowTramitar}
+	for _, build := range readTools() {
+		if err := r.add(build(a)); err != nil {
+			return nil, err
+		}
+	}
+	return r, nil
+}
+
+// add registers one tool under the safeguards of §9: a mutating tool needs
+// --allow-tramitar, the cita writes never register (D-05), two tools cannot
+// answer to the same name, and a tool always carries a handler, a schema and
+// a description.
+func (r *Registry) add(t Tool) error {
+	switch t.Name {
+	case "appointments_book", "appointments_cancel":
+		return errors.New("mcp: " + t.Name + " never registers in MCP (D-05): the agent hands the person the CLI command")
+	}
+	if t.Name == "" {
+		return errors.New("mcp: tool with no name")
+	}
+	if t.Handler == nil {
+		return errors.New("mcp: tool " + t.Name + " with no handler")
+	}
+	if len(t.InputSchema) == 0 {
+		return errors.New("mcp: tool " + t.Name + " with no input schema")
+	}
+	if t.Description == "" {
+		return errors.New("mcp: tool " + t.Name + " with no description")
+	}
+	if t.Mutating && !r.allowTramitar {
+		return errors.New("mcp: mutating tool " + t.Name + " refused without --allow-tramitar")
+	}
+	for _, existing := range r.tools {
+		if existing.Name == t.Name {
+			return errors.New("mcp: duplicate tool name " + t.Name)
+		}
+	}
+	r.tools = append(r.tools, t)
+	return nil
+}
+
+// Tools returns the registered tools in registration order (§9 order).
+func (r *Registry) Tools() []Tool {
+	out := make([]Tool, len(r.tools))
+	copy(out, r.tools)
+	return out
+}
