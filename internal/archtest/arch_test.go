@@ -384,3 +384,80 @@ func bad() time.Duration { return time.Since(time.Time{}) }
 		t.Errorf("want one os-import and one global-clock violation, got %v", got)
 	}
 }
+
+// TestMCPHTTPXAllowanceIsPinned pins the single HTTP-transport allowance of
+// MCP-03 in both directions: the real tree must actually import
+// internal/httpx from internal/mcp (so the allowance is never vacuously
+// true) and must scan clean under both rules that carry it, while a scratch
+// module proves the allowance did not widen — internal/cli and internal/tui
+// importing internal/httpx stay a violation of both rules, and internal/mcp
+// importing another data-layer package (internal/store) stays a violation of
+// the layer rule. If the allowance disappears, the first half fails on the
+// real tree; if it widens, the scratch cases catch it here.
+func TestMCPHTTPXAllowanceIsPinned(t *testing.T) {
+	vs, err := Scan(repoRoot(t))
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	var sawImport bool
+	pkgs, err := listPackages(repoRoot(t))
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	for _, p := range pkgs {
+		if p.ImportPath != "github.com/aam9063/alicante-cli/internal/mcp" {
+			continue
+		}
+		for _, imp := range p.Imports2 {
+			if imp == "github.com/aam9063/alicante-cli/internal/httpx" {
+				sawImport = true
+			}
+		}
+	}
+	if !sawImport {
+		t.Fatal("internal/mcp no longer imports internal/httpx: the MCP-03 allowance is vacuous and should be removed together with the import")
+	}
+	for _, v := range violationsOfRule(vs, RuleOnlySourceImportsHTTPX) {
+		if strings.Contains(v.Package, "internal/mcp") {
+			t.Errorf("the real tree violates only-source-imports-httpx from internal/mcp: %s", v)
+		}
+	}
+	for _, v := range violationsOfRule(vs, RuleCLIMCPAndTUIUseAppAndContract) {
+		if strings.Contains(v.Package, "internal/mcp") {
+			t.Errorf("the real tree violates cli-mcp-tui-app-and-contract from internal/mcp: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/httpx/httpx.go", "package httpx\n")
+	writeScratch(t, dir, "internal/store/store.go", "package store\n")
+	writeScratch(t, dir, "internal/mcp/store_use.go", `package mcp
+
+import "scratch.invalid/qa01/internal/store"
+`)
+	vs2 := scratchScan(t, dir)
+	if got := violationsOfRule(vs2, RuleCLIMCPAndTUIUseAppAndContract); len(got) != 1 {
+		t.Errorf("internal/mcp importing internal/store must stay a violation (the allowance is only internal/httpx), got %d: %v", len(got), vs2)
+	}
+	writeScratch(t, dir, "internal/tui/httpx_use.go", `package tui
+
+import "scratch.invalid/qa01/internal/httpx"
+`)
+	writeScratch(t, dir, "internal/cli/httpx_use.go", `package cli
+
+import "scratch.invalid/qa01/internal/httpx"
+`)
+	vs3 := scratchScan(t, dir)
+	var sawTUI, sawCLI bool
+	for _, v := range violationsOfRule(vs3, RuleOnlySourceImportsHTTPX) {
+		switch {
+		case strings.Contains(v.Package, "internal/tui"):
+			sawTUI = true
+		case strings.Contains(v.Package, "internal/cli"):
+			sawCLI = true
+		}
+	}
+	if !sawTUI || !sawCLI {
+		t.Errorf("internal/cli and internal/tui importing internal/httpx must stay violations of only-source-imports-httpx, got %v", violationsOfRule(vs3, RuleOnlySourceImportsHTTPX))
+	}
+}
