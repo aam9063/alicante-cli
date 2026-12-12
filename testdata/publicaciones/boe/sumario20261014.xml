@@ -1,0 +1,511 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+  <data>
+    <sumario>
+      <metadatos>
+        <publicacion>BOE</publicacion>
+        <fecha_publicacion>20261014</fecha_publicacion>
+      </metadatos>
+      <diario numero="255">
+        <sumario_diario>
+          <identificador>BOE-S-2026-255</identificador>
+          <url_pdf szBytes="466795" szKBytes="456">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-S-2026-255.pdf</url_pdf>
+        </sumario_diario>
+        <seccion codigo="1" nombre="I. Disposiciones generales">
+          <departamento codigo="7723" nombre="JEFATURA DEL ESTADO">
+            <epigrafe nombre="Administración Penitenciaria">
+              <item>
+                <identificador>BOE-A-2026-21317</identificador>
+                <control>2026/15872</control>
+                <titulo>Ley Orgánica 4/2026, de 13 de octubre, por la que se modifica el artículo ochenta de la Ley Orgánica 1/1979, de 26 de septiembre, General Penitenciaria para reconocer, a efectos legales, el carácter de agentes de la autoridad a los funcionarios de la Administración Penitenciaria.</titulo>
+                <url_pdf szBytes="212172" szKBytes="207" pagina_inicial="136659" pagina_final="136662">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21317.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21317</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21317</url_xml>
+              </item>
+            </epigrafe>
+            <epigrafe nombre="Medidas urgentes">
+              <item>
+                <identificador>BOE-A-2026-21318</identificador>
+                <control>2026/15871</control>
+                <titulo>Real Decreto-ley 30/2026, de 13 de octubre, por el que se aprueban medidas extraordinarias y urgentes de apoyo financiero a la Ciudad de Ceuta.</titulo>
+                <url_pdf szBytes="230806" szKBytes="225" pagina_inicial="136663" pagina_final="136669">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21318.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21318</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21318</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="3120" nombre="MINISTERIO DE AGRICULTURA, PESCA Y ALIMENTACIÓN">
+            <epigrafe nombre="Sanidad animal">
+              <item>
+                <identificador>BOE-A-2026-21319</identificador>
+                <control>2026/15642</control>
+                <titulo>Orden APA/1082/2026, de 7 de octubre, por la que se establecen medidas específicas de protección en relación con la lengua azul.</titulo>
+                <url_pdf szBytes="220618" szKBytes="215" pagina_inicial="136670" pagina_final="136674">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21319.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21319</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21319</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+        </seccion>
+        <seccion codigo="2A" nombre="II. Autoridades y personal. - A. Nombramientos, situaciones e incidencias">
+          <departamento codigo="9585" nombre="MINISTERIO DE LA PRESIDENCIA, JUSTICIA Y RELACIONES CON LAS CORTES">
+            <epigrafe nombre="Destinos">
+              <item>
+                <identificador>BOE-A-2026-21320</identificador>
+                <control>2026/15643</control>
+                <titulo>Resolución de 6 de octubre de 2026, de la Subsecretaría, por la que se resuelve la convocatoria de libre designación, efectuada por Resolución de 21 de julio de 2026.</titulo>
+                <url_pdf szBytes="208600" szKBytes="204" pagina_inicial="136675" pagina_final="136676">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21320.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21320</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21320</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21321</identificador>
+                <control>2026/15745</control>
+                <titulo>Resolución de 8 de octubre de 2026, de la Subsecretaría, por la que se resuelve la convocatoria de libre designación, efectuada por Resolución de 6 de julio de 2026.</titulo>
+                <url_pdf szBytes="203287" szKBytes="199" pagina_inicial="136677" pagina_final="136678">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21321.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21321</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21321</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="5140" nombre="MINISTERIO DE HACIENDA">
+            <epigrafe nombre="Destinos">
+              <item>
+                <identificador>BOE-A-2026-21322</identificador>
+                <control>2026/15644</control>
+                <titulo>Resolución de 7 de octubre de 2026, de la Subsecretaría, por la que se resuelve la convocatoria de libre designación, efectuada por Resolución de 30 de julio de 2026.</titulo>
+                <url_pdf szBytes="213911" szKBytes="209" pagina_inicial="136679" pagina_final="136680">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21322.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21322</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21322</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="9573" nombre="MINISTERIO DE TRABAJO Y ECONOMÍA SOCIAL">
+            <epigrafe nombre="Nombramientos">
+              <item>
+                <identificador>BOE-A-2026-21323</identificador>
+                <control>2026/15798</control>
+                <titulo>Real Decreto 841/2026, de 13 de octubre, por el que se nombra Subsecretaria de Trabajo y Economía Social a doña María Concepción Peinado Reillo.</titulo>
+                <url_pdf szBytes="190916" szKBytes="186" pagina_inicial="136681" pagina_final="136681">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21323.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21323</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21323</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="9593" nombre="MINISTERIO DE POLÍTICA TERRITORIAL Y MEMORIA DEMOCRÁTICA">
+            <epigrafe nombre="Destinos">
+              <item>
+                <identificador>BOE-A-2026-21324</identificador>
+                <control>2026/15704</control>
+                <titulo>Resolución de 6 de octubre de 2026, de la Subsecretaría, por la que se resuelve parcialmente la convocatoria de libre designación, efectuada por Resolución de 10 de junio de 2026.</titulo>
+                <url_pdf szBytes="209603" szKBytes="205" pagina_inicial="136682" pagina_final="136683">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21324.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21324</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21324</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="4110" nombre="MINISTERIO DE CULTURA">
+            <epigrafe nombre="Nombramientos">
+              <item>
+                <identificador>BOE-A-2026-21325</identificador>
+                <control>2026/15870</control>
+                <titulo>Orden CLT/1083/2026, de 22 de septiembre, por la que se nombra vocal del Real Patronato del Museo Nacional Centro de Arte Reina Sofía.</titulo>
+                <url_pdf szBytes="195891" szKBytes="191" pagina_inicial="136684" pagina_final="136685">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21325.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21325</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21325</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="9579" nombre="MINISTERIO DE INCLUSIÓN, SEGURIDAD SOCIAL Y MIGRACIONES">
+            <epigrafe nombre="Destinos">
+              <item>
+                <identificador>BOE-A-2026-21326</identificador>
+                <control>2026/15649</control>
+                <titulo>Resolución de 6 de octubre de 2026, de la Subsecretaría, por la que se resuelve la convocatoria de libre designación, efectuada por Resolución de 3 de septiembre de 2026.</titulo>
+                <url_pdf szBytes="213963" szKBytes="209" pagina_inicial="136686" pagina_final="136687">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21326.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21326</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21326</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="1420" nombre="TRIBUNAL DE CUENTAS">
+            <epigrafe nombre="Destinos">
+              <item>
+                <identificador>BOE-A-2026-21327</identificador>
+                <control>2026/15705</control>
+                <titulo>Resolución de 7 de octubre de 2026, de la Presidencia del Tribunal de Cuentas, por la que se resuelve el concurso específico, convocado por Resolución de 19 de enero de 2026.</titulo>
+                <url_pdf szBytes="226555" szKBytes="221" pagina_inicial="136688" pagina_final="136689">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21327.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21327</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21327</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="4510" nombre="MINISTERIO FISCAL">
+            <epigrafe nombre="Nombramientos">
+              <item>
+                <identificador>BOE-A-2026-21328</identificador>
+                <control>2026/15706</control>
+                <titulo>Decreto de 28 de septiembre de 2026, de la Fiscal General del Estado, por el que se nombra Promotor de la Acción Disciplinaria al Fiscal de Sala Jefe de la Sección de lo Contencioso-Administrativo del Tribunal Supremo don Jesús José Tirado Estrada, y sustituto del Promotor de la Acción Disciplinaria al Fiscal de la Audiencia Nacional don Manuel Campoy Miñarro.</titulo>
+                <url_pdf szBytes="207929" szKBytes="203" pagina_inicial="136690" pagina_final="136692">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21328.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21328</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21328</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21329</identificador>
+                <control>2026/15650</control>
+                <titulo>Decreto de 30 de septiembre de 2026, de la Fiscal General del Estado, por el que se nombra Fiscal Delegada de Trata de Personas y Extranjería de la Fiscalía Especial Antidroga a doña María Fe Sánchez Herrera.</titulo>
+                <url_pdf szBytes="198480" szKBytes="194" pagina_inicial="136693" pagina_final="136694">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21329.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21329</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21329</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21330</identificador>
+                <control>2026/15651</control>
+                <titulo>Decreto de 30 de septiembre de 2026, de la Fiscal General del Estado, por el que se nombra Fiscal Delegada de Delitos contra la Administración Pública de la Fiscalía Provincial de Huesca a doña Teresa Duerto Argemi.</titulo>
+                <url_pdf szBytes="197728" szKBytes="193" pagina_inicial="136695" pagina_final="136696">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21330.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21330</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21330</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21331</identificador>
+                <control>2026/15707</control>
+                <titulo>Decreto de 30 de septiembre de 2026, de la Fiscal General del Estado, por el que se nombra Fiscal Delegado de Trata de Personas y Extranjería de la Fiscalía Provincial de Alicante a don Carlos López-Veraza Pérez.</titulo>
+                <url_pdf szBytes="198276" szKBytes="194" pagina_inicial="136697" pagina_final="136698">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21331.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21331</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21331</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="310" nombre="UNIVERSIDADES">
+            <epigrafe nombre="Nombramientos">
+              <item>
+                <identificador>BOE-A-2026-21332</identificador>
+                <control>2026/15391</control>
+                <titulo>Resolución de 30 de septiembre de 2026, de la Universidad Nacional de Educación a Distancia, por la que se nombra Profesora Titular de Universidad a doña María Gloria Chamorro Galán.</titulo>
+                <url_pdf szBytes="191387" szKBytes="187" pagina_inicial="136699" pagina_final="136699">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21332.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21332</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21332</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21333</identificador>
+                <control>2026/15340</control>
+                <titulo>Resolución de 2 de octubre de 2026, de la Universidad de Vigo, por la que se nombran Profesoras y Profesores Titulares de Universidad.</titulo>
+                <url_pdf szBytes="198133" szKBytes="193" pagina_inicial="136700" pagina_final="136701">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21333.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21333</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21333</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21334</identificador>
+                <control>2026/15393</control>
+                <titulo>Resolución de 5 de octubre de 2026, de la Universidad de Almería, por la que se nombran Catedráticas y Catedráticos de Universidad.</titulo>
+                <url_pdf szBytes="198166" szKBytes="194" pagina_inicial="136702" pagina_final="136702">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21334.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21334</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21334</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21335</identificador>
+                <control>2026/15394</control>
+                <titulo>Resolución de 5 de octubre de 2026, de la Universidad de Almería, por la que se nombran Profesoras y Profesores Titulares de Universidad.</titulo>
+                <url_pdf szBytes="198385" szKBytes="194" pagina_inicial="136703" pagina_final="136703">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21335.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21335</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21335</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21336</identificador>
+                <control>2026/15506</control>
+                <titulo>Resolución de 5 de octubre de 2026, de la Universidad de Salamanca, por la que se nombra Catedrático de Universidad a don José Ricardo García Pérez.</titulo>
+                <url_pdf szBytes="192147" szKBytes="188" pagina_inicial="136704" pagina_final="136704">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21336.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21336</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21336</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21337</identificador>
+                <control>2026/15507</control>
+                <titulo>Resolución de 5 de octubre de 2026, de la Universidad de Salamanca, por la que se nombra Profesor Titular de Universidad a don Roberto Cabo Pérez.</titulo>
+                <url_pdf szBytes="192037" szKBytes="188" pagina_inicial="136705" pagina_final="136705">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21337.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21337</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21337</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21338</identificador>
+                <control>2026/15508</control>
+                <titulo>Resolución de 5 de octubre de 2026, de la Universidad de Salamanca, por la que se nombra Profesora Titular de Universidad a doña Marta Fernanda León Alonso.</titulo>
+                <url_pdf szBytes="192269" szKBytes="188" pagina_inicial="136706" pagina_final="136706">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21338.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21338</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21338</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21339</identificador>
+                <control>2026/15509</control>
+                <titulo>Resolución de 5 de octubre de 2026, de la Universidad Rovira i Virgili, por la que se nombra personal funcionario de cuerpos docentes universitarios.</titulo>
+                <url_pdf szBytes="195332" szKBytes="191" pagina_inicial="136707" pagina_final="136708">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21339.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21339</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21339</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+        </seccion>
+        <seccion codigo="2B" nombre="II. Autoridades y personal. - B. Oposiciones y concursos">
+          <departamento codigo="1220" nombre="CORTES GENERALES">
+            <epigrafe nombre="Cuerpo de Asesores Facultativos de las Cortes Generales">
+              <item>
+                <identificador>BOE-A-2026-21340</identificador>
+                <control>2026/15603</control>
+                <titulo>Resolución de 6 de octubre de 2026, conjunta de las Presidencias del Congreso de los Diputados y del Senado, por la que se modifica el Tribunal que ha de juzgar la oposición para la provisión de plazas del Cuerpo de Asesores Facultativos de las Cortes Generales, especialidad en Medios de Comunicación Social, convocada por Resolución de 18 de noviembre de 2025.</titulo>
+                <url_pdf szBytes="191997" szKBytes="187" pagina_inicial="136709" pagina_final="136709">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21340.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21340</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21340</url_xml>
+              </item>
+            </epigrafe>
+            <epigrafe nombre="Cuerpo de Ujieres de las Cortes Generales">
+              <item>
+                <identificador>BOE-A-2026-21341</identificador>
+                <control>2026/15604</control>
+                <titulo>Resolución de 6 de octubre de 2026, del Letrado Mayor de las Cortes Generales, por la que se publica la designación del Tribunal que ha de juzgar la oposición para el Cuerpo de Ujieres de las Cortes Generales, convocada por Resolución de 14 de julio de 2026, conjunta de las Presidencias del Congreso de los Diputados y del Senado.</titulo>
+                <url_pdf szBytes="193162" szKBytes="189" pagina_inicial="136710" pagina_final="136710">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21341.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21341</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21341</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="7320" nombre="MINISTERIO DEL INTERIOR">
+            <epigrafe nombre="Procedimientos de libre designación">
+              <item>
+                <identificador>BOE-A-2026-21342</identificador>
+                <control>2026/15655</control>
+                <titulo>Resolución de 8 de octubre de 2026, de la Subsecretaría, por la que se convoca la provisión de puesto de trabajo por el sistema de libre designación.</titulo>
+                <url_pdf szBytes="245191" szKBytes="239" pagina_inicial="136711" pagina_final="136713">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21342.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21342</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21342</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="4335" nombre="MINISTERIO DE SANIDAD">
+            <epigrafe nombre="Personal estatutario de los servicios de salud">
+              <item>
+                <identificador>BOE-A-2026-21343</identificador>
+                <control>2026/15721</control>
+                <titulo>Resolución de 6 de octubre de 2026, del Instituto Nacional de Gestión Sanitaria, por la que se modifica la de 25 de septiembre de 2026, por la que se convoca proceso selectivo, por concurso-oposición, por el sistema general de acceso libre, para acceso a la condición de personal estatutario fijo en plazas de la categoría de Técnico/a Superior en Laboratorio de Diagnóstico Clínico y Biomédico.</titulo>
+                <url_pdf szBytes="196566" szKBytes="192" pagina_inicial="136714" pagina_final="136715">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21343.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21343</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21343</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21344</identificador>
+                <control>2026/15722</control>
+                <titulo>Resolución de 6 de octubre de 2026, del Instituto Nacional de Gestión Sanitaria, por la que se modifica la de 25 de septiembre de 2026, por la que se convoca proceso selectivo, por concurso-oposición, por el sistema general de acceso libre, para acceso a la condición de personal estatutario fijo en plazas de la categoría de Técnico/a Superior en Imagen para el Diagnóstico y Medicina Nuclear.</titulo>
+                <url_pdf szBytes="196444" szKBytes="192" pagina_inicial="136716" pagina_final="136717">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21344.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21344</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21344</url_xml>
+              </item>
+            </epigrafe>
+            <epigrafe nombre="Procedimientos de libre designación">
+              <item>
+                <identificador>BOE-A-2026-21345</identificador>
+                <control>2026/15656</control>
+                <titulo>Resolución de 8 de octubre de 2026, de la Subsecretaría, por la que se convoca la provisión de puestos de trabajo, por el sistema de libre designación, en la Agencia Española de Medicamentos y Productos Sanitarios.</titulo>
+                <url_pdf szBytes="273990" szKBytes="268" pagina_inicial="136718" pagina_final="136724">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21345.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21345</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21345</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="9595" nombre="MINISTERIO PARA LA TRANSFORMACIÓN DIGITAL Y DE LA FUNCIÓN PÚBLICA">
+            <epigrafe nombre="Procedimientos de libre designación">
+              <item>
+                <identificador>BOE-A-2026-21346</identificador>
+                <control>2026/15723</control>
+                <titulo>Resolución de 8 de octubre de 2026, de la Dirección General de la Función Pública, por la que se publica la resolución que declara desierta la convocatoria de puesto de trabajo reservado al personal funcionario de administración local con habilitación de carácter nacional por el sistema de libre designación.</titulo>
+                <url_pdf szBytes="193857" szKBytes="189" pagina_inicial="136725" pagina_final="136725">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21346.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21346</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21346</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="8140" nombre="COMUNIDAD AUTÓNOMA DEL PAÍS VASCO">
+            <epigrafe nombre="Especialidades sanitarias">
+              <item>
+                <identificador>BOE-A-2026-21347</identificador>
+                <control>2026/15657</control>
+                <titulo>Resolución 1778/2026, de 24 de julio, de la Dirección Gerencia de la Red de Salud Mental de Bizkaia, por la que se convoca concurso para la provisión de puesto de trabajo de Jefe/a de Servicio Sanitario de la Unidad de Gestión Sanitaria.</titulo>
+                <url_pdf szBytes="237108" szKBytes="232" pagina_inicial="136726" pagina_final="136732">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21347.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21347</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21347</url_xml>
+              </item>
+            </epigrafe>
+          </departamento>
+          <departamento codigo="9525" nombre="ADMINISTRACIÓN LOCAL">
+            <epigrafe nombre="Personal funcionario y laboral">
+              <item>
+                <identificador>BOE-A-2026-21348</identificador>
+                <control>2026/105567</control>
+                <titulo>Resolución de 5 de octubre de 2026, del Ayuntamiento de Madrid, referente a la convocatoria para proveer varias plazas.</titulo>
+                <url_pdf szBytes="191547" szKBytes="187" pagina_inicial="136733" pagina_final="136733">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21348.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21348</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21348</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21349</identificador>
+                <control>2026/105598</control>
+                <titulo>Resolución de 6 de octubre de 2026, del Consejo Insular de Aguas de Fuerteventura (Las Palmas), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190666" szKBytes="186" pagina_inicial="136734" pagina_final="136734">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21349.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21349</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21349</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21350</identificador>
+                <control>2026/105608</control>
+                <titulo>Resolución de 6 de octubre de 2026, del Ayuntamiento de Palma del Río (Córdoba), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="191162" szKBytes="187" pagina_inicial="136735" pagina_final="136735">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21350.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21350</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21350</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21351</identificador>
+                <control>2026/105592</control>
+                <titulo>Resolución de 7 de octubre de 2026, del Ayuntamiento de Bergondo (A Coruña), referente a la convocatoria para proveer varias plazas.</titulo>
+                <url_pdf szBytes="191847" szKBytes="187" pagina_inicial="136736" pagina_final="136736">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21351.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21351</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21351</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21352</identificador>
+                <control>2026/105593</control>
+                <titulo>Resolución de 7 de octubre de 2026, del Ayuntamiento de Langreo (Asturias), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190836" szKBytes="186" pagina_inicial="136737" pagina_final="136737">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21352.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21352</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21352</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21353</identificador>
+                <control>2026/105596</control>
+                <titulo>Resolución de 7 de octubre de 2026, del Ayuntamiento de Logrosán (Cáceres), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190603" szKBytes="186" pagina_inicial="136738" pagina_final="136738">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21353.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21353</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21353</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21354</identificador>
+                <control>2026/105614</control>
+                <titulo>Resolución de 7 de octubre de 2026, del Ayuntamiento de Medellín (Badajoz), referente a la convocatoria para proveer varias plazas.</titulo>
+                <url_pdf szBytes="190673" szKBytes="186" pagina_inicial="136739" pagina_final="136739">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21354.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21354</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21354</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21355</identificador>
+                <control>2026/105594</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Consell Comarcal del Pallars Jussà (Lleida), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190984" szKBytes="187" pagina_inicial="136740" pagina_final="136740">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21355.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21355</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21355</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21356</identificador>
+                <control>2026/105595</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Consell Comarcal del Pallars Jussà (Lleida), referente a la convocatoria para proveer varias plazas.</titulo>
+                <url_pdf szBytes="191452" szKBytes="187" pagina_inicial="136741" pagina_final="136741">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21356.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21356</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21356</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21357</identificador>
+                <control>2026/105597</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Logroño (La Rioja), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190869" szKBytes="186" pagina_inicial="136742" pagina_final="136742">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21357.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21357</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21357</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21358</identificador>
+                <control>2026/105599</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Sevilla, referente a la convocatoria para proveer varias plazas.</titulo>
+                <url_pdf szBytes="191228" szKBytes="187" pagina_inicial="136743" pagina_final="136743">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21358.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21358</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21358</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21359</identificador>
+                <control>2026/105600</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Casares (Málaga), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="191180" szKBytes="187" pagina_inicial="136744" pagina_final="136744">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21359.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21359</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21359</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21360</identificador>
+                <control>2026/105601</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Santa Amalia (Badajoz), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190829" szKBytes="186" pagina_inicial="136745" pagina_final="136745">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21360.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21360</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21360</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21361</identificador>
+                <control>2026/105602</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Villacañas (Toledo), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="191099" szKBytes="187" pagina_inicial="136746" pagina_final="136746">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21361.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21361</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21361</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21362</identificador>
+                <control>2026/105603</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Olivares (Sevilla), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="191674" szKBytes="187" pagina_inicial="136747" pagina_final="136747">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21362.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21362</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21362</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21363</identificador>
+                <control>2026/105604</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Las Rozas de Madrid (Madrid), referente a la convocatoria para proveer varias plazas.</titulo>
+                <url_pdf szBytes="190649" szKBytes="186" pagina_inicial="136748" pagina_final="136748">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21363.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21363</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21363</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21364</identificador>
+                <control>2026/105605</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de La Carolina (Jaén), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="191659" szKBytes="187" pagina_inicial="136749" pagina_final="136749">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21364.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21364</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21364</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21365</identificador>
+                <control>2026/105606</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Las Rozas de Madrid (Madrid), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190990" szKBytes="187" pagina_inicial="136750" pagina_final="136750">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21365.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21365</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21365</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21366</identificador>
+                <control>2026/105607</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Montejícar (Granada), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="191121" szKBytes="187" pagina_inicial="136751" pagina_final="136751">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21366.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21366</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21366</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21367</identificador>
+                <control>2026/105609</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Torrejón de Ardoz (Madrid), referente a la convocatoria para proveer una plaza.</titulo>
+                <url_pdf szBytes="190525" szKBytes="186" pagina_inicial="136752" pagina_final="136752">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21367.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21367</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21367</url_xml>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-21368</identificador>
+                <control>2026/105610</control>
+                <titulo>Resolución de 8 de octubre de 2026, del Ayuntamiento de Alicante/Alacant, referente a la convocatoria para proveer varias plazas.</titulo>
+                <url_pdf szBytes="192140" szKBytes="188" pagina_inicial="136753" pagina_final="136753">https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21368.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21368</url_html>
+                <url_xml>https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21368</url_xml>
+              </item>
+  <!-- EXTRACTO: el resto del documento (items 21369-21378 de 9525 y secciones 3 y 5A/5B/5C) se recorta; documento completo: 219.937 B, Transfer-Encoding: chunked -->

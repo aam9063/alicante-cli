@@ -1,0 +1,5 @@
+  CITAS Y TRÁMITES
+    1  cita        Cita previa: huecos, reservar, anular
+    2  tramites    Catálogo de trámites y fichas
+    3  tramitar    Hacer un trámite con navegador (tú te identificas y firmas)
+    4  acceder     Enlaces a tu carpeta ciudadana

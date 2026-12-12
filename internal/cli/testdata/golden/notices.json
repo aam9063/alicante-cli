@@ -1,0 +1,40 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "https://sedeelectronica.alicante.es/documento_edicto.php?guid=1ce7fe74-b342-4b52-a1d9-ee8a6f40cad9&externo=0",
+      "source": "SRC-EDICTOS",
+      "source_url": "https://sedeelectronica.alicante.es/rss/rss20/edictos.rss",
+      "retrieved_at": "2026-12-10T09:12:03+01:00",
+      "title": "Anuncio de rectificación de error en el anuncio relativo a la convocatoria",
+      "category": "municipal",
+      "published_at": "2026-12-10T00:00:00+01:00",
+      "url": "https://sedeelectronica.alicante.es/documento_edicto.php?guid=1ce7fe74-b342-4b52-a1d9-ee8a6f40cad9&externo=0",
+      "expediente": null,
+      "raw_title": "Anuncio de rectificación de error en el anuncio relativo a la convocatoria"
+    },
+    {
+      "id": "https://sedeelectronica.alicante.es/documento_edicto.php?guid=59b0b25a-ef62-4028-9d8c-d7db230def60&externo=0",
+      "source": "SRC-EDICTOS",
+      "source_url": "https://sedeelectronica.alicante.es/rss/rss20/edictos.rss",
+      "retrieved_at": "2026-12-10T09:12:03+01:00",
+      "title": "Anuncio de solicitud de autorización para ejercer la actividad de lavadero de vehículos en C/ Hnos. Bernard, 26. Expte. A01-2026000023",
+      "category": "municipal",
+      "published_at": "2026-12-10T00:00:00+01:00",
+      "url": "https://sedeelectronica.alicante.es/documento_edicto.php?guid=59b0b25a-ef62-4028-9d8c-d7db230def60&externo=0",
+      "expediente": "A01-2026000023",
+      "raw_title": "Anuncio de solicitud de autorización para ejercer la actividad de lavadero de vehículos en C/ Hnos. Bernard, 26. Expte. A01-2026000023"
+    }
+  ],
+  "meta": {
+    "source": "SRC-EDICTOS",
+    "source_url": "https://sedeelectronica.alicante.es/rss/rss20/edictos.rss",
+    "retrieved_at": "2026-12-10T09:12:03+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "Los edictos pueden contener nombres y documentos de terceros: se muestran al vuelo y no se guardan."
+  }
+}

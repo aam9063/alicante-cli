@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/notice.json",
+  "title": "Notice",
+  "description": "Edict of the tablon de anuncios (ARRANQUE §4, SRC-EDICTOS).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","title","category","url","raw_title"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "enum": ["municipal","other_body"]
+    },
+    "published_at": {
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expediente": {
+      "description": "only when it comes in the title",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "raw_title": {
+      "description": "the original title, before any cleaning (P-04)",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

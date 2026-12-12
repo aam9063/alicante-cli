@@ -1,0 +1,70 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "urban-ordenanza-municipal-reguladora-instalaciones-publicitarias",
+      "source": "SRC-URB",
+      "source_url": "https://www.alicante.es/es/normativa/ordenanza-municipal-reguladora-instalaciones-publicitarias",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Ordenanza reguladora de instalaciones publicitarias.",
+      "kind": "ordenanza",
+      "subkind": null,
+      "area": null,
+      "approved_by": null,
+      "approved_at": null,
+      "bulletin": null,
+      "in_force_from": null,
+      "pdf_url": null,
+      "sha256": null,
+      "articles": null,
+      "unverified_publication": true
+    },
+    {
+      "id": "urban-instruccion-12021-modificacion-proyectos-licencia",
+      "source": "SRC-URB",
+      "source_url": "https://www.alicante.es/es/normativa/instruccion-12021-modificacion-proyectos-licencia",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Instrucción 1/2021. Modificación proyectos con licencia",
+      "kind": "instruccion",
+      "subkind": null,
+      "area": null,
+      "approved_by": null,
+      "approved_at": null,
+      "bulletin": null,
+      "in_force_from": null,
+      "pdf_url": null,
+      "sha256": null,
+      "articles": null,
+      "unverified_publication": true
+    },
+    {
+      "id": "urban-criterio-interpretacion-referente-areas-normativa-anterior",
+      "source": "SRC-URB",
+      "source_url": "https://www.alicante.es/es/normativa/criterio-interpretacion-referente-areas-normativa-anterior",
+      "retrieved_at": "2026-12-11T08:00:00+01:00",
+      "title": "Criterio de interpretación sobre \"Áreas de normativa anterior\"",
+      "kind": "criterio_urbanistico",
+      "subkind": null,
+      "area": null,
+      "approved_by": null,
+      "approved_at": null,
+      "bulletin": null,
+      "in_force_from": null,
+      "pdf_url": null,
+      "sha256": null,
+      "articles": null,
+      "unverified_publication": true
+    }
+  ],
+  "meta": {
+    "source": "SRC-URB",
+    "source_url": "https://www.alicante.es/es/contenidos/normativa-urbanistica-municipal",
+    "retrieved_at": "2026-12-11T08:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 3600,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La referencia de publicación (BOP) no sale del listado ni de la ficha urbanística: la versión oficial de cada norma es la publicada en el boletín."
+  }
+}

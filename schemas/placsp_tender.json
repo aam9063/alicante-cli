@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/placsp_tender.json",
+  "title": "PlacspTender",
+  "description": "Licitación of the Ayuntamiento published in the ATOM syndication of PLACSP (CONT-01, EXT-PLACSP). The pliegos and the bodies are never served: the url links to the announcement in the portal, and the adjudicatario data the source may publish stays out (S6, S8). The name keeps the source prefix because schemas/tender.json is the charter placeholder of the SRC-TRANSP entity (internal/model), whose shape this implementation supersedes; the placeholder schema stays until its task rewrites it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","expediente","title","organ","dir3","status","published_at","url"],
+  "properties": {
+    "id": {
+      "description": "the stable identity of the entry: the id the channel serves",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expediente": {
+      "description": "cbc:ContractFolderID, the identifier of the expediente",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "description": "the entry title, byte for byte what the channel publishes (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "organ": {
+      "description": "the published name of the contracting órgano; display data, the emisor criterion never reads it (S5)",
+      "type": "string",
+      "minLength": 1
+    },
+    "dir3": {
+      "description": "the DIR3 code of the órgano: the code the emisor criterion matched (S5)",
+      "type": "string",
+      "minLength": 1
+    },
+    "type_code": {
+      "description": "the contract type as the feed publishes it (ProcurementProject/TypeCode, ContractCode-2.08: 1 suministros, 2 servicios, 3 obras, 50 patrimonial...); the real vocabulary of --type (S7)",
+      "type": ["string","null"],
+      "pattern": "^[0-9]+$"
+    },
+    "budget_amount": {
+      "description": "the presupuesto de licitación as published (BudgetAmount/TotalAmount, the amount the channel's own summary line names as Importe), with its currency; null when the entry carries no budget",
+      "type": ["string","null"],
+      "pattern": "^[0-9]+([.][0-9]+)?$"
+    },
+    "currency": {
+      "description": "the currencyID the feed publishes next to the budget (EUR in the capture)",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "status": {
+      "description": "cbc-place-ext:ContractFolderStatusCode as published (the SyndicationContractFolderStatusCode of CODICE: PRE, PUB, EV, ADJ, RES, ANUL)",
+      "type": "string",
+      "minLength": 1
+    },
+    "published_at": {
+      "description": "the entry's updated instant, byte for byte what the channel publishes (P-04)",
+      "type": "string",
+      "format": "date-time"
+    },
+    "deadline_date": {
+      "description": "the cac:TenderSubmissionDeadlinePeriod end date, when the entry carries one; only that period is read (the DocumentAvailabilityPeriod and the ParticipationRequestReceptionPeriod are other periods the channel publishes alongside)",
+      "type": ["string","null"],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "deadline_time": {
+      "type": ["string","null"],
+      "pattern": "^[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+    },
+    "url": {
+      "description": "the link of the entry: the announcement in the portal",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

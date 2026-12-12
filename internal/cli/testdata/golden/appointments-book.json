@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "cita-R-A-2026-12-12",
+      "source": "SRC-CITA",
+      "source_url": "https://citaprevia.alicante.es/citaprevia/api",
+      "retrieved_at": "2026-12-10T12:08:00Z",
+      "area_id": "R",
+      "queue_id": "A",
+      "code": null,
+      "date": "2026-12-12",
+      "time": "09:00",
+      "office": null,
+      "status": null,
+      "document_masked": "***678Z*"
+    }
+  ],
+  "meta": {
+    "source": "SRC-CITA",
+    "source_url": "https://citaprevia.alicante.es/citaprevia/api",
+    "retrieved_at": "2026-12-10T12:08:00Z",
+    "published_at": null,
+    "age_seconds": 120,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "Simulación: no se ha enviado nada. Repite el comando con --confirm cuando quieras reservar de verdad."
+  }
+}

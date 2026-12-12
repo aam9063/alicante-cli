@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/deadline.json",
+  "title": "Deadline",
+  "description": "Legal deadline (ARRANQUE §4). Shares the vocabulary of tramites-cli docs/plazos.md; date and time stay null when only the day or nothing at all is known.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","title","status"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "type": ["string","null"],
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "time": {
+      "type": ["string","null"],
+      "pattern": "^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$"
+    },
+    "status": {
+      "description": "vocabulary of tramites-cli docs/plazos.md: assumed, provisional, pending_human_decision...",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

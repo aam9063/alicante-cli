@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/envelope.json",
+  "title": "Envelope",
+  "description": "Response envelope every alicante-cli command returns (ARRANQUE §6.1): contract schema version, data array and meta block.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","data","meta"],
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "description": "Contract version (P-09)."
+    },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "The normalized entities of this response; each entity also has its own schema under schemas/."
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source","source_url","retrieved_at","age_seconds","stale","attribution"],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "published_at": {
+          "type": ["string","null"],
+          "format": "date-time"
+        },
+        "age_seconds": {
+          "description": "Seconds between retrieved_at and the response; null means unknown (retrieved_at could not be parsed).",
+          "type": ["integer","null"]
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "license": {
+          "type": ["string","null"],
+          "minLength": 1
+        },
+        "attribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "notice": {
+          "type": ["string","null"],
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

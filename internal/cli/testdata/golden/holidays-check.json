@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "date": "2026-01-01",
+      "verdict": "inhabil",
+      "weekend": false,
+      "holiday": {
+        "id": "inhabil-2026-01-01",
+        "source": "SRC-SEDE",
+        "source_url": "https://sedeelectronica.alicante.es/inhabiles.php",
+        "retrieved_at": "2026-12-10T12:49:03+01:00",
+        "date": "2026-01-01",
+        "scope": null,
+        "name": "AÑO NUEVO"
+      }
+    }
+  ],
+  "meta": {
+    "source": "SRC-SEDE",
+    "source_url": "https://sedeelectronica.alicante.es/inhabiles.php",
+    "retrieved_at": "2026-12-10T12:49:03+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "años publicados: 2026"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/event.json",
+  "title": "Event",
+  "description": "Entry of the municipal agenda (ARRANQUE §4, SRC-NEWS).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","title","url"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "description": "the agenda category heading the row sits under",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "starts_at": {
+      "description": "ISO instant from the content attribute of date-display-start",
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "ends_at": {
+      "description": "ISO instant from the content attribute of date-display-end",
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "start_time": {
+      "description": "the free-text opening hour the page writes, as published",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "end_time": {
+      "description": "the free-text closing hour the page writes, as published",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "description": {
+      "description": "the teaser description of the event, when the row carries one",
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,0 +1,13 @@
+Carpeta Ciudadana · Datos de empadronamiento
+
+   Enlace para identificarte: https://sedeelectronica.alicante.es/carpeta-ciudadana/identifica-clave.php
+   Abre este enlace e identifícate tú. Este programa no puede hacerlo por ti.
+   Métodos: Cl@ve o certificado digital · Estado de Cl@ve: desconocido (este programa no lo consulta)
+
+   La página enumera 4 contenidos:
+   1. Tributos municipales
+   2. Datos de empadronamiento
+   3. Multas de tráfico
+   4. Expedientes municipales y registro municipal de entrada y salida
+
+Fuente: Ayuntamiento de Alicante · Sede electrónica · consultado hace 1 min · La identificación en la carpeta ciudadana es de la persona: este programa nunca la sigue (P-10).

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/grant.json",
+  "title": "Grant",
+  "description": "Subsidy published with a BDNS code (ARRANQUE §4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","bdns_code","title","url"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bdns_code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "budget": {
+      "type": ["number","null"]
+    },
+    "open_from": {
+      "type": ["string","null"],
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "open_to": {
+      "type": ["string","null"],
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "beneficiaries": {
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,0 +1,213 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/source/dogv"
+)
+
+// stubDOGV answers every day with the day the test builds, and counts the
+// dates it was asked for, so the tests observe the walk.
+type stubDOGV struct {
+	day   dogv.Day
+	dates []string
+	err   error
+}
+
+func (s *stubDOGV) Announcements(_ context.Context, date string, _ dogv.Query) (dogv.Day, error) {
+	s.dates = append(s.dates, date)
+	if s.err != nil {
+		return dogv.Day{}, s.err
+	}
+	return s.day, nil
+}
+
+// dogvTestDay builds one DOGV day from the SPIKE-05 captures: the committed
+// day of 2026-12-10 (nº 10511) carrying the one announcement of the derived
+// fixture (the Patronato Municipal entry with the catalogue's emisor).
+func dogvTestDay() dogv.Day {
+	retrieved := time.Date(2026, 12, 10, 16, 15, 6, 0, time.UTC)
+	return dogv.Day{
+		Date:        "2026-12-10",
+		Number:      "10511",
+		Total:       62,
+		RetrievedAt: retrieved,
+		Items: []dogv.Announcement{
+			{
+				ID:     "2026/36524",
+				Title:  "ANUNCIO de la convocatoria del proceso selectivo para la provisión en propiedad de una plaza de cocinero o cocinera, del turno de promoción interna, y sistema concurso-oposición, de la oferta pública de empleo del año 2025.",
+				Kind:   "A) OFERTAS DE EMPLEO PÚBLICO, OPOSICIONES Y CONCURSOS",
+				Issuer: "Ayuntamiento de Alicante",
+				URL:    "https://dogv.gva.es/es/resultat-dogv?signatura=2026/36524",
+			},
+		},
+	}
+}
+
+// newDOGVTestApp builds an app with the stub DOGV source and a fixed clock
+// at the minute after the fetch (P-08).
+func newDOGVTestApp(t *testing.T, stub *stubDOGV) *App {
+	t.Helper()
+	retrieved := time.Date(2026, 12, 10, 16, 15, 6, 0, time.UTC)
+	return New("0.1-test", WithDOGVSource(stub), WithClock(func() time.Time { return retrieved.Add(time.Minute) }))
+}
+
+// TestBulletinDOGVMapsEntries (PUB-04, T3): the source's announcements map
+// onto §4 BulletinEntry with the DOGV stamp: bulletin DOGV, number of the
+// day's issue, the date the API stamps, the catalogue's issuer, the
+// subsection as kind, the signatura URL and no pdf_url.
+func TestBulletinDOGVMapsEntries(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{})
+	if err != nil {
+		t.Fatalf("BulletinDOGV: %v", err)
+	}
+	if len(res.Entries) != 1 {
+		t.Fatalf("entries %+v, want one", res.Entries)
+	}
+	e := res.Entries[0]
+	if e.Bulletin != model.BulletinDOGV {
+		t.Errorf("Bulletin %q, want DOGV", e.Bulletin)
+	}
+	if e.ID != "2026/36524" || e.Source != "EXT-DOGV" {
+		t.Errorf("Base %+v, want the DOGV stamp", e.Base)
+	}
+	if e.SourceURL != "https://dogv.gva.es/dogv-portal/dogv?date=2026-12-10&lang=es" {
+		t.Errorf("SourceURL %q, want the day endpoint", e.SourceURL)
+	}
+	if e.Number == nil || *e.Number != "10511" {
+		t.Errorf("Number %+v, want 10511", e.Number)
+	}
+	if e.Date != (model.NewDate(2026, 12, 10)) {
+		t.Errorf("Date %v, want 2026-12-10", e.Date)
+	}
+	if e.Issuer == nil || *e.Issuer != "Ayuntamiento de Alicante" {
+		t.Errorf("Issuer %+v, want the catalogue name", e.Issuer)
+	}
+	if e.Kind == nil || *e.Kind != "A) OFERTAS DE EMPLEO PÚBLICO, OPOSICIONES Y CONCURSOS" {
+		t.Errorf("Kind %+v, want the subsection", e.Kind)
+	}
+	if e.URL != "https://dogv.gva.es/es/resultat-dogv?signatura=2026/36524" {
+		t.Errorf("URL %q, want the signatura page", e.URL)
+	}
+	if e.PDFURL != nil {
+		t.Errorf("PDFURL %+v, want nil: robots.txt forbids /datos/", e.PDFURL)
+	}
+}
+
+// TestBulletinDOGVMeta (P-05, P-08, S6, P-07): the meta names the DOGV, its
+// attribution, and a notice that says the consulted range, the served
+// language and the on-the-fly rule.
+func TestBulletinDOGVMeta(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{})
+	if err != nil {
+		t.Fatalf("BulletinDOGV: %v", err)
+	}
+	if res.Meta.Source != "EXT-DOGV" || res.Meta.SourceURL != "https://dogv.gva.es/dogv-portal/dogv" {
+		t.Errorf("Meta source %+v, want the DOGV identity", res.Meta)
+	}
+	if res.Meta.Attribution != "Diari Oficial de la Generalitat Valenciana" {
+		t.Errorf("Attribution %q, want the DOGV", res.Meta.Attribution)
+	}
+	if res.Meta.AgeSeconds == nil || *res.Meta.AgeSeconds != 60 {
+		t.Errorf("AgeSeconds %+v, want 60 (P-08)", res.Meta.AgeSeconds)
+	}
+	notice := ""
+	if res.Meta.Notice != nil {
+		notice = *res.Meta.Notice
+	}
+	for _, want := range []string{
+		"Se consultó el DOGV del 2026-12-10",
+		"edición en castellano (lang=es)",
+		"no se traduce ni se fusiona",
+		"no se guardan en el equipo",
+	} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("notice %q misses %q", notice, want)
+		}
+	}
+}
+
+// TestBulletinDOGVEmptyDay (S5): a day the Ayuntamiento publishes nothing is
+// zero entries with its meta, never an error.
+func TestBulletinDOGVEmptyDay(t *testing.T) {
+	stub := &stubDOGV{day: dogv.Day{Date: "2026-12-10", Number: "10511", Total: 62,
+		RetrievedAt: time.Date(2026, 12, 10, 16, 15, 6, 0, time.UTC)}}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{})
+	if err != nil {
+		t.Fatalf("BulletinDOGV: %v", err)
+	}
+	if len(res.Entries) != 0 {
+		t.Fatalf("entries %+v, want none", res.Entries)
+	}
+	if res.Meta.Source != "EXT-DOGV" {
+		t.Errorf("meta %+v, want the DOGV meta even when empty", res.Meta)
+	}
+}
+
+// TestBulletinDOGVRangeWalksTheDays (S8): --since bounds the walk one day at
+// a time, the cap keeps the most recent 7 days, and meta.notice says the
+// range and the cap.
+func TestBulletinDOGVRangeWalksTheDays(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	since := model.NewDate(2026, 12, 1)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{Since: &since})
+	if err != nil {
+		t.Fatalf("BulletinDOGV: %v", err)
+	}
+	if len(stub.dates) != 7 {
+		t.Fatalf("walked days %v, want the capped 7", stub.dates)
+	}
+	if stub.dates[0] != "2026-12-04" || stub.dates[6] != "2026-12-10" {
+		t.Errorf("walked days %v, want 2026-12-04..2026-12-10", stub.dates)
+	}
+	notice := ""
+	if res.Meta.Notice != nil {
+		notice = *res.Meta.Notice
+	}
+	if !strings.Contains(notice, "se acota a 7 días") || !strings.Contains(notice, "del 2026-12-04 al 2026-12-10") {
+		t.Errorf("notice %q misses the capped range (S8)", notice)
+	}
+}
+
+// TestBulletinDOGVNegativeLimitIsUsage: the shared guard of the row.
+func TestBulletinDOGVNegativeLimitIsUsage(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	if _, err := a.BulletinDOGV(context.Background(), BulletinQuery{Limit: -1}); err == nil {
+		t.Fatal("a negative limit went through")
+	}
+	if len(stub.dates) != 0 {
+		t.Errorf("a rejected query still walked %v days", stub.dates)
+	}
+}
+
+// TestBulletinDOGVGrepAndLimitReuseTheSharedFilters (§5.2): grep is plain
+// text over the title and limit caps the output.
+func TestBulletinDOGVGrepAndLimitReuseTheSharedFilters(t *testing.T) {
+	stub := &stubDOGV{day: dogvTestDay()}
+	a := newDOGVTestApp(t, stub)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{Grep: "cocinero"})
+	if err != nil {
+		t.Fatalf("grep: %v", err)
+	}
+	if len(res.Entries) != 1 {
+		t.Fatalf("grep hit %d entries, want 1", len(res.Entries))
+	}
+	res, err = a.BulletinDOGV(context.Background(), BulletinQuery{Grep: "ESTO-NO-ESTA"})
+	if err != nil {
+		t.Fatalf("grep without hits: %v", err)
+	}
+	if len(res.Entries) != 0 {
+		t.Fatalf("grep without hits answered %d entries", len(res.Entries))
+	}
+}

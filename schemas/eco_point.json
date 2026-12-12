@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/eco_point.json",
+  "title": "EcoPoint",
+  "description": "Mobile ecopunto shift: every day in a different place (ARRANQUE §4, SRC-ECO).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","date","shift","location"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "shift": {
+      "type": "string",
+      "enum": ["morning","afternoon"]
+    },
+    "location": {
+      "type": "string",
+      "minLength": 1
+    },
+    "district": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "accepted": {
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

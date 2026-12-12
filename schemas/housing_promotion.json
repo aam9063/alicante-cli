@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/housing_promotion.json",
+  "title": "HousingPromotion",
+  "description": "Public or protected housing development (ARRANQUE §4, SRC-PROMO). When the state is unknown it stays null (P-04): a parser never invents a state to satisfy the contract. When a state is present it carries its status_date and at least one evidence with URL (AGENTS §5.1).",
+  "type": "object",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "description": "A promotion that carries a state carries its status_date and at least one evidence (AGENTS §5.1).",
+      "if": {
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "then": {
+        "required": ["status_date", "evidence"],
+        "properties": {
+          "status_date": {
+            "type": "string",
+            "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "required": ["id","source","source_url","retrieved_at","name"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "neighbourhood": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "promoter": {
+      "description": "PMVA, Plan Vive/EVha, cooperativa, privada VPP...",
+      "type": ["string","null"]
+    },
+    "units_total": {
+      "type": ["integer","null"]
+    },
+    "units_public": {
+      "type": ["integer","null"]
+    },
+    "regime": {
+      "type": ["string","null"],
+      "enum": ["alquiler_social","alquiler_asequible","venta_vpp","alquiler_opcion_compra","ayuda_alquiler", null]
+    },
+    "target": {
+      "description": "jovenes, mayores, general, vulnerables, universitarios...",
+      "type": ["string","null"]
+    },
+    "rent_from": {
+      "type": ["number","null"]
+    },
+    "status": {
+      "type": ["string","null"],
+      "enum": ["planificada","licitacion","adjudicada_obra","en_obras","adjudicacion_a_demandantes","entregada", null]
+    },
+    "status_date": {
+      "type": ["string","null"],
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "evidence": {
+      "type": ["array","null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url"],
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "date": {
+            "type": ["string","null"],
+            "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+          },
+          "kind": {
+            "type": ["string","null"],
+            "enum": ["noticia","acuerdo","contrato","boletin", null]
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

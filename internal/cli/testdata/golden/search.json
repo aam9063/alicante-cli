@@ -1,0 +1,40 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "type": "command",
+      "key": "cita",
+      "name": "appointments",
+      "row": "cita",
+      "group": "CITAS Y TRÁMITES",
+      "shortcut": 1,
+      "aliases": [
+        "cita"
+      ],
+      "description": "Cita previa: huecos, reservar, anular"
+    },
+    {
+      "type": "article",
+      "regulation_id": "normativa-120",
+      "title": "Ordenanza reguladora de la contaminación acústica",
+      "kind": "ordenanza",
+      "area": "medio-ambiente",
+      "article": "23",
+      "heading": "Terrazas y veladores",
+      "path": "Título III > Capítulo II",
+      "fragment": "…las terrazas no podrán superar los límites de ruido…",
+      "open": "alicante normativa show normativa-120 --article 23"
+    }
+  ],
+  "meta": {
+    "source": "SRC-NORMA",
+    "source_url": "https://www.alicante.es/es/normativa",
+    "retrieved_at": "2026-12-11T12:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 300,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

@@ -1,0 +1,2766 @@
+<title>Modificaciones y desarrollo del PGOU 1987 | Ayuntamiento de Alicante</title>
+<main class="container">
+
+    <div class="opciones row align-items-center">
+      <div class="opcion activa col col-6 col-sm-4 col-md-2 col-lg-2 my-2 my-sm-0" id="opcion_mapa">
+        <a class="boton_opcion" data-vista="1" href="home.php?vista=1">
+          <i class="far fa-map"></i>
+          <span>Ver mapa</span>
+        </a>
+      </div>
+      <div class="opcion   col col-6 col-sm-4 col-md-2 col-lg-2 my-2 my-sm-0" id="opcion_tipos">
+        <a class="boton_tipos" data-vista="2" href="home.php?vista=2">
+          <i class="fas fa-list-ul"></i>
+         <span> Por tipos</span>
+        </a>
+      </div>
+      <div class="opcion   col col-12 col-sm-4 col-md-2 col-lg-2 my-2 my-sm-0" id="opcion_todo">
+        <a class="boton_todo" data-vista="3" href="home.php?vista=3">
+          <i class="far fa-folder"></i>
+          <i class="far fa-folder-open"></i>
+          <span>Ver todo</span>
+        </a>
+      </div>
+      <div class="opcion col col-12 col-sm-12 col-md-6 col-lg-6 my-2 mt-sm-4 m-md-0" id="opcion_buscar">
+        <form id="form_buscar" class="neutro form-inline" action="vista_buscar.php">
+        <div class="form-row">    
+          <div class="input-group">
+            <label for="buscar">Buscar</label>
+            <input type="text" name="buscar" id="buscar" maxlength="25" class="form-control" />
+            <span class="input-group-btn">
+              <button type="submit" class="btn">Buscar</button>
+            </span>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+	<div id="vista">
+      
+<!-- PESTAÑAS --> 
+<ul class="nav nav-tabs" id="tab-mapa" role="tablist">
+  <li class="nav-item">
+    <a class="nav-link active" id="tab-mapa-urbano" data-toggle="tab" href="#tab-mapa-urbano-content" role="tab" aria-controls="tab-mapa-urbano-content" aria-selected="true">Mapa urbano</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link" id="tab-mapa-periferia" data-toggle="tab" href="#tab-mapa-periferia-content" role="tab" aria-controls="tab-mapa-periferia-content" aria-selected="false">Mapa periferia</a>
+  </li>
+</ul>
+
+<!-- CONTENIDO PESTAÑAS --> 
+<div class="tab-content" id="tab-mapa-content">
+
+  <!-- MAPA URBANO -->
+  <div class="tab-pane fade show active" id="tab-mapa-urbano-content" role="tabpanel" aria-labelledby="tab-mapa-urbano">
+    <dl id="mapa_urbano" class="mapa">
+      <dt>Urbano</dt>
+
+
+
+      <dd id="cuadrante_E-8"><a  href="#" id="sector_E-8" title="POLG. INDUSTRIAL RABASA" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL RABASA</a></dd>
+
+
+
+
+      <dd id="cuadrante_E-9"><a  href="#" id="sector_E-9" title="POLG. INDUSTRIAL RABASA - VIRGEN DEL REMEDIO" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL RABASA - VIRGEN DEL REMEDIO</a></dd>
+
+
+
+
+      <dd id="cuadrante_E-10"><a  href="#" id="sector_E-10" title="COLONIA REQUENA - JUAN XXIII" style="text-indent: -9999px; overflow: hidden;">COLONIA REQUENA - JUAN XXIII</a></dd>
+
+
+
+
+      <dd id="cuadrante_E-11"><a  href="#" id="sector_E-11" title="VISTAHERMOSA" style="text-indent: -9999px; overflow: hidden;">VISTAHERMOSA</a></dd>
+
+
+
+
+
+
+      <dd id="cuadrante_E-14"><a  href="#" id="sector_E-14" title="PLAYA SAN JUAN (Plaza de La Coruña)" style="text-indent: -9999px; overflow: hidden;">PLAYA SAN JUAN (Plaza de La Coruña)</a></dd>
+
+
+
+
+      <dd id="cuadrante_F-8"><a  href="#" id="sector_F-8" title="RABASA (C.I.R.) - DIVINA PASTORA" style="text-indent: -9999px; overflow: hidden;">RABASA (C.I.R.) - DIVINA PASTORA</a></dd>
+
+
+
+
+      <dd id="cuadrante_F-9"><a  href="#" id="sector_F-9" title="TÓMBOLA - CIUDAD JARDÍN - PARQUE LO MORANT" style="text-indent: -9999px; overflow: hidden;">TÓMBOLA - CIUDAD JARDÍN - PARQUE LO MORANT</a></dd>
+
+
+
+
+      <dd id="cuadrante_F-10"><a  href="#" id="sector_F-10" title="VIRGEN DEL REMEDIO - VIRGEN DEL CARMEN - JUAN XXIII" style="text-indent: -9999px; overflow: hidden;">VIRGEN DEL REMEDIO - VIRGEN DEL CARMEN - JUAN XXIII</a></dd>
+
+
+
+
+      <dd id="cuadrante_F-11"><a  href="#" id="sector_F-11" title="VISTAHERMOSA (Avda. Antonio Ramos Carratalá)" style="text-indent: -9999px; overflow: hidden;">VISTAHERMOSA (Avda. Antonio Ramos Carratalá)</a></dd>
+
+
+
+
+      <dd id="cuadrante_F-12"><a  href="#" id="sector_F-12" title="ALBUFERA (Club Atlético Montemar)" style="text-indent: -9999px; overflow: hidden;">ALBUFERA (Club Atlético Montemar)</a></dd>
+
+
+
+
+      <dd id="cuadrante_F-13"><a  href="#" id="sector_F-13" title="ALBUFERA (Avda. Dep. Miriam Blasco)" style="text-indent: -9999px; overflow: hidden;">ALBUFERA (Avda. Dep. Miriam Blasco)</a></dd>
+
+
+
+
+      <dd id="cuadrante_F-14"><a  href="#" id="sector_F-14" title="PLAYA SAN JUAN (Centro comercial Fontana)" style="text-indent: -9999px; overflow: hidden;">PLAYA SAN JUAN (Centro comercial Fontana)</a></dd>
+
+
+
+
+      <dd id="cuadrante_G-8"><a  href="#" id="sector_G-8" title="Rabasa" style="text-indent: -9999px; overflow: hidden;">Rabasa</a></dd>
+
+
+
+
+      <dd id="cuadrante_G-9"><a  href="#" id="sector_G-9" title="SAN AGUSTÍN - LOS ÁNGELES - BENISAUDET - ALTOZANO" style="text-indent: -9999px; overflow: hidden;">SAN AGUSTÍN - LOS ÁNGELES - BENISAUDET - ALTOZANO</a></dd>
+
+
+
+
+      <dd id="cuadrante_G-10"><a  href="#" id="sector_G-10" title="HOSPITAL - ALTOZANO - NOU ALACANT - PLA - GARBINET" style="text-indent: -9999px; overflow: hidden;">HOSPITAL - ALTOZANO - NOU ALACANT - PLA - GARBINET</a></dd>
+
+
+
+
+      <dd id="cuadrante_G-11"><a  href="#" id="sector_G-11" title="BARRIO  OBRERO - VISTAHERMOSA" style="text-indent: -9999px; overflow: hidden;">BARRIO  OBRERO - VISTAHERMOSA</a></dd>
+
+
+
+
+      <dd id="cuadrante_G-12"><a  href="#" id="sector_G-12" title="ALBUFERA (Tossal de Manises)" style="text-indent: -9999px; overflow: hidden;">ALBUFERA (Tossal de Manises)</a></dd>
+
+
+
+
+      <dd id="cuadrante_G-13"><a  href="#" id="sector_G-13" title="ALBUFERA - CABO DE LAS HUERTAS" style="text-indent: -9999px; overflow: hidden;">ALBUFERA - CABO DE LAS HUERTAS</a></dd>
+
+
+
+
+      <dd id="cuadrante_G-14"><a  href="#" id="sector_G-14" title="PLAYA SAN JUAN - CABO DE LAS HUERTAS" style="text-indent: -9999px; overflow: hidden;">PLAYA SAN JUAN - CABO DE LAS HUERTAS</a></dd>
+
+
+
+
+
+
+      <dd id="cuadrante_H-6"><a  href="#" id="sector_H-6" title="POLG. INDUSTRIAL PLA DE LA VALLONGA" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL PLA DE LA VALLONGA</a></dd>
+
+
+
+
+      <dd id="cuadrante_H-7"><a  href="#" id="sector_H-7" title="CEMENTERIO - POLG.  INDUSTRIAL FLORIDA" style="text-indent: -9999px; overflow: hidden;">CEMENTERIO - POLG.  INDUSTRIAL FLORIDA</a></dd>
+
+
+
+
+      <dd id="cuadrante_H-8"><a  href="#" id="sector_H-8" title="COLEGIO MARISTAS (Avda. Isla de Corfú" style="text-indent: -9999px; overflow: hidden;">COLEGIO MARISTAS (Avda. Isla de Corfú</a></dd>
+
+
+
+
+      <dd id="cuadrante_H-9"><a  href="#" id="sector_H-9" title="POLG. SAN BLAS - CASTILLO DE SAN FERNANDO" style="text-indent: -9999px; overflow: hidden;">POLG. SAN BLAS - CASTILLO DE SAN FERNANDO</a></dd>
+
+
+
+
+      <dd id="cuadrante_H-10"><a  href="#" id="sector_H-10" title="CAMPOAMOR - SAN ANTÓN - CAROLINAS - PLÁ DEL BON REPÓS" style="text-indent: -9999px; overflow: hidden;">CAMPOAMOR - SAN ANTÓN - CAROLINAS - PLÁ DEL BON REPÓS</a></dd>
+
+
+
+
+      <dd id="cuadrante_H-11"><a  href="#" id="sector_H-11" title="GOTETA" style="text-indent: -9999px; overflow: hidden;">GOTETA</a></dd>
+
+
+
+
+      <dd id="cuadrante_H-13"><a  href="#" id="sector_H-13" title="CABO DE LAS HUERTAS (Avda. Costa Blanca)" style="text-indent: -9999px; overflow: hidden;">CABO DE LAS HUERTAS (Avda. Costa Blanca)</a></dd>
+
+
+
+
+      <dd id="cuadrante_H-14"><a  href="#" id="sector_H-14" title="CABO DE LAS HUERTAS" style="text-indent: -9999px; overflow: hidden;">CABO DE LAS HUERTAS</a></dd>
+
+
+
+
+
+
+      <dd id="cuadrante_I-5"><a  href="#" id="sector_I-5" title="POLG. INDUSTRIALES LAS ATALAYAS - PLA DE LA VALLONGA" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIALES LAS ATALAYAS - PLA DE LA VALLONGA</a></dd>
+
+
+
+
+      <dd id="cuadrante_I-6"><a  href="#" id="sector_I-6" title="POLG. INDUSTRIAL FLORIDA (Plaza de la Luna)" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL FLORIDA (Plaza de la Luna)</a></dd>
+
+
+
+
+      <dd id="cuadrante_I-7"><a  href="#" id="sector_I-7" title="POLG. INDUSTRIALES PLA DE LA VALLONGA - FLORIDA" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIALES PLA DE LA VALLONGA - FLORIDA</a></dd>
+
+
+
+
+      <dd id="cuadrante_I-8"><a  href="#" id="sector_I-8" title="CIUDAD DE ASÍS - FLORIDA" style="text-indent: -9999px; overflow: hidden;">CIUDAD DE ASÍS - FLORIDA</a></dd>
+
+
+
+
+      <dd id="cuadrante_I-9"><a  href="#" id="sector_I-9" title="R.E.N.F.E. - SAN BLAS - PLAZA DE LOS LUCEROS" style="text-indent: -9999px; overflow: hidden;">R.E.N.F.E. - SAN BLAS - PLAZA DE LOS LUCEROS</a></dd>
+
+
+
+
+      <dd id="cuadrante_I-10"><a  href="#" id="sector_I-10" title="CENTRO - CASCO ANTIGUO - RAVAL ROIG" style="text-indent: -9999px; overflow: hidden;">CENTRO - CASCO ANTIGUO - RAVAL ROIG</a></dd>
+
+
+
+
+      <dd id="cuadrante_J-4"><a  href="#" id="sector_J-4" title="POLG. INDUSTRIAL LAS ATALAYAS (Ctra. Madrid)" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL LAS ATALAYAS (Ctra. Madrid)</a></dd>
+
+
+
+
+      <dd id="cuadrante_J-5"><a  href="#" id="sector_J-5" title="POLG. INDUSTRIAL LAS ATALAYAS" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL LAS ATALAYAS</a></dd>
+
+
+
+
+      <dd id="cuadrante_J-6"><a  href="#" id="sector_J-6" title="MERCALICANTE - Acceso al Puerto" style="text-indent: -9999px; overflow: hidden;">MERCALICANTE - Acceso al Puerto</a></dd>
+
+
+
+
+      <dd id="cuadrante_J-7"><a  href="#" id="sector_J-7" title="ÁREA DE TRANSPORTE - POLG. INDUSTRIAL FLORIDA" style="text-indent: -9999px; overflow: hidden;">ÁREA DE TRANSPORTE - POLG. INDUSTRIAL FLORIDA</a></dd>
+
+
+
+
+      <dd id="cuadrante_J-8"><a  href="#" id="sector_J-8" title="BABEL" style="text-indent: -9999px; overflow: hidden;">BABEL</a></dd>
+
+
+
+
+      <dd id="cuadrante_J-9"><a  href="#" id="sector_J-9" title="BENALÚ - ESTACIÓN DE AUTOBUSES" style="text-indent: -9999px; overflow: hidden;">BENALÚ - ESTACIÓN DE AUTOBUSES</a></dd>
+
+
+
+
+      <dd id="cuadrante_J-10"><a  href="#" id="sector_J-10" title="PUERTO" style="text-indent: -9999px; overflow: hidden;">PUERTO</a></dd>
+
+
+
+
+      <dd id="cuadrante_K-8"><a  href="#" id="sector_K-8" title="SAN GABRIEL" style="text-indent: -9999px; overflow: hidden;">SAN GABRIEL</a></dd>
+
+
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_N-7"><a  href="#" id="sector_N-7" title="POLG. INDUSTRIAL AGUAMARGA" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL AGUAMARGA</a></dd>
+
+
+
+
+      <dd id="cuadrante_N-8"><a  href="#" id="sector_N-8" title="POLG. INDUSTRIAL AGUAMARGA - MATADERO MUNICIPAL" style="text-indent: -9999px; overflow: hidden;">POLG. INDUSTRIAL AGUAMARGA - MATADERO MUNICIPAL</a></dd>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    </dl>
+  </div>
+
+  <!-- MAPA PERIFERIA -->
+  <div class="tab-pane fade" id="tab-mapa-periferia-content" role="tabpanel" aria-labelledby="tab-mapa-periferia">
+    <dl id="mapa_periferia" class="mapa">
+      <dt>Periferia</dt>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_3"><a href="#" id="sector_3" title="MORALET (Cno. Cañada-Alcoy ,Rambuchar Norte y Sur,Loma Espi)" style="text-indent: -9999px; overflow: hidden;">MORALET (Cno. Cañada-Alcoy ,Rambuchar Norte y Sur,Loma Espi)</a></dd>
+
+
+
+
+      <dd id="cuadrante_4"><a href="#" id="sector_4" title="MORALET (Loma Espi,  Rambuchar Sur)" style="text-indent: -9999px; overflow: hidden;">MORALET (Loma Espi,  Rambuchar Sur)</a></dd>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_10"><a href="#" id="sector_10" title="MORALET (Cno. de la Ermita, Serreta de la Torre)" style="text-indent: -9999px; overflow: hidden;">MORALET (Cno. de la Ermita, Serreta de la Torre)</a></dd>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_16"><a href="#" id="sector_16" title="CAÑADA (El Alabastro, Rambla del Rollet) - FONCALENT (Yeseras, El Plá)" style="text-indent: -9999px; overflow: hidden;">CAÑADA (El Alabastro, Rambla del Rollet) - FONCALENT (Yeseras, El Plá)</a></dd>
+
+
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_20"><a href="#" id="sector_20" title="FONCALENT (El Plá) - LA CAÑADA DEL FENOLLAR (Ermita San Jaime)" style="text-indent: -9999px; overflow: hidden;">FONCALENT (El Plá) - LA CAÑADA DEL FENOLLAR (Ermita San Jaime)</a></dd>
+
+
+
+
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_25"><a href="#" id="sector_25" title="EL REBOLLEDO" style="text-indent: -9999px; overflow: hidden;">EL REBOLLEDO</a></dd>
+
+
+
+
+      <dd id="cuadrante_26"><a href="#" id="sector_26" title="EL REBOLLEDO (El Xeperut)" style="text-indent: -9999px; overflow: hidden;">EL REBOLLEDO (El Xeperut)</a></dd>
+
+
+
+
+      <dd id="cuadrante_27"><a href="#" id="sector_27" title="EL REBOLLEDO (El Xeperut)" style="text-indent: -9999px; overflow: hidden;">EL REBOLLEDO (El Xeperut)</a></dd>
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_30"><a href="#" id="sector_30" title="VILLAFRANQUEZA" style="text-indent: -9999px; overflow: hidden;">VILLAFRANQUEZA</a></dd>
+
+
+
+
+      <dd id="cuadrante_31"><a href="#" id="sector_31" title="VILLAFRANQUEZA" style="text-indent: -9999px; overflow: hidden;">VILLAFRANQUEZA</a></dd>
+
+
+
+
+
+
+      <dd id="cuadrante_33"><a href="#" id="sector_33" title="TANGEL (Entredos" style="text-indent: -9999px; overflow: hidden;">TANGEL (Entredos</a></dd>
+
+
+
+
+      <dd id="cuadrante_34"><a href="#" id="sector_34" title="ORGEGIA (Entredos, Loma Hermosa)" style="text-indent: -9999px; overflow: hidden;">ORGEGIA (Entredos, Loma Hermosa)</a></dd>
+
+
+
+
+      <dd id="cuadrante_35"><a href="#" id="sector_35" title="SANTA FAZ" style="text-indent: -9999px; overflow: hidden;">SANTA FAZ</a></dd>
+
+
+
+
+
+
+
+
+
+
+
+
+      <dd id="cuadrante_40"><a href="#" id="sector_40" title="ISLA DE TABARCA" style="text-indent: -9999px; overflow: hidden;">ISLA DE TABARCA</a></dd>
+
+
+  
+    </dl>  
+  </div>
+
+  <!-- MODAL CON RESULTADOS POR CUADRANTE (se rellena de forma dinámica) -->
+  <div id="pais_cuadrante" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="Pais del cuadrante" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title" id="pais_cuadrante_titulo">Cuadrante</h2>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="modal-body"id="pais_cuadrante_contenido">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+
+<script type="text/javascript">
+// Array para almacenar los PAIS por cuadrante
+var la_cuadrantes = new Array();
+
+
+la_cuadrantes["E-14"] = new Array();
+la_cuadrantes["E-14"]["nombre"] = "PLAYA SAN JUAN (Plaza de La Coruña)";
+
+
+la_cuadrantes["E-14"][0] = new Array();
+la_cuadrantes["E-14"][0]["codigo"] = 41;
+la_cuadrantes["E-14"][0]["nombre"] = "PAU/5 Sector 1. Zona Norte Playa de San Juan";
+
+
+la_cuadrantes["E-14"][1] = new Array();
+la_cuadrantes["E-14"][1]["codigo"] = 70;
+la_cuadrantes["E-14"][1]["nombre"] = "Modificación Puntual nº 12";
+
+
+la_cuadrantes["E-14"][2] = new Array();
+la_cuadrantes["E-14"][2]["codigo"] = 152;
+la_cuadrantes["E-14"][2]["nombre"] = "Estudio de Detalle ED107";
+
+
+la_cuadrantes["E-14"][3] = new Array();
+la_cuadrantes["E-14"][3]["codigo"] = 248;
+la_cuadrantes["E-14"][3]["nombre"] = "Estudio de Detalle ED136";
+
+
+la_cuadrantes["E-14"][4] = new Array();
+la_cuadrantes["E-14"][4]["codigo"] = 281;
+la_cuadrantes["E-14"][4]["nombre"] = "PAU/5 - SECTOR 2 Zona Norte Playa de San Juan.";
+
+
+la_cuadrantes["E-14"][5] = new Array();
+la_cuadrantes["E-14"][5]["codigo"] = 306;
+la_cuadrantes["E-14"][5]["nombre"] = "Plan Especial conexión \"La Condomina\" con la N-332";
+
+
+
+la_cuadrantes["E-8"] = new Array();
+la_cuadrantes["E-8"]["nombre"] = "POLG. INDUSTRIAL RABASA";
+
+
+la_cuadrantes["E-8"][0] = new Array();
+la_cuadrantes["E-8"][0]["codigo"] = 266;
+la_cuadrantes["E-8"][0]["nombre"] = "Modificación del Plan Especial de Reserva de Suelo Dotacional de la Universidad de Alicante";
+
+
+
+la_cuadrantes["E-9"] = new Array();
+la_cuadrantes["E-9"]["nombre"] = "POLG. INDUSTRIAL RABASA - VIRGEN DEL REMEDIO";
+
+
+la_cuadrantes["E-9"][0] = new Array();
+la_cuadrantes["E-9"][0]["codigo"] = 27;
+la_cuadrantes["E-9"][0]["nombre"] = "I-3 Calle Trento";
+
+
+la_cuadrantes["E-9"][1] = new Array();
+la_cuadrantes["E-9"][1]["codigo"] = 59;
+la_cuadrantes["E-9"][1]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["E-9"][2] = new Array();
+la_cuadrantes["E-9"][2]["codigo"] = 71;
+la_cuadrantes["E-9"][2]["nombre"] = "Modificación Puntual nº 13";
+
+
+la_cuadrantes["E-9"][3] = new Array();
+la_cuadrantes["E-9"][3]["codigo"] = 258;
+la_cuadrantes["E-9"][3]["nombre"] = "UA 9 del PGMOU - Pol. Industrial Los Ángeles, al norte del Barrio Divina Pastora.";
+
+
+la_cuadrantes["E-9"][4] = new Array();
+la_cuadrantes["E-9"][4]["codigo"] = 303;
+la_cuadrantes["E-9"][4]["nombre"] = "I-3 Calle Trento - Unidad de Ejecución nº 1";
+
+
+
+la_cuadrantes["F-10"] = new Array();
+la_cuadrantes["F-10"]["nombre"] = "VIRGEN DEL REMEDIO - VIRGEN DEL CARMEN - JUAN XXIII";
+
+
+la_cuadrantes["F-10"][0] = new Array();
+la_cuadrantes["F-10"][0]["codigo"] = 7;
+la_cuadrantes["F-10"][0]["nombre"] = "APA 8 Garbinet";
+
+
+la_cuadrantes["F-10"][1] = new Array();
+la_cuadrantes["F-10"][1]["codigo"] = 43;
+la_cuadrantes["F-10"][1]["nombre"] = "PE Bulevar Norte";
+
+
+la_cuadrantes["F-10"][2] = new Array();
+la_cuadrantes["F-10"][2]["codigo"] = 59;
+la_cuadrantes["F-10"][2]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["F-10"][3] = new Array();
+la_cuadrantes["F-10"][3]["codigo"] = 63;
+la_cuadrantes["F-10"][3]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["F-10"][4] = new Array();
+la_cuadrantes["F-10"][4]["codigo"] = 71;
+la_cuadrantes["F-10"][4]["nombre"] = "Modificación Puntual nº 13";
+
+
+la_cuadrantes["F-10"][5] = new Array();
+la_cuadrantes["F-10"][5]["codigo"] = 144;
+la_cuadrantes["F-10"][5]["nombre"] = "Estudio de Detalle ED123";
+
+
+la_cuadrantes["F-10"][6] = new Array();
+la_cuadrantes["F-10"][6]["codigo"] = 175;
+la_cuadrantes["F-10"][6]["nombre"] = "Estudio de Detalle ED014";
+
+
+la_cuadrantes["F-10"][7] = new Array();
+la_cuadrantes["F-10"][7]["codigo"] = 202;
+la_cuadrantes["F-10"][7]["nombre"] = "Estudio de Detalle ED035";
+
+
+la_cuadrantes["F-10"][8] = new Array();
+la_cuadrantes["F-10"][8]["codigo"] = 205;
+la_cuadrantes["F-10"][8]["nombre"] = "Estudio de Detalle ED025";
+
+
+la_cuadrantes["F-10"][9] = new Array();
+la_cuadrantes["F-10"][9]["codigo"] = 206;
+la_cuadrantes["F-10"][9]["nombre"] = "Estudio de Detalle ED024";
+
+
+la_cuadrantes["F-10"][10] = new Array();
+la_cuadrantes["F-10"][10]["codigo"] = 267;
+la_cuadrantes["F-10"][10]["nombre"] = "UA 17 del PGMOU - Barrio Juan XXIII";
+
+
+la_cuadrantes["F-10"][11] = new Array();
+la_cuadrantes["F-10"][11]["codigo"] = 286;
+la_cuadrantes["F-10"][11]["nombre"] = "UA 16 - PE Bulevar Norte Manzana II de la U.A. 16";
+
+
+la_cuadrantes["F-10"][12] = new Array();
+la_cuadrantes["F-10"][12]["codigo"] = 331;
+la_cuadrantes["F-10"][12]["nombre"] = "Modificación Puntual nº 46 PGMO";
+
+
+
+la_cuadrantes["F-11"] = new Array();
+la_cuadrantes["F-11"]["nombre"] = "VISTAHERMOSA (Avda. Antonio Ramos Carratalá)";
+
+
+la_cuadrantes["F-11"][0] = new Array();
+la_cuadrantes["F-11"][0]["codigo"] = 8;
+la_cuadrantes["F-11"][0]["nombre"] = "APA 9 Vistahermosa Orgegia - Polígonos 9, 10 y 11";
+
+
+la_cuadrantes["F-11"][1] = new Array();
+la_cuadrantes["F-11"][1]["codigo"] = 62;
+la_cuadrantes["F-11"][1]["nombre"] = "Modificación Puntual nº 4";
+
+
+la_cuadrantes["F-11"][2] = new Array();
+la_cuadrantes["F-11"][2]["codigo"] = 73;
+la_cuadrantes["F-11"][2]["nombre"] = "Modificación Puntual nº 15";
+
+
+la_cuadrantes["F-11"][3] = new Array();
+la_cuadrantes["F-11"][3]["codigo"] = 75;
+la_cuadrantes["F-11"][3]["nombre"] = "Modificación Puntual nº 16";
+
+
+la_cuadrantes["F-11"][4] = new Array();
+la_cuadrantes["F-11"][4]["codigo"] = 114;
+la_cuadrantes["F-11"][4]["nombre"] = "Estudio de Detalle ED046";
+
+
+la_cuadrantes["F-11"][5] = new Array();
+la_cuadrantes["F-11"][5]["codigo"] = 189;
+la_cuadrantes["F-11"][5]["nombre"] = "Modificación Puntual nº 27.2";
+
+
+la_cuadrantes["F-11"][6] = new Array();
+la_cuadrantes["F-11"][6]["codigo"] = 215;
+la_cuadrantes["F-11"][6]["nombre"] = "APA 9 Vistahermosa Orgegia - Polígonos 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16 y 17";
+
+
+la_cuadrantes["F-11"][7] = new Array();
+la_cuadrantes["F-11"][7]["codigo"] = 301;
+la_cuadrantes["F-11"][7]["nombre"] = "APA 9 Vistahermosa Orgegia - Polígono IX";
+
+
+la_cuadrantes["F-11"][8] = new Array();
+la_cuadrantes["F-11"][8]["codigo"] = 321;
+la_cuadrantes["F-11"][8]["nombre"] = "Plan Parcial Vistahermosa Orgegia - UA Plan del Bon Repos";
+
+
+la_cuadrantes["F-11"][9] = new Array();
+la_cuadrantes["F-11"][9]["codigo"] = 326;
+la_cuadrantes["F-11"][9]["nombre"] = "Estudio de Detalle ED142 Centro residencial para personas mayores dependientes";
+
+
+la_cuadrantes["F-11"][10] = new Array();
+la_cuadrantes["F-11"][10]["codigo"] = 331;
+la_cuadrantes["F-11"][10]["nombre"] = "Modificación Puntual nº 46 PGMO";
+
+
+
+la_cuadrantes["G-10"] = new Array();
+la_cuadrantes["G-10"]["nombre"] = "HOSPITAL - ALTOZANO - NOU ALACANT - PLA - GARBINET";
+
+
+la_cuadrantes["G-10"][0] = new Array();
+la_cuadrantes["G-10"][0]["codigo"] = 17;
+la_cuadrantes["G-10"][0]["nombre"] = "APD/9 Calle Finestrat";
+
+
+la_cuadrantes["G-10"][1] = new Array();
+la_cuadrantes["G-10"][1]["codigo"] = 24;
+la_cuadrantes["G-10"][1]["nombre"] = "APD/23 Calle Echegaray";
+
+
+la_cuadrantes["G-10"][2] = new Array();
+la_cuadrantes["G-10"][2]["codigo"] = 34;
+la_cuadrantes["G-10"][2]["nombre"] = "II-10 Garbinet Norte";
+
+
+la_cuadrantes["G-10"][3] = new Array();
+la_cuadrantes["G-10"][3]["codigo"] = 45;
+la_cuadrantes["G-10"][3]["nombre"] = "PERI Barrio Mil Viviendas";
+
+
+la_cuadrantes["G-10"][4] = new Array();
+la_cuadrantes["G-10"][4]["codigo"] = 49;
+la_cuadrantes["G-10"][4]["nombre"] = "PRIM Unidad de Ejecución Garbinet - Gran Vía";
+
+
+la_cuadrantes["G-10"][5] = new Array();
+la_cuadrantes["G-10"][5]["codigo"] = 59;
+la_cuadrantes["G-10"][5]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["G-10"][6] = new Array();
+la_cuadrantes["G-10"][6]["codigo"] = 63;
+la_cuadrantes["G-10"][6]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["G-10"][7] = new Array();
+la_cuadrantes["G-10"][7]["codigo"] = 65;
+la_cuadrantes["G-10"][7]["nombre"] = "Modificación Puntual nº 7";
+
+
+la_cuadrantes["G-10"][8] = new Array();
+la_cuadrantes["G-10"][8]["codigo"] = 68;
+la_cuadrantes["G-10"][8]["nombre"] = "Modificación Puntual nº 10";
+
+
+la_cuadrantes["G-10"][9] = new Array();
+la_cuadrantes["G-10"][9]["codigo"] = 69;
+la_cuadrantes["G-10"][9]["nombre"] = "Modificación Puntual nº 11 (Desistimiento)";
+
+
+la_cuadrantes["G-10"][10] = new Array();
+la_cuadrantes["G-10"][10]["codigo"] = 77;
+la_cuadrantes["G-10"][10]["nombre"] = "Modificación Puntual nº 18";
+
+
+la_cuadrantes["G-10"][11] = new Array();
+la_cuadrantes["G-10"][11]["codigo"] = 98;
+la_cuadrantes["G-10"][11]["nombre"] = "Estudio de Detalle ED007";
+
+
+la_cuadrantes["G-10"][12] = new Array();
+la_cuadrantes["G-10"][12]["codigo"] = 127;
+la_cuadrantes["G-10"][12]["nombre"] = "Estudio de Detalle ED070";
+
+
+la_cuadrantes["G-10"][13] = new Array();
+la_cuadrantes["G-10"][13]["codigo"] = 128;
+la_cuadrantes["G-10"][13]["nombre"] = "Estudio de Detalle ED072";
+
+
+la_cuadrantes["G-10"][14] = new Array();
+la_cuadrantes["G-10"][14]["codigo"] = 129;
+la_cuadrantes["G-10"][14]["nombre"] = "Estudio de Detalle ED072bis";
+
+
+la_cuadrantes["G-10"][15] = new Array();
+la_cuadrantes["G-10"][15]["codigo"] = 136;
+la_cuadrantes["G-10"][15]["nombre"] = "Estudio de Detalle ED105";
+
+
+la_cuadrantes["G-10"][16] = new Array();
+la_cuadrantes["G-10"][16]["codigo"] = 145;
+la_cuadrantes["G-10"][16]["nombre"] = "Estudio de Detalle ED126";
+
+
+la_cuadrantes["G-10"][17] = new Array();
+la_cuadrantes["G-10"][17]["codigo"] = 159;
+la_cuadrantes["G-10"][17]["nombre"] = "Estudio de Detalle ED058";
+
+
+la_cuadrantes["G-10"][18] = new Array();
+la_cuadrantes["G-10"][18]["codigo"] = 197;
+la_cuadrantes["G-10"][18]["nombre"] = "Estudio de Detalle ED071";
+
+
+la_cuadrantes["G-10"][19] = new Array();
+la_cuadrantes["G-10"][19]["codigo"] = 206;
+la_cuadrantes["G-10"][19]["nombre"] = "Estudio de Detalle ED024";
+
+
+la_cuadrantes["G-10"][20] = new Array();
+la_cuadrantes["G-10"][20]["codigo"] = 209;
+la_cuadrantes["G-10"][20]["nombre"] = "Estudio de Detalle ED019";
+
+
+la_cuadrantes["G-10"][21] = new Array();
+la_cuadrantes["G-10"][21]["codigo"] = 211;
+la_cuadrantes["G-10"][21]["nombre"] = "Estudio de Detalle ED016";
+
+
+la_cuadrantes["G-10"][22] = new Array();
+la_cuadrantes["G-10"][22]["codigo"] = 261;
+la_cuadrantes["G-10"][22]["nombre"] = "UA 12 del PGMOU - Calles General Espartero, Finestrat y Benefactora Remedios Uriarte";
+
+
+la_cuadrantes["G-10"][23] = new Array();
+la_cuadrantes["G-10"][23]["codigo"] = 262;
+la_cuadrantes["G-10"][23]["nombre"] = "UA 13 del PGMOU - Entre las calles Famorca y Sidi Ifni";
+
+
+la_cuadrantes["G-10"][24] = new Array();
+la_cuadrantes["G-10"][24]["codigo"] = 263;
+la_cuadrantes["G-10"][24]["nombre"] = "UA 14 del PGMOU - Calles General Espartero, Famorca, Alonso Cano y Travesía del Canal.";
+
+
+la_cuadrantes["G-10"][25] = new Array();
+la_cuadrantes["G-10"][25]["codigo"] = 264;
+la_cuadrantes["G-10"][25]["nombre"] = "UA 15 del PGMOU - Alonso Cano, General Espartero y Somosierra. Modificación Puntual";
+
+
+la_cuadrantes["G-10"][26] = new Array();
+la_cuadrantes["G-10"][26]["codigo"] = 265;
+la_cuadrantes["G-10"][26]["nombre"] = "UA 16 del PGMOU - Avenida Antonio Ramos Carratalá";
+
+
+
+la_cuadrantes["E-11"] = new Array();
+la_cuadrantes["E-11"]["nombre"] = "VISTAHERMOSA";
+
+
+la_cuadrantes["E-11"][0] = new Array();
+la_cuadrantes["E-11"][0]["codigo"] = 59;
+la_cuadrantes["E-11"][0]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["E-11"][1] = new Array();
+la_cuadrantes["E-11"][1]["codigo"] = 215;
+la_cuadrantes["E-11"][1]["nombre"] = "APA 9 Vistahermosa Orgegia - Polígonos 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16 y 17";
+
+
+
+la_cuadrantes["G-11"] = new Array();
+la_cuadrantes["G-11"]["nombre"] = "BARRIO  OBRERO - VISTAHERMOSA";
+
+
+la_cuadrantes["G-11"][0] = new Array();
+la_cuadrantes["G-11"][0]["codigo"] = 9;
+la_cuadrantes["G-11"][0]["nombre"] = "APA 10 Vistahermosa Goteta";
+
+
+la_cuadrantes["G-11"][1] = new Array();
+la_cuadrantes["G-11"][1]["codigo"] = 42;
+la_cuadrantes["G-11"][1]["nombre"] = "PE Avenida de Denia";
+
+
+la_cuadrantes["G-11"][2] = new Array();
+la_cuadrantes["G-11"][2]["codigo"] = 59;
+la_cuadrantes["G-11"][2]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["G-11"][3] = new Array();
+la_cuadrantes["G-11"][3]["codigo"] = 60;
+la_cuadrantes["G-11"][3]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["G-11"][4] = new Array();
+la_cuadrantes["G-11"][4]["codigo"] = 62;
+la_cuadrantes["G-11"][4]["nombre"] = "Modificación Puntual nº 4";
+
+
+la_cuadrantes["G-11"][5] = new Array();
+la_cuadrantes["G-11"][5]["codigo"] = 70;
+la_cuadrantes["G-11"][5]["nombre"] = "Modificación Puntual nº 12";
+
+
+la_cuadrantes["G-11"][6] = new Array();
+la_cuadrantes["G-11"][6]["codigo"] = 100;
+la_cuadrantes["G-11"][6]["nombre"] = "Estudio de Detalle ED013";
+
+
+la_cuadrantes["G-11"][7] = new Array();
+la_cuadrantes["G-11"][7]["codigo"] = 111;
+la_cuadrantes["G-11"][7]["nombre"] = "Estudio de Detalle ED044";
+
+
+la_cuadrantes["G-11"][8] = new Array();
+la_cuadrantes["G-11"][8]["codigo"] = 112;
+la_cuadrantes["G-11"][8]["nombre"] = "Estudio de Detalle ED045";
+
+
+la_cuadrantes["G-11"][9] = new Array();
+la_cuadrantes["G-11"][9]["codigo"] = 132;
+la_cuadrantes["G-11"][9]["nombre"] = "Estudio de Detalle ED098";
+
+
+la_cuadrantes["G-11"][10] = new Array();
+la_cuadrantes["G-11"][10]["codigo"] = 220;
+la_cuadrantes["G-11"][10]["nombre"] = "Estudio de Detalle ED131.1";
+
+
+la_cuadrantes["G-11"][11] = new Array();
+la_cuadrantes["G-11"][11]["codigo"] = 221;
+la_cuadrantes["G-11"][11]["nombre"] = "Estudio de Detalle ED132";
+
+
+la_cuadrantes["G-11"][12] = new Array();
+la_cuadrantes["G-11"][12]["codigo"] = 244;
+la_cuadrantes["G-11"][12]["nombre"] = "Estudio de Detalle ED135";
+
+
+la_cuadrantes["G-11"][13] = new Array();
+la_cuadrantes["G-11"][13]["codigo"] = 284;
+la_cuadrantes["G-11"][13]["nombre"] = "Estudio de Detalle ED138";
+
+
+la_cuadrantes["G-11"][14] = new Array();
+la_cuadrantes["G-11"][14]["codigo"] = 291;
+la_cuadrantes["G-11"][14]["nombre"] = "PAI Urbanización del vial Serragrosa - Vistahermosa";
+
+
+la_cuadrantes["G-11"][15] = new Array();
+la_cuadrantes["G-11"][15]["codigo"] = 292;
+la_cuadrantes["G-11"][15]["nombre"] = "PAI de la Unidad de Ejecución Cruz de Piedra.";
+
+
+la_cuadrantes["G-11"][16] = new Array();
+la_cuadrantes["G-11"][16]["codigo"] = 296;
+la_cuadrantes["G-11"][16]["nombre"] = "Plan Especial de Accesos de Alicante";
+
+
+la_cuadrantes["G-11"][17] = new Array();
+la_cuadrantes["G-11"][17]["codigo"] = 300;
+la_cuadrantes["G-11"][17]["nombre"] = "APA 10 - POLIGONO III Vistahermosa Goteta";
+
+
+la_cuadrantes["G-11"][18] = new Array();
+la_cuadrantes["G-11"][18]["codigo"] = 305;
+la_cuadrantes["G-11"][18]["nombre"] = "APD 28 del Plan General del Municipio de Alicante.";
+
+
+la_cuadrantes["G-11"][19] = new Array();
+la_cuadrantes["G-11"][19]["codigo"] = 322;
+la_cuadrantes["G-11"][19]["nombre"] = "Estudio de Detalle ED141 Clínica Vistahermosa";
+
+
+
+la_cuadrantes["10"] = new Array();
+la_cuadrantes["10"]["nombre"] = "MORALET (Cno. de la Ermita, Serreta de la Torre)";
+
+
+la_cuadrantes["10"][0] = new Array();
+la_cuadrantes["10"][0]["codigo"] = 60;
+la_cuadrantes["10"][0]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["10"][1] = new Array();
+la_cuadrantes["10"][1]["codigo"] = 75;
+la_cuadrantes["10"][1]["nombre"] = "Modificación Puntual nº 16";
+
+
+la_cuadrantes["10"][2] = new Array();
+la_cuadrantes["10"][2]["codigo"] = 110;
+la_cuadrantes["10"][2]["nombre"] = "Estudio de Detalle ED043";
+
+
+
+la_cuadrantes["F-12"] = new Array();
+la_cuadrantes["F-12"]["nombre"] = "ALBUFERA (Club Atlético Montemar)";
+
+
+la_cuadrantes["F-12"][0] = new Array();
+la_cuadrantes["F-12"][0]["codigo"] = 51;
+la_cuadrantes["F-12"][0]["nombre"] = "UA 18 Calle Virgilio - Calle C Vía Parque";
+
+
+la_cuadrantes["F-12"][1] = new Array();
+la_cuadrantes["F-12"][1]["codigo"] = 58;
+la_cuadrantes["F-12"][1]["nombre"] = "PEP de la Torre de las Aguilas de Alicante";
+
+
+la_cuadrantes["F-12"][2] = new Array();
+la_cuadrantes["F-12"][2]["codigo"] = 60;
+la_cuadrantes["F-12"][2]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["F-12"][3] = new Array();
+la_cuadrantes["F-12"][3]["codigo"] = 64;
+la_cuadrantes["F-12"][3]["nombre"] = "Modificación Puntual nº 6";
+
+
+la_cuadrantes["F-12"][4] = new Array();
+la_cuadrantes["F-12"][4]["codigo"] = 68;
+la_cuadrantes["F-12"][4]["nombre"] = "Modificación Puntual nº 10";
+
+
+la_cuadrantes["F-12"][5] = new Array();
+la_cuadrantes["F-12"][5]["codigo"] = 183;
+la_cuadrantes["F-12"][5]["nombre"] = "Estudio de Detalle ED113";
+
+
+la_cuadrantes["F-12"][6] = new Array();
+la_cuadrantes["F-12"][6]["codigo"] = 194;
+la_cuadrantes["F-12"][6]["nombre"] = "Estudio de Detalle ED091";
+
+
+la_cuadrantes["F-12"][7] = new Array();
+la_cuadrantes["F-12"][7]["codigo"] = 240;
+la_cuadrantes["F-12"][7]["nombre"] = "PAU 3 Plan Parcial, PAI y Homologacióndel";
+
+
+la_cuadrantes["F-12"][8] = new Array();
+la_cuadrantes["F-12"][8]["codigo"] = 268;
+la_cuadrantes["F-12"][8]["nombre"] = "UA 18 del PGMO - Calle Flora de España y la línea férrea de FEVE.";
+
+
+la_cuadrantes["F-12"][9] = new Array();
+la_cuadrantes["F-12"][9]["codigo"] = 269;
+la_cuadrantes["F-12"][9]["nombre"] = "UA 18 del PGMO - Reparcelación voluntaria Vía Parque, Calle \"C\", Virgilio y Zona Verde";
+
+
+
+la_cuadrantes["F-13"] = new Array();
+la_cuadrantes["F-13"]["nombre"] = "ALBUFERA (Avda. Dep. Miriam Blasco)";
+
+
+la_cuadrantes["F-13"][0] = new Array();
+la_cuadrantes["F-13"][0]["codigo"] = 29;
+la_cuadrantes["F-13"][0]["nombre"] = "I-5 Castillo de Ansaldo";
+
+
+la_cuadrantes["F-13"][1] = new Array();
+la_cuadrantes["F-13"][1]["codigo"] = 40;
+la_cuadrantes["F-13"][1]["nombre"] = "PAU/4 Plan Parcial ";
+
+
+la_cuadrantes["F-13"][2] = new Array();
+la_cuadrantes["F-13"][2]["codigo"] = 131;
+la_cuadrantes["F-13"][2]["nombre"] = "Estudio de Detalle ED097";
+
+
+la_cuadrantes["F-13"][3] = new Array();
+la_cuadrantes["F-13"][3]["codigo"] = 153;
+la_cuadrantes["F-13"][3]["nombre"] = "Estudio de Detalle ED119";
+
+
+la_cuadrantes["F-13"][4] = new Array();
+la_cuadrantes["F-13"][4]["codigo"] = 154;
+la_cuadrantes["F-13"][4]["nombre"] = "Estudio de Detalle ED125";
+
+
+la_cuadrantes["F-13"][5] = new Array();
+la_cuadrantes["F-13"][5]["codigo"] = 183;
+la_cuadrantes["F-13"][5]["nombre"] = "Estudio de Detalle ED113";
+
+
+la_cuadrantes["F-13"][6] = new Array();
+la_cuadrantes["F-13"][6]["codigo"] = 207;
+la_cuadrantes["F-13"][6]["nombre"] = "Estudio de Detalle ED023";
+
+
+
+la_cuadrantes["F-14"] = new Array();
+la_cuadrantes["F-14"]["nombre"] = "PLAYA SAN JUAN (Centro comercial Fontana)";
+
+
+la_cuadrantes["F-14"][0] = new Array();
+la_cuadrantes["F-14"][0]["codigo"] = 92;
+la_cuadrantes["F-14"][0]["nombre"] = "Estudio de Detalle ED002";
+
+
+la_cuadrantes["F-14"][1] = new Array();
+la_cuadrantes["F-14"][1]["codigo"] = 93;
+la_cuadrantes["F-14"][1]["nombre"] = "Estudio de Detalle ED002BIS";
+
+
+la_cuadrantes["F-14"][2] = new Array();
+la_cuadrantes["F-14"][2]["codigo"] = 279;
+la_cuadrantes["F-14"][2]["nombre"] = "UA 28 del PGMOU - Playa San Juan, Avd. Niza y Calle Milán. - Reparcelación.";
+
+
+
+la_cuadrantes["F-9"] = new Array();
+la_cuadrantes["F-9"]["nombre"] = "TÓMBOLA - CIUDAD JARDÍN - PARQUE LO MORANT";
+
+
+la_cuadrantes["F-9"][0] = new Array();
+la_cuadrantes["F-9"][0]["codigo"] = 2;
+la_cuadrantes["F-9"][0]["nombre"] = "APD/1 Fábrica de Gomas";
+
+
+la_cuadrantes["F-9"][1] = new Array();
+la_cuadrantes["F-9"][1]["codigo"] = 10;
+la_cuadrantes["F-9"][1]["nombre"] = "APD/2 Cerámica Santo Tomás";
+
+
+la_cuadrantes["F-9"][2] = new Array();
+la_cuadrantes["F-9"][2]["codigo"] = 11;
+la_cuadrantes["F-9"][2]["nombre"] = "APD/3 Tómbola";
+
+
+la_cuadrantes["F-9"][3] = new Array();
+la_cuadrantes["F-9"][3]["codigo"] = 32;
+la_cuadrantes["F-9"][3]["nombre"] = "II-8 Avenida de Novelda - Los Ángeles";
+
+
+la_cuadrantes["F-9"][4] = new Array();
+la_cuadrantes["F-9"][4]["codigo"] = 60;
+la_cuadrantes["F-9"][4]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["F-9"][5] = new Array();
+la_cuadrantes["F-9"][5]["codigo"] = 157;
+la_cuadrantes["F-9"][5]["nombre"] = "Estudio de Detalle ED054";
+
+
+la_cuadrantes["F-9"][6] = new Array();
+la_cuadrantes["F-9"][6]["codigo"] = 195;
+la_cuadrantes["F-9"][6]["nombre"] = "Estudio de Detalle ED090";
+
+
+la_cuadrantes["F-9"][7] = new Array();
+la_cuadrantes["F-9"][7]["codigo"] = 204;
+la_cuadrantes["F-9"][7]["nombre"] = "Estudio de Detalle ED029";
+
+
+la_cuadrantes["F-9"][8] = new Array();
+la_cuadrantes["F-9"][8]["codigo"] = 235;
+la_cuadrantes["F-9"][8]["nombre"] = "Estudio de Detalle ED134";
+
+
+la_cuadrantes["F-9"][9] = new Array();
+la_cuadrantes["F-9"][9]["codigo"] = 259;
+la_cuadrantes["F-9"][9]["nombre"] = "UA 10-I Ciudad Jardín";
+
+
+la_cuadrantes["F-9"][10] = new Array();
+la_cuadrantes["F-9"][10]["codigo"] = 299;
+la_cuadrantes["F-9"][10]["nombre"] = "UA 10-II";
+
+
+
+la_cuadrantes["31"] = new Array();
+la_cuadrantes["31"]["nombre"] = "VILLAFRANQUEZA";
+
+
+la_cuadrantes["31"][0] = new Array();
+la_cuadrantes["31"][0]["codigo"] = 54;
+la_cuadrantes["31"][0]["nombre"] = "UA 30 Villafranqueza, entre final C/ Santa Catalina, circunvalación y final Paseo de la Ermita";
+
+
+la_cuadrantes["31"][1] = new Array();
+la_cuadrantes["31"][1]["codigo"] = 59;
+la_cuadrantes["31"][1]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["31"][2] = new Array();
+la_cuadrantes["31"][2]["codigo"] = 60;
+la_cuadrantes["31"][2]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["31"][3] = new Array();
+la_cuadrantes["31"][3]["codigo"] = 64;
+la_cuadrantes["31"][3]["nombre"] = "Modificación Puntual nº 6";
+
+
+la_cuadrantes["31"][4] = new Array();
+la_cuadrantes["31"][4]["codigo"] = 70;
+la_cuadrantes["31"][4]["nombre"] = "Modificación Puntual nº 12";
+
+
+la_cuadrantes["31"][5] = new Array();
+la_cuadrantes["31"][5]["codigo"] = 73;
+la_cuadrantes["31"][5]["nombre"] = "Modificación Puntual nº 15";
+
+
+la_cuadrantes["31"][6] = new Array();
+la_cuadrantes["31"][6]["codigo"] = 135;
+la_cuadrantes["31"][6]["nombre"] = "Estudio de Detalle ED104";
+
+
+la_cuadrantes["31"][7] = new Array();
+la_cuadrantes["31"][7]["codigo"] = 192;
+la_cuadrantes["31"][7]["nombre"] = "Modificación Puntual nº 27.5";
+
+
+
+la_cuadrantes["G-9"] = new Array();
+la_cuadrantes["G-9"]["nombre"] = "SAN AGUSTÍN - LOS ÁNGELES - BENISAUDET - ALTOZANO";
+
+
+la_cuadrantes["G-9"][0] = new Array();
+la_cuadrantes["G-9"][0]["codigo"] = 12;
+la_cuadrantes["G-9"][0]["nombre"] = "APD/4 Rabasa";
+
+
+la_cuadrantes["G-9"][1] = new Array();
+la_cuadrantes["G-9"][1]["codigo"] = 13;
+la_cuadrantes["G-9"][1]["nombre"] = "APD/5 Calle Dianonal";
+
+
+la_cuadrantes["G-9"][2] = new Array();
+la_cuadrantes["G-9"][2]["codigo"] = 14;
+la_cuadrantes["G-9"][2]["nombre"] = "APD/6 Cornisa de San Agustín";
+
+
+la_cuadrantes["G-9"][3] = new Array();
+la_cuadrantes["G-9"][3]["codigo"] = 15;
+la_cuadrantes["G-9"][3]["nombre"] = "APD/7 Cerámica los Ángeles";
+
+
+la_cuadrantes["G-9"][4] = new Array();
+la_cuadrantes["G-9"][4]["codigo"] = 16;
+la_cuadrantes["G-9"][4]["nombre"] = "APD/8 Depósitos";
+
+
+la_cuadrantes["G-9"][5] = new Array();
+la_cuadrantes["G-9"][5]["codigo"] = 33;
+la_cuadrantes["G-9"][5]["nombre"] = "II-9 Benisaudet";
+
+
+la_cuadrantes["G-9"][6] = new Array();
+la_cuadrantes["G-9"][6]["codigo"] = 63;
+la_cuadrantes["G-9"][6]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["G-9"][7] = new Array();
+la_cuadrantes["G-9"][7]["codigo"] = 64;
+la_cuadrantes["G-9"][7]["nombre"] = "Modificación Puntual nº 6";
+
+
+la_cuadrantes["G-9"][8] = new Array();
+la_cuadrantes["G-9"][8]["codigo"] = 70;
+la_cuadrantes["G-9"][8]["nombre"] = "Modificación Puntual nº 12";
+
+
+la_cuadrantes["G-9"][9] = new Array();
+la_cuadrantes["G-9"][9]["codigo"] = 73;
+la_cuadrantes["G-9"][9]["nombre"] = "Modificación Puntual nº 15";
+
+
+la_cuadrantes["G-9"][10] = new Array();
+la_cuadrantes["G-9"][10]["codigo"] = 77;
+la_cuadrantes["G-9"][10]["nombre"] = "Modificación Puntual nº 18";
+
+
+la_cuadrantes["G-9"][11] = new Array();
+la_cuadrantes["G-9"][11]["codigo"] = 113;
+la_cuadrantes["G-9"][11]["nombre"] = "Estudio de Detalle ED045bis";
+
+
+la_cuadrantes["G-9"][12] = new Array();
+la_cuadrantes["G-9"][12]["codigo"] = 117;
+la_cuadrantes["G-9"][12]["nombre"] = "Estudio de Detalle ED048";
+
+
+la_cuadrantes["G-9"][13] = new Array();
+la_cuadrantes["G-9"][13]["codigo"] = 150;
+la_cuadrantes["G-9"][13]["nombre"] = "Estudio de Detalle ED118";
+
+
+la_cuadrantes["G-9"][14] = new Array();
+la_cuadrantes["G-9"][14]["codigo"] = 162;
+la_cuadrantes["G-9"][14]["nombre"] = "Estudio de Detalle ED128";
+
+
+la_cuadrantes["G-9"][15] = new Array();
+la_cuadrantes["G-9"][15]["codigo"] = 208;
+la_cuadrantes["G-9"][15]["nombre"] = "Estudio de Detalle ED021";
+
+
+la_cuadrantes["G-9"][16] = new Array();
+la_cuadrantes["G-9"][16]["codigo"] = 257;
+la_cuadrantes["G-9"][16]["nombre"] = "UA 8 del PGMOU - San Agustín - Vía Parque";
+
+
+la_cuadrantes["G-9"][17] = new Array();
+la_cuadrantes["G-9"][17]["codigo"] = 289;
+la_cuadrantes["G-9"][17]["nombre"] = "PERI Nueva Teulada, Alvarado, Suiza - P024";
+
+
+la_cuadrantes["G-9"][18] = new Array();
+la_cuadrantes["G-9"][18]["codigo"] = 294;
+la_cuadrantes["G-9"][18]["nombre"] = "APD/8 Depósitos - Unidad de Ejecución nº 2";
+
+
+la_cuadrantes["G-9"][19] = new Array();
+la_cuadrantes["G-9"][19]["codigo"] = 302;
+la_cuadrantes["G-9"][19]["nombre"] = "PERI Calle Calpe, Calle Alvarado y Prolongación Calle Suiza - Expediente P024.1";
+
+
+
+la_cuadrantes["G-12"] = new Array();
+la_cuadrantes["G-12"]["nombre"] = "ALBUFERA (Tossal de Manises)";
+
+
+la_cuadrantes["G-12"][0] = new Array();
+la_cuadrantes["G-12"][0]["codigo"] = 59;
+la_cuadrantes["G-12"][0]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["G-12"][1] = new Array();
+la_cuadrantes["G-12"][1]["codigo"] = 64;
+la_cuadrantes["G-12"][1]["nombre"] = "Modificación Puntual nº 6";
+
+
+la_cuadrantes["G-12"][2] = new Array();
+la_cuadrantes["G-12"][2]["codigo"] = 141;
+la_cuadrantes["G-12"][2]["nombre"] = "Estudio de Detalle ED117";
+
+
+la_cuadrantes["G-12"][3] = new Array();
+la_cuadrantes["G-12"][3]["codigo"] = 169;
+la_cuadrantes["G-12"][3]["nombre"] = "Estudio de Detalle ED069";
+
+
+la_cuadrantes["G-12"][4] = new Array();
+la_cuadrantes["G-12"][4]["codigo"] = 180;
+la_cuadrantes["G-12"][4]["nombre"] = "Estudio de Detalle ED112";
+
+
+la_cuadrantes["G-12"][5] = new Array();
+la_cuadrantes["G-12"][5]["codigo"] = 207;
+la_cuadrantes["G-12"][5]["nombre"] = "Estudio de Detalle ED023";
+
+
+la_cuadrantes["G-12"][6] = new Array();
+la_cuadrantes["G-12"][6]["codigo"] = 234;
+la_cuadrantes["G-12"][6]["nombre"] = "PP I/4 Albufereta";
+
+
+
+la_cuadrantes["G-13"] = new Array();
+la_cuadrantes["G-13"]["nombre"] = "ALBUFERA - CABO DE LAS HUERTAS";
+
+
+la_cuadrantes["G-13"][0] = new Array();
+la_cuadrantes["G-13"][0]["codigo"] = 30;
+la_cuadrantes["G-13"][0]["nombre"] = "I-6 Playa de San Juan";
+
+
+la_cuadrantes["G-13"][1] = new Array();
+la_cuadrantes["G-13"][1]["codigo"] = 52;
+la_cuadrantes["G-13"][1]["nombre"] = "UA 19 del PGMOU - Albufereta, con fachada a la Avda. Costa Blanca que confluye con Avd. Condomina";
+
+
+la_cuadrantes["G-13"][2] = new Array();
+la_cuadrantes["G-13"][2]["codigo"] = 59;
+la_cuadrantes["G-13"][2]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["G-13"][3] = new Array();
+la_cuadrantes["G-13"][3]["codigo"] = 60;
+la_cuadrantes["G-13"][3]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["G-13"][4] = new Array();
+la_cuadrantes["G-13"][4]["codigo"] = 137;
+la_cuadrantes["G-13"][4]["nombre"] = "Estudio de Detalle ED108";
+
+
+la_cuadrantes["G-13"][5] = new Array();
+la_cuadrantes["G-13"][5]["codigo"] = 139;
+la_cuadrantes["G-13"][5]["nombre"] = "Estudio de Detalle ED111";
+
+
+la_cuadrantes["G-13"][6] = new Array();
+la_cuadrantes["G-13"][6]["codigo"] = 140;
+la_cuadrantes["G-13"][6]["nombre"] = "Estudio de Detalle ED115";
+
+
+la_cuadrantes["G-13"][7] = new Array();
+la_cuadrantes["G-13"][7]["codigo"] = 142;
+la_cuadrantes["G-13"][7]["nombre"] = "Estudio de Detalle ED120";
+
+
+la_cuadrantes["G-13"][8] = new Array();
+la_cuadrantes["G-13"][8]["codigo"] = 148;
+la_cuadrantes["G-13"][8]["nombre"] = "Estudio de Detalle ED015";
+
+
+la_cuadrantes["G-13"][9] = new Array();
+la_cuadrantes["G-13"][9]["codigo"] = 156;
+la_cuadrantes["G-13"][9]["nombre"] = "Estudio de Detalle ED059";
+
+
+la_cuadrantes["G-13"][10] = new Array();
+la_cuadrantes["G-13"][10]["codigo"] = 180;
+la_cuadrantes["G-13"][10]["nombre"] = "Estudio de Detalle ED112";
+
+
+la_cuadrantes["G-13"][11] = new Array();
+la_cuadrantes["G-13"][11]["codigo"] = 210;
+la_cuadrantes["G-13"][11]["nombre"] = "Estudio de Detalle ED018";
+
+
+la_cuadrantes["G-13"][12] = new Array();
+la_cuadrantes["G-13"][12]["codigo"] = 218;
+la_cuadrantes["G-13"][12]["nombre"] = "Modificación Puntual nº 27.6";
+
+
+la_cuadrantes["G-13"][13] = new Array();
+la_cuadrantes["G-13"][13]["codigo"] = 219;
+la_cuadrantes["G-13"][13]["nombre"] = "Estudio de Detalle ED130";
+
+
+la_cuadrantes["G-13"][14] = new Array();
+la_cuadrantes["G-13"][14]["codigo"] = 250;
+la_cuadrantes["G-13"][14]["nombre"] = "Estudio de Detalle ED137";
+
+
+la_cuadrantes["G-13"][15] = new Array();
+la_cuadrantes["G-13"][15]["codigo"] = 270;
+la_cuadrantes["G-13"][15]["nombre"] = "UA 20 del PGMO - Cabo de las Huertas, junto al camping Bahía.";
+
+
+la_cuadrantes["G-13"][16] = new Array();
+la_cuadrantes["G-13"][16]["codigo"] = 271;
+la_cuadrantes["G-13"][16]["nombre"] = "UA 21 del PGMOU - Cabo de las Huertas, entre el edificio Bahía de los Pinos y el Centro Santa Faz";
+
+
+
+la_cuadrantes["G-14"] = new Array();
+la_cuadrantes["G-14"]["nombre"] = "PLAYA SAN JUAN - CABO DE LAS HUERTAS";
+
+
+la_cuadrantes["G-14"][0] = new Array();
+la_cuadrantes["G-14"][0]["codigo"] = 99;
+la_cuadrantes["G-14"][0]["nombre"] = "Estudio de Detalle ED012";
+
+
+la_cuadrantes["G-14"][1] = new Array();
+la_cuadrantes["G-14"][1]["codigo"] = 121;
+la_cuadrantes["G-14"][1]["nombre"] = "Estudio de Detalle ED057bis";
+
+
+la_cuadrantes["G-14"][2] = new Array();
+la_cuadrantes["G-14"][2]["codigo"] = 149;
+la_cuadrantes["G-14"][2]["nombre"] = "Estudio de Detalle ED011";
+
+
+la_cuadrantes["G-14"][3] = new Array();
+la_cuadrantes["G-14"][3]["codigo"] = 203;
+la_cuadrantes["G-14"][3]["nombre"] = "Estudio de Detalle ED034";
+
+
+
+la_cuadrantes["G-8"] = new Array();
+la_cuadrantes["G-8"]["nombre"] = "Rabasa";
+
+
+la_cuadrantes["G-8"][0] = new Array();
+la_cuadrantes["G-8"][0]["codigo"] = 39;
+la_cuadrantes["G-8"][0]["nombre"] = "PAU/2 - Modificación Puntual nº 2";
+
+
+la_cuadrantes["G-8"][1] = new Array();
+la_cuadrantes["G-8"][1]["codigo"] = 59;
+la_cuadrantes["G-8"][1]["nombre"] = "Modificación Puntual nº 1";
+
+
+
+la_cuadrantes["H-10"] = new Array();
+la_cuadrantes["H-10"]["nombre"] = "CAMPOAMOR - SAN ANTÓN - CAROLINAS - PLÁ DEL BON REPÓS";
+
+
+la_cuadrantes["H-10"][0] = new Array();
+la_cuadrantes["H-10"][0]["codigo"] = 6;
+la_cuadrantes["H-10"][0]["nombre"] = "APA 7 Bon Hivern";
+
+
+la_cuadrantes["H-10"][1] = new Array();
+la_cuadrantes["H-10"][1]["codigo"] = 18;
+la_cuadrantes["H-10"][1]["nombre"] = "APD/10 Barrio San Antón";
+
+
+la_cuadrantes["H-10"][2] = new Array();
+la_cuadrantes["H-10"][2]["codigo"] = 37;
+la_cuadrantes["H-10"][2]["nombre"] = "OI/4 Plaza de Toros";
+
+
+la_cuadrantes["H-10"][3] = new Array();
+la_cuadrantes["H-10"][3]["codigo"] = 60;
+la_cuadrantes["H-10"][3]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["H-10"][4] = new Array();
+la_cuadrantes["H-10"][4]["codigo"] = 64;
+la_cuadrantes["H-10"][4]["nombre"] = "Modificación Puntual nº 6";
+
+
+la_cuadrantes["H-10"][5] = new Array();
+la_cuadrantes["H-10"][5]["codigo"] = 73;
+la_cuadrantes["H-10"][5]["nombre"] = "Modificación Puntual nº 15";
+
+
+la_cuadrantes["H-10"][6] = new Array();
+la_cuadrantes["H-10"][6]["codigo"] = 89;
+la_cuadrantes["H-10"][6]["nombre"] = "Modificación Puntual nº 24";
+
+
+la_cuadrantes["H-10"][7] = new Array();
+la_cuadrantes["H-10"][7]["codigo"] = 94;
+la_cuadrantes["H-10"][7]["nombre"] = "Estudio de Detalle ED003BIS";
+
+
+la_cuadrantes["H-10"][8] = new Array();
+la_cuadrantes["H-10"][8]["codigo"] = 109;
+la_cuadrantes["H-10"][8]["nombre"] = "Estudio de Detalle ED042";
+
+
+la_cuadrantes["H-10"][9] = new Array();
+la_cuadrantes["H-10"][9]["codigo"] = 116;
+la_cuadrantes["H-10"][9]["nombre"] = "Estudio de Detalle ED047";
+
+
+la_cuadrantes["H-10"][10] = new Array();
+la_cuadrantes["H-10"][10]["codigo"] = 167;
+la_cuadrantes["H-10"][10]["nombre"] = "Estudio de Detalle ED037";
+
+
+la_cuadrantes["H-10"][11] = new Array();
+la_cuadrantes["H-10"][11]["codigo"] = 187;
+la_cuadrantes["H-10"][11]["nombre"] = "OI/5 - Plan Especial Cornisa de San Antón - Modificación Puntual nº 1";
+
+
+la_cuadrantes["H-10"][12] = new Array();
+la_cuadrantes["H-10"][12]["codigo"] = 190;
+la_cuadrantes["H-10"][12]["nombre"] = "Modificación Puntual nº 27.3";
+
+
+la_cuadrantes["H-10"][13] = new Array();
+la_cuadrantes["H-10"][13]["codigo"] = 260;
+la_cuadrantes["H-10"][13]["nombre"] = "UA 11 del PGMOU - Conde Lumiares - José Serra Lloret - Zarandieta y Luis Braile";
+
+
+la_cuadrantes["H-10"][14] = new Array();
+la_cuadrantes["H-10"][14]["codigo"] = 293;
+la_cuadrantes["H-10"][14]["nombre"] = "PAI Unidad de las Calles Haroldo Parres, Doctor Sapena y Sagra";
+
+
+la_cuadrantes["H-10"][15] = new Array();
+la_cuadrantes["H-10"][15]["codigo"] = 298;
+la_cuadrantes["H-10"][15]["nombre"] = "UA 33 del PGMOU - Campoamor";
+
+
+
+la_cuadrantes["I-10"] = new Array();
+la_cuadrantes["I-10"]["nombre"] = "CENTRO - CASCO ANTIGUO - RAVAL ROIG";
+
+
+la_cuadrantes["I-10"][0] = new Array();
+la_cuadrantes["I-10"][0]["codigo"] = 3;
+la_cuadrantes["I-10"][0]["nombre"] = "APA 2 Arrabal Roig";
+
+
+la_cuadrantes["I-10"][1] = new Array();
+la_cuadrantes["I-10"][1]["codigo"] = 56;
+la_cuadrantes["I-10"][1]["nombre"] = "APA 4 Edificios Protegibles";
+
+
+la_cuadrantes["I-10"][2] = new Array();
+la_cuadrantes["I-10"][2]["codigo"] = 57;
+la_cuadrantes["I-10"][2]["nombre"] = "Plan Especial de Protección del Entorno Castillo de Santa Bárbara. Modificación Puntual nº 1";
+
+
+la_cuadrantes["I-10"][3] = new Array();
+la_cuadrantes["I-10"][3]["codigo"] = 59;
+la_cuadrantes["I-10"][3]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["I-10"][4] = new Array();
+la_cuadrantes["I-10"][4]["codigo"] = 65;
+la_cuadrantes["I-10"][4]["nombre"] = "Modificación Puntual nº 7";
+
+
+la_cuadrantes["I-10"][5] = new Array();
+la_cuadrantes["I-10"][5]["codigo"] = 73;
+la_cuadrantes["I-10"][5]["nombre"] = "Modificación Puntual nº 15";
+
+
+la_cuadrantes["I-10"][6] = new Array();
+la_cuadrantes["I-10"][6]["codigo"] = 88;
+la_cuadrantes["I-10"][6]["nombre"] = "Modificación Puntual nº 23.7";
+
+
+la_cuadrantes["I-10"][7] = new Array();
+la_cuadrantes["I-10"][7]["codigo"] = 89;
+la_cuadrantes["I-10"][7]["nombre"] = "Modificación Puntual nº 24";
+
+
+la_cuadrantes["I-10"][8] = new Array();
+la_cuadrantes["I-10"][8]["codigo"] = 104;
+la_cuadrantes["I-10"][8]["nombre"] = "Estudio de Detalle ED026";
+
+
+la_cuadrantes["I-10"][9] = new Array();
+la_cuadrantes["I-10"][9]["codigo"] = 105;
+la_cuadrantes["I-10"][9]["nombre"] = "Estudio de Detalle ED026bis";
+
+
+la_cuadrantes["I-10"][10] = new Array();
+la_cuadrantes["I-10"][10]["codigo"] = 151;
+la_cuadrantes["I-10"][10]["nombre"] = "Estudio de Detalle ED053";
+
+
+la_cuadrantes["I-10"][11] = new Array();
+la_cuadrantes["I-10"][11]["codigo"] = 190;
+la_cuadrantes["I-10"][11]["nombre"] = "Modificación Puntual nº 27.3";
+
+
+la_cuadrantes["I-10"][12] = new Array();
+la_cuadrantes["I-10"][12]["codigo"] = 214;
+la_cuadrantes["I-10"][12]["nombre"] = "Estudio de Detalle ED114";
+
+
+la_cuadrantes["I-10"][13] = new Array();
+la_cuadrantes["I-10"][13]["codigo"] = 238;
+la_cuadrantes["I-10"][13]["nombre"] = "PEPC del Centro Tradicional de Alicante - Modificación Puntual nº 1";
+
+
+la_cuadrantes["I-10"][14] = new Array();
+la_cuadrantes["I-10"][14]["codigo"] = 311;
+la_cuadrantes["I-10"][14]["nombre"] = "APA 1 Casco Antiguo - Modificación Puntual nº 4";
+
+
+la_cuadrantes["I-10"][15] = new Array();
+la_cuadrantes["I-10"][15]["codigo"] = 324;
+la_cuadrantes["I-10"][15]["nombre"] = "Estudio de Detalle ED140 Casco Antiguo Manzana 32";
+
+
+
+la_cuadrantes["H-11"] = new Array();
+la_cuadrantes["H-11"]["nombre"] = "GOTETA";
+
+
+la_cuadrantes["H-11"][0] = new Array();
+la_cuadrantes["H-11"][0]["codigo"] = 239;
+la_cuadrantes["H-11"][0]["nombre"] = "OI/6 Modificación Puntual del P.G. y PRI del Sector OI/6 ";
+
+
+
+la_cuadrantes["H-13"] = new Array();
+la_cuadrantes["H-13"]["nombre"] = "CABO DE LAS HUERTAS (Avda. Costa Blanca)";
+
+
+la_cuadrantes["H-13"][0] = new Array();
+la_cuadrantes["H-13"][0]["codigo"] = 53;
+la_cuadrantes["H-13"][0]["nombre"] = "UA 23 Cala Cantalar";
+
+
+la_cuadrantes["H-13"][1] = new Array();
+la_cuadrantes["H-13"][1]["codigo"] = 60;
+la_cuadrantes["H-13"][1]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["H-13"][2] = new Array();
+la_cuadrantes["H-13"][2]["codigo"] = 64;
+la_cuadrantes["H-13"][2]["nombre"] = "Modificación Puntual nº 6";
+
+
+la_cuadrantes["H-13"][3] = new Array();
+la_cuadrantes["H-13"][3]["codigo"] = 176;
+la_cuadrantes["H-13"][3]["nombre"] = "Estudio de Detalle ED030";
+
+
+la_cuadrantes["H-13"][4] = new Array();
+la_cuadrantes["H-13"][4]["codigo"] = 177;
+la_cuadrantes["H-13"][4]["nombre"] = "Estudio de Detalle ED031";
+
+
+la_cuadrantes["H-13"][5] = new Array();
+la_cuadrantes["H-13"][5]["codigo"] = 272;
+la_cuadrantes["H-13"][5]["nombre"] = "UA 22 del PGMOU - Cabo de las Huertas, junto a la Cala de los Judíos.";
+
+
+la_cuadrantes["H-13"][6] = new Array();
+la_cuadrantes["H-13"][6]["codigo"] = 276;
+la_cuadrantes["H-13"][6]["nombre"] = "Unidad de Actuación D del Plan Parcial Polígono 3/1 Playa de San Juan";
+
+
+
+la_cuadrantes["H-14"] = new Array();
+la_cuadrantes["H-14"]["nombre"] = "CABO DE LAS HUERTAS";
+
+
+la_cuadrantes["H-14"][0] = new Array();
+la_cuadrantes["H-14"][0]["codigo"] = 60;
+la_cuadrantes["H-14"][0]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["H-14"][1] = new Array();
+la_cuadrantes["H-14"][1]["codigo"] = 247;
+la_cuadrantes["H-14"][1]["nombre"] = "UA 26 Camino de las Huertas, entre Camino del Faro y Urbanización Mar Azul";
+
+
+la_cuadrantes["H-14"][2] = new Array();
+la_cuadrantes["H-14"][2]["codigo"] = 273;
+la_cuadrantes["H-14"][2]["nombre"] = "UA 23 del PGMOU - Cabo de las Huerta, junto a la Cala Cantalares. REPARCELACION";
+
+
+la_cuadrantes["H-14"][3] = new Array();
+la_cuadrantes["H-14"][3]["codigo"] = 274;
+la_cuadrantes["H-14"][3]["nombre"] = "UA 24 del PGMOU - Cabo de las Huertas, entre la Avd. Costa Blanca y Urbanización -Mar Azul-";
+
+
+la_cuadrantes["H-14"][4] = new Array();
+la_cuadrantes["H-14"][4]["codigo"] = 275;
+la_cuadrantes["H-14"][4]["nombre"] = "UA 25 del PGMOU - Cabo de las Huertas, Entre la Avd. Costa Blanca y el Camino del Faro.";
+
+
+la_cuadrantes["H-14"][5] = new Array();
+la_cuadrantes["H-14"][5]["codigo"] = 277;
+la_cuadrantes["H-14"][5]["nombre"] = "UA 27 de PGMOU - Cabo Huertas: Camino del Faro y zona marítimo terrestre";
+
+
+
+la_cuadrantes["I-9"] = new Array();
+la_cuadrantes["I-9"]["nombre"] = "R.E.N.F.E. - SAN BLAS - PLAZA DE LOS LUCEROS";
+
+
+la_cuadrantes["I-9"][0] = new Array();
+la_cuadrantes["I-9"][0]["codigo"] = 5;
+la_cuadrantes["I-9"][0]["nombre"] = "APA 6 Santo Domingo - Unidad B";
+
+
+la_cuadrantes["I-9"][1] = new Array();
+la_cuadrantes["I-9"][1]["codigo"] = 47;
+la_cuadrantes["I-9"][1]["nombre"] = "P.R.I. Ciudad de la Justicia y calles adyacentes";
+
+
+la_cuadrantes["I-9"][2] = new Array();
+la_cuadrantes["I-9"][2]["codigo"] = 59;
+la_cuadrantes["I-9"][2]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["I-9"][3] = new Array();
+la_cuadrantes["I-9"][3]["codigo"] = 60;
+la_cuadrantes["I-9"][3]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["I-9"][4] = new Array();
+la_cuadrantes["I-9"][4]["codigo"] = 63;
+la_cuadrantes["I-9"][4]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["I-9"][5] = new Array();
+la_cuadrantes["I-9"][5]["codigo"] = 73;
+la_cuadrantes["I-9"][5]["nombre"] = "Modificación Puntual nº 15";
+
+
+la_cuadrantes["I-9"][6] = new Array();
+la_cuadrantes["I-9"][6]["codigo"] = 89;
+la_cuadrantes["I-9"][6]["nombre"] = "Modificación Puntual nº 24";
+
+
+la_cuadrantes["I-9"][7] = new Array();
+la_cuadrantes["I-9"][7]["codigo"] = 107;
+la_cuadrantes["I-9"][7]["nombre"] = "Estudio de Detalle ED039";
+
+
+la_cuadrantes["I-9"][8] = new Array();
+la_cuadrantes["I-9"][8]["codigo"] = 120;
+la_cuadrantes["I-9"][8]["nombre"] = "Estudio de Detalle ED056";
+
+
+la_cuadrantes["I-9"][9] = new Array();
+la_cuadrantes["I-9"][9]["codigo"] = 158;
+la_cuadrantes["I-9"][9]["nombre"] = "Estudio de Detalle ED060";
+
+
+la_cuadrantes["I-9"][10] = new Array();
+la_cuadrantes["I-9"][10]["codigo"] = 212;
+la_cuadrantes["I-9"][10]["nombre"] = "Estudio de Detalle ED008";
+
+
+la_cuadrantes["I-9"][11] = new Array();
+la_cuadrantes["I-9"][11]["codigo"] = 238;
+la_cuadrantes["I-9"][11]["nombre"] = "PEPC del Centro Tradicional de Alicante - Modificación Puntual nº 1";
+
+
+la_cuadrantes["I-9"][12] = new Array();
+la_cuadrantes["I-9"][12]["codigo"] = 246;
+la_cuadrantes["I-9"][12]["nombre"] = "NA 8 Unidad de Actuación A";
+
+
+la_cuadrantes["I-9"][13] = new Array();
+la_cuadrantes["I-9"][13]["codigo"] = 312;
+la_cuadrantes["I-9"][13]["nombre"] = "APA 6 Santo Domingo Unidades A - C - D";
+
+
+la_cuadrantes["I-9"][14] = new Array();
+la_cuadrantes["I-9"][14]["codigo"] = 313;
+la_cuadrantes["I-9"][14]["nombre"] = "Plan Parcial Princesa Mercedes";
+
+
+
+la_cuadrantes["E-10"] = new Array();
+la_cuadrantes["E-10"]["nombre"] = "COLONIA REQUENA - JUAN XXIII";
+
+
+la_cuadrantes["E-10"][0] = new Array();
+la_cuadrantes["E-10"][0]["codigo"] = 60;
+la_cuadrantes["E-10"][0]["nombre"] = "Modificación Puntual nº 2";
+
+
+
+la_cuadrantes["33"] = new Array();
+la_cuadrantes["33"]["nombre"] = "TANGEL (Entredos";
+
+
+la_cuadrantes["33"][0] = new Array();
+la_cuadrantes["33"][0]["codigo"] = 60;
+la_cuadrantes["33"][0]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["33"][1] = new Array();
+la_cuadrantes["33"][1]["codigo"] = 123;
+la_cuadrantes["33"][1]["nombre"] = "Estudio de Detalle ED062";
+
+
+
+la_cuadrantes["3"] = new Array();
+la_cuadrantes["3"]["nombre"] = "MORALET (Cno. Cañada-Alcoy ,Rambuchar Norte y Sur,Loma Espi)";
+
+
+la_cuadrantes["3"][0] = new Array();
+la_cuadrantes["3"][0]["codigo"] = 60;
+la_cuadrantes["3"][0]["nombre"] = "Modificación Puntual nº 2";
+
+
+
+la_cuadrantes["26"] = new Array();
+la_cuadrantes["26"]["nombre"] = "EL REBOLLEDO (El Xeperut)";
+
+
+la_cuadrantes["26"][0] = new Array();
+la_cuadrantes["26"][0]["codigo"] = 60;
+la_cuadrantes["26"][0]["nombre"] = "Modificación Puntual nº 2";
+
+
+
+la_cuadrantes["25"] = new Array();
+la_cuadrantes["25"]["nombre"] = "EL REBOLLEDO";
+
+
+la_cuadrantes["25"][0] = new Array();
+la_cuadrantes["25"][0]["codigo"] = 60;
+la_cuadrantes["25"][0]["nombre"] = "Modificación Puntual nº 2";
+
+
+la_cuadrantes["25"][1] = new Array();
+la_cuadrantes["25"][1]["codigo"] = 63;
+la_cuadrantes["25"][1]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["25"][2] = new Array();
+la_cuadrantes["25"][2]["codigo"] = 108;
+la_cuadrantes["25"][2]["nombre"] = "Estudio de Detalle ED040";
+
+
+la_cuadrantes["25"][3] = new Array();
+la_cuadrantes["25"][3]["codigo"] = 119;
+la_cuadrantes["25"][3]["nombre"] = "Estudio de Detalle ED050bis";
+
+
+
+la_cuadrantes["H-6"] = new Array();
+la_cuadrantes["H-6"]["nombre"] = "POLG. INDUSTRIAL PLA DE LA VALLONGA";
+
+
+la_cuadrantes["H-6"][0] = new Array();
+la_cuadrantes["H-6"][0]["codigo"] = 233;
+la_cuadrantes["H-6"][0]["nombre"] = "ANULADO - Plan Especial de Reserva de Suelo Plataforma Logística de Alicante - ANULADO";
+
+
+
+la_cuadrantes["H-7"] = new Array();
+la_cuadrantes["H-7"]["nombre"] = "CEMENTERIO - POLG.  INDUSTRIAL FLORIDA";
+
+
+la_cuadrantes["H-7"][0] = new Array();
+la_cuadrantes["H-7"][0]["codigo"] = 72;
+la_cuadrantes["H-7"][0]["nombre"] = "Modificación Puntual nº 14";
+
+
+
+la_cuadrantes["I-7"] = new Array();
+la_cuadrantes["I-7"]["nombre"] = "POLG. INDUSTRIALES PLA DE LA VALLONGA - FLORIDA";
+
+
+la_cuadrantes["I-7"][0] = new Array();
+la_cuadrantes["I-7"][0]["codigo"] = 72;
+la_cuadrantes["I-7"][0]["nombre"] = "Modificación Puntual nº 14";
+
+
+la_cuadrantes["I-7"][1] = new Array();
+la_cuadrantes["I-7"][1]["codigo"] = 95;
+la_cuadrantes["I-7"][1]["nombre"] = "Estudio de Detalle ED004";
+
+
+la_cuadrantes["I-7"][2] = new Array();
+la_cuadrantes["I-7"][2]["codigo"] = 106;
+la_cuadrantes["I-7"][2]["nombre"] = "Estudio de Detalle ED032";
+
+
+la_cuadrantes["I-7"][3] = new Array();
+la_cuadrantes["I-7"][3]["codigo"] = 133;
+la_cuadrantes["I-7"][3]["nombre"] = "Estudio de Detalle ED101";
+
+
+la_cuadrantes["I-7"][4] = new Array();
+la_cuadrantes["I-7"][4]["codigo"] = 191;
+la_cuadrantes["I-7"][4]["nombre"] = "Modificación Puntual nº 27.4";
+
+
+la_cuadrantes["I-7"][5] = new Array();
+la_cuadrantes["I-7"][5]["codigo"] = 254;
+la_cuadrantes["I-7"][5]["nombre"] = "UA 5 del PGMOU - Pol. Industrial Florida - carretera Madrid y Barranco Ovejas.";
+
+
+la_cuadrantes["I-7"][6] = new Array();
+la_cuadrantes["I-7"][6]["codigo"] = 255;
+la_cuadrantes["I-7"][6]["nombre"] = "UA 6 del PGMOU - Polígono Industrial Florida.";
+
+
+la_cuadrantes["I-7"][7] = new Array();
+la_cuadrantes["I-7"][7]["codigo"] = 256;
+la_cuadrantes["I-7"][7]["nombre"] = "UA 7 del PGMOU - Pol. Industrial Florida, lindante Barranco Ovejas del Llano del Espartal.";
+
+
+la_cuadrantes["I-7"][8] = new Array();
+la_cuadrantes["I-7"][8]["codigo"] = 278;
+la_cuadrantes["I-7"][8]["nombre"] = "Plan Parcial Subzona Industrial - Carretera de Ocaña - Reparcelación";
+
+
+la_cuadrantes["I-7"][9] = new Array();
+la_cuadrantes["I-7"][9]["codigo"] = 285;
+la_cuadrantes["I-7"][9]["nombre"] = "Modificación Puntual nº 32";
+
+
+la_cuadrantes["I-7"][10] = new Array();
+la_cuadrantes["I-7"][10]["codigo"] = 304;
+la_cuadrantes["I-7"][10]["nombre"] = "Proyecto de Urbanización de la Avenida del Zodíaco y calles adyacentes.";
+
+
+
+la_cuadrantes["H-8"] = new Array();
+la_cuadrantes["H-8"]["nombre"] = "COLEGIO MARISTAS (Avda. Isla de Corfú";
+
+
+la_cuadrantes["H-8"][0] = new Array();
+la_cuadrantes["H-8"][0]["codigo"] = 38;
+la_cuadrantes["H-8"][0]["nombre"] = "PAU/1";
+
+
+la_cuadrantes["H-8"][1] = new Array();
+la_cuadrantes["H-8"][1]["codigo"] = 59;
+la_cuadrantes["H-8"][1]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["H-8"][2] = new Array();
+la_cuadrantes["H-8"][2]["codigo"] = 181;
+la_cuadrantes["H-8"][2]["nombre"] = "Estudio de Detalle ED116";
+
+
+la_cuadrantes["H-8"][3] = new Array();
+la_cuadrantes["H-8"][3]["codigo"] = 216;
+la_cuadrantes["H-8"][3]["nombre"] = "NA-4 PRIM Plan Parcial II Zona Especial ";
+
+
+
+la_cuadrantes["H-9"] = new Array();
+la_cuadrantes["H-9"]["nombre"] = "POLG. SAN BLAS - CASTILLO DE SAN FERNANDO";
+
+
+la_cuadrantes["H-9"][0] = new Array();
+la_cuadrantes["H-9"][0]["codigo"] = 59;
+la_cuadrantes["H-9"][0]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["H-9"][1] = new Array();
+la_cuadrantes["H-9"][1]["codigo"] = 63;
+la_cuadrantes["H-9"][1]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["H-9"][2] = new Array();
+la_cuadrantes["H-9"][2]["codigo"] = 64;
+la_cuadrantes["H-9"][2]["nombre"] = "Modificación Puntual nº 6";
+
+
+la_cuadrantes["H-9"][3] = new Array();
+la_cuadrantes["H-9"][3]["codigo"] = 73;
+la_cuadrantes["H-9"][3]["nombre"] = "Modificación Puntual nº 15";
+
+
+la_cuadrantes["H-9"][4] = new Array();
+la_cuadrantes["H-9"][4]["codigo"] = 77;
+la_cuadrantes["H-9"][4]["nombre"] = "Modificación Puntual nº 18";
+
+
+la_cuadrantes["H-9"][5] = new Array();
+la_cuadrantes["H-9"][5]["codigo"] = 89;
+la_cuadrantes["H-9"][5]["nombre"] = "Modificación Puntual nº 24";
+
+
+la_cuadrantes["H-9"][6] = new Array();
+la_cuadrantes["H-9"][6]["codigo"] = 102;
+la_cuadrantes["H-9"][6]["nombre"] = "Estudio de Detalle ED020";
+
+
+la_cuadrantes["H-9"][7] = new Array();
+la_cuadrantes["H-9"][7]["codigo"] = 122;
+la_cuadrantes["H-9"][7]["nombre"] = "Estudio de Detalle ED061";
+
+
+la_cuadrantes["H-9"][8] = new Array();
+la_cuadrantes["H-9"][8]["codigo"] = 130;
+la_cuadrantes["H-9"][8]["nombre"] = "Estudio de Detalle ED073";
+
+
+la_cuadrantes["H-9"][9] = new Array();
+la_cuadrantes["H-9"][9]["codigo"] = 146;
+la_cuadrantes["H-9"][9]["nombre"] = "Estudio de Detalle ED127";
+
+
+la_cuadrantes["H-9"][10] = new Array();
+la_cuadrantes["H-9"][10]["codigo"] = 162;
+la_cuadrantes["H-9"][10]["nombre"] = "Estudio de Detalle ED128";
+
+
+la_cuadrantes["H-9"][11] = new Array();
+la_cuadrantes["H-9"][11]["codigo"] = 163;
+la_cuadrantes["H-9"][11]["nombre"] = "Estudio de Detalle ED063";
+
+
+la_cuadrantes["H-9"][12] = new Array();
+la_cuadrantes["H-9"][12]["codigo"] = 218;
+la_cuadrantes["H-9"][12]["nombre"] = "Modificación Puntual nº 27.6";
+
+
+la_cuadrantes["H-9"][13] = new Array();
+la_cuadrantes["H-9"][13]["codigo"] = 232;
+la_cuadrantes["H-9"][13]["nombre"] = "Estudio de Detalle ED133";
+
+
+la_cuadrantes["H-9"][14] = new Array();
+la_cuadrantes["H-9"][14]["codigo"] = 245;
+la_cuadrantes["H-9"][14]["nombre"] = "Modificación Puntual del Plan Parcial Polígino de San Blas";
+
+
+la_cuadrantes["H-9"][15] = new Array();
+la_cuadrantes["H-9"][15]["codigo"] = 323;
+la_cuadrantes["H-9"][15]["nombre"] = "Estudio de Detalle ED139 PAU 2 - Manzana 12A";
+
+
+
+la_cuadrantes["J-4"] = new Array();
+la_cuadrantes["J-4"]["nombre"] = "POLG. INDUSTRIAL LAS ATALAYAS (Ctra. Madrid)";
+
+
+la_cuadrantes["J-4"][0] = new Array();
+la_cuadrantes["J-4"][0]["codigo"] = 63;
+la_cuadrantes["J-4"][0]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["J-4"][1] = new Array();
+la_cuadrantes["J-4"][1]["codigo"] = 73;
+la_cuadrantes["J-4"][1]["nombre"] = "Modificación Puntual nº 15";
+
+
+
+la_cuadrantes["J-8"] = new Array();
+la_cuadrantes["J-8"]["nombre"] = "BABEL";
+
+
+la_cuadrantes["J-8"][0] = new Array();
+la_cuadrantes["J-8"][0]["codigo"] = 59;
+la_cuadrantes["J-8"][0]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["J-8"][1] = new Array();
+la_cuadrantes["J-8"][1]["codigo"] = 63;
+la_cuadrantes["J-8"][1]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["J-8"][2] = new Array();
+la_cuadrantes["J-8"][2]["codigo"] = 71;
+la_cuadrantes["J-8"][2]["nombre"] = "Modificación Puntual nº 13";
+
+
+la_cuadrantes["J-8"][3] = new Array();
+la_cuadrantes["J-8"][3]["codigo"] = 101;
+la_cuadrantes["J-8"][3]["nombre"] = "Estudio de Detalle ED017";
+
+
+la_cuadrantes["J-8"][4] = new Array();
+la_cuadrantes["J-8"][4]["codigo"] = 126;
+la_cuadrantes["J-8"][4]["nombre"] = "Estudio de Detalle ED068";
+
+
+la_cuadrantes["J-8"][5] = new Array();
+la_cuadrantes["J-8"][5]["codigo"] = 155;
+la_cuadrantes["J-8"][5]["nombre"] = "Estudio de Detalle ED102";
+
+
+la_cuadrantes["J-8"][6] = new Array();
+la_cuadrantes["J-8"][6]["codigo"] = 182;
+la_cuadrantes["J-8"][6]["nombre"] = "Estudio de Detalle ED106";
+
+
+la_cuadrantes["J-8"][7] = new Array();
+la_cuadrantes["J-8"][7]["codigo"] = 184;
+la_cuadrantes["J-8"][7]["nombre"] = "Estudio de Detalle ED094";
+
+
+la_cuadrantes["J-8"][8] = new Array();
+la_cuadrantes["J-8"][8]["codigo"] = 185;
+la_cuadrantes["J-8"][8]["nombre"] = "Estudio de Detalle ED095";
+
+
+la_cuadrantes["J-8"][9] = new Array();
+la_cuadrantes["J-8"][9]["codigo"] = 196;
+la_cuadrantes["J-8"][9]["nombre"] = "Estudio de Detalle ED074";
+
+
+
+la_cuadrantes["K-8"] = new Array();
+la_cuadrantes["K-8"]["nombre"] = "SAN GABRIEL";
+
+
+la_cuadrantes["K-8"][0] = new Array();
+la_cuadrantes["K-8"][0]["codigo"] = 31;
+la_cuadrantes["K-8"][0]["nombre"] = "II-7 San Gabriel";
+
+
+la_cuadrantes["K-8"][1] = new Array();
+la_cuadrantes["K-8"][1]["codigo"] = 35;
+la_cuadrantes["K-8"][1]["nombre"] = "NA/1 Cros - Unidad 2 Sector 6 San Gabriel - Estudio de Detalle";
+
+
+la_cuadrantes["K-8"][2] = new Array();
+la_cuadrantes["K-8"][2]["codigo"] = 63;
+la_cuadrantes["K-8"][2]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["K-8"][3] = new Array();
+la_cuadrantes["K-8"][3]["codigo"] = 165;
+la_cuadrantes["K-8"][3]["nombre"] = "Estudio de Detalle ED033";
+
+
+la_cuadrantes["K-8"][4] = new Array();
+la_cuadrantes["K-8"][4]["codigo"] = 166;
+la_cuadrantes["K-8"][4]["nombre"] = "Estudio de Detalle ED033bis";
+
+
+la_cuadrantes["K-8"][5] = new Array();
+la_cuadrantes["K-8"][5]["codigo"] = 168;
+la_cuadrantes["K-8"][5]["nombre"] = "Estudio de Detalle ED049";
+
+
+la_cuadrantes["K-8"][6] = new Array();
+la_cuadrantes["K-8"][6]["codigo"] = 198;
+la_cuadrantes["K-8"][6]["nombre"] = "Estudio de Detalle ED010 (APD 12)";
+
+
+la_cuadrantes["K-8"][7] = new Array();
+la_cuadrantes["K-8"][7]["codigo"] = 199;
+la_cuadrantes["K-8"][7]["nombre"] = "Estudio de Detalle ED010.1   (APD/12)";
+
+
+la_cuadrantes["K-8"][8] = new Array();
+la_cuadrantes["K-8"][8]["codigo"] = 200;
+la_cuadrantes["K-8"][8]["nombre"] = "Estudio de Detalle ED010.2 (APD/12)";
+
+
+la_cuadrantes["K-8"][9] = new Array();
+la_cuadrantes["K-8"][9]["codigo"] = 237;
+la_cuadrantes["K-8"][9]["nombre"] = "Modificación Puntual nº 30";
+
+
+
+la_cuadrantes["I-8"] = new Array();
+la_cuadrantes["I-8"]["nombre"] = "CIUDAD DE ASÍS - FLORIDA";
+
+
+la_cuadrantes["I-8"][0] = new Array();
+la_cuadrantes["I-8"][0]["codigo"] = 19;
+la_cuadrantes["I-8"][0]["nombre"] = "APD/11 Babel - Calle Asilo y Modificación Puntual nº 1";
+
+
+la_cuadrantes["I-8"][1] = new Array();
+la_cuadrantes["I-8"][1]["codigo"] = 48;
+la_cuadrantes["I-8"][1]["nombre"] = "P.R.I.M Parcelas de Continente en Vía Parque de Alicante";
+
+
+la_cuadrantes["I-8"][2] = new Array();
+la_cuadrantes["I-8"][2]["codigo"] = 59;
+la_cuadrantes["I-8"][2]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["I-8"][3] = new Array();
+la_cuadrantes["I-8"][3]["codigo"] = 63;
+la_cuadrantes["I-8"][3]["nombre"] = "Modificación Puntual nº 5";
+
+
+la_cuadrantes["I-8"][4] = new Array();
+la_cuadrantes["I-8"][4]["codigo"] = 71;
+la_cuadrantes["I-8"][4]["nombre"] = "Modificación Puntual nº 13";
+
+
+la_cuadrantes["I-8"][5] = new Array();
+la_cuadrantes["I-8"][5]["codigo"] = 77;
+la_cuadrantes["I-8"][5]["nombre"] = "Modificación Puntual nº 18";
+
+
+la_cuadrantes["I-8"][6] = new Array();
+la_cuadrantes["I-8"][6]["codigo"] = 96;
+la_cuadrantes["I-8"][6]["nombre"] = "Estudio de Detalle ED005";
+
+
+la_cuadrantes["I-8"][7] = new Array();
+la_cuadrantes["I-8"][7]["codigo"] = 103;
+la_cuadrantes["I-8"][7]["nombre"] = "Estudio de Detalle ED025bis";
+
+
+la_cuadrantes["I-8"][8] = new Array();
+la_cuadrantes["I-8"][8]["codigo"] = 115;
+la_cuadrantes["I-8"][8]["nombre"] = "Estudio de Detalle ED046bis";
+
+
+la_cuadrantes["I-8"][9] = new Array();
+la_cuadrantes["I-8"][9]["codigo"] = 147;
+la_cuadrantes["I-8"][9]["nombre"] = "Estudio de Detalle ED001";
+
+
+la_cuadrantes["I-8"][10] = new Array();
+la_cuadrantes["I-8"][10]["codigo"] = 188;
+la_cuadrantes["I-8"][10]["nombre"] = "Modificación Puntual nº 27.1";
+
+
+
+la_cuadrantes["I-5"] = new Array();
+la_cuadrantes["I-5"]["nombre"] = "POLG. INDUSTRIALES LAS ATALAYAS - PLA DE LA VALLONGA";
+
+
+la_cuadrantes["I-5"][0] = new Array();
+la_cuadrantes["I-5"][0]["codigo"] = 63;
+la_cuadrantes["I-5"][0]["nombre"] = "Modificación Puntual nº 5";
+
+
+
+la_cuadrantes["J-5"] = new Array();
+la_cuadrantes["J-5"]["nombre"] = "POLG. INDUSTRIAL LAS ATALAYAS";
+
+
+la_cuadrantes["J-5"][0] = new Array();
+la_cuadrantes["J-5"][0]["codigo"] = 63;
+la_cuadrantes["J-5"][0]["nombre"] = "Modificación Puntual nº 5";
+
+
+
+la_cuadrantes["I-6"] = new Array();
+la_cuadrantes["I-6"]["nombre"] = "POLG. INDUSTRIAL FLORIDA (Plaza de la Luna)";
+
+
+la_cuadrantes["I-6"][0] = new Array();
+la_cuadrantes["I-6"][0]["codigo"] = 85;
+la_cuadrantes["I-6"][0]["nombre"] = "Modificación Puntual nº 23.4";
+
+
+la_cuadrantes["I-6"][1] = new Array();
+la_cuadrantes["I-6"][1]["codigo"] = 288;
+la_cuadrantes["I-6"][1]["nombre"] = "PERI Sectro Pla de la Vallonga, Autovía de Madrid";
+
+
+
+la_cuadrantes["J-7"] = new Array();
+la_cuadrantes["J-7"]["nombre"] = "ÁREA DE TRANSPORTE - POLG. INDUSTRIAL FLORIDA";
+
+
+la_cuadrantes["J-7"][0] = new Array();
+la_cuadrantes["J-7"][0]["codigo"] = 22;
+la_cuadrantes["J-7"][0]["nombre"] = "APD/21 Área de Transportes y Modificación Puntual nº 1";
+
+
+la_cuadrantes["J-7"][1] = new Array();
+la_cuadrantes["J-7"][1]["codigo"] = 50;
+la_cuadrantes["J-7"][1]["nombre"] = "UA 3 del PGMOU - En el Pol. Industrial Florida - Calle Júpiter y Barranco Ovejas.";
+
+
+la_cuadrantes["J-7"][2] = new Array();
+la_cuadrantes["J-7"][2]["codigo"] = 68;
+la_cuadrantes["J-7"][2]["nombre"] = "Modificación Puntual nº 10";
+
+
+la_cuadrantes["J-7"][3] = new Array();
+la_cuadrantes["J-7"][3]["codigo"] = 191;
+la_cuadrantes["J-7"][3]["nombre"] = "Modificación Puntual nº 27.4";
+
+
+la_cuadrantes["J-7"][4] = new Array();
+la_cuadrantes["J-7"][4]["codigo"] = 251;
+la_cuadrantes["J-7"][4]["nombre"] = "UA 2 del PGMOU - En el Pol.Industrial Florida - Avd. Mare Nostrum y Barranco Ovejas";
+
+
+la_cuadrantes["J-7"][5] = new Array();
+la_cuadrantes["J-7"][5]["codigo"] = 253;
+la_cuadrantes["J-7"][5]["nombre"] = "UA 4 del PGMOU - Polígono Industrial Florida con fachada a carretera de Madrid.";
+
+
+la_cuadrantes["J-7"][6] = new Array();
+la_cuadrantes["J-7"][6]["codigo"] = 297;
+la_cuadrantes["J-7"][6]["nombre"] = "Modificación Puntual nº 32";
+
+
+la_cuadrantes["J-7"][7] = new Array();
+la_cuadrantes["J-7"][7]["codigo"] = 344;
+la_cuadrantes["J-7"][7]["nombre"] = "Reparcelación Voluntaria para cesión del vial de conexión del sector APD/21 con carretera de Ocaña";
+
+
+
+la_cuadrantes["27"] = new Array();
+la_cuadrantes["27"]["nombre"] = "EL REBOLLEDO (El Xeperut)";
+
+
+la_cuadrantes["27"][0] = new Array();
+la_cuadrantes["27"][0]["codigo"] = 71;
+la_cuadrantes["27"][0]["nombre"] = "Modificación Puntual nº 13";
+
+
+
+la_cuadrantes["J-9"] = new Array();
+la_cuadrantes["J-9"]["nombre"] = "BENALÚ - ESTACIÓN DE AUTOBUSES";
+
+
+la_cuadrantes["J-9"][0] = new Array();
+la_cuadrantes["J-9"][0]["codigo"] = 23;
+la_cuadrantes["J-9"][0]["nombre"] = "APD/22 Babel Sur";
+
+
+la_cuadrantes["J-9"][1] = new Array();
+la_cuadrantes["J-9"][1]["codigo"] = 25;
+la_cuadrantes["J-9"][1]["nombre"] = "I-1 Fábrica de Sacos";
+
+
+la_cuadrantes["J-9"][2] = new Array();
+la_cuadrantes["J-9"][2]["codigo"] = 26;
+la_cuadrantes["J-9"][2]["nombre"] = "I-2 Benalua Sur - Nuevo Sector";
+
+
+la_cuadrantes["J-9"][3] = new Array();
+la_cuadrantes["J-9"][3]["codigo"] = 124;
+la_cuadrantes["J-9"][3]["nombre"] = "Estudio de Detalle ED065";
+
+
+la_cuadrantes["J-9"][4] = new Array();
+la_cuadrantes["J-9"][4]["codigo"] = 134;
+la_cuadrantes["J-9"][4]["nombre"] = "Estudio de Detalle ED103";
+
+
+la_cuadrantes["J-9"][5] = new Array();
+la_cuadrantes["J-9"][5]["codigo"] = 143;
+la_cuadrantes["J-9"][5]["nombre"] = "Estudio de Detalle ED121";
+
+
+la_cuadrantes["J-9"][6] = new Array();
+la_cuadrantes["J-9"][6]["codigo"] = 164;
+la_cuadrantes["J-9"][6]["nombre"] = "Estudio de Detalle ED009";
+
+
+la_cuadrantes["J-9"][7] = new Array();
+la_cuadrantes["J-9"][7]["codigo"] = 178;
+la_cuadrantes["J-9"][7]["nombre"] = "Estudio de Detalle ED129";
+
+
+la_cuadrantes["J-9"][8] = new Array();
+la_cuadrantes["J-9"][8]["codigo"] = 184;
+la_cuadrantes["J-9"][8]["nombre"] = "Estudio de Detalle ED094";
+
+
+la_cuadrantes["J-9"][9] = new Array();
+la_cuadrantes["J-9"][9]["codigo"] = 196;
+la_cuadrantes["J-9"][9]["nombre"] = "Estudio de Detalle ED074";
+
+
+la_cuadrantes["J-9"][10] = new Array();
+la_cuadrantes["J-9"][10]["codigo"] = 213;
+la_cuadrantes["J-9"][10]["nombre"] = "Estudio de Detalle ED003";
+
+
+la_cuadrantes["J-9"][11] = new Array();
+la_cuadrantes["J-9"][11]["codigo"] = 225;
+la_cuadrantes["J-9"][11]["nombre"] = "APD 25 Plan de Reforma Interior y Modificación puntual del Sector Benalua Sur";
+
+
+la_cuadrantes["J-9"][12] = new Array();
+la_cuadrantes["J-9"][12]["codigo"] = 238;
+la_cuadrantes["J-9"][12]["nombre"] = "PEPC del Centro Tradicional de Alicante - Modificación Puntual nº 1";
+
+
+la_cuadrantes["J-9"][13] = new Array();
+la_cuadrantes["J-9"][13]["codigo"] = 252;
+la_cuadrantes["J-9"][13]["nombre"] = "I-1 Fábrica de Sacos - Polígono III";
+
+
+la_cuadrantes["J-9"][14] = new Array();
+la_cuadrantes["J-9"][14]["codigo"] = 282;
+la_cuadrantes["J-9"][14]["nombre"] = "I-1 Fábrica de Sacos - Polígono IV";
+
+
+la_cuadrantes["J-9"][15] = new Array();
+la_cuadrantes["J-9"][15]["codigo"] = 283;
+la_cuadrantes["J-9"][15]["nombre"] = "I-1 Fábrica de Sacos - Polígono I";
+
+
+
+la_cuadrantes["J-10"] = new Array();
+la_cuadrantes["J-10"]["nombre"] = "PUERTO";
+
+
+la_cuadrantes["J-10"][0] = new Array();
+la_cuadrantes["J-10"][0]["codigo"] = 36;
+la_cuadrantes["J-10"][0]["nombre"] = "OI/3 Plan Especial del Puerto - Modificación Puntual nº 3";
+
+
+la_cuadrantes["J-10"][1] = new Array();
+la_cuadrantes["J-10"][1]["codigo"] = 59;
+la_cuadrantes["J-10"][1]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["J-10"][2] = new Array();
+la_cuadrantes["J-10"][2]["codigo"] = 231;
+la_cuadrantes["J-10"][2]["nombre"] = "OI/3 Plan Especial del Puerto - Modificación Puntual nº 4";
+
+
+la_cuadrantes["J-10"][3] = new Array();
+la_cuadrantes["J-10"][3]["codigo"] = 242;
+la_cuadrantes["J-10"][3]["nombre"] = "OI/3 - Plan Especial del Puerto - Modificación Puntual nº 2";
+
+
+la_cuadrantes["J-10"][4] = new Array();
+la_cuadrantes["J-10"][4]["codigo"] = 243;
+la_cuadrantes["J-10"][4]["nombre"] = "OI/3 - Plan Especial del Puerto - Modificación Puntual nº 1";
+
+
+la_cuadrantes["J-10"][5] = new Array();
+la_cuadrantes["J-10"][5]["codigo"] = 307;
+la_cuadrantes["J-10"][5]["nombre"] = "OI/3 Plan Especial del Puerto";
+
+
+la_cuadrantes["J-10"][6] = new Array();
+la_cuadrantes["J-10"][6]["codigo"] = 325;
+la_cuadrantes["J-10"][6]["nombre"] = "OI/3 Plan Especial del Puerto - Modificación Puntual nº 5";
+
+
+la_cuadrantes["J-10"][7] = new Array();
+la_cuadrantes["J-10"][7]["codigo"] = 327;
+la_cuadrantes["J-10"][7]["nombre"] = "OI/3 Plan Especial del Puerto - Modificación Puntual nº 6";
+
+
+
+la_cuadrantes["J-6"] = new Array();
+la_cuadrantes["J-6"]["nombre"] = "MERCALICANTE - Acceso al Puerto";
+
+
+la_cuadrantes["J-6"][0] = new Array();
+la_cuadrantes["J-6"][0]["codigo"] = 68;
+la_cuadrantes["J-6"][0]["nombre"] = "Modificación Puntual nº 10";
+
+
+
+la_cuadrantes["N-7"] = new Array();
+la_cuadrantes["N-7"]["nombre"] = "POLG. INDUSTRIAL AGUAMARGA";
+
+
+la_cuadrantes["N-7"][0] = new Array();
+la_cuadrantes["N-7"][0]["codigo"] = 44;
+la_cuadrantes["N-7"][0]["nombre"] = "Ciudad de la Luz";
+
+
+la_cuadrantes["N-7"][1] = new Array();
+la_cuadrantes["N-7"][1]["codigo"] = 186;
+la_cuadrantes["N-7"][1]["nombre"] = "Estudio de Detalle ED096";
+
+
+
+la_cuadrantes["N-8"] = new Array();
+la_cuadrantes["N-8"]["nombre"] = "POLG. INDUSTRIAL AGUAMARGA - MATADERO MUNICIPAL";
+
+
+la_cuadrantes["N-8"][0] = new Array();
+la_cuadrantes["N-8"][0]["codigo"] = 46;
+la_cuadrantes["N-8"][0]["nombre"] = "Plan Parcial Agua Amarga - Modificación Puntual nº 2";
+
+
+la_cuadrantes["N-8"][1] = new Array();
+la_cuadrantes["N-8"][1]["codigo"] = 179;
+la_cuadrantes["N-8"][1]["nombre"] = "Estudio de Detalle ED124";
+
+
+la_cuadrantes["N-8"][2] = new Array();
+la_cuadrantes["N-8"][2]["codigo"] = 186;
+la_cuadrantes["N-8"][2]["nombre"] = "Estudio de Detalle ED096";
+
+
+la_cuadrantes["N-8"][3] = new Array();
+la_cuadrantes["N-8"][3]["codigo"] = 328;
+la_cuadrantes["N-8"][3]["nombre"] = "Plan Parcial Agua Amarga - Modificación Puntual nº 3";
+
+
+
+la_cuadrantes["20"] = new Array();
+la_cuadrantes["20"]["nombre"] = "FONCALENT (El Plá) - LA CAÑADA DEL FENOLLAR (Ermita San Jaime)";
+
+
+la_cuadrantes["20"][0] = new Array();
+la_cuadrantes["20"][0]["codigo"] = 316;
+la_cuadrantes["20"][0]["nombre"] = "Modificación Puntual nº 37";
+
+
+
+la_cuadrantes["30"] = new Array();
+la_cuadrantes["30"]["nombre"] = "VILLAFRANQUEZA";
+
+
+la_cuadrantes["30"][0] = new Array();
+la_cuadrantes["30"][0]["codigo"] = 118;
+la_cuadrantes["30"][0]["nombre"] = "Estudio de Detalle ED48bis";
+
+
+
+la_cuadrantes["F-8"] = new Array();
+la_cuadrantes["F-8"]["nombre"] = "RABASA (C.I.R.) - DIVINA PASTORA";
+
+
+la_cuadrantes["F-8"][0] = new Array();
+la_cuadrantes["F-8"][0]["codigo"] = 59;
+la_cuadrantes["F-8"][0]["nombre"] = "Modificación Puntual nº 1";
+
+
+
+la_cuadrantes["16"] = new Array();
+la_cuadrantes["16"]["nombre"] = "CAÑADA (El Alabastro, Rambla del Rollet) - FONCALENT (Yeseras, El Plá)";
+
+
+la_cuadrantes["16"][0] = new Array();
+la_cuadrantes["16"][0]["codigo"] = 59;
+la_cuadrantes["16"][0]["nombre"] = "Modificación Puntual nº 1";
+
+
+
+la_cuadrantes["34"] = new Array();
+la_cuadrantes["34"]["nombre"] = "ORGEGIA (Entredos, Loma Hermosa)";
+
+
+la_cuadrantes["34"][0] = new Array();
+la_cuadrantes["34"][0]["codigo"] = 59;
+la_cuadrantes["34"][0]["nombre"] = "Modificación Puntual nº 1";
+
+
+la_cuadrantes["34"][1] = new Array();
+la_cuadrantes["34"][1]["codigo"] = 97;
+la_cuadrantes["34"][1]["nombre"] = "Estudio de Detalle ED006";
+
+
+la_cuadrantes["34"][2] = new Array();
+la_cuadrantes["34"][2]["codigo"] = 138;
+la_cuadrantes["34"][2]["nombre"] = "Estudio de Detale ED110";
+
+
+
+la_cuadrantes["35"] = new Array();
+la_cuadrantes["35"]["nombre"] = "SANTA FAZ";
+
+
+la_cuadrantes["35"][0] = new Array();
+la_cuadrantes["35"][0]["codigo"] = 20;
+la_cuadrantes["35"][0]["nombre"] = "APD/14 Santa Faz";
+
+
+la_cuadrantes["35"][1] = new Array();
+la_cuadrantes["35"][1]["codigo"] = 21;
+la_cuadrantes["35"][1]["nombre"] = "APD/14 Santa Faz";
+
+
+la_cuadrantes["35"][2] = new Array();
+la_cuadrantes["35"][2]["codigo"] = 64;
+la_cuadrantes["35"][2]["nombre"] = "Modificación Puntual nº 6";
+
+
+
+la_cuadrantes["4"] = new Array();
+la_cuadrantes["4"]["nombre"] = "MORALET (Loma Espi,  Rambuchar Sur)";
+
+
+la_cuadrantes["4"][0] = new Array();
+la_cuadrantes["4"][0]["codigo"] = 125;
+la_cuadrantes["4"][0]["nombre"] = "Estudio de Detalle ED066";
+
+
+
+la_cuadrantes["40"] = new Array();
+la_cuadrantes["40"]["nombre"] = "ISLA DE TABARCA";
+
+
+la_cuadrantes["40"][0] = new Array();
+la_cuadrantes["40"][0]["codigo"] = 91;
+la_cuadrantes["40"][0]["nombre"] = "Plan Especial de la Isla de Tabarca - 1984 y Aprobación Provisional Plan Especial de Protección 2009";
+
+
+</script>
+                      </div>
+
+</main>

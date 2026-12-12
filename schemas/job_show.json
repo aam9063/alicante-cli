@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/job_show.json",
+  "title": "Job show",
+  "description": "One answer of `jobs show YEAR/NCONV` (OPO-02, ARRANQUE §5.1): the ficha of the convocatoria with its documents, and the history of states this program observed. The history is what this CLI has seen change in its own readings, each entry carrying the date it was observed; it is never a record published by the Ayuntamiento, never deduced from the order of the documents. With no earlier observations the history carries only the state of the current reading and history_observed is false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["job", "history", "history_observed"],
+  "properties": {
+    "job": {
+      "description": "The ficha of the call: shape schemas/job_call.json, with documents filled, status_history null and source_url pointing at the ficha page.",
+      "type": "object"
+    },
+    "history": {
+      "description": "The states this program observed, oldest first. Only state changes are recorded: a reading that sees the same state as the last observation adds no entry.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "observed_at"],
+        "properties": {
+          "status": {
+            "description": "publication state as the source gives it: publicacion_bases, plazo_instancias, fin_plazo_instancias, listas_provisionales, listas_definitivas, fecha_primer_examen, calificacion_oposicion, calificacion_global",
+            "type": "string",
+            "minLength": 1
+          },
+          "observed_at": {
+            "description": "the moment this program observed the state in a reading, never a publication date of the source",
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "history_observed": {
+      "description": "true only when earlier readings of this program are stored in the local database; false means the history carries just the state of the current reading.",
+      "type": "boolean"
+    }
+  }
+}

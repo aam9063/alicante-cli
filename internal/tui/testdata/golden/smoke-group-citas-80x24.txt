@@ -1,0 +1,7 @@
+
+  CITAS Y TRÁMITES
+
+  >  1  cita        Cita previa: huecos, reservar, anular
+     2  tramites    Catálogo de trámites y fichas
+  Uso: alicante cita [flags]
+  ↑/↓  mover       enter  abrir       esc  volver       q  salir

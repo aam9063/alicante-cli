@@ -1,0 +1,822 @@
+# Mapa de funcionalidades
+
+Dónde vive cada cosa y cómo reproducirla, para que un aviso vago («la búsqueda de ordenanzas no encuentra nada») se convierta en un camino de reproducción y un paquete. Lo describe `AGENTS.md` §3 y lo comprueba `scripts/check_feature_map.sh` contra el contrato real, el índice agrupado de §5.4 (`--help` ya no lista comandos: `internal/cli` la sustituyó por el índice, y el golden lo prueba): **todo nombre de fila del índice de `alicante` tiene aquí su entrada — cabecera «## <comando>» o «## <comando> (alias: <name>)», con el alias en cualquier posición de la lista — y se ejecuta**: el check corre `alicante <name>` y falla si responde «Comando desconocido» (P-14).
+
+El árbol de comandos ya existe (UX-02): un comando por fila del índice de `docs/ARRANQUE.md` §5.4, con nombre en inglés y alias en español (D-01). Los **cuerpos** todavía no: cada comando responde con el error de uso de §6.3 hasta que llegue su ola, y así lo dice el campo `Estado` de cada entrada. El PR que implementa un cuerpo actualiza su entrada **en el mismo PR**: si no está aquí, el check falla y el comando no está terminado.
+
+Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`, `--grep`, `--refresh`, `--offline`, `--lang`, `--quiet`) los acepta todo comando desde su registro; las entradas no los repiten. La raíz de familia `sports` (alias `deportes`) va oculta: el índice muestra sus filas y las rutas anidadas de §5.1 (`sports calendario`) reenvían al comando de fila, así que `sports` no es fila del índice y no lleva entrada propia.
+
+## Pantalla de inicio de la TUI (UX-01)
+
+`alicante` sin argumentos, con stdin y stdout en terminal y sin `--json`/`--jsonl`, abre la TUI con el índice agrupado (S8); en tubería, en CI o para un agente sigue imprimiendo el índice, byte a byte el mismo bloque.
+
+- Qué se ve: el nombre `ALICANTE-CLI` en letras de bloque, el dibujo del banner (mosaico ondulado de la Explanada, Benacantil con el castillo de Santa Bárbara y cielo nocturno, D-15) revelado con una animación corta, y el índice agrupado con su pie «`/  buscar en todo       ?  ayuda       q  salir`».
+- Teclas: los números del índice (1-31) abren el grupo de esa fila con la fila bajo el cursor; `↑/↓`, `j/k` mueven el cursor o recorren el cuerpo, `enter` abre el comando seleccionado, `esc` vuelve un nivel y en el inicio sale, `?` abre la ayuda sobre la pantalla actual y `q` sale desde cualquier pantalla.
+- Supresión: `ALICANTE_NO_BANNER=1` quita el banner y el nombre, nunca el índice; `NO_COLOR=1` deja el dibujo en rampa de sombras sin ningún escape de color (S2). El banner nunca sale en tubería, con `--json`, en CI ni para un agente.
+- Código: `internal/tui` (pantalla, `name.go`, `banner.go` y el arte generado `banner_gen.go` con `go generate ./internal/tui`), `tools/img2blocks.go` (genera el arte a 44, 66 y 88 columnas dibujando la escena en la rejilla de celdas de cada ancho) y `tools/drawbanner` (la escena, y su rasterizado determinista en `assets/banner/banner.png`). El índice vive en `internal/cli/index.go` y cruza a la TUI por la raíz de composición (`cmd/alicante`), porque `cli`, `mcp` y `tui` no se importan entre sí (AGENTS.md §5.1).
+- Verificación: `make tui-smoke` (teatest con goldens de pantalla a 80x24 y 120x40 en `internal/tui/testdata/golden/`, y `smoke-group-*.txt` y `smoke-node-*.txt` con una pantalla por grupo y el detalle de un comando a 80x24, leídos del modelo porque el flujo de teatest se agota al sondearlo), `internal/tui/navigate_test.go` (navegación, pila de pantallas y fuente caída), `internal/tui/banner_test.go` (`TestBannerSpellsTheName` y las supresiones) y el test punta a punta de `cmd/alicante/main_test.go`.
+- Preview sin terminal: `make preview` (o `go run ./tools/tuipreview`) rinde el inicio en 80x24 y 120x40, la pantalla de un grupo y el detalle de un comando a stdout, con `NO_COLOR=1` y las capturas de `testdata/`; es la misma pantalla, sin color, para enseñarla en un chat o un documento.
+- Trampas conocidas: el arte del banner lleva el color truecolor incrustado en el código generado; `NO_COLOR` no lo limpia, conmuta a la variante `bannerPlain` sin escapes. **El arte de cada ancho se dibuja en la rejilla que ese ancho comparte con la terminal (44x11, 66x17 y 88x22 celdas, una celda por media celda) con la escena de `tools/drawbanner/banner`; el PNG de 176x44 de `assets/banner/banner.png` es solo el dibujo maestro y se valida contra la misma escena al generar — remuestrearlo rompería el mosaico en barras y chevrones, y lo impiden `TestBannerArtIsTheSceneOfItsGrid` y `TestBannerMosaicFollowsTheDrawing` en `internal/tui/banner_test.go`. La amplitud de la onda del mosaico es una banda entera en el dibujo maestro y tres cuartos de banda en cualquier rejilla más gruesa: allí una banda mide una o dos filas, y con la amplitud del dibujo cada fila alternaría colores y el mosaico sería un damero; lo pinza `TestBannerMosaicReadsAsBands`.** Los goldens de pantalla llevan el volcado del renderizador: regenerarlos con `go test ./internal/tui -update-golden`, nunca a mano.
+
+## Formato de cada entrada
+
+```markdown
+## <comando> (alias: <alias>)
+- Qué es (para la persona): <una línea>
+- Subcomandos y flags: <...>
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante <...> --json`
+- Herramienta MCP: <nombre> (readOnlyHint: true) | ninguna
+- Grupo del índice: <grupo> · número de atajo
+- Pantalla TUI: <ruta de teclas> | ninguna
+- Buscable con `search`: sí (índice <...>) | no
+- Código: internal/app/<archivo>.go → internal/source/<fuente>/
+- Fuente: <ID de ARRANQUE §2> · <URL> · caché <TTL>
+- Fila legal: docs/legal.md#<fuente> (firmada el <fecha>)
+- Esquema: schemas/<nombre>.json
+- Capturas: testdata/<fuente>/<archivos>
+- Trampas conocidas: <...>
+- Estado: <hecho | pendiente (Ola N · <ID>)>
+```
+
+---
+
+## CITAS Y TRÁMITES
+
+## appointments (alias: cita)
+- Qué es (para la persona): Cita previa: huecos, reservar, anular.
+- Subcomandos y flags: las siete maneras de §5.1 están hechas. Lectura: `services [--area LETRA]`, `days SERVICE [--from AAAA-MM-DD]`, `slots SERVICE --date AAAA-MM-DD`, `next SERVICE [--before AAAA-MM-DD] [--morning\|--afternoon]` (CITA-01, CITA-02). Escritura: `book SERVICE --date --time --profile NAME\|--from-file F [--confirm]`, `cancel --code --document [--confirm]` y la consulta `show --code --document` (CITA-03). Los subcomandos se despachan dentro del comando de fila (`alicante cita servicios`, `alicante cita dias`, `alicante cita horas`, `alicante cita proxima`), así el árbol no añade comandos visibles fuera del índice (P-14).
+- Cómo reproducir: `ALICANTE_BASE_URL_CITA=http://127.0.0.1:<puerto>/ bin/alicante cita servicios --json`, `… bin/alicante cita dias R-A --from 2026-12-11 --json`, `… bin/alicante cita horas R-A --date 2026-12-10 --json` y `… bin/alicante cita proxima R-A --morning --json` contra las capturas de `testdata/cita/` servidas en loopback (los tests lo hacen en `internal/cli/appointments_test.go`; el arnés `make e2e` llega con su tarea). En la terminal `--offline` es error de uso y `--json --jsonl` también.
+- Herramienta MCP: `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show` (readOnlyHint: true); `book`/`cancel` no se registran nunca (D-05). Llega con MCP-01.
+- Grupo del índice: CITAS Y TRÁMITES · atajo 1.
+- Pantalla TUI: `1` (CITAS Y TRÁMITES) → `enter` en «cita» abre los servicios, cada servicio sus días con hueco y cada día sus huecos; solo lectura (reservar y anular son del CLI con `--confirm`).
+- Buscable con `search`: no todavía.
+- Código: `internal/app/appointments.go` → `internal/source/cita/` (client.go, parse.go).
+- Fuente: SRC-CITA · `citaprevia.alicante.es/citaprevia/` · caché en proceso: 24 h (áreas y gestiones) y 2 min (huecos); además, cortesía de 2 min por gestión y día en la capa de app con el reloj inyectado (`--refresh` la reconsulta a propósito).
+- Fila legal: docs/legal.md#SRC-CITA (firmada el 2026-12-11).
+- Esquema: `schemas/appointment_service.json`, `schemas/appointment_day.json`, `schemas/appointment_slot.json`, `schemas/appointment.json` · goldens `internal/cli/testdata/golden/appointments-services.txt`, `appointments-services.json`, `appointments-services.jsonl`, `appointments-days.txt`, `appointments-days.json`, `appointments-days.jsonl`, `appointments-slots.txt`, `appointments-slots.json`, `appointments-slots.jsonl`, `appointments-next.txt`, `appointments-next.json`, `appointments-next.jsonl`, `appointments-book.txt`, `appointments-book.json`, `appointments-book.jsonl`, `appointments-show.txt`, `appointments-show.json`, `appointments-cancel.txt` y `appointments-cancel.json`.
+- Capturas: `testdata/cita/servicio.json` (4 áreas elegidas para enseñar los email nulos, `"."` y el CP con relleno), `cola.json` (R íntegra), `cola-Y.json` (Y íntegra, con teléfonos y correos sustituidos), `citas-disponibles-2026-12-11.json` (día vacío: 200 con `[]`), `headers-resumen.txt`, `chunk-QQCODXCQ.js` y `chunk-BGAE7MYP-excerpt.js` (SPIKE-01).
+- Trampas conocidas: **el token `SERVICE` se escribe ÁREA-COLA (por ejemplo `R-A`) y es una unión de alicante-cli**: la fuente no tiene ningún código compuesto, la cita se identifica con el par (`idServicio`, `idCola`) y el id de la cola es **local a su área** (Y tiene su propia K), así que el par viaja siempre junto (el contrato del modelo lo dice en `schemas/appointment_service.json`); **la corrección del ARRANQUE §4 está aquí, no en docs/ARRANQUE.md** (L5): `AppointmentService` lleva `area_id` + `queue_id`, no `code`; **`Appointment` lleva el par real (`area_id`, `queue_id`) más el `code` de la cita** (la corrección de CITA-03, que la fija `internal/model/contract_test.go`); la forma antigua con `service_code` ya no existe en el modelo ni en `schemas/appointment.json`; `email` llega `null` **o `"."`** — ambos son ausencia; `codigoPostal` llega con relleno de espacios (se recorta y se une a la oficina); el teléfono a veces va dentro del texto de la dirección; `descripcion` trae HTML dentro (se limpia conservando el texto); un día sin huecos es **200 con `[]`**, no un error (T5); no hay endpoint de días (se pregunta día a día, horizonte `maxCitas`, 15 observado), y de ahí el recorrido de CITA-02; `colaRestringida: true` = solo teléfono, hoy sin ningún valor observado: se trata como dato vivo por gestión, nunca como catálogo; las áreas sin gestiones hoy (D Deportes, X Sanidad) no aparecen en el listado, y un `--area` que `/servicio` no nombra sale exit 4 con la lista de áreas válidas (la letra se normaliza igual que el token `SERVICE`: minúsculas y espacios de sobra valen); `cita horas` **valida el área contra `/servicio`** antes de preguntar la disponibilidad (mismo exit 4; la caché de 24 h del listado la amortiza), porque en la API real un par desconocido puede responder un `[]` que se leería como «día vacío»; **en `cita horas` la cola no se valida aparte**: la fuente no tiene endpoint que la compruebe sola (la cola pertenece al área), así que un par (`área`, `cola`) con área válida pero cola inexistente puede responder un día vacío — queda como dato, no como error de uso; las dos maneras que recorren el horizonte (`dias`, `proxima`) sí validan la cola contra `/cola`, porque necesitan el `maxCitas` de esa gestión; sin `--area` el listado hace una petición `/cola` por área (el slot por host de `internal/httpx` las serializa y la caché de 24 h las amortiza); `--offline` es error de uso (sin caché persistente no hay nada que servir); la consulta de huecos de la misma gestión y día no se repite antes de 2 min (capa de app, con el reloj inyectado y avisado en `meta.notice`; tras `--refresh` se guarda la respuesta fresca y la siguiente consulta en la ventana sirve esa); **las escrituras salen solo con `--confirm`**: `crear-cita-previa` (`cita reservar`) y `cancelar-cita-previa` (`cita anular`) se llaman únicamente con `--confirm` tras el «sí» de la persona, una sola vez y sin reintentos; sin `--confirm` son simulación (exit 0 con el cuerpo que se enviaría, datos personales enmascarados y nada en la red: es el contrato de ARRANQUE §5.1/§15, y AGENTS.md §5.1 lo describe igual desde la review de CITA-03); **no hay endpoint de días** (CITA-02): `cita dias` y `cita proxima` recorren el horizonte de la gestión (su `maxCitas`, publicado por `/cola`) **un día por petición**, en orden y de una en una, y el recorrido no puede pasarse de ese horizonte: el último día consultable es **hoy + `maxCitas`** (con el reloj inyectado), `--from` no mueve ese fin, y un `--from` anterior a mañana es error de uso, igual que un `--before` anterior a mañana en `cita proxima`; una gestión sin `maxCitas` para el recorrido con `source_changed` (exit 7) en vez de inventarse un límite (P-04); `cita dias` empieza mañana con el reloj inyectado cuando no hay `--from`, y las dos reutilizan la cortesía de 2 minutos de `cita horas` día a día (un día ya preguntado en la ventana no se vuelve a preguntar); una cola que el listado de su área no nombra es `not_found` (exit 4) con las colas válidas, igual que el `--area` del listado, porque el recorrido necesita el horizonte de la gestión; sin ningún día con hueco en el horizonte el resultado es vacío con `meta.notice` (nunca un error), y lo mismo `cita proxima` sin hueco que encaje, nombrando el motivo (`--before` o el horizonte); en `--jsonl`, un recorrido que acaba vacío (`cita dias` sin ningún día con hueco, `cita proxima` sin hueco que encaje) escribe **una línea** con `data: []` y el meta con su `notice`, no cero bytes; `cita proxima` entiende por mañana las horas **anteriores a las 14:00** y por tarde las de **las 14:00 en adelante** (`--morning` y `--afternoon` excluyentes, error de uso), `--before` es **inclusivo** y una fecha anterior a mañana es error de uso; los flags de una manera de la fila dados a otra son error de uso, nunca se ignoran en silencio: `--date` a `dias` o `servicios`; `--from` a `horas`, `servicios` o `proxima`; `--before`, `--morning` y `--afternoon` a `dias`, `horas` o `servicios`; los flags de CITA-03 (`--code`, `--document`, `--document-type`, `--profile`, `--from-file`, `--time`, `--confirm`) a `servicios`/`dias`/`horas`/`proxima`; `--area` a `reservar`/`ver`/`anular`; `--from-file` a `ver`; y `--refresh` y `--limit` en `reservar`/`ver`/`anular` (nada de esta fila se guarda en caché y las tres contestan una única cita); en `reservar`, `--document-type` dado por la persona gana sobre el tipo que la forma del documento sugiere y sobre el `document_type` del perfil; una gestión con `needs_reason` y un perfil sin `reason` es error de uso antes de enviar nada; `--from-file` es para un fichero con **un** perfil (más de uno es error de uso; el formato es una tabla `[[profiles]]` con `name`, `document`, `document_type`, `given_name`, `family_name`, `second_family_name`, `phone`, `email` y `reason`, y su fichero lleva permisos 0600); **`impuestos` siempre va `false` en el cuerpo de la reserva**: la fuente pregunta si la persona está exenta del impuesto municipal de la cita y el CLI no decide eso por nadie (decisión documentada de CITA-03, a confirmar contra una captura anonimizada de una reserva real); **la simulación muestra nombre y apellidos en claro y enmascara documento (`***678Z*`), teléfono (solo los últimos tres dígitos) y correo (solo el dominio)**: el nombre es lo que la persona necesita para reconocer lo que se enviaría como suyo, y los otros tres son los datos con los que un tercero podría actuar (P-07); **las respuestas de `crear-cita-previa`, `consultar-cita-previa` y `cancelar-cita-previa` no están observadas** (observarlas exigiría escribir): se leen a la defensiva (lo que el cuerpo nombra queda, el resto `null`), y tras una escritura **enviada** una respuesta ilegible o vacía es un error (exit 7) que dice que la escritura se envió, que no se repita `--confirm` y que se compruebe con `cita ver` — nunca un éxito silencioso; los valores personales (`documento`, `documentoIdentidad`, `telefono`, `correo`) que un cuerpo de error ecoe se enmascaran antes de llegar al `detail` de stderr (misma idea que las query de `internal/httpx`); un POST nunca sigue una redirección (307/308 repetirían la escritura): la 3xx vuelve clasificada a la capa de fuente.
+- Estado: hecho (Ola 2 · CITA-01, CITA-02 y CITA-03 · las siete maneras en texto, `--json` y `--jsonl`; la herramienta MCP llega con MCP-01).
+
+## procedures (alias: tramites)
+- Qué es (para la persona): Catálogo de trámites y fichas.
+- Subcomandos y flags: `search [TEXT] [--area]`, `show ID`. Sin subcomando, `alicante tramites` lista el catálogo entero (es `search` sin texto). Los dos subcomandos se despachan dentro del comando de fila, así el árbol no añade comandos visibles fuera del índice (P-14) y la ruta `procedures do …` de la Ola 2B conserva su propio camino.
+- Cómo reproducir: `ALICANTE_BASE_URL_TRAMITES=http://127.0.0.1:<puerto>/ bin/alicante tramites search --json` y `ALICANTE_BASE_URL_TRAMITES_PORTAL=http://127.0.0.1:<puerto>/ bin/alicante tramites show 1793 --json` contra las capturas de `testdata/sede/` servidas en loopback (dos servidores: catálogo en uno, fichas en el otro; el arnés `make e2e` llega con su tarea). Los tests lo hacen en `internal/cli/procedures_test.go`.
+- Herramienta MCP: `procedures_search`, `procedure_show` (readOnlyHint: true), llega con MCP-01.
+- Grupo del índice: CITAS Y TRÁMITES · atajo 2.
+- Pantalla TUI: `1` (CITAS Y TRÁMITES) → `enter` en «tramites» abre el catálogo y cada entrada su ficha, con documentos y `handoff`.
+- Buscable con `search`: no todavía (el índice de trámites no entra en el buscador en esta rebanada; UX-03 lo declara en su aviso).
+- Código: `internal/app/procedures.go` → `internal/source/tramites/` (client.go, parse.go).
+- Fuente: SRC-TRAMITES · catálogo `https://sedeelectronica.alicante.es/servicios.php` · fichas `www.alicante.es` · caché de 24 h **dentro del proceso** (catálogo y fichas, namespaces `tramites` y `tramites-ficha`); sin caché persistente.
+- Fila legal: docs/legal.md#SRC-TRAMITES (firmada el 2026-12-11).
+- Esquema: `schemas/procedure.json` · goldens `internal/cli/testdata/golden/procedures-search.txt`, `procedures-search.json`, `procedures-show.txt` y `procedures-show.json`.
+- Capturas: `testdata/sede/servicios.html` (catálogo recortado: 5 de los 35 epígrafes, con las cabeceras `h3[data-epigrafe]` conservadas aunque el `div.epigrafe` quedó en el recorte) y `testdata/sede/ficha-tramite-empadronamiento.html` (ficha Drupal node/1793).
+- Trampas conocidas: el área viene del agrupamiento del catálogo (`div.epigrafe` + su `h3` con `data-epigrafe`), nunca se adivina en el título (SPIKE-02); el recorte de la captura elimina el `div.epigrafe` de algunos grupos, así que el parser toma el `h3[data-epigrafe]` como frontera de grupo; la ficha es Drupal con campos `field-tramite-*` (descripción, documentación, con-certificado, enlace, lugar de presentación): lo que la página no da sale `null`, nunca inventado (P-04); **el enlace al tramitador observado del padrón lleva `texpcod=ES03`, no `ES02` como dice el ARRANQUE §2.1** (dato observado 10-12-2026, SPIKE-02): manda lo observado; corregir el ARRANQUE queda fuera de este PR; el título de la ficha puede no coincidir con el del catálogo (padrón: «Altas y modificaciones…» en el catálogo, «Altas y cambios de domicilio…» en la ficha): `search` enseña el del catálogo y `show` el de la ficha, que es el registro canónico; `auth` y `handoff` se derivan de lo que enseña la página: enlace al tramitador → `clave` + handoff con `methods: ["clave","certificate"]`, `instructions` literal de §6.4, `clave_status: unknown` y `checked_at: null` (este programa nunca consulta Cl@ve); sin enlace online → `auth: "none"` y sin handoff; enlace online que no es el tramitador → `auth: "certificate"` solo si el campo con-certificado dice «Sí», y sin handoff; **el tramitador `bpm.alicante.es` no se abre nunca, en producción también**: el código solo compara el host para clasificar (test T6 en `internal/source/tramites/client_test.go` y `internal/app/procedures_test.go`), y cada petición de esta fuente lleva `AllowedHosts` fijado a los hosts de sus dos bases (`sedeelectronica.alicante.es` y `www.alicante.es` en producción): `internal/httpx` lo impone en la URL inicial y en cada salto de redirección **antes de abrir socket** (fuera de lista → error `outside_sede`, exit 2, en modo test y en producción; bloqueado por `TestClientSheetRedirectToTheTramitadorIsRefused` y `internal/httpx/allowlist_test.go`); una entrada de catálogo cuyo id no es node id y cuyo enlace no vive en esos hosts (la fila de Urbanismo) no se consulta: `show` devuelve lo que el catálogo ya da (título, enlace, `auth`, handoff) sin pedir nada, con `retrieved_at` y `meta.retrieved_at` fechados por el catálogo (bloqueado por `TestClientSheetOutsideEntryIsNotFetched` y `TestProceduresShowTramitadorEntryMakesZeroFichaRequests`); la identificación y la firma son de la persona (P-10); `documents[]` son los `<li>` del campo `field-tramite-documentacion` (prosa con requisitos: sus `url` salen `null` en esta captura; los PDF descargables de «Información complementaria» no son ese campo y no entran); el `id` es el número de node de Drupal, o la URL entera cuando el catálogo enlaza directo al servicio (Urbanismo), nada inventado; en `search` los `documents`, `places` y `auth` de las fichas no consultadas salen `null`, y `online_url` solo cuando el propio catálogo enlaza al tramitador; `source_url` del item es el enlace que el catálogo da para ese trámite y `meta.source_url` es el catálogo entero (en `show`, la dirección canónica de la ficha); `--json` y `--jsonl` juntas son error de uso, `--limit` negativo también, y **`--offline` es error de uso** (sin caché persistente no hay nada que servir: ejecuta sin `--offline`); `--refresh` ignora la caché del proceso, vacía de nacimiento en una invocación del CLI; un `search` sin resultados sale 0, no es error.
+- Estado: hecho (Ola 2 · SEDE-03 · `search`/`show` en texto, `--json` y `--jsonl`, `--area`, handoff §6.4; la herramienta MCP llega con MCP-01). También es la raíz de familia de `procedures do …` (§5.1).
+
+## do (alias: tramitar)
+- Qué es (para la persona): Hacer un trámite con navegador (tú te identificas y firmas).
+- Subcomandos y flags: `list`, `plan ID [--browser none|agent|cli]`, `start ID [--provider local|cdp|browserbase]`, `status SESSION`, `fill SESSION --data JSON`, `click SESSION TEXT [--confirm]`, `shot SESSION`, `close SESSION`.
+- Cómo reproducir: sin implementar todavía; cuando llegue, `make browser-e2e` (sede falsa de `testdata/tramitar/`) y `go test ./internal/tramitar/...` para la política sin navegador.
+- Herramienta MCP: solo con `--allow-tramitar` (D-16): `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura); `tramitar_start`, `tramitar_fill`, `tramitar_click` (`destructiveHint: true`; el click que presenta exige elicitation).
+- Grupo del índice: CITAS Y TRÁMITES · atajo 3.
+- Pantalla TUI: ninguna todavía (la vista de sesión llega con TRAMITA-07).
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/tramitar/` (política y catálogo) y `internal/browser/` (chromedp, §8.2/§8.3).
+- Fuente: SRC-BPM · `bpm.alicante.es/OAC/TramitadorExt.jsp` · sesiones en vivo, sin caché.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente (sesiones y justificantes aún sin esquema en `schemas/`).
+- Capturas: ninguna todavía.
+- Trampas conocidas: detrás de Cl@ve no se puede mirar sin identificarse; la URL de conexión no sale nunca en la salida.
+- Estado: pendiente (Ola 2B · TRAMITA-01..08). Ruta anidada de §5.1: `procedures do …`.
+
+## access (alias: acceder)
+- Qué es (para la persona): Enlace de la carpeta ciudadana para identificarte tú.
+- Subcomandos y flags: `access SECTION` (una palabra que identifique un solo contenido: `padron`, `tributos`, `multas`, `expedientes`; mayúsculas y tildes no importan).
+- Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante access padron --json`.
+- Herramienta MCP: `access_link` (readOnlyHint: true) — pendiente (MCP-01).
+- Grupo del índice: CITAS Y TRÁMITES · atajo 4.
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: no todavía.
+- Código: `internal/app/access.go` → `internal/source/sede/` (carpeta.go).
+- Fuente: SRC-SEDE (`/carpeta-ciudadana/`) · `sedeelectronica.alicante.es` · caché de 7 días **dentro del proceso** (namespace `sede-carpeta`); sin caché persistente.
+- Fila legal: docs/legal.md#SRC-SEDE (firmada el 2026-12-11).
+- Esquema: `schemas/access.json` (la entidad) y `schemas/handoff.json` (el handoff de §6.4, reutilizado).
+- Capturas: `testdata/sede/carpeta-ciudadana.html` (página completa, SPIKE-02).
+- Trampas conocidas: **desviación del charter (S6)**: ARRANQUE §5.1 lista cinco secciones (padrón, tributos, multas, expedientes, notificaciones), pero la landing capturada enumera **cuatro** («Tributos municipales», «Datos de empadronamiento», «Multas de tráfico», «Expedientes municipales y registro municipal de entrada y salida») y solo hay **una** URL de entrada: la página no ofrece un enlace por sección y no publica un apartado de notificaciones; mandan las cuatro secciones observadas, y `notificaciones` se rechaza con un aviso que lo dice (sin URL inventada). SECTION encaja por palabra con mayúsculas y tildes plegadas; un token que encaja con varios contenidos (p. ej. `municipales`) es error de uso que nombra los candidatos, y uno que encaja con ninguno lista los cuatro publicados (ambos exit 2). El enlace de la página (`identifica-clave.php`, resuelto a URL absoluta) va como dato en `handoff.url`: **nunca se pide esa ruta**, ni credenciales, ni `CARPETA_SID`; un test con servidor falso falla si el binario la pide. La landing fuera de la forma documentada (sin la lista de los cuatro, sin el enlace de acceso, contenido distinto) para con `source_changed` (exit 7): nunca sale una lista vacía que se leería como «la carpeta está vacía». `--offline` es error de uso (sin caché persistente no hay nada que servir) y `--json --jsonl` juntas también. La página enlaza además `https://tributos.alicante.es` (sitio propio de tributos), que esta tarea no consulta.
+- Estado: hecho (Ola 2 · SEDE-04 · texto, `--json`, `--jsonl`; la herramienta MCP llega con MCP-01).
+
+## NORMATIVA Y PUBLICACIONES
+
+## regs (alias: normativa)
+- Qué es (para la persona): Ordenanzas, reglamentos y ordenanzas fiscales.
+- Subcomandos y flags: `list [--area SLUG] [--kind TIPO] [--year AAAA]` (más los comunes de §5.2), `show ID [--article N]`, `search TEXTO [--kind] [--area]`, `sync`, `drafts [--refresh]` — list/show/sync/search llegaron con NORM-01/NORM-02/NORM-03/NORM-04 y `drafts` con NORM-05.
+- Cómo reproducir: `ALICANTE_BASE_URL_NORMATIVA=http://127.0.0.1:<puerto> bin/alicante regs list --json` contra las capturas de `testdata/normativa/` y `ALICANTE_BASE_URL_PROYECTOS=http://127.0.0.1:<puerto> bin/alicante regs drafts --json` contra las de `testdata/proyectos/`, ambas servidas en loopback (el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `regs_list`, `regs_search`, `reg_show`, `regs_drafts` (readOnlyHint: true) — llegan con MCP-01.
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 5.
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «normativa» lista las normas del índice local con su fecha (el detalle con artículos llega con TUI-02).
+- Buscable con `search`: sí (índice regs, el FTS5 del índice local; llega con UX-03).
+- Código: `internal/app/regs.go` → `internal/source/normativa/` (client.go, parse.go, parse_ficha.go, drafts.go, drafts_client.go); comando `internal/cli/regs.go`. El motor de extracción de los PDF (NORM-02) vive en `internal/pdftext/`: sello CSV, motor por capas (`pdftotext` xpdf/poppler si el binario existe, Go puro de reserva), calidad (`ok`/`low`/`none`) y partición por artículos a posteriori por regex; `regs` todavía no lo consume.
+- Fuente: SRC-NORMA (y SRC-PROY para `drafts`) · portada `www.alicante.es/es/normativa` (154 normas, un único listado Drupal sin paginación) y 20 filtros por área `www.alicante.es/es/normativa/<área>` (SPIKE-03 §2) · caché 24 h **dentro del proceso** (namespace `normativa-listado`); `drafts` sale de `w3.alicante.es/ayuntamiento/iniciativas-normativas/` (65 iniciativas de la ROP vigente, una sola página sin paginación, SPIKE-URB-PROY §4) · caché 1 h dentro del proceso (namespace `normativa-proyectos`); `w3` no publica `robots.txt`, así que la cortesía la impone el código (P-06).
+- Fila legal: docs/legal.md#SRC-NORMA y docs/legal.md#SRC-PROY (firmadas el 2026-12-11; no se firma desde el código).
+- Esquema: `schemas/regulation.json`, `schemas/article.json`, `schemas/draft_regulation.json`.
+- Capturas: `testdata/normativa/listado/` (portada + 20 áreas, con sus `*.entries.json`) y `testdata/normativa/ficha.*.html` (15 fichas), capturadas por SPIKE-03; `testdata/proyectos/listado/` (portada de gobierno abierto, página puente y listado de iniciativas con sus `entries.json`) y `testdata/proyectos/pdf/` (los 3 documentos de proyecto), capturadas por SPIKE-URB-PROY.
+- Trampas conocidas: el tipo es una taxonomía de dos niveles (`h3.lineage-item`, portada y áreas); la tabla que lo mapea al vocabulario `kind`/`subkind` de ARRANQUE §4 es cerrada y un tipo nuevo para con `source_changed` (exit 7), igual que una fila que pierde su id `node-normativa-<n>`, su alias o su título. La portada y las áreas no llevan fechas: `--year` no puede filtrar todavía (aviso en `meta.notice`) y nunca se inventa una fecha (P-04). La referencia de publicación (BOP) solo vive dentro del PDF (SPIKE-03 §3): `regs list` entrega `bulletin: null` y `unverified_publication: true` (P-05) hasta que NORM-02/NORM-03 lean el PDF; el sello vertical de validación (CSV) de esos PDF sale como letras sueltas y habrá que limpiarlo. `--area` solo admite los 20 slugs documentados (18 áreas + `el-ayuntamiento` + `la-ciudad`, su unión es exactamente la portada); `--kind` solo admite el vocabulario de §4; ambos fuera de catálogo son error de uso (exit 2). `--offline` es error de uso: la caché del listado vive dentro del proceso y no hay caché persistente. `--since` y `--until` también son error de uso (exit 2): el listado no publica fechas, así que no pueden filtrar nada y responder con todo el corpus sería un no-op silencioso. **Pendiente para el PR siguiente:** `Regulation` no tiene campo de URL en ARRANQUE §4, así que ni el texto ni el JSON llevan la dirección de la ficha de cada norma (`source_url` es la del listado); añadirla exige modelo, esquema y golden en un PR de esquema aparte (AGENTS §6). El texto enseña el PDF de la ficha cuando la fuente lo da. El parser de ficha (`parse_ficha.go`, base de `regs show`) exige tipo completo, áreas, última actualización y al menos un PDF; el Servicio responsable es el único campo opcional (una ficha puede llevar dos). `--json` y `--jsonl` juntas son error de uso; `--limit` negativo también. El extractor de PDF vive en `internal/pdftext` (NORM-02) y `regs` todavía no lo consume: motor por capas (pdftotext si está, Go puro si no), sello CSV limpiado y partición de artículos por regex; `extraction_quality` mide sobre los artículos elegidos, no sobre toda mención, y su límite conocido es que una referencia en prosa capitalizada puede robar el hueco de un número (filtrar cabeceras a mitad de línea rompería `normas-urbanisticas-v7`, 169 → 93), con los recuentos por PDF como guardia.
+- Estado: `list`, `show`, `sync`, `search` y `drafts` hechos (Ola 3 · NORM-01 a NORM-05) con texto, `--json` y `--jsonl`; la herramienta MCP llega con MCP-01.
+- Búsqueda local (NORM-04): `regs search TEXTO [--kind] [--area] [--limit N]` consulta el FTS del índice que llena `sync`, pliega acentos y mayúsculas (`limites` encuentra «límites»), filtra por tipo y área de la norma, y devuelve por cada acierto el título de la norma, el artículo, su camino y el fragmento con el comando exacto que lo abre (`alicante normativa show <id> --article <n>`). No toca la red: si el índice está vacío lo dice con el aviso de ejecutar `regs sync`, que es distinto de «la ordenanza no dice eso». Trampa: `limit` cero significa todos los aciertos, no ninguno (SQLite leería `LIMIT 0` como vacío); `--json` y `--jsonl` juntos son error de uso.
+- Proyectos de reglamentos (NORM-05): `regs drafts [--refresh]` devuelve las 65 iniciativas del listado de `w3.alicante.es/ayuntamiento/iniciativas-normativas/` en el orden de la página, cada una con su fase actual del vocabulario de ARRANQUE §4 (`consulta_previa`, `exposicion_publica`, `aprobacion_inicial`, `aprobacion_definitiva`), su plazo (la fecha que la frase de la exposición pública lleva, `null` si no la trae) y el enlace de esa fase. La tabla que mapea las clases de las fases del portal (`aprobacion_inicial`, `exposicion_publica`, `aprobacion_definitiva`, `publicacion_bop`) al vocabulario de §4 es cerrada (T2): una fase nueva para con `source_changed` (exit 7); `publicacion_bop` no tiene fase propia en §4, así que la tabla la mapea a `aprobacion_definitiva`, que es la que acredita. Las dos formas de la fase definitiva (fecha simple, 26 ítems, y «No hubo alegaciones…», 37) se contestan igual; cuando la frase de la fase actual no lleva enlace (4 ítems) el enlace sale de la fase anterior más reciente que sí lo lleva. El `id` se deriva del título y del día de la aprobación inicial, porque tres modificaciones del IBI repiten el título con días distintos y el listado no da ningún id estable. Trampas: una fila sin fases no se puede contestar sin inventar fase y url: se cuenta y se deja fuera con un aviso que dice cuántas, sin perder el resto del listado; una fecha incoherente de la fuente (hay una publicación antes de su aprobación) se reproduce tal cual y nunca se corrige (P-04); `--offline`, `--json` con `--jsonl` y los filtros `--area/--kind/--year/--grep/--limit/--since/--until` son error de uso (el listado se entrega entero). El enlace del documento de proyecto de las 3 iniciativas en tramitación (`descarga-documento.php?r=SGP&a=YYYY&e=N`) se conserva tal cual en el parser (sin resolverlo ni pedirlo), pero el modelo de §4 no lleva campo de documentos: salir en el JSON exige un PR de esquema aparte (AGENTS §6), igual que la URL de ficha de `regs list`. El histórico por corporaciones (4 páginas en `anteriores/…`) queda para cuando el MVP lo pida.
+- Ficha e índice local (NORM-03): `regs sync` recorre el listado, descarga el PDF de cada norma, lo extrae con `internal/pdftext`, guarda el `sha256` y el texto por artículos en la base local, y salta lo que ya tiene el mismo hash; respeta el `Crawl-delay: 10` entre peticiones, así que una primera pasada tarda minutos y las siguientes son incrementales. `regs show ID [--article N]` lee de ese índice: la norma completa o un artículo, con su referencia BOP cuando el PDF la trae (y `unverified_publication: true` cuando no), el aviso de que la versión oficial es la del boletín, y `--offline` sirviendo solo del índice con error honesto si está vacío. La base vive en la ruta de datos de CORE-02 (0700) y solo se abre cuando `show` o `sync` la necesitan; `list` nunca la toca. Trampa: la fecha del BOP sale del PDF en prosa castellana y sin ella la norma queda sin referencia, nunca con una inventada. La pasada incremental salta por identidad (`id` + URL del PDF) y comprueba el `sha256` después de descargar: un PDF reemplazado en la misma URL necesita `--refresh`, porque bajar los 154 en cada pasada costaría más de 25 minutos con el `Crawl-delay: 10`. `regs show` sirve siempre el sello de consulta que escribió `sync`, nunca uno inventado.
+
+## urban (alias: urbanismo)
+- Qué es (para la persona): Normativa urbanística y criterios de interpretación.
+- Subcomandos y flags: `urban [--kind TIPO] [--grep TEXTO] [--limit N]` · `urban show SLUG` (`list` y `show` ocultos; el índice presenta la fila).
+- Cómo reproducir: `ALICANTE_BASE_URL_NORMATIVA=<host-de-capturas> bin/alicante urban --json` (la página es una sola; en CI sirve las capturas de `testdata/urbanismo/` por loopback, igual que `make e2e`).
+- Herramienta MCP: ninguna todavía (la fila no tiene búsqueda local).
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 6.
+- Pantalla TUI: ninguna.
+- Buscable con `search`: no (el índice regs de `regs sync` todavía no recorre el listado urbanístico).
+- Código: internal/app/urban.go → internal/source/normativa/ (misma forma Drupal del mismo portal: la fila legal SRC-URB nombra ese paquete compartido; sin paquete nuevo que importe a otro).
+- Fuente: SRC-URB · `www.alicante.es/es/contenidos/normativa-urbanistica-municipal` · caché 24 h.
+- Fila legal: docs/legal.md#SRC-URB (firmada el 2026-12-11).
+- Esquema: schemas/regulation.json.
+- Capturas: testdata/urbanismo/ (listado con `entries.json`, 8 fichas con `fichas.entries.json`, 2 PDF).
+- Trampas conocidas: la página de contenidos no es una vista: es una página Drupal con tres bloques h2 (Ordenanzas 12, Instrucciones 14, Criterios interpretativos 7) y las anotaciones oficiales (BOP, «Entra en vigor…», expediente URCI) en texto plano tras el enlace; una fila o sección que ya no case para con `source_changed` (exit 7). El `kind` de la fila sale del bloque h2 (tabla cerrada): es grueso — el bloque Ordenanzas mezcla reguladoras y fiscales — y el tipo fino de dos niveles y el PDF oficial salen en `urban show SLUG` (mismo parser de ficha que `regs`). El modelo de §4 no lleva columnas para el grupo, el servicio responsable, la última actualización ni el expediente URCI: salen en el texto legible y quedan fuera del JSON (un PR de esquema aparte los añadiría, AGENTS §6). `--area` y `--year` se registran solo para rechazarse con error de uso (el listado no tiene páginas de área ni fechas); `--offline` también es error de uso (sin caché persistente). Sin BOP en la fuente: cada fila sale `unverified_publication: true` y el enlace al PDF oficial va en la ficha (P-05).
+- Estado: implementado (URB-01).
+
+## notices (alias: edictos)
+- Qué es (para la persona): Tablón de anuncios y edictos.
+- Subcomandos y flags: `notices [--municipal|--others] [--since] [--until] [--grep TEXT]` (más los comunes de §5.2).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante notices --json` (hoy: `ALICANTE_BASE_URL_EDICTOS=http://127.0.0.1:<puerto>/edictos.rss bin/alicante edictos --json` contra la captura de `testdata/edictos/` servida en loopback; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `notices_list` (readOnlyHint: true), llega con MCP-01.
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 7.
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «edictos» lista los edictos con su fecha; nunca copia el cuerpo de terceros (P-07).
+- Buscable con `search`: no todavía (los edictos no tienen índice en esta rebanada; UX-03 lo declara en su aviso).
+- Código: `internal/app/notices.go` → `internal/source/edictos/` (client.go, parse.go).
+- Fuente: SRC-EDICTOS · `https://sedeelectronica.alicante.es/rss/rss20/edictos.rss` · TTL de 15 min **dentro del proceso** (real en MCP y la TUI, que viven lo bastante: un test lo prueba en `internal/app/notices_test.go`); sin caché persistente para edictos, porque P-07 prohíbe guardar cuerpos con nombres de terceros.
+- Fila legal: docs/legal.md#SRC-EDICTOS (firmada el 2026-12-11).
+- Esquema: `schemas/notice.json` · goldens `internal/cli/testdata/golden/notices.txt` y `notices.json`.
+- Capturas: `testdata/edictos/edictos.rss` (10 items, ISO-8859-1, CRLF).
+- Trampas conocidas: el feed es ISO-8859-1 a tres niveles (cabecera, declaración XML y bytes): el parser honra la declaración y un test lo prueba (SPIKE-02); si la declaración dice Latin-1 pero los bytes traen UTF-8 (0xC2/0xC3 seguido de byte de continuación), el parser para con `source_changed` en vez de transcodificar a ciegas; el expediente no tiene campo propio, vive dentro del `title` (`OVSA2026000361-189/26`, `MEJD2026000007`, `A01-2026000023`, `VPRI/2026/03/014/0008/00`…): los prefijos aceptados son genéricos (letras de área con dígitos opcionales + año 20xx + correlativo, y la familia con barras) para que un área nueva funcione sin cambiar el parser — lo que no encaje en esas familias sale `null`, nunca inventado (P-04) — y si un título trae dos expedientes se queda el primero (el de más a la izquierda), decisión documentada aquí y no negociada en la salida; `raw_title` queda intacto byte a byte (salvo el espacio exterior) y `title` colapsa el espacio interior si la fuente parte el título en varias líneas; los edictos llevan nombres y documentos de terceros: se muestran al vuelo, no se indexan ni se guardan (P-07, test en `internal/app/notices_test.go`); `--municipal` y `--others` son excluyentes (error de uso); `--json` y `--jsonl` juntas son error de uso, y `--limit` negativo también; **`--offline` es error de uso en este comando**: sin caché persistente no hay nada que servir (ejecuta la consulta sin `--offline`); `--refresh` ignora la caché del proceso, que en una invocación del CLI está vacía de nacimiento; un `--grep` sin resultados sale 0, no es error; el ajuste al ancho de la terminal está **pendiente (UX-04)**: hoy el título sale en una línea sin cortar, sea cual sea su longitud, y `meta.retrieved_at` y los `retrieved_at` de los items comparten precisión de segundos.
+- Estado: hecho (Ola 2 · SEDE-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
+
+## news (alias: noticias)
+- Qué es (para la persona): Noticias del Ayuntamiento, con su entradilla y su fecha de publicación.
+- Subcomandos y flags: `news [--since] [--until] [--grep TEXT] [--limit N]` (más los comunes de §5.2).
+- Cómo reproducir: `ALICANTE_BASE_URL_WEB=http://127.0.0.1:<puerto> bin/alicante noticias --json` contra las capturas de `testdata/sede/` servidas en loopback.
+- Herramienta MCP: `news` (readOnlyHint: true), llega con MCP-01.
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: no (las noticias no están en ningún índice de `search`; lo decidió UX-03: solo entran los índices que existen).
+- Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_news.go).
+- Fuente: SRC-NEWS · `https://www.alicante.es/es/noticias` · TTL de 15 min dentro del proceso; sin caché persistente.
+- Fila legal: docs/legal.md#SRC-NEWS (firmada el 2026-12-11).
+- Esquema: `schemas/news_item.json` · goldens `internal/cli/testdata/golden/news-list.txt`, `news-list.json` y `news-list.jsonl`.
+- Capturas: `testdata/sede/noticias.html` (32 filas del listado, pager de 118 páginas) y `testdata/sede/noticias-destacadas.xml`.
+- Trampas conocidas: el feed `/es/noticias-destacadas.xml` trae **solo las destacadas** y `/es/noticias.xml` no existe (404), así que «todas las noticias» es un recorrido paginado (`?page=N`, 32 filas por página según la captura, 118 páginas anunciadas): se pide una página por petición, con tope de 10 páginas (`MaxPages`), y `meta.notice` dice cuántas se leyeron y dónde está el resto (T5); la fecha del listado es prosa en castellano («Publicada el 10 Dic 2026») y se lee con el mapa de meses abreviados, siempre a medianoche en hora de Madrid, sin inventar la hora que la fuente no da (P-04); una fila sin entradilla sale `summary: null`; un listado sin filas o con una fila sin título para con `source_changed` (código 7) en vez de devolver menos noticias en silencio; `--offline` es error de uso (sin caché persistente no hay nada que servir); `--json` y `--jsonl` juntas son error de uso.
+- Estado: hecho (Ola 2 · PUB-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
+
+## events (alias: agenda)
+- Qué es (para la persona): Agenda municipal: qué pasa en Alicante y cuándo, con sus fechas, horas y categoría.
+- Subcomandos y flags: `events [--since] [--until] [--grep TEXT] [--limit N]` (más los comunes de §5.2).
+- Cómo reproducir: `ALICANTE_BASE_URL_WEB=http://127.0.0.1:<puerto> bin/alicante agenda --json` contra la captura de `testdata/sede/agenda.html` servida en loopback.
+- Herramienta MCP: `events` (readOnlyHint: true), llega con MCP-01.
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: no (la agenda no está en ningún índice de `search`; lo decidió UX-03: solo entran los índices que existen).
+- Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_agenda.go).
+- Fuente: SRC-NEWS · `https://www.alicante.es/es/agenda` · TTL de 6 h dentro del proceso; sin caché persistente.
+- Fila legal: docs/legal.md#SRC-NEWS (firmada el 2026-12-11).
+- Esquema: `schemas/event.json` · goldens `internal/cli/testdata/golden/events-list.txt`, `events-list.json` y `events-list.jsonl`.
+- Capturas: `testdata/sede/agenda.html` (tres bloques: hoy, semana y mes) y `testdata/sede/agenda.xml` (33 items, sin fechas en campos).
+- Trampas conocidas: las fechas legibles por máquina están **solo** en el atributo `content` de `date-display-start`/`date-display-end` (ISO-8601 con zona) y se leen de ahí, no del texto en castellano (SPIKE-02 §7); las horas son texto libre del editor (« - 10:00 h», «a 21:30 h») y se conservan tal cual en `start_time`/`end_time` (P-04); la misma actividad aparece en más de un bloque (hoy y semana): se deduplica por su alias de URL; la categoría es el último `<h2>` del bloque anterior a la fila, y una fila sin encabezado previo sale `category: null`; `--since`/`--until` filtran por **solape** con [starts_at, ends_at], así que un evento de tres meses que empezó antes sigue estando en la ventana (T2); `events` ordena por la fecha de inicio y deja al final los eventos sin fecha, en el orden de la página; una página sin bloques de agenda para con `source_changed` (código 7); `--offline` es error de uso; `--json` y `--jsonl` juntas son error de uso.
+- Estado: hecho (Ola 2 · PUB-01 · texto, `--json`, `--jsonl`, filtros; la herramienta MCP llega con MCP-01).
+
+## bulletin (alias: boletin)
+- Qué es (para la persona): los anuncios del Ayuntamiento en cada boletín oficial; el BOE y el DOGV responden, el BOP llega con PUB-02.
+- Subcomandos y flags: `bulletin bop|boe|dogv [--since] [--grep]` más los comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--refresh`, `--offline`). Los cuerpos de `boe` y `dogv` están hechos y el BOE responde también sin boletín indicado (`alicante bulletin`, `alicante boletin`); `bop` sigue sin implementar (código 2, el hueco se ve).
+- Cómo reproducir: `ALICANTE_BASE_URL_BOE=http://127.0.0.1:<puerto>/ bin/alicante bulletin boe --json` y `ALICANTE_BASE_URL_DOGV=http://127.0.0.1:<puerto>/ bin/alicante bulletin dogv --json` contra las capturas de `testdata/publicaciones/boe/` y `testdata/publicaciones/dogv/` servidas en loopback (los arneses de los tests están en `internal/source/boe/client_test.go`, `internal/source/dogv/client_test.go`, `internal/cli/bulletin_test.go` e `internal/cli/bulletin_dogv_test.go`; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `bulletin_list` (readOnlyHint: true) · llega con MCP-01.
+- Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 8.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/bulletin.go` → `internal/source/boe/` (client.go, parse.go, filter.go) y `internal/source/dogv/` (client.go, parse.go, filter.go); el BOP iría a `internal/source/bop/` (pendiente).
+- Fuente: EXT-BOE · API REST de datos abiertos del BOE (`https://www.boe.es/datosabiertos/api/boe/sumario/AAAAMMDD`, y la tabla auxiliar `/datos-auxiliares/departamentos`) · caché 6 h por día dentro del proceso (§7.2: boletines) y 24 h para el catálogo de departamentos; y EXT-DOGV · API del portal del DOGV (`https://dogv.gva.es/dogv-portal/dogv?date=YYYY-MM-DD&lang=es`) · caché 6 h por día dentro del proceso (§7.2: boletines). Ambas **sin caché persistente** (P-07: nada de los boletines se escribe en disco ni en la base local).
+- Fila legal: docs/legal.md#EXT-BOE (firmada el 2026-12-11; aviso legal, condiciones y `robots.txt` leídos el 2026-12-10, SPIKE-05) y docs/legal.md#EXT-DOGV (firmada el 2026-12-11; aviso legal y `robots.txt` leídos el 2026-12-10, SPIKE-05).
+- Esquema: `schemas/bulletin_entry.json` · goldens `internal/cli/testdata/golden/bulletin.txt` y `bulletin.json` (BOE) y `bulletin-dogv.txt` y `bulletin-dogv.json` (DOGV).
+- Capturas: `testdata/publicaciones/boe/` (SPIKE-05, 2026-12-10: `sumario20261014.raw.json` es la forma real de la API; `sumario20261014.json` es un extracto aplanado que **no** se parsea; `departamentos.json`, `api.txt`, `aviso_legal.txt`, `robots.txt`, `robots_counts.txt`) y `testdata/publicaciones/dogv/` (SPIKE-05, 2026-12-10: `api_dogv_date.json` y `api_latest.json` son la forma real del listado por fecha; `api_organismos.json` es el catálogo de organismos recortado con «Ayuntamiento de Alicante» id 8720; `api_search*.json` son los tres 400 del POST de búsqueda sin confirmar; `api_map.txt`, `avis_legal.txt`, `robots.txt`, `frontend.resultat.html`, `resultat.form.txt`, `api_id.json`).
+- Trampas conocidas: la API del BOE no filtra por emisor, el filtro es cliente (SPIKE-05 §2.3): el departamento «Administración Local» (9525) se resuelve contra el **catálogo de departamentos que la propia API sirve** (fuente de verdad del emisor: un código que no esté en el catálogo no entra nunca) y el título se ancla a «del Ayuntamiento de Alicante/Alacant»; «(Alicante/Alacant)» entre paréntesis es de otros ayuntamientos de la provincia (Rafal) y los organismos con «Alicante» en el nombre (Universidad, Fiscalía, INSS) no entran: lo pinzan `TestMunicipal*` y `TestBulletinEmisorCriterionPinned`. Un día sin el Ayuntamiento es una lista vacía con su `meta`, nunca un error. La API del BOE sirve el sumario de un día por petición: `--since` se acota a **7 días** (se conservan los más recientes) y `meta.notice` lo dice; `--until` no se aplica (código 2). `item` y `departamento` aparecen como objeto o como array (la captura trae las dos formas) y el parser acepta ambas. La `url_xml` de cada anuncio del BOE está prohibida por `robots.txt`: se usa `url_html`.
+
+  Del DOGV (SPIKE-05 §4): el emisor es el **nombre exacto del catálogo de organismos que la propia API sirve** («Ayuntamiento de Alicante», id 8720, captura `api_organismos.json`), comparado contra el campo `organismo` de cada disposición: otros ayuntamientos (Catarroja, Xirivella), organismos municipales con entrada propia (Patronato Municipal de Educación Infantil) y cuerpos con «Alicante» en el nombre (Universidad) no entran nunca; lo pinzan `TestEmisorCriterionIsTheCatalogue` y `TestBulletinDogvEmisorCriterionPinned`, y un día sin el Ayuntamiento (el capturado, 10-12-2026) es una lista vacía con su `meta`. El DOGV publica cada anuncio en valenciano y en castellano: se pide **lang=es** y se sirve esa edición sola, sin traducir ni fusionar títulos, y `meta.notice` lo dice (S6). **Ningún PDF sale en la salida**: `robots.txt` del DOGV prohíbe todo el árbol `/datos/`, así que `pdf_url` es siempre null; la URL de cada anuncio es la página del buscador por signatura (`dogv.gva.es/es/resultat-dogv?signatura=AAAA/N`). La fecha fiable es `fechaSumario` (`dd-mm-yyyy`); `cabecera.fecha` va en valenciano aunque se pida lang=es, y `fechaPublicacion` de cada ítem va en `dd/mm/yyyy`. El POST `/dogv/search` (listado por emisor vía API) quedó **sin confirmar**: rechazó los tres formatos de fecha probados (400 ×3, capturas `api_search*.json`), así que el filtro de emisor es cliente sobre el listado por fecha. La respuesta cruda del catálogo de organismos (`/busquedaAvanzada/organismosEmisores`) no se capturó entera: el criterio se fija con la captura recortada (nombre + id 8720) y el paquete no la descarga; si la API sirviera otra grafía del emisor, ese día responde vacío en vez de adivinar. Lo que el DOGV responde para un día sin número (404 u otra cosa) no está capturado: cualquier no-2xx sale `source_changed` (código 7, enlace a la issue prellenada), igual que en el BOE. `--since` se acota a 7 días y `meta.notice` lo dice; `--offline` es error de uso (sin caché persistente); `--json` y `--jsonl` juntas son error de uso.
+- Estado: hecho el BOE (Ola 4 · PUB-03) y el DOGV (Ola 4 · PUB-04; texto, `--json`, `--jsonl`, `--since`, `--grep`, `--limit`; la herramienta MCP llega con MCP-01); pendiente BOP (PUB-02).
+
+## EMPLEO PÚBLICO
+
+## jobs (alias: oposiciones)
+- Qué es (para la persona): Convocatorias, estados y listas.
+- Subcomandos y flags: `jobs list [--year] [--status] [--group] [--shift] [--open]`, `jobs show AÑO/NCONV [--json] [--jsonl]` y `jobs cross AÑO/NCONV [--json] [--jsonl]` o el lote acotado `jobs cross [--open] [--year AAAA] [--limit N]` (más los comunes de §5.2); la fila responde en seco (`alicante oposiciones`) con el mismo listado; los subcomandos van ocultos como `list` (P-14).
+- Cómo reproducir: `ALICANTE_BASE_URL_OPOSICIONES=http://127.0.0.1:<puerto>/ bin/alicante oposiciones --json`, `bin/alicante jobs show 2025/18 --json` y `ALICANTE_BASE_URL_BOE=<...> ALICANTE_BASE_URL_DOGV=<...> ALICANTE_BASE_URL_EDICTOS=<...>/edictos.rss bin/alicante jobs cross 2024/35 --json` contra las capturas de `testdata/oposiciones/`, `testdata/publicaciones/boe/`, `testdata/publicaciones/dogv/` y `testdata/edictos/` servidas en loopback (los tests de `internal/cli/jobs_test.go` las levantan: listado en la raíz, ficha en `oposicion.php`, sumario y departamentos en `/datosabiertos/`, DOGV en `/dogv-portal/` y el tablón en `edictos.rss`; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: `jobs_list`, `job_show`, `job_cross` (readOnlyHint: true), llegan con MCP-02.
+- Grupo del índice: EMPLEO PÚBLICO · atajo 9.
+- Pantalla TUI: grupo EMPLEO PÚBLICO → `enter` en «oposiciones» lista las convocatorias con año, estado y plazas (el detalle con historial llega con TUI-02).
+- Buscable con `search`: no todavía (las oposiciones no tienen índice en esta rebanada; UX-03 lo declara en su aviso).
+- Código: `internal/app/jobs.go` → `internal/source/oposiciones/` (client.go, parse.go, ficha.go).
+- Fuente: SRC-OPO · `w3.alicante.es/rrhh/oposiciones/` · caché 1 h **dentro del proceso** (real en MCP y la TUI, que viven lo bastante: un test lo prueba en `internal/source/oposiciones/client_test.go`); sin caché persistente todavía.
+- Fila legal: docs/legal.md#SRC-OPO (firmada el 2026-12-11).
+- Esquema: `schemas/job_call.json` para el listado, `schemas/job_show.json` para `jobs show` y `schemas/job_cross.json` para `jobs cross` · goldens `internal/cli/testdata/golden/jobs-list.txt`, `jobs-list.json`, `jobs-show.txt`, `jobs-show.json`, `jobs-show.jsonl`, `jobs-cross.txt`, `jobs-cross.json`, `jobs-cross.jsonl`, `jobs-cross-batch.txt` y `jobs-cross-batch.json`.
+- Capturas: `testdata/oposiciones/` (SPIKE-04: el listado completo de 126 tarjetas con sus entradas derivadas, 8 fichas, índice de una lista de admitidos sin nombres, robots y aviso legal; las páginas de listas con nombres no están y no se descargarán).
+- Trampas conocidas: las cabeceras de sección no casan con sus entradas y están truncadas a 60 caracteres: el parser no las lee ni las guarda, el turno, el grupo, el acceso y el estado salen de cada tarjeta (SPIKE-04 §5, test en `internal/source/oposiciones/parse_test.go`); la identidad es la terna `(anyo, nconv, idconv)` del enlace porque `idconv` se reutiliza entre años y hasta dentro de un año; el vocabulario de estados es cerrado de ocho valores con la errata de la fuente «Fecha primer exámen», normalizado a tokens (`publicacion_bases`… `calificacion_global`) y `--status` filtra por token (un valor desconocido es error de uso que lista los válidos), igual que `--group`, que solo admite los grupos que la fuente publica (A1, A2, B, C1, C2, OAP: el «E» del esquema no está publicado y un grupo inventado como A9 es error de uso, no un listado vacío); el turno admite compuestos (`libre_diversidad_funcional`, `estabilizacion_diversidad_funcional`) que se quedan como un solo valor, y «Promoción Interadministrativa» es turno propio; el token `diversidad_funcional` existe en el modelo para la futura fuente de bolsas (OPO-03) pero ninguna tarjeta de este listado lo publica, así que `--shift diversidad_funcional` es error de uso y no un filtro que solo puede devolver cero; el parser cuenta los enlaces del listado y aborta con `source_changed` si no casan con el número de tarjetas: si una tarjeta pierde su contenedor, el fallo es ruidoso (código 7) y nunca una lista de N−1 en silencio; una convocatoria repetida en el listado aborta con código 7 en lugar de deduplicar (decisión de la review de OPO-01, fijada con test de mutación); `--open` significa que el plazo de instancias está abierto (`plazo_instancias`), el único estado en que se puede pedir plaza; `--year` es el `anyo` del enlace de la tarjeta, nunca el año del OEP de origen que imprime la ficha; `--json` y `--jsonl` juntas son error de uso, y `--limit` negativo también; **`--offline` es error de uso en estos comandos**: sin caché persistente no hay nada que servir (ejecuta la consulta sin `--offline`); un `--grep` sin resultados sale 0, no es error; las listas de admitidos y excluidos llevan nombres y documentos de personas: el paquete no tiene método que las pida ni acepta sus URL (test en `internal/source/oposiciones/parse_test.go`), y los `documents[]` de `jobs show` nunca llevan el enlace de una lista de admitidos, de notas ni del tribunal (test en `internal/source/oposiciones/ficha_test.go`).
+- Cruce con boletines (OPO-04): `jobs cross AÑO/NCONV` y el lote acotado `jobs cross --open --year AAAA --limit N` cruzan cada convocatoria con el tablón de edictos, el BOE y el DOGV. La regla es la de S2 de OPO-04: cada coincidencia es explicable —por identificador (el AÑO/NCONV como dos términos consecutivos del título) o por título normalizado (mayúsculas, tildes y puntuación plegadas, y **todos** los términos del título de la convocatoria dentro del del anuncio; el plegado no lematiza: «bombero» no casa con «bomberos»)— y la salida dice cómo casó (`matched_by` y `detail`); un parecido de título que no llega a la regla es silencio con su nota, nunca un «quizá». **El BOP no se pide nunca** (decisión del propietario del 2026-12-11): el cruce solo clasifica los enlaces que la ficha ya publica (`links[]` con `bulletin`, `reference`, `number` y `date` extraídos del propio enlace, nulos si el enlace no los trae; las páginas de bases no son referencias a boletines). BOE y DOGV se consultan **solo por los días que la ficha enlaza** (una petición educada por día distinto, con el mismo camino por día, criterio de emisor y caché en proceso de `bulletin boe` y `bulletin dogv`: no se duplica nada de PUB-03/PUB-04), y el tablón se lee una vez por comando sobre lo que ya sirve `notices`, mostrado al vuelo sin indexar (P-07). Una fuente caída no rompe el cruce (S6): su `check` sale `checked: false` con la nota de qué no se pudo comprobar, `meta.notice` lo dice y el comando sale 0; solo la ficha de la convocatoria falla el comando (su código de §6.3). En lote, una ficha que no se pudo leer va en el `error` de su item y el lote sigue. El lote se acota (S7): sin `--limit`, a 5 convocatorias; con `--limit`, al valor pedido; el tope se dice en `meta.notice` y las fichas del tope son todo lo que se pide. El cruce no graba observaciones en el historial de estados: eso es de `jobs show`. Un cruce sin identificador y sin filtros de lote es error de uso (exit 2), igual que un identificador junto con `--open`/`--year`, `--limit` negativo y `--offline` (sin caché persistente no hay nada que servir).
+- Historial observado (S5 de OPO-02): el `history` de `jobs show` es lo que **este CLI ha visto cambiar**, no la historia de la fuente; cada entrada lleva `observed_at` (la fecha de la lectura que la vio, truncada al segundo) y vive en `job_status_history` de la base local (ARRANQUE §7.3); una lectura que ve el mismo estado que la última observación no añade entrada, la primera lectura deja una sola entrada con `history_observed: false` y la salida lo dice (texto y `meta`); no se rellena con estados inventados ni se deduce del orden de los documentos: la sección «Historial del proceso selectivo» de la ficha no se lee (S5). El estado actual sale de la cabecera «Fase actual» de la ficha (los ocho rótulos observados están en `internal/source/oposiciones/ficha.go`; un rótulo nuevo es `source_changed`, código 7). Un identificador `YEAR/NCONV` desconocido sale con el código 4 («no encontrada», cita el sitio) y uno mal formado (sin `/`, partes no numéricas) con el 2 de uso (S9); nunca un objeto vacío con código 0.
+- Estado: `jobs list`, `jobs show` y `jobs cross` hechos (Ola 4 · OPO-01, OPO-02 y OPO-04); `jobs pools` con OPO-03. También es la raíz de familia de `jobs pools` (§5.1).
+
+## pools (alias: bolsas)
+- Qué es (para la persona): Bolsas de empleo temporal: las convocatorias activas, su estado y sus documentos.
+- Subcomandos y flags: sin subcomandos (§5.1 define `jobs pools` sin flags). Flags: `--year AAAA` y `--grep TEXTO` (los filtros que el listado permite con los hechos de SPIKE-04; se aplican sobre lo leído y `meta.notice` lo dice), más los comunes `--json`, `--jsonl`, `--limit`, `--refresh`.
+- Cómo reproducir: `ALICANTE_BASE_URL_BOLSAS=http://127.0.0.1:<puerto>/ bin/alicante bolsas --json` y `bin/alicante jobs pools --json` contra las capturas de `testdata/oposiciones/bolsas/` servidas en loopback (los tests de `internal/cli/pools_test.go` las levantan: listado en la raíz y ficha en `bolsa.php`; el arnés `make e2e` llega con su tarea).
+- Herramienta MCP: ninguna (llega con MCP-02).
+- Grupo del índice: EMPLEO PÚBLICO · atajo 10.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/pools.go` → `internal/source/bolsas/` (client.go, parse.go, ficha.go).
+- Fuente: SRC-BOLSAS · `w3.alicante.es/rrhh/bolsas/` (la página municipal `www.alicante.es/es/contenidos/empleo-temporal-ayuntamiento` enlaza aquí) · caché 1 h **dentro del proceso**, igual que oposiciones (§7.2 deja el TTL sin fijar; la hermana cambia al mismo ritmo).
+- Fila legal: docs/legal.md#SRC-BOLSAS (firmada el 2026-12-11, con «sin lectura en origen»: aviso legal y robots de SPIKE-04 §6).
+- Esquema: `schemas/job_pool.json` · goldens `internal/cli/testdata/golden/pools-list.txt`, `pools-list.json` y `pools-list.jsonl`.
+- Capturas: `testdata/oposiciones/bolsas/` (SPIKE-04 §6: página municipal, listado con una bolsa activa y ficha de esa bolsa; las páginas de listas con nombres no están y no se descargarán).
+- Trampas conocidas: la serie de bolsas es distinta de la de oposiciones dentro del mismo `w3.alicante.es`: el `nconv` empieza en 501 y el `idconv` en 1, y la identidad es la terna `(anyo, nconv, idconv)` del enlace; las tarjetas del listado no llevan «Plazas», así que `seats` sale a null; los estados y turnos son vocabularios cerrados copiados de la fuente (un rótulo nuevo es `source_changed`, código 7); una lista sin bolsas activas es un resultado válido (exit 0, lista vacía y `meta`), pero una página sin el contenedor `<main>` o con enlaces y tarjetas que no casan es código 7, nunca una lista corta en silencio; el estado y los documentos de cada convocatoria salen de su ficha (`bolsa.php`), una petición educada más por bolsa con la misma caché, y un fallo de ficha para todo el comando; **`--offline` es error de uso** (sin caché persistente no hay nada que servir); `--json` y `--jsonl` juntas y `--limit` negativo son error de uso; **S4**: una bolsa es una lista de personas — este comando sirve convocatorias, estados y documentos, nunca integrantes, puntuaciones ni identificadores: el paquete no tiene método que pida las páginas de listas (test en `internal/source/bolsas/parse_test.go`), los `documents[]` nunca llevan un enlace de lista, notas ni tribunal aunque la ficha los enlace (test en `internal/source/bolsas/ficha_test.go`) y las claves JSON de la salida son exactamente las del modelo (test en `internal/cli/pools_test.go`).
+- Estado: hecho (Ola 4 · OPO-03). Ruta anidada de §5.1: `jobs pools` (misma orden, misma salida).
+
+## VIVIENDA
+
+## housing (alias: vivienda)
+- Qué es (para la persona): Censo, programas, promociones y convocatorias.
+- Subcomandos y flags: `programs`, `promotions [--status] [--neighbourhood] [--regime]`, `calls [--open]`, `requirements PROGRAMA`, `census`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante housing programs --json` (el cuerpo llega con la Ola 5B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIVIENDA · atajo 11.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice vivienda: programas, promociones y convocatorias en caché).
+- Código: pendiente.
+- Fuente: SRC-PMVA, SRC-PROMO y SRC-BONO (con EXT-GVA-VIV para EVha y el Plan Vive) · webs del Patronato, la sede y la GVA · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/housing_program.json`, `schemas/housing_promotion.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: no hay un listado oficial único de promociones: cada estado lleva su fuente y su fecha; `housing` nunca decide si alguien cumple requisitos (§5.1).
+- Estado: pendiente (Ola 5B · VIV-01..04).
+
+## DEPORTES
+
+`calendar`, `courses`, `track`, `book`, `school` y `entities` son comandos de primer nivel y filas del índice; la raíz oculta `sports` (alias `deportes`) sostiene las rutas anidadas de §5.1 (`sports calendar`, …), que reenvían al mismo cuerpo.
+
+## calendar (alias: calendario)
+- Qué es (para la persona): Fechas de preinscripción, sorteo y matrícula.
+- Subcomandos y flags: `calendar [--season] [--for personas|menores|entidades]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante calendar --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 12.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: fechas y normas en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-WEB · `www.alicante.es` (área Deportes) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/sports_window.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 5C · DEP-01). Ruta anidada de §5.1: `sports calendar`.
+
+## courses (alias: cursos)
+- Qué es (para la persona): Natación y actividades por edad e instalación.
+- Subcomandos y flags: `courses [--age N] [--family] [--facility] [--level]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante courses --age 4 --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 13.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: cursos de la temporada en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-WEB · `www.alicante.es` (área Deportes) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/sports_activity.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 5C · DEP-02). Ruta anidada de §5.1: `sports courses`.
+
+## track (alias: pista, atletismo)
+- Qué es (para la persona): Pista de atletismo: abierta ahora, horario, abonos.
+- Subcomandos y flags: `track [status|hours|rules|tickets|closures]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante track status --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 14.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: instalaciones y normas en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-PISTA · `www.alicante.es/es/equipamientos/estadio-atletismo-joaquin-villar` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/track_status.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el PDF del protocolo vigente no se pudo abrir en la exploración; se lee en SPIKE-15.
+- Estado: pendiente (Ola 5C · DEP-09). Ruta anidada de §5.1: `sports track`.
+
+## book (alias: reservar)
+- Qué es (para la persona): Pistas, abonos e inscripciones (tu cuenta).
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `sports book` / `sports enrol` como handoff a la plataforma).
+- Cómo reproducir: sin implementar todavía; cuando llegue será handoff (y candidato a `tramitar` con navegador, D-21).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 15.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-DEP-PLAT · `w2.alicante.es/ciudadano/` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/handoff.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la plataforma solo admite personas dadas de alta en persona; su pantalla de entrada es dominio de identificación en `internal/tramitar`.
+- Estado: pendiente (Ola 5C · DEP-08). Ruta anidada de §5.1: `sports book`.
+
+## school (alias: deporte-escolar, escolar)
+- Qué es (para la persona): Deporte Escolar: calendarios y clasificaciones.
+- Subcomandos y flags: `school [calendars|standings|schedule|rules] [--sport] [--category]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante school calendars --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 16.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: calendarios en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-ESC · `deporte-escolar.alicante.es` · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el Deporte Escolar nunca guarda ni muestra nombres de deportistas (menores).
+- Estado: pendiente (Ola 5C · DEP-05). Ruta anidada de §5.1: `sports school`.
+
+## entities (alias: entidades)
+- Qué es (para la persona): Reservas de temporada, eventos, campus, subvenciones.
+- Subcomandos y flags: `entities [reservations|events|campus|grants]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante entities reservations --json` (el cuerpo llega con la Ola 5C).
+- Herramienta MCP: ninguna.
+- Grupo del índice: DEPORTES · atajo 17.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: fechas y normas en caché).
+- Código: pendiente.
+- Fuente: SRC-DEP-ENT y SRC-DEP-SUBV · sede electrónica y fichas de trámite · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la presentación es en la sede con firma: handoff, sin escritura desde aquí.
+- Estado: pendiente (Ola 5C · DEP-06). Ruta anidada de §5.1: `sports entities`.
+
+## AYUNTAMIENTO Y DINERO PÚBLICO
+
+## council (alias: pleno)
+- Qué es (para la persona): Próximo pleno, sesiones y órdenes del día.
+- Subcomandos y flags: `next`, `sessions [--year]`, `show ID`; flags del lote: `--limit`, `--json`, `--jsonl`, `--refresh`, `--offline` (rechazada: la fuente no tiene caché persistente).
+- Cómo reproducir: `ALICANTE_BASE_URL_PLENO=http://127.0.0.1:PUERTO/ayuntamiento/plenos/ bin/alicante council sessions --json` contra un servidor que sirva `testdata/publicaciones/pleno/` (los tests lo hacen en `internal/cli/council_test.go` y `internal/app/council_test.go`).
+- Herramienta MCP: `council_next`, `council_show` (readOnlyHint: true; llegan con MCP-01).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 18.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice council, órdenes del día en caché; la herramienta llega con MCP-01).
+- Código: `internal/app/council.go` → `internal/source/pleno/` (client.go, parse.go, agenda.go).
+- Fuente: SRC-PLENO · índice `w3.alicante.es/ayuntamiento/plenos/?anyo=AAAA` · PDF del orden del día `descarga-documento.php?tipo=1&fecha=DD%2FMM%2FAAAA&sesion=N` · caché 6 h.
+- Fila legal: `docs/legal.md` SRC-PLENO (firmada el 2026-12-11; lecturas en origen anotadas el 2026-12-12, P-12).
+- Esquema: `schemas/council_session.json`.
+- Capturas: `testdata/publicaciones/pleno/` (`w3_plenos_fila.html`, `w3_plenos.txt`, `w3_plenos2025.txt`, `orden_del_dia_20261126_s1.pdf`, cabeceras).
+- Trampas conocidas: la clave de sesión es `(fecha, sesion)` del `href`, nunca la posición (un mismo día lleva 2–3 sesiones y el 04-12-2026 va con `sesion=2`); el identificador es `pleno-AAAA-MM-DD-sN`; el año del listado sale del encabezado de la página, no de la consulta; el orden del día es el PDF leído con `internal/pdftext` y numera como el PDF (`I-1.1.`); el motor Go puro no sabe leer el cuerpo de los PDF de PortaFirmas (solo el bloque del sello): sin `pdftotext` en la máquina el PDF es `source_changed` (7), nunca un orden del día vacío; el índice no publica hora de la sesión ni enlace al directo (vienen en la noticia de `www.alicante.es`, sin captura estructurada, no se inventan); `next` mira solo la página que el índice sirve por defecto, no busca en años vecinos.
+- Estado: hecho (Ola 4 · PLENO-01 · T1–T4; la herramienta MCP llega con MCP-01).
+
+## contracts (alias: contratos)
+- Qué es (para la persona): Licitaciones del Ayuntamiento en PLACSP.
+- Subcomandos y flags: `contracts [--open] [--min-budget IMPORTE] [--type CODIGO]`; flags del lote: `--limit`, `--json`, `--jsonl`, `--refresh`, `--offline` (rechazada: la fuente no tiene caché persistente).
+- Cómo reproducir: `ALICANTE_BASE_URL_PLACSP=http://127.0.0.1:PUERTO bin/alicante contracts --json` contra un servidor que sirva `testdata/publicaciones/placsp/` (los tests lo hacen en `internal/cli/contracts_test.go` y `internal/app/contracts_test.go`).
+- Herramienta MCP: `contracts_list` (readOnlyHint: true; llega con MCP-01).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 19.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/contracts.go` → `internal/source/placsp/` (client.go, parse.go, filter.go).
+- Fuente: EXT-PLACSP · `contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom` (ATOM/CODICE) · caché 6 h.
+- Fila legal: `docs/legal.md` EXT-PLACSP (firmada el 2026-12-11; aviso legal y `robots.txt` leídos en origen el 2026-12-12, P-12).
+- Esquema: `schemas/placsp_tender.json` (el de `schemas/tender.json` es el marcador de la entidad SRC-TRANSP del estatuto, que esta implementación sustituye).
+- Capturas: `testdata/publicaciones/placsp/licitaciones.fixture.atom.txt` (derivada, 2026-12-12: 5 entradas reales de otros órganos, de la copia truncada del feed, + la **entrada real del Ayuntamiento**, 69/26, de la copia completa que el propietario descargó después; sin entradas derivadas; teléfonos, correos y NIE ocultos con tokens) y las lecturas del portal (`aviso_legal.html`, `robots.txt`, rechazos del WAF).
+- Trampas conocidas: el criterio de emisor es el **DIR3** que publica el feed en `cac:LocatedContractingParty/cac:Party` (`L01030149`), nunca el parecido del nombre; los DIR3 de la cadena `ParentLocatedParty` son de otros órganos y no se leen; los organismos autónomos del Ayuntamiento quedan pendientes de derivar del propio feed. El canal sirve ficheros de 500 entradas encadenados con `rel="next"`: el comando lee **solo la primera página** (la más reciente) y no rastrea (P-12: `robots.txt` con `Disallow: /`). El plazo es solo `TenderSubmissionDeadlinePeriod`: las mismas entradas llevan `DocumentAvailabilityPeriod` y `ParticipationRequestReceptionPeriod`. La primera copia de la captura va con la codificación doble del texto («Ã³») y las cinco entradas de otros órganos la conservan; la entrada real del Ayuntamiento (69/26), de la segunda copia, llega en UTF-8 limpio: el parser sirve los bytes tal cual (P-04) y el render legible plega los saltos de línea del título. `--type` compara el `TypeCode` de CODICE tal cual (el vocabulario real de la captura: 1, 2, 3, 7, 8, 50).
+- Estado: hecho (Ola 5 · CONT-01 · T2–T4; la herramienta MCP llega con MCP-01).
+
+## grants (alias: subvenciones)
+- Qué es (para la persona): Convocatorias (BDNS).
+- Subcomandos y flags: `grants [--open]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante grants --open --json` (el cuerpo llega con la Ola 5).
+- Herramienta MCP: `grants_list` (readOnlyHint: true).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 20.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/bdns/` (§8.3).
+- Fuente: EXT-BDNS · `infosubvenciones.es` (API REST JSON) · caché 6 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/grant.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el filtro por órgano del Ayuntamiento va en SPIKE-08.
+- Estado: pendiente (Ola 5 · SUBV-01).
+
+## budget (alias: presupuesto)
+- Qué es (para la persona): Presupuesto, modificaciones de crédito y liquidación del ejercicio que publica el portal de gobierno abierto, cada documento con su fecha y su enlace, y los importes por capítulo de los PDF «resumen por capítulos» del presupuesto municipal.
+- Subcomandos y flags: `budget [--year AAAA]` (y la fila en pelo, `alicante presupuesto`); flags comunes `--limit`, `--grep`, `--refresh`, `--json`, `--jsonl`; `--offline` es error de uso (sin caché persistente no hay nada que servir) y `--json --jsonl` juntas también.
+- Cómo reproducir: `ALICANTE_BASE_URL_TRANSPARENCIA=<servidor-de-capturas> bin/alicante budget --year 2025 --json` (y `presupuesto`); sin red, contra las capturas de `testdata/transparencia/` (los tests lo hacen en `internal/cli/budget_test.go` y `internal/app/budget_test.go`).
+- Herramienta MCP: ninguna todavía (`budget_list` readOnlyHint llega con MCP-01).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 21.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/budget.go` → `internal/source/transparencia/`.
+- Fuente: SRC-TRANSP · `www.alicante.es/es/gobierno-abierto` · caché 6 h (aplica la fila de «boletines, pleno, contratos, subvenciones» de §7.2 por ser portal de publicación) **dentro del proceso** (namespace `transparencia`); sin caché persistente.
+- Fila legal: SRC-TRANSP (docs/legal.md, firmada el 2026-12-11; aviso legal y `robots.txt` leídos en origen el 2026-12-12, TRIB-02).
+- Esquema: `schemas/budget_item.json`.
+- Capturas: `testdata/transparencia/` (página del portal, listado de presupuestos, página del ejercicio 2025, listado de modificaciones y los dos PDF «resumen por capítulos» de 2025, TRIB-02, 2026-12-12) más el aviso legal y el `robots.txt` del portal (capturados por TRIB-01 en `testdata/tributos/`).
+- Trampas conocidas: el portal publica el presupuesto **por ejercicio** como una página de documentos (listado «Presupuestos generales», una fila por ejercicio: 2018–2026, la prórroga de 2022 cuenta como ejercicio 2023) y las modificaciones como expedientes enlazados (listado «Modificaciones presupuestarias», el año va en cada título); los importes por capítulo solo están en los PDF «Ingresos/Gastos resumen por capítulos» de la sección municipal, que la fuente baja y lee con `pdftext` (los mismos títulos existen en cada organismo autónomo y ahí son solo enlaces). `--year` sin coincidencia es lista vacía (exit 0), no error. Nada se calcula (S6): ni totales fuera del publicado, ni desviaciones, ni porcentajes de ejecución. Solo se conoce la forma de la página de ejercicio capturada (2025); una página de otro año con otra forma para con `source_changed` (exit 7) en vez de inventarse. Sin `pdftotext` en la máquina, el motor Go extrae el texto de esos PDF pero no separa sus filas de capítulo: el comando sirve igualmente la documentación del ejercicio y las modificaciones (exit 0) y lo dice en `meta.notice` con la razón, y `source_changed` queda para una página cuya forma cambió, nunca para un motor que no puede leer. La fila legal está firmada «sin lectura en origen»; el aviso legal y el `robots.txt` se leyeron el 2026-12-12 (TRIB-02) y están anotados en la fila.
+- Estado: implementado (Ola 5 · TRIB-02).
+
+## taxes (alias: tributos)
+- Qué es (para la persona): Calendario del contribuyente: periodos de pago voluntario por tributo y fecha de cargo de los domiciliados.
+- Subcomandos y flags: `taxes calendar [--year]` (y la fila en pelo, `alicante tributos`); flags comunes `--limit`, `--grep`, `--refresh`, `--json`, `--jsonl`; `--offline` es error de uso (sin caché persistente no hay nada que servir) y `--json --jsonl` juntas también.
+- Cómo reproducir: `ALICANTE_BASE_URL_TRIBUTOS=<servidor-de-capturas> bin/alicante tributos calendario --json` (y `taxes calendar`); sin red, contra las capturas de `testdata/tributos/`.
+- Herramienta MCP: ninguna todavía (`taxes_calendar` readOnlyHint llega con MCP-01).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 22.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/taxes.go` → `internal/source/tributos/`.
+- Fuente: SRC-TRIB (`/es/contenidos/calendario-del-contribuyente`) · `www.alicante.es` · caché 7 días (calendario fiscal, §7.2) **dentro del proceso** (namespace `tributos`); sin caché persistente.
+- Fila legal: SRC-TRIB (docs/legal.md, firmada el 2026-12-11; aviso legal y `robots.txt` leídos en origen el 2026-12-12, TRIB-01).
+- Esquema: `schemas/tax_period.json`.
+- Capturas: `testdata/tributos/calendario-del-contribuyente.html` (página completa, TRIB-01, 2026-12-12) más el `robots.txt` y el aviso legal del portal.
+- Trampas conocidas: la página publica el calendario **recurrente**, «de cada año», sin año ni selector de año: las fechas que sirve el comando llevan el año pedido (`--year`) o el de la consulta, y así lo dice `meta.notice`; no se inventa un año y no se computa nada (la regla de traslado al día hábil posterior viaja como la nota que la página publica: el cómputo es PLZ-01, `deadline`). Una fila sin periodo ni fecha de cargo legibles, una tabla que falta o una lista de plazos sin la forma capturada paran con `source_changed` (exit 7): nunca se devuelve menos de lo que la página lista. El identificador es el slug del nombre del tributo más el año, nunca la posición de la fila. La sección «Sistemas especiales de pago» (fraccionamiento IBI en 6 plazos) entra como periodos solo con fecha de cargo. El pago y los recibos son handoff; este comando solo muestra el calendario.
+- Estado: implementado (Ola 5 · TRIB-01).
+
+## holidays (alias: inhabiles)
+- Qué es (para la persona): Días inhábiles en Alicante y comprobación de una fecha.
+- Subcomandos y flags: `holidays [--year]` / `holidays check FECHA`.
+- Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante inhabiles --json` y `bin/alicante inhabiles check 2026-01-01 --json`.
+- Herramienta MCP: ninguna todavía (`holidays` readOnlyHint llega con MCP-01).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · fila sin número de atajo.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/holidays.go` → `internal/source/sede/`.
+- Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché de 7 días **dentro del proceso** (namespace `sede-inhabiles`); sin caché persistente.
+- Fila legal: SRC-SEDE (docs/legal.md, firmada el 2026-12-11).
+- Esquema: `schemas/holiday.json` (días) y `schemas/holiday-check.json` (veredicto de `check`).
+- Capturas: `testdata/sede/inhabiles.html` (página completa, SPIKE-02).
+- Trampas conocidas: la página publica solo el año en curso (2026 en la captura); una fecha fuera de los años publicados nunca sale como «hábil»: el comando avisa de que no tiene ese calendario y hasta qué año llega (exit 4), y los años cubiertos viajan en `meta.notice` («años publicados: 2026») y en el pie del texto. Una entrada de la lista que el parser no entiende (sin dos puntos tras `</strong>`, fecha imposible como «30 de febrero de 2026», mes desconocido) para el parse con `source_changed` (exit 7): nunca se devuelve menos de lo que la página lista. Una redirección a un host fuera de la lista de permitidos sale `outside_sede` (exit 2). `scope` solo cuando la página lo marca («(Fiesta Comunidad)» → autonómico, «(Fiesta Local)» → local); si no lo marca, null. Los sábados y domingos del año son inhábiles por la regla que la propia página enuncia. Fechas en prosa castellana («1 de enero de 2026»), sin ISO en el HTML. `holidays check` no admite `--year`, `--grep` ni `--limit` (error de uso).
+- Estado: implementado (Ola 2 · SEDE-02).
+
+## deadline (alias: plazo)
+- Qué es (para la persona): Cómputo de plazos de la Ley 39/2015 con el calendario de días inhábiles de la Sede.
+- Subcomandos y flags: `deadline --from DATE --days N [--business|--natural]|--months N|--years N`.
+- Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante plazo --from 2026-01-01 --days 3 --json` y `bin/alicante plazo --from 2026-01-15 --months 1`.
+- Herramienta MCP: ninguna todavía (`deadline_compute` readOnlyHint llega con MCP-01).
+- Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 23.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: `internal/app/deadline.go` → `internal/deadline/` (puro: sin red, sin reloj implícito, §8.2).
+- Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché 7 días (inhábiles).
+- Fila legal: SRC-SEDE (docs/legal.md, firmada el 2026-12-11).
+- Esquema: la vista JSON es la propia de la fila, `DeadlineView` en `internal/app` (sin cambio en `internal/model` ni en `schemas/`); los días del calendario salen en `holidays` con `schemas/holiday.json`.
+- Capturas: `testdata/sede/inhabiles.html` (página completa, SPIKE-02).
+- Trampas conocidas: cada paso del cómputo cita su artículo de la Ley 39/2015 (30.1 exclusiones, 30.2 naturales explícitos, 30.3 inicio y mes sin día equivalente, 30.4 prórroga del último día inhábil); el modo `--business` es el defecto de los plazos por días (art. 30.1) y `--natural` nunca sale por defecto (art. 30.2); agosto se cuenta como hábil y la salida lo dice cuando el cómputo lo toca, con su art. 43.4 (S7: ninguna fuente capturada lo declara inhábil para Alicante); `--days`, `--months` y `--years` son excluyentes (una cantidad por consulta) y `--business`/`--natural` solo aplican a `--days`; una fecha de `--from` o un vencimiento fuera de los años publicados es error tipado (exit 4) que lista los años cubiertos, igual que `holidays`, y el cómputo no continúa (S6); `--offline` es error de uso (la fuente no tiene caché persistente); `--json` y `--jsonl` juntas son error de uso.
+- Estado: implementado (Ola 3 · PLZ-01).
+
+- Interpretación documentada (PLZ-01): el vencimiento por meses o años se ancla al número de día de la notificación (de fecha a fecha: notificado el 15, vence el 15; notificado el 31 de enero, el 28 de febrero por el art. 30.3), que es la lectura dominante y la que hace coherente la regla del día sin equivalente. El «día siguiente» como primer día contado se aplica igual en días y en meses, así que vence = notificación + cantidad. La cita del paso de inicio es el art. 30.3 en todos los casos: ese artículo rige los plazos de meses y años, y para los días la regla del día siguiente llega por doctrina, no por los arts. 30.1-30.4; se cita el 30.3 porque es el único que la enuncia.
+
+## CIUDAD
+
+## bus
+- Qué es (para la persona): Autobuses urbanos: paradas, llegadas y rutas.
+- Subcomandos y flags: `bus stops|arrivals|route`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante bus stops --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: `transit_arrivals` (readOnlyHint: true, Ola 6).
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/gtfs/` y `internal/source/movilidad/` (§8.3).
+- Fuente: EXT-GTFS-BUS y SRC-MOV · NAP de transporte y `movilidad.alicante.es` · caché 60 s (tiempos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; la licencia del GTFS la fija H-01).
+- Esquema: `schemas/stop.json`, `schemas/arrival.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el GTFS se descarga con registro en el NAP (cabecera de autenticación).
+- Estado: pendiente (Ola 6 · MOV-01).
+
+## tram
+- Qué es (para la persona): El TRAM: paradas y próximos tranvías.
+- Subcomandos y flags: `tram stops|next`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante tram stops --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: ninguna.
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/gtfs/` (§8.3).
+- Fuente: EXT-GTFS-TRAM · GTFS estático de FGV · caché 60 s (tiempos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; licencia y token en H-01).
+- Esquema: `schemas/stop.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la descarga lleva un token por parámetro.
+- Estado: pendiente (Ola 6 · MOV-02).
+
+## parking
+- Qué es (para la persona): Parkings públicos.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 lo condiciona a SPIKE-07 y H-01).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante parking --json` (el cuerpo llega con la Ola 6, si H-01 lo aprueba).
+- Herramienta MCP: ninguna.
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/movilidad/` (§8.3).
+- Fuente: SRC-MOV · `movilidad.alicante.es` · caché 60 s (parkings).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/parking.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el backend de «Alicante se mueve» es desconocido; API [S] en SPIKE-07.
+- Estado: pendiente (Ola 6 · MOV-03).
+
+## air (alias: aire)
+- Qué es (para la persona): Calidad del aire por estación.
+- Subcomandos y flags: `air [--station]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante air --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: `air` (readOnlyHint: true).
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/aire/` (§8.3).
+- Fuente: SRC-AIRE-M y EXT-AIRE · estaciones municipales y `rvvcca.pica.gva.es` · caché 60 s.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/air_reading.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la API de la red valenciana está [S] en SPIKE-07.
+- Estado: pendiente (Ola 6 · ENV-01).
+
+## beaches (alias: playas)
+- Qué es (para la persona): Estado de las playas.
+- Subcomandos y flags: sin subcomandos todavía.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante beaches --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: `beaches` (readOnlyHint: true).
+- Grupo del índice: CIUDAD · atajo 24.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/source/playas/` (§8.3).
+- Fuente: SRC-PLAYAS · `www.alicante.es` (banderas azules e informes) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/beach.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: el estado diario de bandera va en SPIKE-07.
+- Estado: pendiente (Ola 6 · ENV-02).
+
+## VIDA DIARIA
+
+## pharmacies (alias: farmacias)
+- Qué es (para la persona): dónde consultar las farmacias de guardia de Alicante.
+- Subcomandos y flags: `pharmacies [--date D] [--zone Z] [--near CALLE]` (los flags se reciben y se usan para redactar la instrucción; el dato no lo sirve este programa).
+- Cómo reproducir: `bin/alicante farmacias` y `bin/alicante farmacias --json`.
+- Herramienta MCP: `pharmacies`, llega con MCP-01.
+- Grupo del índice: VIDA DIARIA · atajo 25.
+- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Buscable con `search`: sí (índice de comandos) cuando llegue UX-03.
+- Código: `internal/app/pharmacies.go` → `internal/cli/pharmacies.go`. **Sin paquete de fuente**: no se lee la fuente.
+- Fuente: EXT-FARMA · `https://cofalicante.com/farmacias-de-guardia/` · sin peticiones.
+- Fila legal: docs/legal.md#EXT-FARMA. **no-go para el API y go para el enlace**: el aviso legal del Colegio prohíbe extraer y reutilizar su base de datos, así que el comando entrega el buscador oficial y el teléfono.
+- Esquema: `schemas/handoff.json` (el objeto de §6.4) · goldens `pharmacies.txt` y `pharmacies.json`.
+- Capturas: el spike `docs/spikes/SPIKE-12-farmacias.md` conserva la forma del endpoint y los hechos medidos; las capturas del API se retiraron al conocer el aviso legal.
+- Trampas conocidas: el Colegio publica el turno por un API REST propio y **sus condiciones no permiten reutilizarlo**, así que servirlo aquí queda fuera hasta que haya autorización escrita; el turno cambia a las 09:30 (00:09 en algunas localidades como Torrevieja, según su propio roster) y el teléfono del Colegio es el único dato de contacto que el API no da. `--near` necesita el callejero oficial, que aún no está integrado: se dice en la respuesta.
+- Estado: hecho como handoff (Ola 2 · FARMA-01 · fallback de no-go de SPIKE-12). El servicio del turno queda pendiente de autorización del Colegio.
+
+## recycling (alias: reciclaje)
+- Qué es (para la persona): Ecopuntos, ecoparques y enseres.
+- Subcomandos y flags: `recycling ecopoints [--date] [--district]`, `recycling ecoparks`, `recycling bulky`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante recycling ecopoints --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 26.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-ECO y SRC-ENSERES · `www.alicante.es/es/contenidos/ecoparque-y-ecopuntos` · caché 24 h (ecopuntos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/eco_point.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: los ecopuntos son móviles (calendario semanal); la recogida de enseres es escritura en la concesionaria: solo handoff.
+- Estado: pendiente (Ola 6B · DIA-01).
+
+## water (alias: agua)
+- Qué es (para la persona): Cortes de agua programados.
+- Subcomandos y flags: `water outages [--street]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante water outages --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 27.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: EXT-AGUA · web de Aguas de Alicante · caché 6 h.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/water_outage.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: las alertas del propio servicio se enlazan, no se replican.
+- Estado: pendiente (Ola 6B · DIA-04).
+
+## zbe (alias: zbe)
+- Qué es (para la persona): Zona de Bajas Emisiones.
+- Subcomandos y flags: `zbe [--label 0|ECO|C|B|none] [--resident]`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante zbe --label C --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 28.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-ZBE · ordenanza (Pleno de 30-12-2024, BOP nº 5 de 9-1-2025) y FAQ · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: no interpreta: cita el artículo; el alta en la plataforma es handoff.
+- Estado: pendiente (Ola 6B · DIA-05).
+
+## towing (alias: grua)
+- Qué es (para la persona): Grúa y depósito de vehículos.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `towing` sin flags).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante towing --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 29.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-GRUA · fichas de trámite y ordenanza fiscal (tasas) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: no hay consulta por matrícula en línea («en breve» según la web): vigilancia `service-online` cuando aparezca.
+- Estado: pendiente (Ola 6B · DIA-06).
+
+## places (alias: equipamientos)
+- Qué es (para la persona): Bibliotecas, mercados, oficinas: horarios.
+- Subcomandos y flags: `places [--kind] [--open-now] [--grep]`, `places show ID`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante places --open-now --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 30.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice equipamientos).
+- Código: pendiente.
+- Fuente: SRC-EQUIP · `www.alicante.es/es/equipamientos/...` · caché 24 h (equipamientos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/facility.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (Ola 6B · DIA-02).
+
+## street (alias: calle)
+- Qué es (para la persona): Callejero oficial.
+- Subcomandos y flags: `street NOMBRE`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante street Explanada --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 31.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice del callejero oficial).
+- Código: pendiente → `internal/source/opendata/` (§8.3).
+- Fuente: SRC-OPEN y SRC-GUIA · `datosabiertos.alicante.es` (callejero CSV/XLS) · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; la licencia de cada conjunto se copia en `meta.license`).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: los conjuntos de datos abiertos tienen licencias mezcladas (ODbL, CC BY, sin especificar).
+- Estado: pendiente (Ola 6B · DIA-03).
+
+## lost-found (alias: objetos-perdidos)
+- Qué es (para la persona): Oficina de objetos perdidos.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `lost-found` sin flags).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante lost-found --json` (el cuerpo llega con la Ola 6B).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 31.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-PERDIDOS · fichas de la Policía Local · TTL sin fijar en §7.2.
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la consulta en línea anunciada («en breve») todavía no existe: vigilancia `service-online`.
+- Estado: pendiente (Ola 6B · DIA-06).
+
+## report-issue (alias: aviso)
+- Qué es (para la persona): Canales oficiales para avisar de incidencias.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `report-issue` sin flags).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante report-issue --json` (el cuerpo llega con la Ola 6).
+- Herramienta MCP: ninguna.
+- Grupo del índice: VIDA DIARIA · atajo 31.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: SRC-INC · formulario SAIC y «Tú haces Alicante» · sin caché (solo canales).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/handoff.json`.
+- Capturas: ninguna todavía.
+- Trampas conocidas: fuera de la v1 como escritura: solo se dan los canales (handoff).
+- Estado: pendiente (Ola 6 · ENV-03).
+
+## HERRAMIENTAS
+
+## search (alias: buscar)
+- Qué es (para la persona): Buscador universal: comandos, normativa, trámites y más.
+- Subcomandos y flags: `search TEXT [--in commands,regs,procedures,jobs,notices,council] [--limit N]`.
+- Cómo reproducir: `bin/alicante search cita --json` (comandos, sin índice previo), `bin/alicante search "terrazas ruido" --json` (artículos; el índice lo llena `regs sync`) y `bin/alicante search cita --in council --json` (el aviso de que los plenos no tienen índice). Los tests lo hacen en `internal/cli/search_test.go` (texto, `--json`, `--jsonl`, goldens `internal/cli/testdata/golden/search.txt`, `search.json` y `search.jsonl`) y en `internal/app/search_test.go` (el caso de uso contra un índice real en temp).
+- Herramienta MCP: `search` (readOnlyHint: true) — llega con MCP-01.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía (el `/` de la TUI llega con TUI-01).
+- Buscable con `search`: no (es el propio buscador).
+- Código: `internal/app/search.go` (caso de uso; el pliegue vive en `internal/filter`) ← `internal/cli/search.go` (cuerpo, render y la proyección del índice de comandos de `internal/cli/index.go` a la app con `app.WithCommandIndex`).
+- Fuente: ninguna (índices locales: sin red; si el bloque de normativa no da resultados, el aviso propone `alicante regs sync`; si el índice no está sincronizado no se inventa nada, P-04).
+- Fila legal: pendiente (no consulta ninguna web; docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente (los tipos del resultado son la vista propia de `internal/app`, sin cambio de modelo ni de esquema; el JSON no lleva esquema dedicado todavía).
+- Capturas: ninguna (índices locales, sin red).
+- Trampas conocidas: **el alcance de esta rebanada son los dos índices que existen** (L2 de odd/tasks/UX-03-search.md): los comandos (el índice agrupado de §5.4, una entrada por clave de fila, con grupo, atajo y fila) y los artículos de normativa (el FTS5 que llena `regs sync`, reutilizando `SearchArticlesIn`). El pliegue de mayúsculas, tildes y valenciano vive en `internal/filter` (`inhabil` encuentra `inhabiles` y `inhàbils`); la coincidencia es por token, subcadena del texto plegado de alias + nombre + descripción. `--in` es vocabulario cerrado: un valor fuera es error de uso; `procedures`, `jobs`, `notices` y `council` se aceptan y el aviso nombra lo que falta («Sin índice todavía: …»), nunca se finge que se buscaron. El bloque de comandos va siempre primero y el de artículos después, en una sola lista; `--limit` corta la lista en el orden. La consulta solo de artículos devuelve el fragmento y el comando que abre el artículo (`alicante normativa show <id> --article <n>`). `--grep`, `--since` y `--until` son error de uso (el texto a buscar es el argumento); `--json --jsonl` también; un texto vacío también. Con `--in commands` la respuesta no lleva el aviso de `regs sync` ni la fuente de normativa en `meta`.
+- Estado: hecho (UX-03 · comandos y artículos en texto, `--json` y `--jsonl`; trámites, oposiciones, edictos y plenos entran cuando cada uno tenga su índice; la TUI llega con TUI-01 y la herramienta MCP con MCP-01).
+
+## watch (alias: vigilar)
+- Qué es (para la persona): Vigilancias que avisan cuando algo cambia.
+- Subcomandos y flags: `watch add|list|run|rm`.
+- Cómo reproducir: sin implementar todavía; cuando llegue, vigilancias contra capturas (dos capturas consecutivas dan exactamente los eventos esperados).
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/watch/` (§8.3).
+- Fuente: ninguna (vigila las fuentes ya definidas por tipo, §5.3; sinks ntfy, Telegram, webhook, stdout).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: un aviso nunca incluye datos personales ni el texto completo de un edicto con nombres de terceros (P-07).
+- Estado: pendiente (Ola 7 · WATCH-01, WATCH-02).
+
+## doctor
+- Qué es (para la persona): Diagnóstico: fuentes, Cl@ve, caché y esquemas.
+- Subcomandos y flags: sin subcomandos todavía.
+- Cómo reproducir: sin implementar todavía.
+- Herramienta MCP: `doctor` (readOnlyHint: true).
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente.
+- Fuente: ninguna (diagnóstico local; `doctor --clean` borra las sesiones de tramitar).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (ola sin fijar en el backlog de §15).
+
+## mcp
+- Qué es (para la persona): Servidor MCP para agentes.
+- Subcomandos y flags: `mcp [--http] [--bind] [--token] [--allow-tramitar]`.
+- Cómo reproducir: sin implementar todavía; cuando llegue, `make mcp-smoke` (cliente del SDK contra capturas).
+- Herramienta MCP: es el servidor entero (§9).
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/mcp/` (§8.3).
+- Fuente: ninguna (expone las herramientas de §9).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: sin `--allow-tramitar`, ninguna herramienta es mutante y `book`/`cancel` de cita no se registran nunca; transporte HTTP con token obligatorio fuera de loopback.
+- Estado: pendiente (Ola 8 · MCP-01..04).
+
+## skills
+- Qué es (para la persona): Skills para agentes.
+- Subcomandos y flags: sin subcomandos todavía (§5.1 define `skills` sin flags).
+- Cómo reproducir: sin implementar todavía.
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `internal/agentdocs/` (sirve `internal/agentdocs/SKILL.md`).
+- Fuente: ninguna (documentación embebida en el binario).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: la rúbrica de `SKILL.md` incluye tramitar: permiso antes de empezar, nunca credenciales, `--confirm` solo tras el «sí».
+- Estado: pendiente (Ola 8 · AGENT-01).
+
+## schema
+- Qué es (para la persona): Esquemas JSON de la salida.
+- Subcomandos y flags: `schema NAME`.
+- Cómo reproducir: sin implementar todavía.
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: pendiente → `schemas/` (los ficheros ya existen de MODEL-01).
+- Fuente: ninguna (esquemas embebidos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: `schemas/envelope.json` (y un esquema por salida; `make golden` los mantiene al día).
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: pendiente (ola sin fijar en el backlog de §15).
+
+## help (alias: ayuda)
+- Qué es (para la persona): Índice agrupado y guías por tema.
+- Subcomandos y flags: `help [TEMA]` (temas: citas, normativa, empleo, vivienda, deportes, dinero, ciudad, vida-diaria, herramientas).
+- Cómo reproducir: `bin/alicante` o `bin/alicante help` (imprime el índice agrupado, golden en `internal/cli/testdata/golden/index.txt`); `bin/alicante help cita` imprime la guía del comando.
+- Herramienta MCP: ninguna.
+- Grupo del índice: HERRAMIENTAS · sin atajo de número.
+- Pantalla TUI: ninguna todavía (la tecla `?` del índice llega con TUI-01).
+- Buscable con `search`: no todavía.
+- Código: `internal/cli/cli.go` (`registerHelp`, `helpFunc`) → hecho en UX-02.
+- Fuente: ninguna (nace del árbol de comandos).
+- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Esquema: pendiente.
+- Capturas: ninguna todavía.
+- Trampas conocidas: ninguna conocida.
+- Estado: hecho (Ola 1 · UX-02).

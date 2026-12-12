@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/appointment_service.json",
+  "title": "AppointmentService",
+  "description": "Gestión with online booking of the citaprevia system (ARRANQUE §4, SRC-CITA, corrected by SPIKE-01). The source has no compound ÁREA-GESTIÓN code: the gestión is the (area_id, queue_id) pair, and the queue id is local to its area.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","area_id","queue_id","area","name","phone_only","needs_reason"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "area_id": {
+      "description": "id of the área of /servicio (one letter)",
+      "type": "string",
+      "minLength": 1
+    },
+    "queue_id": {
+      "description": "id of the gestión under /cola, local to its área",
+      "type": "string",
+      "minLength": 1
+    },
+    "area": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": ["string","null"]
+    },
+    "office": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "phone": {
+      "type": ["string","null"]
+    },
+    "email": {
+      "type": ["string","null"]
+    },
+    "phone_only": {
+      "description": "true when the source marks colaRestringida: the app hides the online booking panel",
+      "type": "boolean"
+    },
+    "days_ahead": {
+      "description": "booking horizon of the gestión in days (maxCitas of the source)",
+      "type": ["integer","null"],
+      "minimum": 0
+    },
+    "needs_reason": {
+      "type": "boolean"
+    }
+  }
+}

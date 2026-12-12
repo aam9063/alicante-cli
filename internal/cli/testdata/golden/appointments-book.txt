@@ -1,0 +1,8 @@
+Reserva de R-A · 2026-12-12 a las 09:00
+
+Persona: Ana Pérez Gómez · NIF ***678Z* · ***123 · ***@ejemplo.es
+Perfil: ana
+
+Enviado: no (simulación).
+
+Fuente: Ayuntamiento de Alicante · citaprevia.alicante.es · consultado hace 2 min · Simulación: no se ha enviado nada. Repite el comando con --confirm cuando quieras reservar de verdad.

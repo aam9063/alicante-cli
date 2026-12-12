@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports_window.json",
+  "title": "SportsWindow",
+  "description": "Enrolment, draw, booking or grant period of the sports program (ARRANQUE §4, SRC-DEP-WEB, SRC-DEP-ESC, SRC-DEP-ENT).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","kind"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["preinscripcion","sorteo","matricula","renovacion","reserva_temporada","inscripcion_escolar","subvencion"]
+    },
+    "audience": {
+      "type": ["string","null"],
+      "enum": ["personas","menores","entidades", null]
+    },
+    "from": {
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "to": {
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "opens_at_time": {
+      "type": ["string","null"],
+      "pattern": "^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$"
+    }
+  }
+}

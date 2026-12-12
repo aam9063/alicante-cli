@@ -1,0 +1,7 @@
+
+  CIUDAD
+
+  > 24  bus · tram · parking · aire · playas
+        schema      
+  Uso: alicante bus [flags]
+  ↑/↓  mover       enter  abrir       esc  volver       q  salir

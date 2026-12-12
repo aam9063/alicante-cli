@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "2026/36524",
+      "source": "EXT-DOGV",
+      "source_url": "https://dogv.gva.es/dogv-portal/dogv?date=2026-12-10&lang=es",
+      "retrieved_at": "2026-12-10T16:15:06+01:00",
+      "bulletin": "DOGV",
+      "number": "10511",
+      "date": "2026-12-10",
+      "issuer": "Ayuntamiento de Alicante",
+      "title": "ANUNCIO de la convocatoria del proceso selectivo para la provisión en propiedad de una plaza de cocinero o cocinera, del turno de promoción interna, y sistema concurso-oposición, de la oferta pública de empleo del año 2025.",
+      "kind": "A) OFERTAS DE EMPLEO PÚBLICO, OPOSICIONES Y CONCURSOS",
+      "url": "https://dogv.gva.es/es/resultat-dogv?signatura=2026/36524",
+      "pdf_url": null
+    }
+  ],
+  "meta": {
+    "source": "EXT-DOGV",
+    "source_url": "https://dogv.gva.es/dogv-portal/dogv",
+    "retrieved_at": "2026-12-10T16:15:06+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Diari Oficial de la Generalitat Valenciana",
+    "notice": "Se consultó el DOGV del 2026-12-10. Se sirve la edición en castellano (lang=es): el DOGV publica cada anuncio también en valenciano y aquí no se traduce ni se fusiona. Los anuncios se muestran al vuelo y no se guardan en el equipo."
+  }
+}

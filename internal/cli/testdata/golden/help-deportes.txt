@@ -1,0 +1,7 @@
+  DEPORTES
+   12  calendario  Fechas de preinscripción, sorteo y matrícula
+   13  cursos      Natación y actividades por edad e instalación
+   14  pista       Pista de atletismo: abierta ahora, horario, abonos
+   15  reservar    Pistas, abonos e inscripciones (tu cuenta)
+   16  escolar     Deporte Escolar: calendarios y clasificaciones
+   17  entidades   Reservas de temporada, eventos, campus, subvenciones
