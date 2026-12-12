@@ -1,0 +1,15 @@
+<html><head><title>P&aacute;gina Rechazada</title><link rel='stylesheet' type='text/css' HREF='https://webpub2.igae.hacienda.gob.es/public/include/css/apm.css'></head>
+				<body>
+					<table class='main_table'>
+						<tr valign='top'>
+							<td>
+								<table width='500px' cellpadding='10'>
+									<tr><td><h1>Autorizaci&oacute;n Requerida</h1></td></tr>
+									<tr><td><font color=red><b>Explicaci&oacute;n:</b> Tu usuario no ha sido autorizado para acceder a la aplicaci&oacute;n o la aplicaci&oacute;n no existe.<br><br></font></td></tr>
+									<tr><td><a href='javascript:history.go(-1)'>Volver atr&aacute;s<br><br><a href=http://www.pap.hacienda.gob.es>Iniciar Acceso</a></a></td></tr>
+								</table>
+							</td>
+						</tr>
+					</table><br/>
+					<div id='page_footer'><div>Ministerio de Hacienda - Secretar&iacute;a de Estado de Presupuestos y Gastos</div></div>
+				</body></html>
