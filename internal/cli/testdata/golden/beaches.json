@@ -1,0 +1,39 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "39",
+      "source": "SRC-PLAYAS",
+      "source_url": "https://idrometeo.es/services/swMapa.svc/ObtenerCostasYPlayasGeoJSon?pLoginID=18&pIdioma=es-ES",
+      "retrieved_at": "2026-12-12T22:41:00+01:00",
+      "name": "Playa de San Juan",
+      "blue_flag": true,
+      "flag": null,
+      "water_quality": "Agua excelente",
+      "water_temp": 17.92,
+      "temp_max": 17,
+      "temp_min": 11,
+      "weather": "sol",
+      "wind_direction": "Viento este",
+      "wind_force": 6,
+      "humidity": 79,
+      "uv_index": "UVI Máx: Baja",
+      "jellyfish": null,
+      "ph": null,
+      "analysis_date": "2026-09-06T00:00:00",
+      "recommendation": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Excelente",
+      "published_at": "2026-12-12T22:40:00+01:00"
+    }
+  ],
+  "meta": {
+    "source": "SRC-PLAYAS",
+    "source_url": "https://idrometeo.es/services/swMapa.svc/ObtenerCostasYPlayasGeoJSon?pLoginID=18&pIdioma=es-ES",
+    "retrieved_at": "2026-12-12T22:41:00+01:00",
+    "published_at": null,
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Estado de playas: la concesionaria del servicio de agua de Alicante en la plataforma idrometeo.es",
+    "notice": "Estado publicado por la plataforma el 2026-12-12 22:40 (hora de Madrid). La plataforma no publica ahora mismo la bandera de baño de ninguna playa leída. La plataforma no publica el pH de ninguna playa leída. La plataforma no publica ocupación ni aforo de las playas."
+  }
+}

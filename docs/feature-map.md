@@ -546,20 +546,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 6 · ENV-01).
 
 ## beaches (alias: playas)
-- Qué es (para la persona): Estado de las playas.
-- Subcomandos y flags: sin subcomandos todavía.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante beaches --json` (el cuerpo llega con la Ola 6).
+- Qué es (para la persona): Estado de las playas: bandera de baño, calidad del agua y tiempo que publica la plataforma de la concesionaria del servicio de agua.
+- Subcomandos y flags: sin subcomandos; comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--grep`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes.
+- Cómo reproducir: `ALICANTE_BASE_URL_PLAYAS=<servidor de capturas> bin/alicante beaches --json` (patrón `make e2e`: un httptest con `testdata/playas/` envuelto como lo sirve el cable; sin servidor no hay red en los tests).
 - Herramienta MCP: `beaches` (readOnlyHint: true).
 - Grupo del índice: CIUDAD · atajo 24.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/playas/` (§8.3).
-- Fuente: SRC-PLAYAS · `www.alicante.es` (banderas azules e informes) · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/beach.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el estado diario de bandera va en SPIKE-07.
-- Estado: pendiente (Ola 6 · ENV-02).
+- Código: internal/app/beaches.go → internal/source/playas/.
+- Fuente: SRC-PLAYAS · `https://idrometeo.es/services/swMapa.svc/ObtenerCostasYPlayasGeoJSon?pLoginID=18&pIdioma=es-ES` (una petición GET anónima) · caché 1 h (TTL propuesto por ENV-02; §7.2 no lo fija, pendiente de ratificación del dueño).
+- Fila legal: docs/legal.md#SRC-PLAYAS (firmada el 2026-12-11; lectura en origen anotada el 2026-12-12, SPIKE-07).
+- Esquema: `schemas/beach.json` (completado por ENV-02 solo con lo que la plataforma publica).
+- Capturas: `testdata/playas/playas.json` (GeoJSON interior ya un-quoteado, 10 features, sin `UsuarioPublica`) y `testdata/playas/headers-playas.txt`.
+- Trampas conocidas: la respuesta es un string JSON doblemente codificado (se un-quotea antes de parsear); el primer feature es el polígono de costa (`Tipo` «Costa», `Nombre` «Costa Blanca (ALC)») y se descarta por `Tipo` con cinturón por nombre vacío; la bandera llega `null` fuera de temporada (2026-12-12) y los enteros 1/2/3 son verde/amarilla/roja según `infoplayas.js` (`ICON_BANYO`), cualquier otra forma sale con código 7; no hay bloque de ocupación ni aforo; `NivelPH` siempre `null` en la captura (el pH ausente se dice en `meta.notice`, no se rellena); el correo del operador (`UsuarioPublica`) no se lee ni se sirve (P-07); `Servicios`/`Equipamientos`/`CertificadosCalidad` van vacíos en la captura y su forma por elemento no está capturada: no se modela.
+- Estado: hecha (ENV-02 · T2-T4).
 
 ## VIDA DIARIA
 
@@ -769,7 +769,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Qué es (para la persona): Servidor MCP para agentes.
 - Subcomandos y flags: `mcp [--http] [--http-addr host:puerto] [--token <secreto>] [--allow-tramitar]` (MCP-03: `--http` sirve el mismo servidor por HTTP en `127.0.0.1:7861/mcp` por defecto; `--http-addr` cambia la dirección, y fuera de loopback `--token` es obligatorio: sin él, error de uso y el socket no se abre; `--token` acepta también el entorno `ALICANTE_MCP_TOKEN`; `--http-addr` y `--token` sin `--http` son error de uso, porque stdio es el transporte por defecto; `--allow-tramitar` se rechaza con un error de uso que nombra MCP-04 hasta entonces, también con `--http`).
 - Cómo reproducir: `bin/alicante mcp` con un cliente MCP por stdio (inicialice, tools/list, tools/call contra capturas en loopback con `ALICANTE_BASE_URL_EDICTOS` y `ALICANTE_BASE_URL_OPOSICIONES`; resources/list, resources/templates/list, resources/read de una norma indexada, prompts/list y prompts/get); por HTTP, `bin/alicante mcp --http [--token <secreto>]` y el cliente del SDK contra `http://127.0.0.1:7861/mcp` (initialize y tools/list sobre HTTP; sin token o con token equivocado la respuesta es 401); cuando llegue su tarea, `make mcp-smoke`.
-- Herramienta MCP: es el servidor entero (§9). Registradas hoy (26, todas readOnlyHint: true): `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show`, `procedures_search`, `procedure_show`, `access_link`, `notices_list`, `regs_list`, `regs_search`, `reg_show`, `regs_drafts`, `urban_regs_search`, `jobs_list`, `job_show`, `bulletin_list` (boe|dogv), `council_next`, `council_show`, `contracts_list`, `budget_show`, `taxes_calendar`, `holidays`, `deadline_compute`, `news`, `events`, `search`. Esperan a su tarea: `grants_list` (SUBV-01), `transit_arrivals`, `air` y `beaches` (Ola 6), `doctor` (sin caso de uso en internal/app). Nunca en MCP: `appointments_book`, `appointments_cancel` (D-05). Con MCP-04: `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura) y `tramitar_start`, `tramitar_fill`, `tramitar_click` (destructiveHint) solo con `--allow-tramitar` (D-16).
+- Herramienta MCP: es el servidor entero (§9). Registradas hoy (27, todas readOnlyHint: true): `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show`, `procedures_search`, `procedure_show`, `access_link`, `notices_list`, `regs_list`, `regs_search`, `reg_show`, `regs_drafts`, `urban_regs_search`, `jobs_list`, `job_show`, `bulletin_list` (boe|dogv), `council_next`, `council_show`, `contracts_list`, `budget_show`, `taxes_calendar`, `holidays`, `deadline_compute`, `news`, `events`, `beaches`, `search`. Esperan a su tarea: `grants_list` (SUBV-01), `transit_arrivals` y `air` (Ola 6), `doctor` (sin caso de uso en internal/app). Nunca en MCP: `appointments_book`, `appointments_cancel` (D-05). Con MCP-04: `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura) y `tramitar_start`, `tramitar_fill`, `tramitar_click` (destructiveHint) solo con `--allow-tramitar` (D-16).
 - Resources: plantillas `alicante://regs/{id}` y `alicante://regs/{id}/articles/{n}` (§9), mimeType `text/plain; charset=utf-8`, que leen el índice local de normativa por el mismo caso de uso que `regs show` y sirven el texto indexado byte por byte, sin reescribir (una norma es el texto de cada artículo con una línea en blanco entre artículos). Si el índice no tiene la norma o el número está fuera de rango, responden el error de resource no encontrado de SEP-2164 (código -32602) con la URI pedida, nunca contenido vacío ni el artículo más cercano. El índice lo rellena `regs sync`, que se ejecuta desde la CLI.
 - Prompts: `normativa_pregunta` (tema), `oposicion_estado` (convocatoria AÑO/NCONV) y `cita_preparar` (gestión). Plantillas que arman el mensaje del agente y no ejecutan nada: la de cita dice que la reserva la hace la persona con el CLI y `--confirm` (D-05); la de oposición, que el historial es lo que este programa ha observado; la de normativa apunta a `regs_search` y a los dos resources.
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
@@ -796,7 +796,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Fila legal: no aplica (no lee ninguna fuente).
 - Esquema: no aplica (documento Markdown, no `data` de §6.1).
 - Capturas: ninguna.
-- Trampas conocidas: el documento solo promete lo que el binario hace, así que los comandos que siguen siendo stubs (`tramitar`, `vivienda`, `deportes`, `playas`, `reciclaje`, `vigilar`, `doctor`) no aparecen y la skill dice qué hacer cuando un comando contesta que no está implementado; la rúbrica es la de AGENTS.md §7 y las evals viven en `evals/alicante/` con su fecha.
+- Trampas conocidas: el documento solo promete lo que el binario hace, así que los comandos que siguen siendo stubs (`tramitar`, `vivienda`, `deportes`, `reciclaje`, `vigilar`, `doctor`) no aparecen y la skill dice qué hacer cuando un comando contesta que no está implementado; la rúbrica es la de AGENTS.md §7 y las evals viven en `evals/alicante/` con su fecha.
 - Estado: hecho (Ola 8 · AGENT-01).
 
 ## schema
