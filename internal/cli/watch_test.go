@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/app"
-	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/spf13/cobra"
 )
 
 // The CLI tests of the `watch` row (WATCH-01/02 T3/T4): the four
@@ -654,10 +654,6 @@ func TestWatchEveryParseErrors(t *testing.T) {
 // TestWatchHelpLongDocumentsSinks pins that the help names every sink
 // variable, the S11 promise of the README in miniature.
 func TestWatchHelpLongDocumentsSinks(t *testing.T) {
-	root := New("0.1.0")
-	var buf strings.Builder
-	helpCmd := findByInvocation(root, "watch")
-	_ = helpCmd
 	// The Long of the row is the help text.
 	long := watchLong
 	for _, variable := range []string{
@@ -669,6 +665,82 @@ func TestWatchHelpLongDocumentsSinks(t *testing.T) {
 			t.Errorf("the help does not name %s", variable)
 		}
 	}
-	_ = buf
-	_ = errs.TypeUsage
+}
+
+// TestWatchRunValidatesAgainstItsSchema pins the answer of `watch run`
+// against schemas/watch_run.json (P-09): the item is the run row, a shape
+// neither the saved spec nor the sink event describes (JD-A-006).
+func TestWatchRunValidatesAgainstItsSchema(t *testing.T) {
+	schemaFile, err := os.ReadFile(filepath.Join("..", "..", "schemas", "watch_run.json"))
+	if err != nil {
+		t.Fatalf("reading schemas/watch_run.json: %v", err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schemaFile))
+	if err != nil {
+		t.Fatalf("parsing schemas/watch_run.json: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AddResource("schemas/watch_run.json", doc)
+	sch, err := compiler.Compile("schemas/watch_run.json")
+	if err != nil {
+		t.Fatalf("compiling schemas/watch_run.json: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := renderWatchRunJSON(&buf, sampleWatchRunResults(), sampleWatchMeta()); err != nil {
+		t.Fatalf("renderWatchRunJSON: %v", err)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+		t.Fatalf("the answer is not an envelope: %v", err)
+	}
+	if len(envelope.Data) == 0 {
+		t.Fatal("the sample answer carries no items")
+	}
+	for i, raw := range envelope.Data {
+		parsed, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("parsing data item %d: %v", i, err)
+		}
+		if err := sch.Validate(parsed); err != nil {
+			t.Errorf("data item %d does not validate against schemas/watch_run.json: %v", i, err)
+		}
+	}
+}
+
+// TestWatchNoticesWriterFollowsTheContractFlag pins where the stdout sink
+// writes (JD-A-001): with --json or --jsonl the notices go to stderr, so
+// stdout stays a parseable envelope; in text mode they are part of stdout.
+func TestWatchNoticesWriterFollowsTheContractFlag(t *testing.T) {
+	root, stdout, stderr := newContractRoot(t)
+	if got := watchNoticesWriter(root); got != stdout {
+		t.Error("text mode: the notices must go to stdout")
+	}
+	if err := root.PersistentFlags().Set("json", "true"); err != nil {
+		t.Fatalf("set --json: %v", err)
+	}
+	if got := watchNoticesWriter(root); got != stderr {
+		t.Error("--json: the notices must go to stderr")
+	}
+	if err := root.PersistentFlags().Set("json", "false"); err != nil {
+		t.Fatalf("unset --json: %v", err)
+	}
+	if err := root.PersistentFlags().Set("jsonl", "true"); err != nil {
+		t.Fatalf("set --jsonl: %v", err)
+	}
+	if got := watchNoticesWriter(root); got != stderr {
+		t.Error("--jsonl: the notices must go to stderr")
+	}
+}
+
+// newContractRoot builds the real command tree over two in-memory streams, so
+// a test can tell which one a helper returned.
+func newContractRoot(t *testing.T) (*cobra.Command, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
+	root := New("0.1.0")
+	stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	return root, stdout, stderr
 }

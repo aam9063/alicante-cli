@@ -417,12 +417,24 @@ func TestFileSinkJSONL(t *testing.T) {
 	}
 }
 
-// TestFileSinkEmptyPath pins the closed failure without a path.
+// TestFileSinkEmptyPath pins the closed failure without a path: it is a
+// missing credential (D3), so the answer names ALICANTE_WATCH_FILE and the
+// use-case layer reports a usage error, not a source failure.
 func TestFileSinkEmptyPath(t *testing.T) {
 	sink := FileSink{}
 	err := sink.Deliver(context.Background(), sinkEvent())
-	if err == nil || !strings.Contains(err.Error(), "ruta") {
-		t.Errorf("empty path error = %v, want it to demand the ruta", err)
+	if err == nil {
+		t.Fatal("Deliver returned nil: a file sink without a path must fail closed")
+	}
+	var e *Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error = %T, want *watch.Error", err)
+	}
+	if e.Code != ErrMissingCredential {
+		t.Errorf("code = %q, want %q", e.Code, ErrMissingCredential)
+	}
+	if !strings.Contains(e.Message, FileEnv) {
+		t.Errorf("message %q does not name %s", e.Message, FileEnv)
 	}
 }
 
@@ -479,5 +491,59 @@ func TestHTTPSinksFailClosedWithoutTheirCredential(t *testing.T) {
 				t.Errorf("message %q does not name %s", e.Message, tc.variable)
 			}
 		})
+	}
+}
+
+// TestDesktopArgsPerOS pins the shape of the notifier invocation on each
+// operating system (JD-A-004): Windows takes one -Command script with the
+// title and URL inside it (a second argument would be appended to the
+// command and PowerShell would reject it), and that script fills the two
+// text nodes of the toast template, so the notification is not empty.
+func TestDesktopArgsPerOS(t *testing.T) {
+	const title, url = "Edicto de prueba", "https://example.invalid/edicto"
+
+	windows, ok := desktopFor("windows")
+	if !ok {
+		t.Fatal("windows has no desktop notifier")
+	}
+	args := windows.Args(title, url)
+	if len(args) != 3 || args[0] != "-NoProfile" || args[1] != "-Command" {
+		t.Fatalf("windows args = %q, want -NoProfile -Command <one script>", args)
+	}
+	script := args[2]
+	for _, want := range []string{"ToastText02", "AppendChild", "GetElementsByTagName('text')[0]", "GetElementsByTagName('text')[1]", url, title} {
+		if !strings.Contains(script, want) {
+			t.Errorf("windows script does not contain %q", want)
+		}
+	}
+
+	darwin, ok := desktopFor("darwin")
+	if !ok {
+		t.Fatal("darwin has no desktop notifier")
+	}
+	if got := darwin.Args(title, url); len(got) != 2 || got[0] != "-e" {
+		t.Errorf("darwin args = %q, want -e <script>", got)
+	} else if !strings.Contains(got[1], title) || !strings.Contains(got[1], url) {
+		t.Errorf("darwin script %q does not carry the title and the URL", got[1])
+	}
+
+	linux, ok := desktopFor("linux")
+	if !ok {
+		t.Fatal("linux has no desktop notifier")
+	}
+	if got := linux.Args(title, url); len(got) != 4 || got[0] != "-a" || got[2] != title || got[3] != url {
+		t.Errorf("linux args = %q, want -a alicante-cli <title> <url>", got)
+	}
+}
+
+// TestPSSingleQuoteEscapesTheQuotes: the title and the URL land inside a
+// PowerShell literal, so a quote becomes two and a line break never reaches
+// the script.
+func TestPSSingleQuoteEscapesTheQuotes(t *testing.T) {
+	if got := psSingleQuote("O'Brien"); got != "'O''Brien'" {
+		t.Errorf("psSingleQuote = %q, want the doubled quote", got)
+	}
+	if got := psSingleQuote("dos\nlineas"); strings.Contains(got, "\n") {
+		t.Errorf("psSingleQuote = %q, want no line break", got)
 	}
 }

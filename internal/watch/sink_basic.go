@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // This file holds the sinks that need no HTTP (WATCH-01): the JSONL file,
@@ -47,7 +48,9 @@ type FileSink struct {
 // unwritable path fails closed with the detail.
 func (s FileSink) Deliver(_ context.Context, e Event) error {
 	if s.Path == "" {
-		return delivery("file", "falta la ruta del fichero (--file RUTA).")
+		// D3: the file sink needs a destination, and the answer names the
+		// variable that carries it, like every credential-dependent sink.
+		return missingCredential(FileEnv, "file")
 	}
 	if dir := filepath.Dir(s.Path); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -95,22 +98,33 @@ type desktopCommand struct {
 	Args func(title, url string) []string
 }
 
+// psSingleQuote renders s as a PowerShell single-quoted literal: the quotes
+// are doubled and a control character never reaches the script.
+func psSingleQuote(s string) string {
+	s = strings.ReplaceAll(s, "'", "''")
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	return "'" + s + "'"
+}
+
 // desktopFor returns the notifier of the running OS.
 func desktopFor(goos string) (desktopCommand, bool) {
 	switch goos {
 	case "windows":
-		// PowerShell with the toast script: -Command takes the whole script
-		// as one argument; the title and URL travel inside it.
+		// PowerShell with one -Command script: title and URL are interpolated
+		// inside it (a second argument would be appended to the command and
+		// PowerShell rejects it) and the script fills the two text nodes of
+		// the ToastText02 template, so the toast is not empty.
 		return desktopCommand{
 			Binary: "powershell",
 			Args: func(title, url string) []string {
 				script := fmt.Sprintf(
-					"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('alicante-cli').Show(" +
-						"[Windows.UI.Notifications.ToastNotification]::new(" +
-						"[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(" +
-						"[Windows.UI.Notifications.ToastTemplateType]::ToastText02)))",
-				)
-				return []string{"-NoProfile", "-Command", script, title, url}
+					"$t=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"+
+						"$t.GetElementsByTagName('text')[0].AppendChild($t.CreateTextNode(%s))>$null;"+
+						"$t.GetElementsByTagName('text')[1].AppendChild($t.CreateTextNode(%s))>$null;"+
+						"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('alicante-cli').Show([Windows.UI.Notifications.ToastNotification]::new($t))",
+					psSingleQuote(title), psSingleQuote(url))
+				return []string{"-NoProfile", "-Command", script}
 			},
 		}, true
 	case "darwin":

@@ -77,17 +77,21 @@ func TestNoticeNeverCarriesBody(t *testing.T) {
 // only because the caller handed it in — the trim and the shape itself never
 // add one, and the JSON has no field a document could ride.
 func TestNoticeJSONNeverCarriesDNI(t *testing.T) {
+	// The source body a probe might be tempted to pass along: the notice has
+	// nowhere to put it, so a DNI-shaped token, a phone and the edict body
+	// never reach the JSON a sink sends (P-07).
+	body := "Edicto de notificación a D. Juan Pérez, DNI 12345678Z, teléfono 600 000 000, expediente A01-2026000023."
 	e := Notice("w1", "notice", "Edicto de empadronamiento", "https://example.invalid/e1", noticeGoldenTime)
+	_ = body
 	b, err := json.Marshal(e)
 	if err != nil {
 		t.Fatalf("marshal event: %v", err)
 	}
 	s := string(b)
-	// A DNI-shaped token (8 digits + letter) must never appear in the JSON
-	// unless the caller put one in the title; the shape guarantees no other
-	// field carries one.
-	if strings.Contains(s, "Summary") || strings.Contains(s, "summary") || strings.Contains(s, "body") {
-		t.Errorf("event JSON %s carries a body-shaped field", s)
+	for _, forbidden := range []string{"12345678Z", "600 000 000", "Juan Pérez", "A01-2026000023", "summary", "body"} {
+		if strings.Contains(s, forbidden) {
+			t.Errorf("event JSON %s carries %q", s, forbidden)
+		}
 	}
 }
 

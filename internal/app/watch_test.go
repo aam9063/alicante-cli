@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
 
@@ -458,3 +460,93 @@ func TestWatchErrorMapping(t *testing.T) {
 // idNoticiaOrdenanza is the derived id of the notice vigilance of the
 // tests (the fold of the kind and subject).
 func idNoticiaOrdenanza() string { return "vigilancia-notice-ordenanza" }
+
+// TestWatchAppointmentProbeReadsTheFirstSlot pins the appointment probe
+// (JD-A-002): the kind is served, so it must read the cita use case and
+// report the first free slot as the entry the engine compares, instead of
+// answering a composition error.
+func TestWatchAppointmentProbeReadsTheFirstSlot(t *testing.T) {
+	horizon := 15
+	src := &fakeCitaSource{
+		areas:     []cita.Area{{ID: "R", Name: "Sanciones"}},
+		gestiones: map[string][]cita.Gestion{"R": {{AreaID: "R", QueueID: "A", Name: "SANCIONES", DaysAhead: &horizon}}},
+		slots: []model.AppointmentSlot{{
+			Base:    model.Base{ID: "hueco-R-A"},
+			AreaID:  "R",
+			QueueID: "A",
+			Date:    mustAppDate(t, "2026-12-13"),
+			Time:    "09:00",
+		}},
+	}
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }), WithCitaSource(src))
+
+	entries, err := a.watchProbes()["appointment"](context.Background(), watch.Spec{
+		ID: "vigilancia-appointment-r-a", Kind: "appointment", Subject: "R-A", Every: 15 * time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("appointment probe: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want the one free slot", len(entries))
+	}
+	got := entries[0]
+	if !strings.Contains(got.ID, "2026-12-13") || !strings.Contains(got.ID, "09:00") {
+		t.Errorf("entry id %q does not identify the slot", got.ID)
+	}
+	if !strings.Contains(got.Title, "09:00") || !strings.Contains(got.Title, "R-A") {
+		t.Errorf("entry title %q does not name the slot and the gestión", got.Title)
+	}
+	if got.URL == "" {
+		t.Error("the entry carries no URL")
+	}
+}
+
+// TestWatchAppointmentProbeRejectsASubjectWithoutThePair: the source
+// identifies a gestión with (área, cola), so a subject without the pair is a
+// usage error naming the shape, not a fetch of something invented.
+func TestWatchAppointmentProbeRejectsASubjectWithoutThePair(t *testing.T) {
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }), WithCitaSource(&fakeCitaSource{}))
+	_, err := a.watchProbes()["appointment"](context.Background(), watch.Spec{
+		ID: "vigilancia-appointment-x", Kind: "appointment", Subject: "padron", Every: 15 * time.Minute,
+	})
+	var e *watch.Error
+	if !errors.As(err, &e) || e.Code != watch.ErrValidation {
+		t.Fatalf("error = %v, want a watch.ErrValidation", err)
+	}
+	if !strings.Contains(e.Message, "ÁREA-COLA") {
+		t.Errorf("message %q does not name the subject shape", e.Message)
+	}
+}
+
+// TestWatchRunStdoutSinkUsesTheInstalledWriter pins the §6.1 contract of the
+// stdout sink (JD-A-001): the notice goes to the writer the CLI installed —
+// stderr under --json/--jsonl — and never to the process stdout, which
+// carries only the envelope.
+func TestWatchRunStdoutSinkUsesTheInstalledWriter(t *testing.T) {
+	var buf strings.Builder
+	a, _, _ := newWatchApp(t)
+	a.watchStdout = &buf
+	a.watchRunner.Sinks["stdout"] = watch.StdoutSink{Out: a.watchStdoutOrStdout()}
+	entry := watch.Entry{ID: "edicto-1", State: "publicado", Title: "Edicto de prueba", URL: "https://example.invalid/1"}
+	a.watchRunner.Probes["notice"] = func(context.Context, watch.Spec) ([]watch.Entry, error) {
+		return []watch.Entry{entry}, nil
+	}
+	if _, err := a.WatchAdd(context.Background(), WatchAddQuery{
+		Kind: "notice", Subject: "ordenanza", Every: 30 * time.Minute, Sinks: []string{"stdout"},
+	}); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if _, err := a.WatchRun(context.Background(), WatchRunQuery{ID: idNoticiaOrdenanza()}); err != nil {
+		t.Fatalf("baseline run: %v", err)
+	}
+	if buf.Len() != 0 {
+		t.Fatalf("the baseline run wrote to the sink: %q", buf.String())
+	}
+	entry.State = "modificado"
+	if _, err := a.WatchRun(context.Background(), WatchRunQuery{ID: idNoticiaOrdenanza()}); err != nil {
+		t.Fatalf("changed run: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Edicto de prueba") {
+		t.Errorf("the installed writer got %q, want the notice", buf.String())
+	}
+}

@@ -104,7 +104,9 @@ alicante watch run
 ```sh
 alicante watch list --json        # sobre §6.1 con las vigilancias guardadas
 alicante watch run --jsonl        # un sobre por línea, una ejecución por línea
-alicante schema watch             # esquemas: schemas/watch.json, schemas/watch_event.json
+# Los esquemas viven en schemas/watch.json (la vigilancia guardada),
+# schemas/watch_event.json (el aviso de cada sink) y schemas/watch_run.json
+# (la respuesta de `watch run`); `alicante schema` todavía es un stub. 
 ```
 
 Códigos de salida de la fila (`docs/ARRANQUE.md` §6.3): `0` éxito (mira
