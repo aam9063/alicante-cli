@@ -430,20 +430,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 5 · TRIB-02).
 
 ## taxes (alias: tributos)
-- Qué es (para la persona): Calendario del contribuyente.
-- Subcomandos y flags: `taxes calendar [--year]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante taxes calendar --json` (el cuerpo llega con la Ola 5).
-- Herramienta MCP: `taxes_calendar` (readOnlyHint: true).
+- Qué es (para la persona): Calendario del contribuyente: periodos de pago voluntario por tributo y fecha de cargo de los domiciliados.
+- Subcomandos y flags: `taxes calendar [--year]` (y la fila en pelo, `alicante tributos`); flags comunes `--limit`, `--grep`, `--refresh`, `--json`, `--jsonl`; `--offline` es error de uso (sin caché persistente no hay nada que servir) y `--json --jsonl` juntas también.
+- Cómo reproducir: `ALICANTE_BASE_URL_TRIBUTOS=<servidor-de-capturas> bin/alicante tributos calendario --json` (y `taxes calendar`); sin red, contra las capturas de `testdata/tributos/`.
+- Herramienta MCP: ninguna todavía (`taxes_calendar` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 22.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/tributos/` (§8.3).
-- Fuente: SRC-TRIB · oficina virtual tributaria · caché 7 días (calendario fiscal).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Código: `internal/app/taxes.go` → `internal/source/tributos/`.
+- Fuente: SRC-TRIB (`/es/contenidos/calendario-del-contribuyente`) · `www.alicante.es` · caché 7 días (calendario fiscal, §7.2) **dentro del proceso** (namespace `tributos`); sin caché persistente.
+- Fila legal: SRC-TRIB (docs/legal.md, firmada el 2026-12-11; aviso legal y `robots.txt` leídos en origen el 2026-12-12, TRIB-01).
 - Esquema: `schemas/tax_period.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el pago y los recibos son handoff; rige la regla de traslado al hábil siguiente.
-- Estado: pendiente (Ola 5 · TRIB-01).
+- Capturas: `testdata/tributos/calendario-del-contribuyente.html` (página completa, TRIB-01, 2026-12-12) más el `robots.txt` y el aviso legal del portal.
+- Trampas conocidas: la página publica el calendario **recurrente**, «de cada año», sin año ni selector de año: las fechas que sirve el comando llevan el año pedido (`--year`) o el de la consulta, y así lo dice `meta.notice`; no se inventa un año y no se computa nada (la regla de traslado al día hábil posterior viaja como la nota que la página publica: el cómputo es PLZ-01, `deadline`). Una fila sin periodo ni fecha de cargo legibles, una tabla que falta o una lista de plazos sin la forma capturada paran con `source_changed` (exit 7): nunca se devuelve menos de lo que la página lista. El identificador es el slug del nombre del tributo más el año, nunca la posición de la fila. La sección «Sistemas especiales de pago» (fraccionamiento IBI en 6 plazos) entra como periodos solo con fecha de cargo. El pago y los recibos son handoff; este comando solo muestra el calendario.
+- Estado: implementado (Ola 5 · TRIB-01).
 
 ## holidays (alias: inhabiles)
 - Qué es (para la persona): Días inhábiles en Alicante y comprobación de una fecha.
