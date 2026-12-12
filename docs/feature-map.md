@@ -366,20 +366,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 ## AYUNTAMIENTO Y DINERO PÚBLICO
 
 ## council (alias: pleno)
-- Qué es (para la persona): Próximo pleno y órdenes del día.
-- Subcomandos y flags: `next`, `sessions [--year]`, `show ID`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante council next --json` (el cuerpo llega con la Ola 4).
-- Herramienta MCP: `council_next`, `council_show` (readOnlyHint: true).
+- Qué es (para la persona): Próximo pleno, sesiones y órdenes del día.
+- Subcomandos y flags: `next`, `sessions [--year]`, `show ID`; flags del lote: `--limit`, `--json`, `--jsonl`, `--refresh`, `--offline` (rechazada: la fuente no tiene caché persistente).
+- Cómo reproducir: `ALICANTE_BASE_URL_PLENO=http://127.0.0.1:PUERTO/ayuntamiento/plenos/ bin/alicante council sessions --json` contra un servidor que sirva `testdata/publicaciones/pleno/` (los tests lo hacen en `internal/cli/council_test.go` y `internal/app/council_test.go`).
+- Herramienta MCP: `council_next`, `council_show` (readOnlyHint: true; llegan con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 18.
 - Pantalla TUI: ninguna todavía.
-- Buscable con `search`: sí (índice council, órdenes del día en caché).
-- Código: pendiente → `internal/source/pleno/` (§8.3).
-- Fuente: SRC-PLENO · `www.alicante.es` (PDF del orden del día) · caché 6 h.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
+- Buscable con `search`: sí (índice council, órdenes del día en caché; la herramienta llega con MCP-01).
+- Código: `internal/app/council.go` → `internal/source/pleno/` (client.go, parse.go, agenda.go).
+- Fuente: SRC-PLENO · índice `w3.alicante.es/ayuntamiento/plenos/?anyo=AAAA` · PDF del orden del día `descarga-documento.php?tipo=1&fecha=DD%2FMM%2FAAAA&sesion=N` · caché 6 h.
+- Fila legal: `docs/legal.md` SRC-PLENO (firmada el 2026-12-11; lecturas en origen anotadas el 2026-12-12, P-12).
 - Esquema: `schemas/council_session.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el PDF lleva el sello vertical CSV de validación; el DIR3 L01030149 aparece en los documentos firmados.
-- Estado: pendiente (Ola 4 · PLENO-01).
+- Capturas: `testdata/publicaciones/pleno/` (`w3_plenos_fila.html`, `w3_plenos.txt`, `w3_plenos2025.txt`, `orden_del_dia_20261126_s1.pdf`, cabeceras).
+- Trampas conocidas: la clave de sesión es `(fecha, sesion)` del `href`, nunca la posición (un mismo día lleva 2–3 sesiones y el 04-12-2026 va con `sesion=2`); el identificador es `pleno-AAAA-MM-DD-sN`; el año del listado sale del encabezado de la página, no de la consulta; el orden del día es el PDF leído con `internal/pdftext` y numera como el PDF (`I-1.1.`); el motor Go puro no sabe leer el cuerpo de los PDF de PortaFirmas (solo el bloque del sello): sin `pdftotext` en la máquina el PDF es `source_changed` (7), nunca un orden del día vacío; el índice no publica hora de la sesión ni enlace al directo (vienen en la noticia de `www.alicante.es`, sin captura estructurada, no se inventan); `next` mira solo la página que el índice sirve por defecto, no busca en años vecinos.
+- Estado: hecho (Ola 4 · PLENO-01 · T1–T4; la herramienta MCP llega con MCP-01).
 
 ## contracts (alias: contratos)
 - Qué es (para la persona): Licitaciones (PLACSP).
