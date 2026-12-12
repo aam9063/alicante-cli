@@ -1,0 +1,1 @@
+Note: fetched 2026-12-12 with -L (followed the 302 of buscadores.headers); the WAF of the portal answered its rejection page ("The requested URL was rejected. Please consult with your administrator."), 244 bytes, HTTP 200 from the WAF. The sindicated-search documentation page is not readable without a browser.
