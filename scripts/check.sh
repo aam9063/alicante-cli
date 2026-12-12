@@ -73,7 +73,7 @@ go test ./...
 step "tui-smoke"
 go test ./internal/tui/ -run TestSmoke
 
-# The five QA-01 checks report every failure instead of stopping at the first:
+# The QA-01 checks report every failure instead of stopping at the first:
 # the owner fixes all the missing docs/scrubs in one pass.
 check_failed=0
 run_check() {
@@ -90,6 +90,7 @@ run_check scripts/scan_pii.sh
 run_check scripts/scan_pii.sh --self-test
 run_check scripts/check_legal.sh
 run_check scripts/check_feature_map.sh
+run_check scripts/check_pdf_engine.sh
 
 if [ "$check_failed" -ne 0 ]; then
   echo "==> check: FAILED (see the FALLO lines above)" >&2
