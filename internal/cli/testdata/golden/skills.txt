@@ -21,7 +21,9 @@ vez de inventar la respuesta.
   respuesta viene de una caché caducada y hay que decirlo, no esconderlo.
 - Cita la fuente con `meta.attribution`. Si hay `meta.notice`, reprodúcela: dice
   qué se leyó y qué no. Lo que la fuente no publica no aparece: no calcules
-  vencimientos, no derives importes ni deduzcas estados.
+  vencimientos, no derives importes ni deduzcas estados. Si un campo viene a
+  null (por ejemplo `in_force_from`), dilo y cita lo que el propio texto
+  publicado sí diga.
 - Nunca reserves ni anules una cita sin el «sí» explícito de la persona en esta
   conversación. Enséñale antes fecha, hora, oficina y gestión. Sin `--confirm`
   el comando es una simulación: muestra lo que enviaría con el documento, el
