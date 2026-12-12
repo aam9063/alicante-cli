@@ -1,0 +1,34 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/21097736",
+      "source": "EXT-PLACSP",
+      "source_url": "https://contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom",
+      "retrieved_at": "2026-12-11T20:25:53+01:00",
+      "expediente": "349/2026-2",
+      "title": "el arrendamiento correspondientes a los aprovechamientos de los pastos y labor de la finca rÃºstica de titularidad de este Ayuntamiento denominada VACOSA, calificados como bienes patrimoniales de propios y ubicada en el PolÃ­gono 6 parcelas nÃºmero 1 y 211 del \r\ntÃ©rmino municipal de ChillÃ³n, calificados como bienes patrimoniales de propios,",
+      "organ": "Pleno del Ayuntamiento de ChillÃ³n",
+      "dir3": "L01030149",
+      "type_code": "50",
+      "budget_amount": "37290",
+      "currency": "EUR",
+      "status": "PUB",
+      "published_at": "2026-12-11T19:50:09.841+01:00",
+      "deadline_date": "2026-12-18",
+      "deadline_time": "13:00:00",
+      "url": "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=N38uqWP0pBri0Kd8%2Brcp6w%3D%3D"
+    }
+  ],
+  "meta": {
+    "source": "EXT-PLACSP",
+    "source_url": "https://contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom",
+    "retrieved_at": "2026-12-11T20:25:53+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Plataforma de Contratación del Sector Público · Dirección General del Patrimonio del Estado (Ministerio de Hacienda)",
+    "notice": "Se leyó la primera página del canal de sindicación (la más reciente: ficheros de 500 entradas encadenadas con rel=\"next\"). Fuente de los datos: Plataforma de Contratación del Sector Público (Ministerio de Hacienda). Las licitaciones y adjudicaciones nombran adjudicatarios: se muestran tal como los publica la fuente, al vuelo, y no se guardan en el equipo."
+  }
+}
