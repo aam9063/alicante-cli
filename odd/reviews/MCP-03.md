@@ -62,6 +62,24 @@ regla permite por diseño).
    descartando en `!ok`. Es exactamente el tipo de error que un test de token
    tiene que cazar.
 
+## Un defecto del test, encontrado en la máquina del propietario
+
+**Síntoma reportado**: avalancha de avisos del firewall de Windows de
+`mcp.test.exe` pidiendo acceso a redes públicas.
+
+**Causa confirmada**: la prueba de «no se abrió socket» intentaba escuchar en
+`0.0.0.0` para comprobar que el servidor rechazado no había dejado el puerto
+tomado. Un binario de test que escucha en `0.0.0.0` es exactamente lo que el
+firewall de Windows avisa, y hay un `mcp.test.exe` por corrida: de ahí la
+avalancha. **Corregido**: la sonda escucha en `127.0.0.1` del mismo puerto, que
+sigue fallando si el servidor hubiera tomado el comodín (un listener de comodín
+también ocupa el loopback) y no pide nada al sistema. El producto no tiene este
+problema — solo escucha fuera de loopback si se le pide **y** con token.
+
+**Lección**: un test que se abre a una interfaz pública es un defecto, no un
+detalle: molesta en la máquina de una persona y contradice la regla que el propio
+test está comprobando.
+
 ## Lo que queda abierto (y no bloquea)
 
 - **Sin `TimeoutHandler` ni tope de concurrencia.** *Riesgo declarado.* El

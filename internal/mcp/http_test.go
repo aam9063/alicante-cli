@@ -146,10 +146,14 @@ func TestRunHTTPRefusesNonLoopbackWithoutTokenWithoutASocket(t *testing.T) {
 	if strings.Contains(err.Error(), testToken) {
 		t.Errorf("the refusal leaked the token value: %v", err)
 	}
-	// The socket must not have been opened: the same address is still free.
-	ln, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", itoa(port)))
+	// The socket must not have been opened. The probe listens on the loopback
+	// address of the same port, not on 0.0.0.0: a wildcard listener would also
+	// hold the loopback address, so this still fails if the refused server bound
+	// it, and it does not ask Windows for a public-network listener — a test
+	// binary has no business triggering a firewall prompt.
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", itoa(port)))
 	if err != nil {
-		t.Fatalf("the refused server left a socket open on 0.0.0.0:%d: %v", port, err)
+		t.Fatalf("the refused server left a socket open on port %d: %v", port, err)
 	}
 	_ = ln.Close()
 }
