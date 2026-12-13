@@ -389,128 +389,91 @@ func bulletinMatches(title, grep string) bool {
 // row reads what the Ayuntamiento links: the normativa, where each norm carries
 // its BOP reference (number and date) once `regs sync` has parsed the PDF. The
 // issuer filter is satisfied by construction and no request goes to the BOP.
+//
+// There is no network fallback: the portal's listing carries no bulletin at all
+// (Regulation.Bulletin is filled only by the PDF parse), so asking it would be a
+// request that can never answer — and with `--offline` it could not even be
+// made. Without the index the row says so and proposes `alicante regs sync`
+// (review JD-A-004).
 func (a *App) BulletinBOP(ctx context.Context, q BulletinQuery) (BulletinResult, error) {
 	if q.Limit < 0 {
 		return BulletinResult{}, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
 	}
+	if q.Since != nil && q.Since.Time().After(a.now()) {
+		return BulletinResult{}, errs.Newf(errs.TypeUsage, "La fecha --since %s está en el futuro: filtra por una fecha ya pasada, como las demás ramas del boletín.", q.Since.String())
+	}
+	index, err := a.localIndex()
+	if err != nil || index == nil {
+		e := errs.New(errs.TypeUsage, "El índice local de normativa no está disponible, y es lo único que sirve las referencias al BOP: ejecuta `alicante regs sync` y vuelve a intentarlo.")
+		if err != nil {
+			e.Detail = err.Error()
+		}
+		return BulletinResult{}, e
+	}
+	rows, err := index.Regulations()
+	if err != nil {
+		return BulletinResult{}, err
+	}
 	issuer := "Ayuntamiento de Alicante"
-	entries := make([]model.BulletinEntry, 0)
-	var (
-		retrieved time.Time
-		stale     bool
-		sourceURL = "https://www.alicante.es/es/normativa"
-		fromIndex bool
-	)
-	index, indexErr := a.localIndex()
-	if indexErr == nil && index != nil {
-		// The index holds what the sync parsed from the Ayuntamiento's PDFs:
-		// the BOP number and date of each norm. Reading it makes the row work
-		// offline and keeps the requests at zero (P-06).
-		rows, err := index.Regulations()
+	const sourceURL = "https://www.alicante.es/es/normativa"
+	entries := make([]model.BulletinEntry, 0, len(rows))
+	for _, r := range rows {
+		if r.BulletinName != string(model.BulletinBOP) || r.BulletinDate == "" || r.BulletinNumber == "" {
+			// S6: a norm without neither the number nor the day of its BOP
+			// reference does not enter, so the row never serves a null
+			// «number» that its schema forbids (JD-A-005).
+			continue
+		}
+		day, err := model.ParseDate(r.BulletinDate)
 		if err != nil {
-			return BulletinResult{}, err
+			continue
 		}
-		fromIndex = true
-		for _, r := range rows {
-			if r.BulletinName != string(model.BulletinBOP) || r.BulletinDate == "" {
-				continue
-			}
-			day, err := model.ParseDate(r.BulletinDate)
-			if err != nil {
-				continue
-			}
-			if q.Since != nil && day.Time().Before(q.Since.Time()) {
-				continue
-			}
-			number := r.BulletinNumber
-			url := r.SourceURL
-			if r.PDFURL != "" {
-				url = r.PDFURL
-			}
-			kind := r.Kind
-			raw := r.RetrievedAt
-			entries = append(entries, model.BulletinEntry{
-				Base: model.Base{
-					ID:          "bop-" + r.ID,
-					Source:      r.Source,
-					SourceURL:   r.SourceURL,
-					RetrievedAt: parseInstant(raw),
-				},
-				Bulletin: model.BulletinBOP,
-				Number:   &number,
-				Date:     day,
-				Issuer:   &issuer,
-				Title:    r.Title,
-				Kind:     &kind,
-				URL:      url,
-			})
-			if r.SourceURL != "" {
-				sourceURL = r.SourceURL
-			}
+		if q.Since != nil && day.Time().Before(q.Since.Time()) {
+			continue
 		}
-	} else {
-		regs, err := a.Regs(ctx, RegsQuery{Refresh: q.Refresh, Offline: q.Offline})
-		if err != nil {
-			return BulletinResult{}, err
+		number := r.BulletinNumber
+		url := sourceURL
+		if r.PDFURL != "" {
+			url = r.PDFURL
+		} else if r.SourceURL != "" {
+			url = r.SourceURL
 		}
-		retrieved = parseInstant(regs.Meta.RetrievedAt)
-		stale = regs.Meta.Stale
-		sourceURL = regs.Meta.SourceURL
-		for _, r := range regs.Norms {
-			if r.Bulletin == nil || r.Bulletin.Name != model.BulletinBOP || r.Bulletin.Date == nil {
-				continue
-			}
-			if q.Since != nil && r.Bulletin.Date.Time().Before(q.Since.Time()) {
-				continue
-			}
-			url := r.SourceURL
-			if r.PDFURL != nil && *r.PDFURL != "" {
-				url = *r.PDFURL
-			}
-			number := ""
-			if r.Bulletin.Number != nil {
-				number = *r.Bulletin.Number
-			}
-			kind := string(r.Kind)
-			entries = append(entries, model.BulletinEntry{
-				Base:     r.Base,
-				Bulletin: model.BulletinBOP,
-				Number:   &number,
-				Date:     *r.Bulletin.Date,
-				Issuer:   &issuer,
-				Title:    r.Title,
-				Kind:     &kind,
-				URL:      url,
-				PDFURL:   r.PDFURL,
-			})
-		}
+		kind := r.Kind
+		entries = append(entries, model.BulletinEntry{
+			Base: model.Base{
+				ID:          "bop-" + r.ID,
+				Source:      r.Source,
+				SourceURL:   r.SourceURL,
+				RetrievedAt: parseInstant(r.RetrievedAt),
+			},
+			Bulletin: model.BulletinBOP,
+			Number:   &number,
+			Date:     day,
+			Issuer:   &issuer,
+			Title:    r.Title,
+			Kind:     &kind,
+			URL:      url,
+		})
 	}
 	sort.SliceStable(entries, func(i, j int) bool {
 		return entries[i].Date.Time().After(entries[j].Date.Time())
 	})
-	if retrieved.IsZero() {
-		retrieved = a.now()
-	}
 	meta := output.Meta{
 		Source:      "SRC-NORMA",
 		SourceURL:   sourceURL,
-		RetrievedAt: retrieved.Format(time.RFC3339),
-		Stale:       stale,
+		RetrievedAt: a.now().Format(time.RFC3339),
 		Attribution: attribution,
-		Notice:      ptrNotice(bopNotice(len(entries), fromIndex)),
+		Notice:      ptrNotice(bopNotice(len(entries))),
 	}.WithAge(a.now())
 	return BulletinResult{Entries: filterBulletin(entries, q), Meta: meta}, nil
 }
 
 // bopNotice says what this row reads and what it refuses to do, so nobody
 // mistakes it for a listing of the BOP.
-func bopNotice(n int, fromIndex bool) string {
+func bopNotice(n int) string {
 	const rule = "El BOP no se lista en origen: su robots.txt prohíbe las rutas del BOP y el portal responde 403 sin identificación. "
 	if n == 0 {
-		if fromIndex {
-			return rule + "Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa; en el índice local no hay ninguna con número y fecha del BOP (rellénalo con `alicante regs sync`)."
-		}
-		return rule + "Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa, y hoy no hay ninguna con número y fecha del BOP."
+		return rule + "Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa; en el índice local no hay ninguna con número y fecha del BOP (rellénalo con `alicante regs sync`)."
 	}
 	return rule + "Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa (número y fecha de cada norma). Los anuncios completos se consultan en el portal del BOP."
 }

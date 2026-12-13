@@ -17,7 +17,7 @@ import (
 // This file holds the body of the `bulletin` row (alias `boletin`, PUB-03):
 // the Ayuntamiento's announcements in each official bulletin. The body of
 // `bulletin boe` — and of the bare `bulletin`/`boletin`, the BOE being the
-// bulletin implemented — is done; `bop` and `dogv` stay visible holes until
+// bulletin implemented — is done; `bop` and `dogv` were visible holes until
 // their tasks (PUB-02, PUB-04). It reads its flags, asks the use-case layer
 // of internal/app (never the source packages, AGENTS §5.1) and renders the
 // result: readable announcements by default, the §6.1 envelope with --json,
@@ -47,8 +47,8 @@ El texto de cada anuncio se lee en el boletín, no aquí.`
 
 // bulletinArgs validates the boletín argument: bare, `boe` (or the Spanish
 // aliases of the other rows' style are not defined for the bulletins) run
-// the BOE body; `bop` and `dogv` are pending tasks and answer so; anything
-// else is a usage error that names the accepted boletines.
+// the BOE body; `bop` and `dogv` run their own; anything else is a usage
+// error that names the accepted boletines.
 func bulletinArgs(c *cobra.Command, args []string) error {
 	switch len(args) {
 	case 0, 1:
@@ -144,8 +144,11 @@ func bulletinQuery(c *cobra.Command, boletin string) (app.BulletinQuery, error) 
 	q := app.BulletinQuery{}
 	var err error
 	if until, err := c.Flags().GetString("until"); err == nil && until != "" {
-		if boletin == "dogv" {
+		switch boletin {
+		case "dogv":
 			return q, errs.New(errs.TypeUsage, "La opción --until no se aplica al DOGV diario: el rango se consulta con --since, hasta el día de hoy.")
+		case "bop":
+			return q, errs.New(errs.TypeUsage, "La opción --until no se aplica al BOP: sus referencias se filtran con --since por la fecha del boletín.")
 		}
 		return q, errs.New(errs.TypeUsage, "La opción --until no se aplica al sumario diario del BOE: el rango se consulta con --since, hasta el día de hoy.")
 	}
@@ -164,8 +167,12 @@ func bulletinQuery(c *cobra.Command, boletin string) (app.BulletinQuery, error) 
 	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
 		return q, usageFlag(err)
 	}
-	if q.Offline {
-		// Neither branch keeps a persistent cache (S7: nothing of the
+	if q.Offline && boletin == "bop" {
+		// The BOP row reads the local normativa index, which IS persistent:
+		// --offline is exactly its mode and it never asks the network (S5).
+		q.Offline = true
+	} else if q.Offline {
+		// Neither API branch keeps a persistent cache (S7: nothing of the
 		// announcements is written to disk), so in a fresh CLI process
 		// --offline can never serve anything: the honest answer is a usage
 		// error that says so, not the misleading source_unavailable network

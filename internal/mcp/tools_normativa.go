@@ -369,7 +369,7 @@ func toolBulletinList(a *app.App) Tool {
 		Name:        "bulletin_list",
 		Description: "Anuncios del Ayuntamiento de Alicante en los boletines oficiales: el sumario diario del BOE o el número diario del DOGV, filtrados por fecha y texto. El texto de cada anuncio se lee en el boletín, no aquí.",
 		InputSchema: objectSchema(nil, map[string]prop{
-			"bulletin": enumProp("el boletín a consultar", "boe", "dogv"),
+			"bulletin": enumProp("el boletín a consultar: el BOP sirve las referencias que el Ayuntamiento publica en su normativa", "boe", "dogv", "bop"),
 			"since":    dateProp("primer día del recorrido, AAAA-MM-DD; el recorrido acaba hoy"),
 			"grep":     stringProp("filtra por texto en el título, sin expresiones regulares"),
 			"limit":    intProp("máximo de anuncios a devolver"),
@@ -402,9 +402,12 @@ func toolBulletinList(a *app.App) Tool {
 				return errorResult(err), nil
 			}
 			var res app.BulletinResult
-			if bulletin == "dogv" {
+			switch bulletin {
+			case "dogv":
 				res, err = a.BulletinDOGV(ctx, q)
-			} else {
+			case "bop":
+				res, err = a.BulletinBOP(ctx, q)
+			default:
 				res, err = a.BulletinBOE(ctx, q)
 			}
 			if err != nil {

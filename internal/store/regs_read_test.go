@@ -1,6 +1,9 @@
 package store
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // NORM-03 T3/T4: the store reads back what the sync put in, by id with its
 // articles and by sha256 for the incremental check (S2, S3).
@@ -164,5 +167,42 @@ func TestSyncStoresOnlyItsOwnSource(t *testing.T) {
 	gotForeign, foundForeign, _ := db.Regulation(foreign.ID)
 	if !foundForeign || gotForeign.Source != "SRC-EDICTOS" {
 		t.Errorf("the foreign row lost its source: %+v found=%v", gotForeign, foundForeign)
+	}
+}
+
+// TestListRegulationsOrdersByBulletinDate pins the contract `bulletin bop`
+// reads: every stored norm, newest bulletin first, the ones without a date
+// last, and the id as the tie-breaker so two runs answer the same (PUB-02).
+func TestListRegulationsOrdersByBulletinDate(t *testing.T) {
+	db := openTestDB(t)
+	write := func(id string, bulletinName, number, day string) {
+		t.Helper()
+		if err := db.UpsertRegulation(RegulationRow{
+			ID: id, Title: "Norma " + id, Kind: "ordenanza", BulletinName: bulletinName,
+			BulletinNumber: number, BulletinDate: day, Source: "SRC-NORMA",
+			SourceURL: "https://www.alicante.es/es/normativa/" + id, RetrievedAt: "2026-12-12T10:00:00+01:00",
+		}); err != nil {
+			t.Fatalf("UpsertRegulation(%s): %v", id, err)
+		}
+	}
+	write("a", "BOP", "100", "2024-01-01")
+	write("b", "BOP", "300", "2026-05-01")
+	write("c", "", "", "")
+	write("d", "BOP", "200", "2025-03-01")
+
+	rows, err := db.ListRegulations()
+	if err != nil {
+		t.Fatalf("ListRegulations: %v", err)
+	}
+	got := make([]string, 0, len(rows))
+	for _, r := range rows {
+		got = append(got, r.ID)
+	}
+	want := []string{"b", "d", "a", "c"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("order = %v, want %v (newest bulletin first, no-date last)", got, want)
+	}
+	if rows[0].BulletinNumber != "300" || rows[0].BulletinDate != "2026-05-01" {
+		t.Errorf("first row = %+v, want the fields scanned from the row", rows[0])
 	}
 }

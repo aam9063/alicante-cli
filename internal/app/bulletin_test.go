@@ -264,6 +264,7 @@ func TestBulletinBOPReadsTheIndex(t *testing.T) {
 		{ID: "normativa-1", Title: "Impuesto sobre bienes inmuebles", Kind: "ordenanza_fiscal", BulletinName: "BOP", BulletinNumber: "227", BulletinDate: "2026-11-27", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/ibi", RetrievedAt: "2026-12-12T10:00:00+01:00"},
 		{ID: "normativa-2", Title: "Sin referencia de boletín", Kind: "ordenanza", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/x", RetrievedAt: "2026-12-12T10:00:00+01:00"},
 		{ID: "normativa-3", Title: "Ordenanza del año pasado", Kind: "ordenanza", BulletinName: "BOP", BulletinNumber: "250", BulletinDate: "2025-12-31", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/y", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+		{ID: "normativa-4", Title: "Sin número de boletín", Kind: "ordenanza", BulletinName: "BOP", BulletinDate: "2026-10-01", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/z", RetrievedAt: "2026-12-12T10:00:00+01:00"},
 	}
 	a := New("0.1-test", WithClock(func() time.Time { return time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC) }))
 	a.regsIndex = index
@@ -273,7 +274,7 @@ func TestBulletinBOPReadsTheIndex(t *testing.T) {
 		t.Fatalf("BulletinBOP: %v", err)
 	}
 	if len(res.Entries) != 2 {
-		t.Fatalf("entries = %d, want the two norms with a BOP reference", len(res.Entries))
+		t.Fatalf("entries = %d, want the two norms with a BOP number and date (the one without number stays out, S6)", len(res.Entries))
 	}
 	if res.Entries[0].Title != "Impuesto sobre bienes inmuebles" {
 		t.Errorf("first entry = %q, want the newest bulletin", res.Entries[0].Title)
@@ -295,5 +296,44 @@ func TestBulletinBOPReadsTheIndex(t *testing.T) {
 	}
 	if len(res.Entries) != 1 {
 		t.Errorf("entries with --since = %d, want only the 2026 one", len(res.Entries))
+	}
+}
+
+// TestBulletinBOPHonoursTheFilters pins --grep and --limit on the BOP row, and
+// that --offline is served from the index — the promises S5 makes and that the
+// command cannot keep from the network (PUB-02, JD-A-010).
+func TestBulletinBOPHonoursTheFilters(t *testing.T) {
+	index := newFakeRegsIndex()
+	index.listed = []store.RegulationRow{
+		{ID: "normativa-1", Title: "Impuesto sobre bienes inmuebles", Kind: "ordenanza_fiscal", BulletinName: "BOP", BulletinNumber: "227", BulletinDate: "2026-11-27", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/ibi", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+		{ID: "normativa-2", Title: "Ordenanza de convivencia", Kind: "ordenanza", BulletinName: "BOP", BulletinNumber: "210", BulletinDate: "2026-10-01", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/conv", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+	}
+	a := New("0.1-test", WithClock(func() time.Time { return time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC) }))
+	a.regsIndex = index
+
+	res, err := a.BulletinBOP(context.Background(), BulletinQuery{Grep: "convivencia"})
+	if err != nil {
+		t.Fatalf("BulletinBOP with --grep: %v", err)
+	}
+	if len(res.Entries) != 1 || res.Entries[0].Title != "Ordenanza de convivencia" {
+		t.Errorf("grep entries = %+v, want only the convivencia norm", res.Entries)
+	}
+	res, err = a.BulletinBOP(context.Background(), BulletinQuery{Limit: 1})
+	if err != nil {
+		t.Fatalf("BulletinBOP with --limit: %v", err)
+	}
+	if len(res.Entries) != 1 {
+		t.Errorf("limit entries = %d, want 1", len(res.Entries))
+	}
+	res, err = a.BulletinBOP(context.Background(), BulletinQuery{Offline: true})
+	if err != nil {
+		t.Fatalf("BulletinBOP --offline from the index: %v", err)
+	}
+	if len(res.Entries) != 2 {
+		t.Errorf("offline entries = %d, want the two of the index", len(res.Entries))
+	}
+	future := model.NewDate(2030, 1, 1)
+	if _, err := a.BulletinBOP(context.Background(), BulletinQuery{Since: &future}); err == nil {
+		t.Error("a --since in the future answered with no error, want the usage error the other branches give")
 	}
 }
