@@ -188,8 +188,10 @@ func renderBulletinText(w io.Writer, res app.BulletinResult) error {
 
 // renderBulletinTextOf writes the readable render of one boletín branch:
 // a one-line header with the boletín and the count, one block per
-// announcement, and a footer with the source, the API and the freshness.
-// The BOE branch keeps the PUB-03 output byte for byte.
+// announcement, and a footer with the source, the API, the freshness and —when
+// the answer carries one— the meta.notice. The notice line is shared by both
+// branches, so the BOE output grows it too when the API says something
+// (review JD-A-003).
 func renderBulletinTextOf(w io.Writer, boletin, apiLabel, emptyWord string, res app.BulletinResult) error {
 	if _, err := fmt.Fprintf(w, "%s · %s del Ayuntamiento\n\n", boletin, bulletinCount(len(res.Entries))); err != nil {
 		return err
@@ -214,7 +216,15 @@ func renderBulletinTextOf(w io.Writer, boletin, apiLabel, emptyWord string, res 
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(w, "Fuente: %s · %s · %s\n", res.Meta.Attribution, apiLabel, freshness(res.Meta))
+	footer := fmt.Sprintf("Fuente: %s · %s · %s", res.Meta.Attribution, apiLabel, freshness(res.Meta))
+	if res.Meta.Notice != nil {
+		// The notice explains what was consulted and what the source did not
+		// publish: on a day without a DOGV number it is the difference between
+		// «no hay anuncios» and «no había boletín», so the readable answer says
+		// it like the other rows do (PUB-06).
+		footer += " · " + *res.Meta.Notice
+	}
+	_, err := fmt.Fprintln(w, footer)
 	return err
 }
 

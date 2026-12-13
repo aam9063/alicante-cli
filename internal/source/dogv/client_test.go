@@ -344,3 +344,29 @@ func TestEmisorPinnedToTheCatalogueCapture(t *testing.T) {
 		t.Errorf("emisorName %q, want the catalogue's name", emisorName)
 	}
 }
+
+// TestAnnouncementsEmptyDayIsNotAChange pins PUB-06: on a day the DOGV does
+// not publish (a weekend or a holiday) the API answers 200 with the whole
+// document null. That is «no hay DOGV ese día», not a changed source, so the
+// command must answer with the empty day instead of exit 7.
+func TestAnnouncementsEmptyDayIsNotAChange(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "publicaciones", "dogv", "dia_vacio.json"))
+	if err != nil {
+		t.Fatalf("reading the empty-day capture: %v", err)
+	}
+	srv := newCountingServer(t, body)
+	client := newTestClient(srv)
+	day, err := client.Announcements(context.Background(), "2026-12-12", Query{})
+	if err != nil {
+		t.Fatalf("Announcements on a day without publication: %v", err)
+	}
+	if !day.NoPublication {
+		t.Error("NoPublication = false, want true for the empty day")
+	}
+	if len(day.Items) != 0 || day.Total != 0 {
+		t.Errorf("day = %+v, want no entries and no count", day)
+	}
+	if day.Number != "" || day.Date != "" {
+		t.Errorf("day = %+v, want no number and no date: the source published none", day)
+	}
+}
