@@ -1,0 +1,114 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "ecoparque-avenida-de-elche-n-161",
+      "source": "SRC-ECO",
+      "source_url": "https://www.alicante.es/es/contenidos/ecoparque-y-ecopuntos",
+      "retrieved_at": "2026-12-13T12:01:00+01:00",
+      "kind": "ecoparque",
+      "location": "Avenida de Elche Nº161",
+      "hours": "de lunes a viernes, de 09:00 a 20:00 horas, y sábados de 09:00 a 14:00 horas",
+      "accepted_non_hazardous": [
+        "Cartón.",
+        "Plásticos.",
+        "Madera.",
+        "Colchones.",
+        "Voluminosos.",
+        "Envases de plástico, latas y bricks.",
+        "Restos de jardinería.",
+        "Metal.",
+        "Residuos construcción y demolición.",
+        "Aceite vegetal.",
+        "Textil.",
+        "Envases vidrio.",
+        "Vidrio plano.",
+        "Pilas.",
+        "Cartuchos y tóners.",
+        "Neumáticos.",
+        "RAEE´s."
+      ],
+      "accepted_hazardous": [
+        "Aceite motor.",
+        "Pilas botón.",
+        "Aerosoles llenos.",
+        "Baterías coche.",
+        "Baterías de móvil.",
+        "Fluorescentes.",
+        "Envases RP.",
+        "Material absorbente contaminado.",
+        "Pinturas y barnices."
+      ]
+    },
+    {
+      "id": "ecoparque-calle-baritono-paco-latorre-frente-al-campo-municipal-antonio-solana",
+      "source": "SRC-ECO",
+      "source_url": "https://www.alicante.es/es/contenidos/ecoparque-y-ecopuntos",
+      "retrieved_at": "2026-12-13T12:01:00+01:00",
+      "kind": "ecoparque",
+      "location": "calle Barítono Paco Latorre, frente al campo municipal 'Antonio Solana'",
+      "hours": "de lunes a viernes, de 09:00 a 20:00 horas, y sábados de 09:00 a 14:00 horas",
+      "accepted_non_hazardous": [
+        "Cartón.",
+        "Plásticos.",
+        "Madera.",
+        "Colchones.",
+        "Voluminosos.",
+        "Envases de plástico, latas y bricks.",
+        "Restos de jardinería.",
+        "Metal.",
+        "Residuos construcción y demolición.",
+        "Aceite vegetal.",
+        "Textil.",
+        "Envases vidrio.",
+        "Vidrio plano.",
+        "Pilas.",
+        "Cartuchos y tóners.",
+        "Neumáticos.",
+        "RAEE´s."
+      ],
+      "accepted_hazardous": [
+        "Aceite motor.",
+        "Pilas botón.",
+        "Aerosoles llenos.",
+        "Baterías coche.",
+        "Baterías de móvil.",
+        "Fluorescentes.",
+        "Envases RP.",
+        "Material absorbente contaminado.",
+        "Pinturas y barnices."
+      ]
+    },
+    {
+      "id": "enseres-handoff",
+      "source": "SRC-ENSERES",
+      "source_url": "https://tuhacesalicante.com/",
+      "retrieved_at": "2026-12-13T12:01:00+01:00",
+      "kind": "enseres",
+      "handoff": {
+        "required": true,
+        "level": "low",
+        "methods": [
+          "web",
+          "phone"
+        ],
+        "url": "https://tuhacesalicante.com/",
+        "alternatives": null,
+        "instructions": "La solicitud la hace la persona: en la web de la concesionaria o llamando al servicio de limpieza ([[TELEFONO_OCULTO]]). Todos los días salvo vísperas de festivo, dos enseres pequeños o uno grande por solicitud, junto al contenedor el día elegido. Este programa no envía nada: la solicitud es tuya (P-03).",
+        "clave_status": "",
+        "checked_at": null
+      }
+    }
+  ],
+  "meta": {
+    "source": "SRC-ECO",
+    "source_url": "https://www.alicante.es/es/contenidos/ecoparque-y-ecopuntos",
+    "retrieved_at": "2026-12-13T12:01:00+01:00",
+    "published_at": "2025-12-10T00:00:00+01:00",
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El calendario semanal de los ecopuntos no lo publica esta página en texto: la concesionaria de limpieza lo sirve como un PDF que es una imagen, sin capa de texto que parsear (comprobado el 2026-12-13). Localizaciones, horarios y calendario los publica ella: https://tuhacesalicante.com/quienes-somos/ecopunto/. No se inventa ningún día ni horario de ecopunto."
+  }
+}

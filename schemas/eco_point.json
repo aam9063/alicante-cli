@@ -2,49 +2,195 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/eco_point.json",
   "title": "EcoPoint",
-  "description": "Mobile ecopunto shift: every day in a different place (ARRANQUE §4, SRC-ECO).",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["id","source","source_url","retrieved_at","date","shift","location"],
-  "properties": {
-    "id": {
-      "type": "string",
-      "minLength": 1
+  "description": "One item of the `recycling` answer (DIA-01, SRC-ECO): a mobile ecopunto shift (the shape the `ecopoints` branch will serve when the concession holder's calendar can be parsed; SPIKE-13), an ecoparque with what the Ayuntamiento page publishes about it in text, or the bulky-waste (enseres) handoff. The weekly ecopoint calendar is not served today: the concession holder publishes it as a PDF image with no text layer, and meta.notice says so with the published link (S4).",
+  "oneOf": [
+    {
+      "description": "One mobile ecopunto shift: every day in a different place (ARRANQUE §4, SRC-ECO). Not served by the `recycling` command today (the weekly calendar is a PDF image, DIA-01 L3); the shape stays here as the contract of the ecopoints branch.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "source_url", "retrieved_at", "date", "shift", "location"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["morning", "afternoon"]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "district": {
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "accepted": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     },
-    "source": {
-      "type": "string",
-      "minLength": 1
+    {
+      "description": "One ecoparque location with the published schedule and the two published waste lists, verbatim of the page (P-04).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "source_url", "retrieved_at", "kind", "location", "hours", "accepted_non_hazardous", "accepted_hazardous"],
+      "properties": {
+        "id": {
+          "description": "`ecoparque-<slug de la localización>`: derived from the published location, never from a position.",
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "description": "ecoparque",
+          "const": "ecoparque"
+        },
+        "location": {
+          "description": "The place the schedule sentence names, verbatim of the page (the page writes «Barítono Paco Latorre»; the source is not corrected).",
+          "type": "string",
+          "minLength": 1
+        },
+        "hours": {
+          "description": "The published schedule fragment, verbatim.",
+          "type": "string",
+          "minLength": 1
+        },
+        "accepted_non_hazardous": {
+          "description": "The published list under «Residuos no peligrosos:», item by item as the page writes them.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "accepted_hazardous": {
+          "description": "The published list under «Residuos peligrosos:», item by item as the page writes them.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     },
-    "source_url": {
-      "type": "string",
-      "minLength": 1
-    },
-    "retrieved_at": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "date": {
-      "type": "string",
-      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
-    },
-    "shift": {
-      "type": "string",
-      "enum": ["morning","afternoon"]
-    },
-    "location": {
-      "type": "string",
-      "minLength": 1
-    },
-    "district": {
-      "type": ["string","null"],
-      "minLength": 1
-    },
-    "accepted": {
-      "type": ["array","null"],
-      "items": {
-        "type": "string",
-        "minLength": 1
+    {
+      "description": "The bulky-waste (enseres) handoff of §6.4: the official channels as data, never a request the program sends (S5, P-03).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "source_url", "retrieved_at", "kind", "handoff"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "description": "enseres",
+          "const": "enseres"
+        },
+        "handoff": {
+          "description": "The handoff object of §6.4 with the shape schemas/handoff.json fixes. This handoff asks no identification: level low, methods web and phone, clave_status unknown and checked_at null, because this program never consults Cl@ve and never sends the request.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["required", "level", "methods", "instructions"],
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "level": {
+              "description": "high | medium | low",
+              "type": "string"
+            },
+            "methods": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "url": {
+              "type": ["string", "null"],
+              "minLength": 1
+            },
+            "alternatives": {
+              "type": ["array", "null"],
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["method", "url"],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clave_status": {
+              "description": "ok | degraded | down | unknown",
+              "type": ["string", "null"]
+            },
+            "checked_at": {
+              "type": ["string", "null"],
+              "format": "date-time"
+            }
+          }
+        }
       }
     }
-  }
+  ]
 }
