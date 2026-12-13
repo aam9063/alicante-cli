@@ -64,6 +64,9 @@ type RegsIndex interface {
 	// RegulationKindArea names the kind and the area of a stored norm, so a
 	// hit can carry the norm it belongs to.
 	RegulationKindArea(id string) (title, kind, area string, found bool, err error)
+	// Regulations lists every stored norm; `bulletin bop` reads the BOP
+	// references the sync parsed from the Ayuntamiento's PDFs (PUB-02).
+	Regulations() ([]store.RegulationRow, error)
 }
 
 // RegsIndexWriter is the writable half of the index: what the sync walk
@@ -471,6 +474,11 @@ type storeRegsIndex struct {
 func NewRegsIndex(db *store.DB) (RegsIndex, RegsIndexWriter) {
 	adapter := &storeRegsIndex{db: db}
 	return adapter, adapter
+}
+
+// Regulations lists every stored norm (PUB-02: the BOP row).
+func (s *storeRegsIndex) Regulations() ([]store.RegulationRow, error) {
+	return s.db.ListRegulations()
 }
 
 // Regulation answers one stored norm (T4).

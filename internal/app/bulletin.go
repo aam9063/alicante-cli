@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -377,4 +378,149 @@ func bulletinMatches(title, grep string) bool {
 		return true
 	}
 	return strings.Contains(strings.ToLower(title), strings.ToLower(grep))
+}
+
+// BulletinBOP answers `bulletin bop`: the references to the BOP that the
+// Ayuntamiento publishes in its own pages, never a listing of the BOP itself.
+//
+// The Diputación's robots.txt forbids the seven BOP routes and /bop2/ answers
+// 403 without identification (SPIKE-05, review PUB-02), and the owner decided
+// on 2026-12-11 to allow only «peticiones puntuales a URLs conocidas». So this
+// row reads what the Ayuntamiento links: the normativa, where each norm carries
+// its BOP reference (number and date) once `regs sync` has parsed the PDF. The
+// issuer filter is satisfied by construction and no request goes to the BOP.
+func (a *App) BulletinBOP(ctx context.Context, q BulletinQuery) (BulletinResult, error) {
+	if q.Limit < 0 {
+		return BulletinResult{}, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
+	}
+	issuer := "Ayuntamiento de Alicante"
+	entries := make([]model.BulletinEntry, 0)
+	var (
+		retrieved time.Time
+		stale     bool
+		sourceURL = "https://www.alicante.es/es/normativa"
+		fromIndex bool
+	)
+	index, indexErr := a.localIndex()
+	if indexErr == nil && index != nil {
+		// The index holds what the sync parsed from the Ayuntamiento's PDFs:
+		// the BOP number and date of each norm. Reading it makes the row work
+		// offline and keeps the requests at zero (P-06).
+		rows, err := index.Regulations()
+		if err != nil {
+			return BulletinResult{}, err
+		}
+		fromIndex = true
+		for _, r := range rows {
+			if r.BulletinName != string(model.BulletinBOP) || r.BulletinDate == "" {
+				continue
+			}
+			day, err := model.ParseDate(r.BulletinDate)
+			if err != nil {
+				continue
+			}
+			if q.Since != nil && day.Time().Before(q.Since.Time()) {
+				continue
+			}
+			number := r.BulletinNumber
+			url := r.SourceURL
+			if r.PDFURL != "" {
+				url = r.PDFURL
+			}
+			kind := r.Kind
+			raw := r.RetrievedAt
+			entries = append(entries, model.BulletinEntry{
+				Base: model.Base{
+					ID:          "bop-" + r.ID,
+					Source:      r.Source,
+					SourceURL:   r.SourceURL,
+					RetrievedAt: parseInstant(raw),
+				},
+				Bulletin: model.BulletinBOP,
+				Number:   &number,
+				Date:     day,
+				Issuer:   &issuer,
+				Title:    r.Title,
+				Kind:     &kind,
+				URL:      url,
+			})
+			if r.SourceURL != "" {
+				sourceURL = r.SourceURL
+			}
+		}
+	} else {
+		regs, err := a.Regs(ctx, RegsQuery{Refresh: q.Refresh, Offline: q.Offline})
+		if err != nil {
+			return BulletinResult{}, err
+		}
+		retrieved = parseInstant(regs.Meta.RetrievedAt)
+		stale = regs.Meta.Stale
+		sourceURL = regs.Meta.SourceURL
+		for _, r := range regs.Norms {
+			if r.Bulletin == nil || r.Bulletin.Name != model.BulletinBOP || r.Bulletin.Date == nil {
+				continue
+			}
+			if q.Since != nil && r.Bulletin.Date.Time().Before(q.Since.Time()) {
+				continue
+			}
+			url := r.SourceURL
+			if r.PDFURL != nil && *r.PDFURL != "" {
+				url = *r.PDFURL
+			}
+			number := ""
+			if r.Bulletin.Number != nil {
+				number = *r.Bulletin.Number
+			}
+			kind := string(r.Kind)
+			entries = append(entries, model.BulletinEntry{
+				Base:     r.Base,
+				Bulletin: model.BulletinBOP,
+				Number:   &number,
+				Date:     *r.Bulletin.Date,
+				Issuer:   &issuer,
+				Title:    r.Title,
+				Kind:     &kind,
+				URL:      url,
+				PDFURL:   r.PDFURL,
+			})
+		}
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		return entries[i].Date.Time().After(entries[j].Date.Time())
+	})
+	if retrieved.IsZero() {
+		retrieved = a.now()
+	}
+	meta := output.Meta{
+		Source:      "SRC-NORMA",
+		SourceURL:   sourceURL,
+		RetrievedAt: retrieved.Format(time.RFC3339),
+		Stale:       stale,
+		Attribution: attribution,
+		Notice:      ptrNotice(bopNotice(len(entries), fromIndex)),
+	}.WithAge(a.now())
+	return BulletinResult{Entries: filterBulletin(entries, q), Meta: meta}, nil
+}
+
+// bopNotice says what this row reads and what it refuses to do, so nobody
+// mistakes it for a listing of the BOP.
+func bopNotice(n int, fromIndex bool) string {
+	const rule = "El BOP no se lista en origen: su robots.txt prohíbe las rutas del BOP y el portal responde 403 sin identificación. "
+	if n == 0 {
+		if fromIndex {
+			return rule + "Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa; en el índice local no hay ninguna con número y fecha del BOP (rellénalo con `alicante regs sync`)."
+		}
+		return rule + "Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa, y hoy no hay ninguna con número y fecha del BOP."
+	}
+	return rule + "Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa (número y fecha de cada norma). Los anuncios completos se consultan en el portal del BOP."
+}
+
+// parseInstant reads the RFC3339 timestamp a stored row carries; an unreadable
+// one leaves the zero instant, and the caller falls back to its clock.
+func parseInstant(raw string) time.Time {
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }

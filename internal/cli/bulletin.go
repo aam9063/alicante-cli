@@ -37,7 +37,7 @@ const bulletinLong = `Los anuncios del Ayuntamiento en cada boletín oficial.
   alicante bulletin boe [--since AAAA-MM-DD] [--grep TEXTO] [--json] [--jsonl]
   alicante bulletin dogv [--since AAAA-MM-DD] [--grep TEXTO] [--json] [--jsonl]
   alicante boletin            (atajo del BOE)
-  alicante bulletin bop       (todavía sin implementar)
+  alicante bulletin bop       (las referencias al BOP que el Ayuntamiento publica)
 
 Del BOE se lee el sumario diario de su API de datos abiertos y se quedan solo
 los anuncios del Ayuntamiento de Alicante/Alacant. Del DOGV se lee el número
@@ -65,9 +65,9 @@ func (b *builder) runBulletin(c *cobra.Command, args []string) error {
 		boletin = args[0]
 	}
 	switch boletin {
-	case "", "boe", "dogv":
+	case "", "boe", "dogv", "bop":
 	default:
-		return errs.Newf(errs.TypeUsage, "El boletín %s todavía no está implementado: llega con su tarea (PUB-02 para el BOP). El BOE responde con `alicante bulletin boe` o el atajo `alicante boletin`; el DOGV, con `alicante bulletin dogv`.", boletin)
+		return errs.Newf(errs.TypeUsage, "El boletín %s no existe: usa `alicante bulletin bop|boe|dogv`. Ejecuta `alicante help boletin` para ver el uso.", boletin)
 	}
 	q, err := bulletinQuery(c, boletin)
 	if err != nil {
@@ -81,6 +81,8 @@ func (b *builder) runBulletin(c *cobra.Command, args []string) error {
 	switch boletin {
 	case "dogv":
 		res, err = a.BulletinDOGV(context.Background(), q)
+	case "bop":
+		res, err = a.BulletinBOP(context.Background(), q)
 	default:
 		res, err = a.BulletinBOE(context.Background(), q)
 	}
@@ -100,8 +102,11 @@ func (b *builder) runBulletin(c *cobra.Command, args []string) error {
 // boletinEmptyWord is the noun of the empty-day sentence: the BOE serves
 // daily sumarios, the DOGV daily numbers.
 func boletinEmptyWord(boletin string) string {
-	if boletin == "dogv" {
+	switch boletin {
+	case "dogv":
 		return "números consultados"
+	case "bop":
+		return "referencias publicadas por el Ayuntamiento"
 	}
 	return "sumarios consultados"
 }
@@ -109,16 +114,22 @@ func boletinEmptyWord(boletin string) string {
 // boletinLabel is the header label of each boletín branch. The bare row and
 // `boe` render exactly as PUB-03 did; `dogv` renders with its own name.
 func boletinLabel(boletin string) string {
-	if boletin == "dogv" {
+	switch boletin {
+	case "dogv":
 		return "DOGV"
+	case "bop":
+		return "BOP"
 	}
 	return "BOE"
 }
 
 // boletinAPILabel is the footer label of the API each branch reads.
 func boletinAPILabel(boletin string) string {
-	if boletin == "dogv" {
+	switch boletin {
+	case "dogv":
 		return "API del DOGV (dogv.gva.es)"
+	case "bop":
+		return "referencias al BOP publicadas por el Ayuntamiento"
 	}
 	return "API de datos abiertos del BOE"
 }
