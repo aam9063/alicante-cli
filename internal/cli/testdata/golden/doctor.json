@@ -1,0 +1,64 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "version": "0.1.0",
+      "os": "linux",
+      "arch": "amd64",
+      "go": "go1.26.12",
+      "checks": [
+        {
+          "id": "version",
+          "status": "ok",
+          "detail": "Binario alicante-cli 0.1.0"
+        },
+        {
+          "id": "runtime",
+          "status": "ok",
+          "detail": "Compilado para linux/amd64 con go1.26.12"
+        },
+        {
+          "id": "config",
+          "status": "ok",
+          "detail": "La configuración local: existe (712 B).",
+          "path": "/home/persona/.config/alicante-cli/config.toml",
+          "bytes": 712
+        },
+        {
+          "id": "profiles",
+          "status": "missing",
+          "detail": "Los perfiles de cita (opcional): no existe todavía; se crea cuando haga falta.",
+          "path": "/home/persona/.config/alicante-cli/profiles.toml"
+        },
+        {
+          "id": "data",
+          "status": "ok",
+          "detail": "La base local (índice de normativa y estado de las vigilancias): existe (972.0 KB).",
+          "path": "/home/persona/.local/share/alicante-cli/alicante.db",
+          "bytes": 995328
+        },
+        {
+          "id": "clave",
+          "status": "unchecked",
+          "detail": "Cl@ve no se comprueba desde aquí: el CLI nunca la consulta por su cuenta."
+        },
+        {
+          "id": "schemas",
+          "status": "ok",
+          "detail": "El binario lleva 48 esquemas del contrato (`alicante schema NOMBRE`)."
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "source": "doctor",
+    "source_url": "local://alicante-cli/doctor",
+    "retrieved_at": "2026-12-13T09:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

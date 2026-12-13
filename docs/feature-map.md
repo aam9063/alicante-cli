@@ -750,26 +750,25 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 
 ## doctor
-- Qué es (para la persona): Diagnóstico: fuentes, Cl@ve, caché y esquemas.
-- Subcomandos y flags: sin subcomandos todavía.
-- Cómo reproducir: sin implementar todavía.
+- Qué es (para la persona): Diagnóstico de la instalación: versión, configuración, perfiles, base local, caché y esquemas.
+- Subcomandos y flags: `doctor` (§5.1), sin subcomandos propios; acepta las comunes `--json` y `--jsonl` (excluyentes).
+- Cómo reproducir: `bin/alicante doctor` (texto, un bloque por estado: problemas, lo que falta, lo no comprobado y lo correcto) y `bin/alicante doctor --json` (sobre de §6.1 con `schemas/doctor.json`); goldens en `internal/cli/testdata/golden/doctor.{txt,json}`.
 - Herramienta MCP: `doctor` (readOnlyHint: true).
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
 - Pantalla TUI: ninguna todavía.
-- Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: ninguna (diagnóstico local; `doctor --clean` borra las sesiones de tramitar).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (ola sin fijar en el backlog de §15).
-
+- Buscable con `search`: sí (índice comandos: nombre, alias y descripción).
+- Código: `internal/app/doctor.go` (caso de uso) → `internal/cli/doctor.go` (cuerpo de la fila, OPS-03).
+- Fuente: ninguna: lee la instalación local y no hace red.
+- Fila legal: no aplica (no lee ninguna fuente).
+- Esquema: `schemas/doctor.json`.
+- Capturas: ninguna.
+- Trampas conocidas: **no comprueba las fuentes ni Cl@ve** y lo dice como «sin comprobar» a propósito: no se hace red solo para responder si algo contesta. Un fichero que no existe es `missing`, no un error (los valores por defecto rigen). El diagnóstico del dueño de la instalación no sale de la máquina: son rutas locales.
+- Estado: hecho (OPS-03); `doctor --clean` sigue pendiente con tramitar.
 ## mcp
 - Qué es (para la persona): Servidor MCP para agentes.
 - Subcomandos y flags: `mcp [--http] [--http-addr host:puerto] [--token <secreto>] [--allow-tramitar]` (MCP-03: `--http` sirve el mismo servidor por HTTP en `127.0.0.1:7861/mcp` por defecto; `--http-addr` cambia la dirección, y fuera de loopback `--token` es obligatorio: sin él, error de uso y el socket no se abre; `--token` acepta también el entorno `ALICANTE_MCP_TOKEN`; `--http-addr` y `--token` sin `--http` son error de uso, porque stdio es el transporte por defecto; `--allow-tramitar` se rechaza con un error de uso que nombra MCP-04 hasta entonces, también con `--http`).
 - Cómo reproducir: `bin/alicante mcp` con un cliente MCP por stdio (inicialice, tools/list, tools/call contra capturas en loopback con `ALICANTE_BASE_URL_EDICTOS` y `ALICANTE_BASE_URL_OPOSICIONES`; resources/list, resources/templates/list, resources/read de una norma indexada, prompts/list y prompts/get); por HTTP, `bin/alicante mcp --http [--token <secreto>]` y el cliente del SDK contra `http://127.0.0.1:7861/mcp` (initialize y tools/list sobre HTTP; sin token o con token equivocado la respuesta es 401); cuando llegue su tarea, `make mcp-smoke`.
-- Herramienta MCP: es el servidor entero (§9). Registradas hoy (27, todas readOnlyHint: true): `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show`, `procedures_search`, `procedure_show`, `access_link`, `notices_list`, `regs_list`, `regs_search`, `reg_show`, `regs_drafts`, `urban_regs_search`, `jobs_list`, `job_show`, `bulletin_list` (boe|dogv), `council_next`, `council_show`, `contracts_list`, `budget_show`, `taxes_calendar`, `holidays`, `deadline_compute`, `news`, `events`, `beaches`, `search`. Esperan a su tarea: `grants_list` (SUBV-01), `transit_arrivals` y `air` (Ola 6), `doctor` (sin caso de uso en internal/app). Nunca en MCP: `appointments_book`, `appointments_cancel` (D-05). Con MCP-04: `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura) y `tramitar_start`, `tramitar_fill`, `tramitar_click` (destructiveHint) solo con `--allow-tramitar` (D-16).
+- Herramienta MCP: es el servidor entero (§9). Registradas hoy (28, todas readOnlyHint: true): `appointments_services`, `appointments_slots`, `appointments_next`, `appointment_show`, `procedures_search`, `procedure_show`, `access_link`, `notices_list`, `regs_list`, `regs_search`, `reg_show`, `regs_drafts`, `urban_regs_search`, `jobs_list`, `job_show`, `bulletin_list` (boe|dogv), `council_next`, `council_show`, `contracts_list`, `budget_show`, `taxes_calendar`, `holidays`, `deadline_compute`, `news`, `events`, `beaches`, `doctor`, `search`. Esperan a su tarea: `grants_list` (SUBV-01), `transit_arrivals` y `air` (Ola 6). Nunca en MCP: `appointments_book`, `appointments_cancel` (D-05). Con MCP-04: `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura) y `tramitar_start`, `tramitar_fill`, `tramitar_click` (destructiveHint) solo con `--allow-tramitar` (D-16).
 - Resources: plantillas `alicante://regs/{id}` y `alicante://regs/{id}/articles/{n}` (§9), mimeType `text/plain; charset=utf-8`, que leen el índice local de normativa por el mismo caso de uso que `regs show` y sirven el texto indexado byte por byte, sin reescribir (una norma es el texto de cada artículo con una línea en blanco entre artículos). Si el índice no tiene la norma o el número está fuera de rango, responden el error de resource no encontrado de SEP-2164 (código -32602) con la URI pedida, nunca contenido vacío ni el artículo más cercano. El índice lo rellena `regs sync`, que se ejecuta desde la CLI.
 - Prompts: `normativa_pregunta` (tema), `oposicion_estado` (convocatoria AÑO/NCONV) y `cita_preparar` (gestión). Plantillas que arman el mensaje del agente y no ejecutan nada: la de cita dice que la reserva la hace la persona con el CLI y `--confirm` (D-05); la de oposición, que el historial es lo que este programa ha observado; la de normativa apunta a `regs_search` y a los dos resources.
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
