@@ -213,20 +213,10 @@ func TestBulletinFlagsRegistered(t *testing.T) {
 	}
 }
 
-// TestBulletinPendingSubcommands: `bulletin bop` stays a visible hole until
-// its task (PUB-02): usage error, exit 2. The DOGV branch stopped being
-// pending when PUB-04 implemented it; its tests live in
-// bulletin_dogv_test.go.
-func TestBulletinPendingSubcommands(t *testing.T) {
-	for _, arg := range []string{"bop"} {
-		_, stderr, code := runMain("bulletin", arg)
-		if code != 2 {
-			t.Errorf("bulletin %s: exit code %d, want 2", arg, code)
-		}
-		if !strings.Contains(stderr, arg) {
-			t.Errorf("bulletin %s: stderr %q does not name the pending boletín", arg, stderr)
-		}
-	}
+// TestBulletinUnknownBranch: the three boletines answer now — the BOP with the
+// references the Ayuntamiento publishes (PUB-02), the DOGV with its day — and
+// only an unknown word is a usage error that names the accepted ones.
+func TestBulletinUnknownBranch(t *testing.T) {
 	_, stderr, code := runMain("bulletin", "anuncio-raro")
 	if code != 2 {
 		t.Errorf("bulletin anuncio-raro: exit code %d, want 2", code)
