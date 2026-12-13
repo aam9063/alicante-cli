@@ -612,20 +612,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 6B · DIA-04).
 
 ## zbe (alias: zbe)
-- Qué es (para la persona): Zona de Bajas Emisiones.
-- Subcomandos y flags: `zbe [--label 0|ECO|C|B|none] [--resident]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante zbe --label C --json` (el cuerpo llega con la Ola 6B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): qué dice la ordenanza de la Zona de Bajas Emisiones para tu caso, citada — artículos de la ordenanza desde el índice local de normativa y preguntas frecuentes del portal — y el handoff del alta. No interpreta: cita; nunca dice "puedes entrar" o "no puedes".
+- Subcomandos y flags: `zbe [--label 0|ECO|C|B|none] [--resident]` más los comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--grep`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--label` (0 es CERO; none es «sin etiqueta»/«sin distintivo») y `--resident` son una selección literal sobre el texto publicado, nunca un veredicto; `--grep` filtra por texto en la referencia, el encabezamiento o el texto del pasaje.
+- Cómo reproducir: `ALICANTE_BASE_URL_ZBE=<servidor de capturas> bin/alicante zbe --json` (patrón `make e2e`: un httptest con `testdata/zbe/`; sin servidor no hay red en los tests). La ordenanza llega del índice local que `regs sync` llena; con el índice vacío solo se sirve la FAQ y `meta.notice` lo dice con la causa.
+- Herramienta MCP: `zbe` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 28.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: SRC-ZBE · ordenanza (Pleno de 30-12-2024, BOP nº 5 de 9-1-2025) y FAQ · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: no interpreta: cita el artículo; el alta en la plataforma es handoff.
-- Estado: pendiente (Ola 6B · DIA-05).
+- Código: internal/app/zbe.go → internal/source/zbe/ (FAQ) + índice local de `regs` (ordenanza, SRC-NORMA).
+- Fuente: SRC-ZBE · `https://www.alicante.es/es/contenidos/preguntas-frecuentes-zbe-alicante` (una petición GET anónima) · caché 24 h (página estática de contenido municipal; su sello propio llega en `meta.published_at` desde `og:updated_time`). La ordenanza vive en SRC-NORMA (Pleno de 30-12-2024, BOP nº 5 de 9-1-2025): el comando solo la lee del índice local, nunca la inventa.
+- Fila legal: docs/legal.md#SRC-ZBE (firmada el 2026-12-11; lecturas en origen del 2026-12-13 anotadas en la fila).
+- Esquema: `schemas/zbe.json` (`oneOf` por pasaje — FAQ o artículo — y handoff del alta; goldens `zbe.txt`, `zbe.json`, `zbe.jsonl`).
+- Capturas: `testdata/zbe/preguntas-frecuentes-zbe-alicante.html` (página completa del Ayuntamiento, leída en origen el 2026-12-13, teléfonos y correo institucional enmascarados) con su ficha en `testdata/zbe/README.md`.
+- Trampas conocidas: el comando nunca interpreta (S2/S3): la cita no es un permiso ni una prohibición y el render lleva la línea de que este programa no decide el acceso; la página escribe la pregunta 10 con un «1» fuera del `<strong>` («1<strong>0.»), el parser lo reconoce y una forma distinta sale con código 7; la URL de la plataforma de control de la ZBE no está publicada todavía («se dispondrá», dice la propia página): va en `meta.notice` y el handoff apunta a la página y al OAC (Plaza del Ayuntamiento, nº 5, 1º piso); la selección de `--label` casa letras B/C/ECO y «CERO» como palabras completas (el «eco» de «económico» no es la etiqueta ECO) y descarta los marcadores de enumeración de la ordenanza («2.b)», «2.c)»), que no son etiquetas; `--resident` es literal sobre el término publicado y por eso también sirve la pregunta de las empresas **no** residentes («residente» casa dentro de «no residentes»): la notice declara el filtro aplicado y el pasaje va con su referencia, así que se lee por lo que dice, no como respuesta a la consulta; las letras de la ordenanza y su BOP solo salen de los valores guardados por `regs sync`.
+- Estado: hecha (Ola 6B · DIA-05 · T1-T6).
 
 ## towing (alias: grua)
 - Qué es (para la persona): Grúa y depósito de vehículos.
