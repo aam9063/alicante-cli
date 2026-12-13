@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -185,11 +186,15 @@ func (a *App) BulletinDOGV(ctx context.Context, q BulletinQuery) (BulletinResult
 		entries   []model.BulletinEntry
 		retrieved time.Time
 		stale     bool
+		noNumber  int
 	)
 	for day := first; !day.Time().After(last.Time()); {
 		d, err := a.dogv.Announcements(ctx, day.Time().Format(dogv.DayLayout), dogv.Query{Refresh: q.Refresh, Offline: q.Offline})
 		if err != nil {
 			return BulletinResult{}, err
+		}
+		if d.NoPublication {
+			noNumber++
 		}
 		dayEntries, err := dogvEntries(d)
 		if err != nil {
@@ -209,7 +214,7 @@ func (a *App) BulletinDOGV(ctx context.Context, q BulletinQuery) (BulletinResult
 		RetrievedAt: retrieved.Format(time.RFC3339),
 		Stale:       stale,
 		Attribution: dogvAttribution,
-		Notice:      ptrNotice(dogvRangeNotice(first, last, capped)),
+		Notice:      ptrNotice(dogvRangeNotice(first, last, capped, noNumber)),
 	}
 	meta = meta.WithAge(a.now())
 	return BulletinResult{Entries: filterBulletin(entries, q), Meta: meta}, nil
@@ -266,6 +271,11 @@ func bulletinEntries(d boe.Day) ([]model.BulletinEntry, error) {
 // endpoint consulted is the entry's provenance. There is no PDFURL: the
 // DOGV serves none through this source (robots.txt forbids /datos/).
 func dogvEntries(d dogv.Day) ([]model.BulletinEntry, error) {
+	if d.NoPublication {
+		// A weekend or a holiday: the API answers an empty document and the
+		// day simply has no DOGV. No entries, no error (PUB-06).
+		return nil, nil
+	}
 	t, err := time.Parse(dogv.DayLayout, d.Date)
 	if err != nil {
 		return nil, errs.Newf(errs.TypeSourceChanged,
@@ -326,7 +336,7 @@ func boeRangeNotice(first, last model.Date, capped bool) string {
 // dogvRangeNotice is the honest range sentence of meta.notice for the DOGV
 // (S8, S6, P-07): what was consulted, the cap when it applied, which edition
 // is served, and the on-the-fly rule the notification edicts demand.
-func dogvRangeNotice(first, last model.Date, capped bool) string {
+func dogvRangeNotice(first, last model.Date, capped bool, noNumber int) string {
 	var b strings.Builder
 	if first == last {
 		b.WriteString("Se consultó el DOGV del " + first.String() + ". ")
@@ -335,6 +345,9 @@ func dogvRangeNotice(first, last model.Date, capped bool) string {
 	}
 	if capped {
 		b.WriteString("El rango --since se acota a 7 días: la API del DOGV sirve un número por día. ")
+	}
+	if noNumber > 0 {
+		b.WriteString("El DOGV no publicó número en " + strconv.Itoa(noNumber) + " de esos días (fin de semana o festivo): no hay anuncios que leer de ellos. ")
 	}
 	b.WriteString(dogvLangNotice + " ")
 	b.WriteString(dogvOnTheFlyNotice)

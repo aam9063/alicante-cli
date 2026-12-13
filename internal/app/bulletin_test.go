@@ -16,12 +16,18 @@ type stubDOGV struct {
 	day   dogv.Day
 	dates []string
 	err   error
+	// byDate answers a different day per date; a date it does not name falls
+	// back to day, so a test can mix published and empty days in one walk.
+	byDate map[string]dogv.Day
 }
 
 func (s *stubDOGV) Announcements(_ context.Context, date string, _ dogv.Query) (dogv.Day, error) {
 	s.dates = append(s.dates, date)
 	if s.err != nil {
 		return dogv.Day{}, s.err
+	}
+	if d, ok := s.byDate[date]; ok {
+		return d, nil
 	}
 	return s.day, nil
 }
@@ -209,5 +215,40 @@ func TestBulletinDOGVGrepAndLimitReuseTheSharedFilters(t *testing.T) {
 	}
 	if len(res.Entries) != 0 {
 		t.Fatalf("grep without hits answered %d entries", len(res.Entries))
+	}
+}
+
+// TestBulletinDOGVSkipsDaysWithoutPublication pins PUB-06 through the use
+// case: a day the DOGV does not publish (the API answers an empty document)
+// contributes no entries, does not fail the walk, and the answer says how many
+// days had no number — it never reads as a changed source.
+func TestBulletinDOGVSkipsDaysWithoutPublication(t *testing.T) {
+	published := dogvTestDay()
+	stub := &stubDOGV{
+		day: published,
+		byDate: map[string]dogv.Day{
+			"2026-12-11": published,
+			"2026-12-12": {NoPublication: true},
+			"2026-12-13": published,
+		},
+	}
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	a := New("0.1-test", WithDOGVSource(stub), WithClock(func() time.Time { return clock }))
+	since := model.NewDate(2026, 12, 11)
+	res, err := a.BulletinDOGV(context.Background(), BulletinQuery{Since: &since})
+	if err != nil {
+		t.Fatalf("BulletinDOGV over a range with an empty day: %v", err)
+	}
+	if len(res.Entries) != 2 {
+		t.Errorf("entries = %d, want the two published days", len(res.Entries))
+	}
+	if res.Meta.Notice == nil {
+		t.Fatal("the answer carries no notice")
+	}
+	if !strings.Contains(*res.Meta.Notice, "no publicó número en 1 de esos días") {
+		t.Errorf("notice %q does not say the day without publication", *res.Meta.Notice)
+	}
+	if len(stub.dates) != 3 {
+		t.Errorf("walked %d days, want the three of the range", len(stub.dates))
 	}
 }

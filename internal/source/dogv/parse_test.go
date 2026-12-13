@@ -1,9 +1,12 @@
 package dogv
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aam9063/alicante-cli/internal/errs"
 )
 
 // fixturePath resolves a committed capture of the DOGV SPIKE-05.
@@ -129,5 +132,71 @@ func TestParseAcceptsSingleObjectDispositions(t *testing.T) {
 	}
 	if parsed.Total != 1 || len(parsed.Items) != 1 {
 		t.Fatalf("items %+v, want the single object form", parsed.Items)
+	}
+}
+
+// TestParseOnlyTheObservedEmptyDocumentIsNoPublication pins the border of the
+// PUB-06 exception (review JD-A-002, JD-A-004, JD-A-005): only the document the
+// DOGV was observed to send on a day without publication — every section
+// present and literally null — is «no hay DOGV». An error envelope, a missing
+// key or a header with number 0 are still a changed shape (exit 7).
+func TestParseOnlyTheObservedEmptyDocumentIsNoPublication(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		// noPublication is what the parser must answer.
+		noPublication bool
+	}{
+		{
+			name:          "the captured empty day",
+			body:          `{"cabecera":null,"disposiciones":null,"esBis":null,"fechaSumario":null,"codigoInsercion":null,"existeUrl":null,"urlPdf":null}`,
+			noPublication: true,
+		},
+		{
+			name:          "an error envelope with 200",
+			body:          `{"error":"fallo interno","codigo":500}`,
+			noPublication: false,
+		},
+		{
+			name:          "an empty object",
+			body:          `{}`,
+			noPublication: false,
+		},
+		{
+			name:          "the empty day with a section missing",
+			body:          `{"cabecera":null,"fechaSumario":null}`,
+			noPublication: false,
+		},
+		{
+			name:          "a header without number and a stamped date",
+			body:          `{"cabecera":{"numeroDogv":0},"disposiciones":null,"fechaSumario":"12-12-2026"}`,
+			noPublication: false,
+		},
+		{
+			name:          "a header without number and an empty list",
+			body:          `{"cabecera":null,"disposiciones":[],"fechaSumario":null}`,
+			noPublication: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			day, err := parseDay([]byte(tc.body))
+			if tc.noPublication {
+				if err != nil {
+					t.Fatalf("parseDay: %v, want the empty day", err)
+				}
+				if !day.NoPublication {
+					t.Error("NoPublication = false, want true")
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("parseDay answered %+v with no error, want a source-changed error", day)
+			}
+			var e *errs.Error
+			if !errors.As(err, &e) || e.Type != errs.TypeSourceChanged {
+				t.Errorf("error = %v, want a source-changed error", err)
+			}
+		})
 	}
 }

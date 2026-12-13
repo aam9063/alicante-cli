@@ -94,6 +94,10 @@ type Day struct {
 	// Total is the number of dispositions the day's number carries before
 	// the emisor filter.
 	Total int
+	// NoPublication marks a day the DOGV did not publish (a weekend or a
+	// holiday): the API answers 200 with the whole document null. The command
+	// says so instead of failing as if the source had changed (PUB-06).
+	NoPublication bool
 	// RetrievedAt, AgeSeconds, Stale, FromCache are the freshness fields
 	// internal/httpx hands back.
 	RetrievedAt time.Time
@@ -166,14 +170,15 @@ func (c *Client) Announcements(ctx context.Context, date string, q Query) (Day, 
 		return Day{}, err
 	}
 	return Day{
-		Date:        parsed.Date,
-		Number:      parsed.Number,
-		Items:       municipal(parsed.Items),
-		Total:       parsed.Total,
-		RetrievedAt: res.RetrievedAt.Truncate(time.Second),
-		AgeSeconds:  res.AgeSeconds,
-		Stale:       res.Stale,
-		FromCache:   res.FromCache,
+		Date:          parsed.Date,
+		Number:        parsed.Number,
+		NoPublication: parsed.NoPublication,
+		Items:         municipal(parsed.Items),
+		Total:         parsed.Total,
+		RetrievedAt:   res.RetrievedAt.Truncate(time.Second),
+		AgeSeconds:    res.AgeSeconds,
+		Stale:         res.Stale,
+		FromCache:     res.FromCache,
 	}, nil
 }
 
