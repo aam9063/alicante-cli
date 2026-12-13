@@ -17,6 +17,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
 	"github.com/aam9063/alicante-cli/internal/source/playas"
@@ -90,27 +91,28 @@ func defaultProfilesPath() string {
 
 // App is the use-case layer every presentation package talks to.
 type App struct {
-	edictos  NoticesSource
-	boe      BOESource
-	dogv     DOGVSource
-	regs     RegsSource
-	urban    UrbanSource
-	news     NewsSource
-	agenda   AgendaSource
-	jobs     JobsSource
-	pools    PoolsSource
-	pleno    CouncilSource
-	placsp   PlacspSource
-	grants   GrantsSource
-	playas   PlayasSource
-	taxes    TaxesSource
-	budget   BudgetSource
-	tramites ProceduresSource
-	sede     HolidaysSource
-	carpeta  CarpetaSource
-	cita     CitaSource
-	now      func() time.Time
-	version  string
+	edictos   NoticesSource
+	boe       BOESource
+	dogv      DOGVSource
+	regs      RegsSource
+	urban     UrbanSource
+	news      NewsSource
+	agenda    AgendaSource
+	jobs      JobsSource
+	pools     PoolsSource
+	pleno     CouncilSource
+	placsp    PlacspSource
+	grants    GrantsSource
+	playas    PlayasSource
+	movilidad TramSource
+	taxes     TaxesSource
+	budget    BudgetSource
+	tramites  ProceduresSource
+	sede      HolidaysSource
+	carpeta   CarpetaSource
+	cita      CitaSource
+	now       func() time.Time
+	version   string
 
 	// regsIndex is the local norm index `regs show` reads (NORM-03 T4);
 	// regsIndexWriter is its writable half, the sink `regs sync` fills
@@ -219,6 +221,7 @@ func New(version string, opts ...Option) *App {
 		placsp:       placsp.NewClient(os.Getenv(placspBaseURLEnv), version),
 		grants:       bdns.NewClient(os.Getenv(bdnsBaseURLEnv), version),
 		playas:       playas.NewClient(os.Getenv(playasBaseURLEnv), version),
+		movilidad:    movilidad.NewClient(os.Getenv(tramBaseURLEnv), version),
 		taxes:        tributos.NewClient(os.Getenv(tributosBaseEnv), version),
 		budget:       transparencia.NewClient(os.Getenv(transparenciaBaseEnv), version),
 		sede:         sedeClient,
