@@ -26,6 +26,8 @@ func showCtx() context.Context { return context.Background() }
 type fakeRegsIndex struct {
 	rows    map[string]regsStoredRow
 	queries int
+	// listed is what Regulations answers; the BOP row reads it.
+	listed []store.RegulationRow
 }
 
 type regsStoredRow struct {
@@ -335,4 +337,9 @@ func newShowApp(t *testing.T, row regsStoredRow) *App {
 	index := newFakeRegsIndex()
 	index.rows[row.reg.id] = row
 	return &App{regs: &fakeRegs{}, regsIndex: index, now: fixedClock()}
+}
+
+// Regulations answers the stored norms, empty unless the test filled listed.
+func (f *fakeRegsIndex) Regulations() ([]store.RegulationRow, error) {
+	return f.listed, nil
 }

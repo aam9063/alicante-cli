@@ -117,3 +117,31 @@ func (db *DB) RegulationSHA256(id string) (string, bool, error) {
 		return sha, true, nil
 	}
 }
+
+// ListRegulations returns every stored norm with the fields the BOP row needs,
+// ordered by bulletin date (newest first) and then by id, so two runs of the
+// same index answer in the same order. The index keeps only what the sync read
+// from the Ayuntamiento's PDFs: a norm whose bulletin was never parsed has an
+// empty BulletinName and is left out by the caller.
+func (db *DB) ListRegulations() ([]RegulationRow, error) {
+	rows, err := db.sql.Query(`SELECT id, title, kind, subkind, area, approved_by, approved_at,
+			bulletin_name, bulletin_number, bulletin_date,
+			in_force_from, pdf_url, sha256, source, source_url, retrieved_at
+		FROM regulations
+		ORDER BY COALESCE(bulletin_date, '') DESC, id`)
+	if err != nil {
+		return nil, fmt.Errorf("store: list regulations: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := make([]RegulationRow, 0)
+	for rows.Next() {
+		var r RegulationRow
+		if err := rows.Scan(&r.ID, &r.Title, &r.Kind, &r.Subkind, &r.Area, &r.ApprovedBy, &r.ApprovedAt,
+			&r.BulletinName, &r.BulletinNumber, &r.BulletinDate,
+			&r.InForceFrom, &r.PDFURL, &r.SHA256, &r.Source, &r.SourceURL, &r.RetrievedAt); err != nil {
+			return nil, fmt.Errorf("store: scan regulation: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

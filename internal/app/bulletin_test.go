@@ -8,6 +8,7 @@ import (
 
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
+	"github.com/aam9063/alicante-cli/internal/store"
 )
 
 // stubDOGV answers every day with the day the test builds, and counts the
@@ -250,5 +251,49 @@ func TestBulletinDOGVSkipsDaysWithoutPublication(t *testing.T) {
 	}
 	if len(stub.dates) != 3 {
 		t.Errorf("walked %d days, want the three of the range", len(stub.dates))
+	}
+}
+
+// TestBulletinBOPReadsTheIndex pins the BOP row: it serves the references the
+// Ayuntamiento publishes in its normativa index —number and date of each norm—
+// newest first, leaves out the norms without a BOP reference, and its notice
+// says the BOP itself is not listed (PUB-02 S2-S6).
+func TestBulletinBOPReadsTheIndex(t *testing.T) {
+	index := newFakeRegsIndex()
+	index.listed = []store.RegulationRow{
+		{ID: "normativa-1", Title: "Impuesto sobre bienes inmuebles", Kind: "ordenanza_fiscal", BulletinName: "BOP", BulletinNumber: "227", BulletinDate: "2026-11-27", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/ibi", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+		{ID: "normativa-2", Title: "Sin referencia de boletín", Kind: "ordenanza", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/x", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+		{ID: "normativa-3", Title: "Ordenanza del año pasado", Kind: "ordenanza", BulletinName: "BOP", BulletinNumber: "250", BulletinDate: "2025-12-31", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/y", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+	}
+	a := New("0.1-test", WithClock(func() time.Time { return time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC) }))
+	a.regsIndex = index
+
+	res, err := a.BulletinBOP(context.Background(), BulletinQuery{})
+	if err != nil {
+		t.Fatalf("BulletinBOP: %v", err)
+	}
+	if len(res.Entries) != 2 {
+		t.Fatalf("entries = %d, want the two norms with a BOP reference", len(res.Entries))
+	}
+	if res.Entries[0].Title != "Impuesto sobre bienes inmuebles" {
+		t.Errorf("first entry = %q, want the newest bulletin", res.Entries[0].Title)
+	}
+	if res.Entries[0].Bulletin != model.BulletinBOP {
+		t.Errorf("bulletin = %q, want BOP", res.Entries[0].Bulletin)
+	}
+	if res.Entries[0].Number == nil || *res.Entries[0].Number != "227" {
+		t.Errorf("number = %v, want 227", res.Entries[0].Number)
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "no se lista en origen") {
+		t.Errorf("notice = %v, want the honest reason", res.Meta.Notice)
+	}
+	// --since cuts by the bulletin date.
+	since := model.NewDate(2026, 1, 1)
+	res, err = a.BulletinBOP(context.Background(), BulletinQuery{Since: &since})
+	if err != nil {
+		t.Fatalf("BulletinBOP with --since: %v", err)
+	}
+	if len(res.Entries) != 1 {
+		t.Errorf("entries with --since = %d, want only the 2026 one", len(res.Entries))
 	}
 }
