@@ -2,26 +2,74 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/air_reading.json",
   "title": "AirReading",
-  "description": "Air quality measurement (ARRANQUE §4, SRC-AIRE-M). Fields open until SPIKE-07 (wave 6); until then only the common fields of §4.",
+  "description": "One hourly air quality reading of one parameter at one station of Alicante (ARRANQUE §4, ENV-01). The data is read from the open data portal of the Generalitat Valenciana (dadesobertes.gva.es, RVVCCA network, licence CC-BY as the portal itself declares): the municipal page SRC-AIRE-M only describes the service and publishes no readings. Nothing is computed or guessed in (P-04): value, unit, date, hour and colour band are the ones the source publishes, the hour is solar time, and a row with no value («Sin datos» or empty) never enters (S5). The data is provisional until the Control Centre validates it, said in meta.notice. Required stays at the §4 base four so the charter entity of internal/model (still the stub) validates too, as beach.json does; the strict shape of the row (ENV-01 T3) is pinned by the CLI tests that validate this schema and by the end-to-end test over the capture.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id","source","source_url","retrieved_at"],
   "properties": {
     "id": {
+      "description": "the deterministic identity of the reading: station code, parameter, date and hour of the file (the source carries no id column)",
       "type": "string",
       "minLength": 1
     },
     "source": {
+      "description": "EXT-AIRE: the RVVCCA network of the GVA open data portal, the real publisher",
       "type": "string",
       "minLength": 1
     },
     "source_url": {
+      "description": "the URL of the dataset download on dadesobertes.gva.es, not the municipal web (ENV-01 S2/S3)",
       "type": "string",
       "minLength": 1
     },
     "retrieved_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "station_code": {
+      "description": "the cd_estacion the source publishes (03014006, 03014008, 03014009 municipal; 03014011-03014015 of the port)",
+      "type": "string",
+      "minLength": 1
+    },
+    "station_name": {
+      "description": "the ds_estacion the source publishes, byte for byte (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "parameter_id": {
+      "description": "the identificador the source publishes (CO, NO2, PM10, Temp., H.Rel., ...), byte for byte (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "parameter_description": {
+      "description": "the ds_identificador the source publishes (Dióxido de Nitrógeno, ...)",
+      "type": "string",
+      "minLength": 1
+    },
+    "value": {
+      "description": "the valor the CSV publishes, kept as the published token (13, 0.3) so no float formatting can rewrite it (P-04); a row without value never enters (S5)",
+      "type": "string",
+      "minLength": 1
+    },
+    "unit": {
+      "description": "the unidad the source publishes, byte for byte: the source spells the same unit in several ways across the file (ug/m3, µg/m³, C, ºC, ...) and normalizing it would be inventing (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "description": "the fecha the source publishes, tal cual (dd/mm/yyyy, solar time of the reading, S5)",
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "description": "the hora the source publishes, tal cual (hh:mm, solar time: not the local summer hour, S5)",
+      "type": "string",
+      "minLength": 1
+    },
+    "color": {
+      "description": "the band of the air quality index the source itself publishes (Verde, Azul, Naranja, ... or the literal «Sin datos» when the parameter has no band)",
+      "type": "string",
+      "minLength": 1
     }
   }
 }
