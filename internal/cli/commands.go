@@ -137,6 +137,7 @@ var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"budget":       registerBudgetBody,
 	"grants":       registerGrantsBody,
 	"beaches":      registerBeachesBody,
+	"air":          registerAirBody,
 	"mcp":          registerMCPBody,
 	"skills":       registerSkillsBody,
 	"schema":       registerSchemaBody,

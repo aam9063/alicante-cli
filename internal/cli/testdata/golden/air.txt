@@ -1,0 +1,11 @@
+Calidad del aire · 3 lecturas de 2 estaciones
+
+Alacant - El Pla (03014006)
+   11/12/2026 23:00 · NO2 (Dióxido de Nitrógeno) · 13 ug/m3 · banda Azul
+   11/12/2026 23:00 · C6H6 (Benceno) · 0.3 ug/m3 · banda Sin datos
+
+Alacant AP Parc Mar (03014015)
+   11/12/2026 23:00 · PM2.5 (Partículas en Suspensión (< 2,5 µm)) · 3 ug/m3 · banda Azul
+
+Fuente: Portal de datos abiertos de la Generalitat Valenciana (dadesobertes.gva.es): red de vigilancia y control de la contaminación atmosférica (RVVCCA) · consultado hace menos de un minuto
+Lecturas provisionales (valida el Centro de Control de la red) · la hora es la solar que publica la fuente

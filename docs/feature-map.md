@@ -530,20 +530,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 6 · MOV-03).
 
 ## air (alias: aire)
-- Qué es (para la persona): Calidad del aire por estación.
-- Subcomandos y flags: `air [--station]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante air --json` (el cuerpo llega con la Ola 6).
-- Herramienta MCP: `air` (readOnlyHint: true).
+- Qué es (para la persona): la calidad del aire por estación y hora: contaminantes y meteorología tal como los mide la red, con unidad y banda de índice.
+- Subcomandos y flags: sin subcomandos; `--station` (una sola estación, por código `03014006` o nombre) más las comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`; `--limit`/`--grep`/`--since`/`--until` se reciben pero la fila no las usa). `--json` y `--jsonl` son excluyentes. `--offline` es error de uso (la fuente no tiene caché persistente).
+- Cómo reproducir: `ALICANTE_BASE_URL_AIRE=<servidor de capturas> bin/alicante air --json` (patrón `make e2e`: un httptest con `testdata/aire/mediciones-ultimos-2000.csv` servido como `text/csv`; sin servidor no hay red en los tests).
+- Herramienta MCP: ninguna en esta ola (llega con su tarea; §9 no lista `air` como herramienta MCP todavía).
 - Grupo del índice: CIUDAD · atajo 24.
 - Pantalla TUI: ninguna todavía.
-- Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/aire/` (§8.3).
-- Fuente: SRC-AIRE-M y EXT-AIRE · estaciones municipales y `rvvcca.pica.gva.es` · caché 60 s.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/air_reading.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: la API de la red valenciana está [S] en SPIKE-07.
-- Estado: pendiente (Ola 6 · ENV-01).
+- Buscable con `search`: sí (índice de comandos, fila 24: `aire`).
+- Código: internal/app/air.go → internal/source/aire/.
+- Fuente: SRC-AIRE-M (la página municipal solo describe el servicio, no publica lecturas) y EXT-AIRE · `https://dadesobertes.gva.es/dataset/a6cb2dcf-7c08-42b1-957f-0ec7cdd16ab4/resource/20e3d8ff-ee72-47fe-95c6-c36a134648a5/download/medidas-de-contaminacion-por-horas-ultimos-2000-registros.csv` (una petición GET anónima) · caché 24 h (el portal declara «actualización diaria» en el título del conjunto).
+- Fila legal: docs/legal.md EXT-AIRE, la anota el coordinador (ENV-01 S8: licencia CC-BY del portal, `robots.txt`, y que la página municipal no publica lecturas).
+- Esquema: `schemas/air_reading.json` (completado por ENV-01 solo con lo que el portal publica).
+- Capturas: `testdata/aire/mediciones-ultimos-2000.csv` (CSV del portal, capturado el 2026-12-13, 2000 filas, sin datos personales).
+- Trampas conocidas: el CSV va separado por `;` con comillas y 12 columnas fijas (una cabecera distinta sale con código 7); la provincia «Alicante/Alacant» cubre toda la provincia (Alcoi, Elx, Villena...), así que el filtro de estaciones es el código `03014*`, no la provincia; la hora es solar (`hh:mm` tal cual) y no se convierte a la hora local: se dice en `meta.notice`; el dato es provisional hasta que lo valida el Centro de Control, y también se dice en `meta.notice`; las estaciones del Puerto están en la misma red (03014011-03014015) y entran por defecto; la unidad llega con varias grafías (`ug/m3`, `µg/m³`, `C`, `ºC`, `l/m2`...) y se sirve tal cual (P-04); el `valor` se sirve como el token publicado (texto), no como número; una fila con `valor` vacío o «Sin datos» no entra (S5); el `color` puede ser literalmente «Sin datos» cuando el parámetro no lleva banda.
+- Estado: hecha (ENV-01 · T1-T4).
 
 ## beaches (alias: playas)
 - Qué es (para la persona): Estado de las playas: bandera de baño, calidad del agua y tiempo que publica la plataforma de la concesionaria del servicio de agua.
