@@ -103,6 +103,39 @@ BEGIN
 	WHERE regulation_id = old.regulation_id AND article_number = old.number;
 END;`,
 	},
+	{
+		// 4: the facility index of `places` (DIA-02): one row per sheet
+		// `places sync` stores, with its FTS entry for `--grep`. The name and
+		// the body the index holds are pre-folded in Go (foldText), the same
+		// trade-off the article index keeps: search folds, display keeps the
+		// original text.
+		sql: `CREATE TABLE IF NOT EXISTS facilities (
+		slug TEXT PRIMARY KEY,
+		title TEXT NOT NULL,
+		kind TEXT NOT NULL DEFAULT '',
+		lineage TEXT NOT NULL DEFAULT '',
+		address TEXT NOT NULL DEFAULT '',
+		phones TEXT NOT NULL DEFAULT '',
+		email TEXT NOT NULL DEFAULT '',
+		schedule TEXT NOT NULL DEFAULT '',
+		description TEXT NOT NULL DEFAULT '',
+		district TEXT NOT NULL DEFAULT '',
+		guide_url TEXT NOT NULL DEFAULT '',
+		latitude REAL,
+		longitude REAL,
+		published_at TEXT NOT NULL DEFAULT '',
+		changed_at TEXT NOT NULL DEFAULT '',
+		source_url TEXT NOT NULL DEFAULT '',
+		retrieved_at TEXT NOT NULL DEFAULT '',
+		sha256 TEXT NOT NULL DEFAULT ''
+	);
+	CREATE VIRTUAL TABLE IF NOT EXISTS facilities_fts USING fts5(
+		slug UNINDEXED,
+		name,
+		body,
+		tokenize = 'unicode61'
+	);`,
+	},
 }
 
 // backfillArticlesFTS indexes, in Go with foldText, every stored article that

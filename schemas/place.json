@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/place.json",
+  "title": "Place",
+  "description": "One municipal facility sheet (ARRANQUE §4, SRC-EQUIP): what the ficha publishes, verbatim. What the portal does not publish stays null, and open_now is null when the schedule text could not be interpreted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "source_url", "retrieved_at", "name"],
+  "properties": {
+    "id": {
+      "description": "the /es/equipamientos/<slug> identifier of the sheet",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "description": "the canonical URL of the sheet",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "description": "the innermost level of the published taxonomy («Bibliotecas»); null when the sheet names no type",
+      "type": ["string", "null"]
+    },
+    "lineage": {
+      "description": "the published taxonomy, outermost first («Equipamientos culturales», «Bibliotecas»)",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "address": {
+      "type": ["string", "null"]
+    },
+    "phones": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "email": {
+      "type": ["string", "null"]
+    },
+    "schedule": {
+      "description": "the opening hours as the ficha publishes them: one verbatim line per block element, seasons and rooms included",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "description": {
+      "type": ["string", "null"]
+    },
+    "district": {
+      "description": "the barrio the sidebar of the sheet names",
+      "type": ["string", "null"]
+    },
+    "map_url": {
+      "description": "the Guía Urbana link, exactly as the sheet publishes it",
+      "type": ["string", "null"]
+    },
+    "latitude": {
+      "type": ["number", "null"]
+    },
+    "longitude": {
+      "type": ["number", "null"]
+    },
+    "published_at": {
+      "description": "the og:updated_time stamp of the sheet; null when the page carries none",
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "changed_at": {
+      "description": "the day the sidebar's «Última actualización» carries, as a calendar day; null when absent",
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "open_now": {
+      "description": "arithmetic over the published schedule text; null when the schedule does not match a recognizable published form, and not computed when --open-now was not asked",
+      "type": ["boolean", "null"]
+    }
+  }
+}

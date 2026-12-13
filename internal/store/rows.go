@@ -48,3 +48,28 @@ type JobStatusRow struct {
 	Status     string
 	ObservedAt string
 }
+
+// FacilityRow is the stored form of one facility sheet `places sync`
+// indexed (DIA-02, SRC-EQUIP): the address and the schedule exactly as the
+// sheet divides them (the schedule as one verbatim line per block
+// element), plus the sha256 of the body the incremental walk compares.
+type FacilityRow struct {
+	Slug        string
+	Title       string
+	Kind        string
+	Lineage     string
+	Address     string
+	Phones      string
+	Email       string
+	Schedule    string
+	Description string
+	District    string
+	GuideURL    string
+	Latitude    *float64
+	Longitude   *float64
+	PublishedAt string
+	ChangedAt   string
+	SourceURL   string
+	RetrievedAt string
+	SHA256      string
+}

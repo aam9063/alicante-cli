@@ -644,20 +644,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 6B · DIA-06).
 
 ## places (alias: equipamientos)
-- Qué es (para la persona): Bibliotecas, mercados, oficinas: horarios.
-- Subcomandos y flags: `places [--kind] [--open-now] [--grep]`, `places show ID`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante places --open-now --json` (el cuerpo llega con la Ola 6B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): Bibliotecas, centros sociales, mercados, oficinas, polideportivos y museos: dirección, teléfono, horario y, si lo pides, si está abierto ahora. El inventario lo construye `places sync` en un índice local; el portal no publica ningún listado de equipamientos.
+- Subcomandos y flags: `places [--kind TIPO] [--open-now]` más los comunes de §5.2 (`--grep`, `--limit`, `--json`, `--jsonl`); `places show ID [--open-now]`; `places sync [--refresh]` (y `--offline`, que falla con el sobre de source_unavailable, exit 6). `--json` y `--jsonl` son excluyentes; `--limit` negativo es error de uso. `places` y `places show` **nunca tocan la red**: leen el índice local; el listado y la ficha rechazan `--refresh`/`--offline` (y `show` rechaza los filtros del listado) porque no pueden cambiar nada, en lugar de hacerse los silenciosos. `--kind` compara con el tipo publicado de la ficha («Bibliotecas»), sin acentos ni mayúsculas; `--grep` busca en el índice FTS de las fichas (nombre, tipo, dirección, horario, descripción y barrio), plegado. `--open-now` es aritmética honesta sobre el horario publicado: solo cuando el texto encaja con una forma reconocible (temporadas «Invierno»/«Verano (desde 15 de junio … hasta 15 de septiembre)», bloques por sala «Sala adultos:», rangos de días con horas «De lunes a viernes, de 9:30 h a 20:00 h», cierres «Sábados, domingos y festivos, cerrado»); si no encaja, `open_now` sale `null` y `meta.notice` lo dice — nunca se adivina, y los festivos no se detectan (la notice lo declara). Con el índice vacío la respuesta es exit 0 con la notice que manda a `places sync`.
+- Cómo reproducir: `ALICANTE_BASE_URL_EQUIP=<servidor de capturas> bin/alicante places sync` (una vez; respeta el Crawl-delay: 10) y después `bin/alicante places --open-now --json` (patrón `make e2e`: un httptest con `testdata/equip/`; sin servidor no hay red en los tests).
+- Herramienta MCP: `places` y `place_show` (readOnlyHint: true). `places sync` escribe el índice local y no se expone como herramienta.
 - Grupo del índice: VIDA DIARIA · atajo 30.
 - Pantalla TUI: ninguna todavía.
-- Buscable con `search`: sí (índice equipamientos).
-- Código: pendiente.
-- Fuente: SRC-EQUIP · `www.alicante.es/es/equipamientos/...` · caché 24 h (equipamientos).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/facility.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 6B · DIA-02).
+- Buscable con `search`: no todavía (el buscador universal solo indexa comandos y normativa).
+- Código: internal/cli/places.go → internal/app/places.go, internal/app/places_sync.go → internal/source/equip/ + índice local (tabla `facilities` de internal/store, migración 4).
+- Fuente: SRC-EQUIP · `www.alicante.es/es/equipamientos/<slug>` (ficha de equipamiento, Drupal 10, `node-type-equipamientos`) · caché 24 h (fichas; §7.2). No hay listado: `/es/equipamientos` responde 404, `/es/directorio` es un listado de departamentos, JSON:API está deshabilitado y la búsqueda facetada devuelve 2 de 11 bibliotecas (SPIKE-13); el inventario se descubre desde los enlaces hermanos del bloque de contenido relacionado de cada ficha, con `Crawl-delay: 10` del `robots.txt` entre peticiones, e incremental por sha256 (patrón `regs sync`).
+- Fila legal: docs/legal.md#SRC-EQUIP (firmada el 2026-12-11; lecturas en origen del 2026-12-13 anotadas en la fila).
+- Esquema: `schemas/place.json` (ficha y fila del listado; goldens `places.txt`, `places.json`, `places.jsonl`, `places-empty.txt`, `places-show.txt`, `places-show.json`, `places-show.jsonl`, `places-sync.txt`, `places-sync.json`).
+- Capturas: `testdata/equip/biblioteca-central-florida-babel.html` (ficha completa leída en origen el 2026-12-13, correo y teléfonos enmascarados) con su ficha en `testdata/equip/README.md`.
+- Trampas conocidas: el horario no está en formato de máquina — es texto libre por temporada y por sala; lo que la ficha no publica (correo, teléfono, piso, CP, barrio, sello) sale `null`, nunca inventado (P-04); `published_at` viene de `og:updated_time` y `changed_at` del «Última actualización» de la barra lateral (dd/mm/aaaa); la ficha enlaza sus fichas hermanas en el bloque de contenido relacionado y el sincronizador las sigue a todas: una hermana que el portal ya no sirve cuenta como fallida y no detiene el recorrido; una ficha que deja de tener la forma capturada para el parser con código 7; los enlaces hermanos se recogen de toda la página, no solo del bloque, así que un enlace ajeno al bloque podría entrar en el recorrido; la sincronización salta lo ya guardado con el mismo sha256 del cuerpo, y la segunda pasada es casi instantánea.
+- Estado: hecha (Ola 6B · DIA-02 · T2-T7).
 
 ## street (alias: calle)
 - Qué es (para la persona): Callejero oficial.
