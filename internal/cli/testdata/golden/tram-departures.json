@@ -1,0 +1,55 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "T1@2@1",
+      "source": "SRC-MOV",
+      "source_url": "http://www.tramalicante.es/google_transit_feed/google_transit.zip",
+      "retrieved_at": "2026-12-13T09:01:00+01:00",
+      "stop_id": "2",
+      "stop_name": "Alicante - Luceros",
+      "trip_id": "T1",
+      "line": "1",
+      "headsign": "Benidorm",
+      "arrival_time": "15:05",
+      "departure_time": "15:05"
+    },
+    {
+      "id": "T2@2@2",
+      "source": "SRC-MOV",
+      "source_url": "http://www.tramalicante.es/google_transit_feed/google_transit.zip",
+      "retrieved_at": "2026-12-13T09:01:00+01:00",
+      "stop_id": "2",
+      "stop_name": "Alicante - Luceros",
+      "trip_id": "T2",
+      "line": "2",
+      "headsign": "Sant Vicent del Raspeig",
+      "arrival_time": "16:00",
+      "departure_time": "16:00"
+    },
+    {
+      "id": "T5@2@3",
+      "source": "SRC-MOV",
+      "source_url": "http://www.tramalicante.es/google_transit_feed/google_transit.zip",
+      "retrieved_at": "2026-12-13T09:01:00+01:00",
+      "stop_id": "2",
+      "stop_name": "Alicante - Luceros",
+      "trip_id": "T5",
+      "line": "1",
+      "headsign": "El Campello",
+      "arrival_time": "24:30",
+      "departure_time": "24:30"
+    }
+  ],
+  "meta": {
+    "source": "SRC-MOV",
+    "source_url": "http://www.tramalicante.es/google_transit_feed/google_transit.zip",
+    "retrieved_at": "2026-12-13T09:01:00+01:00",
+    "published_at": null,
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Horario del TRAM: lo publica el operador en tramalicante.es (GTFS)",
+    "notice": "Próximos según el horario publicado; el operador no publica posiciones en vivo. La hora de referencia es 15:00 (la del reloj). Los tiempos son los del horario (GTFS) del día de servicio 2026-12-13; no se calculan retrasos ni posiciones."
+  }
+}
