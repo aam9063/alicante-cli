@@ -499,19 +499,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## tram
 - Qué es (para la persona): El TRAM: paradas y próximos tranvías.
-- Subcomandos y flags: `tram stops|next`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante tram stops --json` (el cuerpo llega con la Ola 6).
+- Subcomandos y flags: `tram [--route CODIGO] [--stop TEXTO] [--at HH:MM]` (más los comunes de §5.2). Sin `--stop`, lista las paradas con sus líneas; con `--stop TEXTO` (subcadena en el nombre, sin regex) muestra, para cada parada que casa, los próximos del día de servicio; `--route CODIGO` casa el nombre corto de la línea (1, 2, 3, 4, 5, 9) o el `route_id` del horario; `--at HH:MM` fija la hora de referencia (por defecto, la del reloj).
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante tram --json` (hoy: `ALICANTE_BASE_URL_TRAM=http://127.0.0.1:<puerto>/google_transit.zip bin/alicante tram --json` y `... tram --stop luceros --at 12:00 --json` contra la captura de `testdata/tram/` servida en loopback; el arnés `make e2e` llega con su tarea). Los tests lo hacen en `internal/cli/tram_test.go`.
 - Herramienta MCP: ninguna.
 - Grupo del índice: CIUDAD · atajo 24.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/gtfs/` (§8.3).
-- Fuente: EXT-GTFS-TRAM · GTFS estático de FGV · caché 60 s (tiempos).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; licencia y token en H-01).
-- Esquema: `schemas/stop.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: la descarga lleva un token por parámetro.
-- Estado: pendiente (Ola 6 · MOV-02).
+- Código: `internal/app/tram.go` → `internal/source/movilidad/` (client.go, gtfs.go).
+- Fuente: SRC-MOV · `http://www.tramalicante.es/google_transit_feed/google_transit.zip` · caché de 24 h **dentro del proceso** (un horario que cambia por temporada, no por minuto); sin caché persistente.
+- Fila legal: docs/legal.md#SRC-MOV (el paquete `internal/source/movilidad/` se declara en la fila SRC-MOV; la anota el coordinador — la licencia propia del feed no está publicada, y el conjunto vive también en el NAP bajo la LDA del MITRAMS).
+- Esquema: `schemas/stop.json` (paradas, con sus rutas) y `schemas/arrival.json` (pasadas; `--stop`) · goldens `internal/cli/testdata/golden/tram.txt`, `tram.json`, `tram.jsonl`, `tram-departures.txt` y `tram-departures.json`.
+- Capturas: `testdata/tram/google_transit.zip` (GTFS oficial del operador, 2026-12-13: agency, calendar, calendar_dates, trips, stop_times de 1,7 MB, stops, routes y shapes).
+- Trampas conocidas: **GTFS estático, sin tiempo real** (verificado el 2026-12-13): «próximos» significa según el horario publicado y `meta.notice` lo dice con esas palabras; no se calculan retrasos ni posiciones. **La hora es la del horario**: los tiempos son los de `stop_times.txt` floreados a HH:MM, y una carrera que cruza medianoche conserva la hora de horario que publica el feed (24, 25…), sin rebatirla al día siguiente. **El día de servicio sale del calendario del propio horario** (`calendar` + `calendar_dates`, excepciones 1 y 2): una parada sin servicio hoy lo dice, y un día sin servicio tampoco es error. **El ZIP se lee en memoria**: una descarga entera (330 KB) y 1,7 MB de `stop_times` por consulta, dentro del TTL; un ZIP o un CSV con forma inesperada (columna que falta, fila rota, hora o fecha ilegible, id repetido, rango de calendario disparatado) para con `source_changed` (exit 7), nunca se adivina. Una parada o ruta que no casa es vacío con su aviso, nunca un error; `--offline` es error de uso (sin caché persistente); `--json` y `--jsonl` juntas son error de uso, y `--limit` negativo también; `--at` exige HH:MM (usa `model.ParseClock`) y en el JSON los próximos salen como items `arrival` propios (uno por pasada, cada uno con su parada), no anidados en la parada. El feed va en UTF-8 sin BOM con CRLF y las horas pueden llegar a 27 h (27:xx del último tranvía).
+- Estado: hecho (Ola 6 · MOV-02 · texto, `--json`, `--jsonl`, filtros; sin herramienta MCP — §9 no la lista).
 
 ## parking
 - Qué es (para la persona): Parkings públicos.

@@ -1,0 +1,11 @@
+Próximos tranvías según el horario publicado · 3 paradas
+
+ 1  Alicante - Luceros · id 2 · zona A · líneas 1, 2
+    15:05  línea 1 → Benidorm
+    16:00  línea 2 → Sant Vicent del Raspeig
+    24:30  línea 1 → El Campello
+ 2  Benidorm · id 33 · zona B · líneas 1
+    No quedan más salidas en el horario de hoy.
+ 3  El Campello · id 17 · zona A T1 · ninguna línea del horario pasa por aquí
+    Hoy no hay servicio en esta parada según el calendario del horario.
+Fuente: Horario del TRAM: lo publica el operador en tramalicante.es (GTFS) · consultado hace menos de un minuto
