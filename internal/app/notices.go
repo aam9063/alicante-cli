@@ -19,6 +19,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/eco"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/equip"
 	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
@@ -128,6 +129,17 @@ type App struct {
 	regsIndex       RegsIndex
 	regsIndexWriter RegsIndexWriter
 	regsSync        RegsSyncFunc
+	// equipIndex is the local facility index `places` reads (DIA-02, S9);
+	// equipIndexWriter is its writable half, the sink `places sync` fills;
+	// equipSync is the walk the sync use case runs. Both halves live in the
+	// same database the normativa index opens (AGENTS.md §7.3).
+	equipIndex       PlacesIndex
+	equipIndexWriter PlacesIndexWriter
+	equipSync        PlacesSyncFunc
+	// equipIndexOwnDB marks an adapter placesIndex built itself over the
+	// store handle: after a Close the handle is released, so the adapter
+	// must be rebuilt, while an injected one stays the answer.
+	equipIndexOwnDB bool
 	// searchCommands is the command index the universal search matches over
 	// (UX-03): the app's own view of the grouped index, wired by the
 	// composition root. A nil index answers zero command hits, never an
@@ -213,6 +225,10 @@ func New(version string, opts ...Option) *App {
 	// The normativa client serves the listing and the sync walk of NORM-03.
 	normativaClient := normativa.NewClient(os.Getenv(regsBaseEnv), version).
 		WithDraftsBase(os.Getenv(proyectosBaseEnv))
+	// The equip client serves the facility sheets and the sync walk of
+	// DIA-02 (SRC-EQUIP): the listing and the show read the local index,
+	// never the portal (S9).
+	equipClient := equip.NewClient(os.Getenv(equipBaseEnv), version)
 	a := &App{
 		news:         webClient,
 		agenda:       webClient,
@@ -242,6 +258,7 @@ func New(version string, opts ...Option) *App {
 		profilesPath: defaultProfilesPath(),
 	}
 	a.regsSync = normativaClient.SyncList
+	a.equipSync = equipClient.Sync
 	for _, o := range opts {
 		o(a)
 	}

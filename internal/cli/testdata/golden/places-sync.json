@@ -1,0 +1,22 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "seen": 2,
+      "downloaded": 2,
+      "skipped": 0,
+      "failed": 9
+    }
+  ],
+  "meta": {
+    "source": "SRC-EQUIP",
+    "source_url": "https://www.alicante.es/es/equipamientos",
+    "retrieved_at": "2026-12-13T12:05:00+01:00",
+    "published_at": null,
+    "age_seconds": 300,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La sincronización respeta el Crawl-delay: 10 del portal entre peticiones, así que una primera pasada tarda varios minutos; las siguientes son incrementales y saltan lo que ya lleva el mismo sha256."
+  }
+}

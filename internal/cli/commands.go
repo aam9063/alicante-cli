@@ -98,7 +98,7 @@ var commandSpecs = []cmdSpec{
 	{name: "water", aliases: []string{"agua"}, short: "Cortes de agua programados", group: "vida-diaria"},
 	{name: "zbe", aliases: []string{"zbe"}, short: "Zona de Bajas Emisiones", group: "vida-diaria"},
 	{name: "towing", aliases: []string{"grua"}, short: "Grúa y depósito de vehículos", group: "vida-diaria"},
-	{name: "places", aliases: []string{"equipamientos"}, short: "Bibliotecas, mercados, oficinas: horarios", group: "vida-diaria"},
+	{name: "places", aliases: []string{"equipamientos"}, short: "Equipamientos, horarios y si abren ahora", group: "vida-diaria"},
 	{name: "street", aliases: []string{"calle"}, short: "Callejero oficial", group: "vida-diaria"},
 	{name: "lost-found", aliases: []string{"objetos-perdidos"}, short: "Oficina de objetos perdidos", group: "vida-diaria"},
 	{name: "report-issue", aliases: []string{"aviso"}, short: "Canales oficiales para avisar de incidencias", group: "vida-diaria"},
@@ -146,6 +146,7 @@ var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"schema":       registerSchemaBody,
 	"doctor":       registerDoctorBody,
 	"watch":        registerWatchBody,
+	"places":       registerPlacesBody,
 }
 
 // annotationRouteOf marks a route command and names the top-level command

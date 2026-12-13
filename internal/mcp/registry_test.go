@@ -94,6 +94,8 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"doctor":                true,
 		"search":                true,
 		"zbe":                   true,
+		"places":                true,
+		"place_show":            true,
 	}
 	got := map[string]bool{}
 	for _, tool := range r.Tools() {

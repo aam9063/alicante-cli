@@ -1,0 +1,8 @@
+Índice de equipamientos · 2 fichas vistas
+
+  Guardadas: 2
+  Saltadas (ya estaban): 0
+  Fallidas: 9
+
+Fuente: Ayuntamiento de Alicante · Portal del Ayuntamiento · consultado hace 5 min
+La sincronización respeta el Crawl-delay: 10 del portal entre peticiones, así que una primera pasada tarda varios minutos; las siguientes son incrementales y saltan lo que ya lleva el mismo sha256.

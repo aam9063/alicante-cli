@@ -50,6 +50,80 @@ func toolBeaches(a *app.App) Tool {
 	}
 }
 
+// toolPlaces lists the municipal facilities from the local index (DIA-02).
+func toolPlaces(a *app.App) Tool {
+	return Tool{
+		Name:        "places",
+		Description: "Bibliotecas, centros sociales, mercados, oficinas y polideportivos del Ayuntamiento, con dirección, teléfono y horario, desde el índice local que rellena `places sync`. El portal no publica un listado ni un estado «abierto ahora»: --open_now es aritmética sobre el horario publicado y sale null cuando el texto no se puede interpretar, nunca se adivina.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"kind":     stringProp("filtra por el tipo publicado de la ficha (por ejemplo bibliotecas), sin acentos ni mayúsculas"),
+			"open_now": boolProp("dice si está abierto ahora; null cuando el horario no se puede interpretar"),
+			"grep":     stringProp("filtra por texto plano, sin expresiones regulares"),
+			"limit":    intProp("máximo de equipamientos a devolver"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("kind", "open_now", "grep", "limit"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.PlacesQuery{}
+			if q.Kind, _, err = av.str("kind"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.OpenNow, _, err = av.boolean("open_now"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Grep, _, err = av.str("grep"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Limit, err = av.limit(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.Places(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Places))
+		},
+	}
+}
+
+// toolPlaceShow serves one facility sheet in full from the local index.
+func toolPlaceShow(a *app.App) Tool {
+	return Tool{
+		Name:        "place_show",
+		Description: "La ficha completa de un equipamiento: dirección, teléfonos, correo, el horario tal como lo publica la ficha, la descripción, el barrio y el enlace a la Guía Urbana. El identificador sale de `places`.",
+		InputSchema: objectSchema([]string{"id"}, map[string]prop{
+			"id":       stringProp("el identificador de la ficha (sale de places)"),
+			"open_now": boolProp("dice si está abierto ahora; null cuando el horario no se puede interpretar"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("id", "open_now"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.PlacesShowQuery{}
+			if q.ID, err = readRequiredString(av, "id"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.OpenNow, _, err = av.boolean("open_now"); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.PlacesShow(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Place})
+		},
+	}
+}
+
 // toolDoctor is the local diagnosis: it reads the installation and never
 // touches the network, so it is safe for an agent to call at any time.
 func toolDoctor(a *app.App) Tool {

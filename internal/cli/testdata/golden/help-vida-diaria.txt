@@ -4,5 +4,5 @@
    27  agua        Cortes de agua programados
    28  zbe         Zona de Bajas Emisiones
    29  grua        Grúa y depósito de vehículos
-   30  equipamientos Bibliotecas, mercados, oficinas: horarios
+   30  equipamientos Equipamientos, horarios y si abren ahora
    31  calle · objetos-perdidos · aviso
