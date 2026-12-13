@@ -110,6 +110,7 @@ type App struct {
 	carpeta  CarpetaSource
 	cita     CitaSource
 	now      func() time.Time
+	version  string
 
 	// regsIndex is the local norm index `regs show` reads (NORM-03 T4);
 	// regsIndexWriter is its writable half, the sink `regs sync` fills
@@ -224,6 +225,7 @@ func New(version string, opts ...Option) *App {
 		carpeta:      sedeClient,
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
 		now:          time.Now,
+		version:      version,
 		slotsMemo:    map[string]slotsEntry{},
 		profilesPath: defaultProfilesPath(),
 	}

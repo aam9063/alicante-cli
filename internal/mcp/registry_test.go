@@ -60,7 +60,7 @@ func TestEveryToolIsReadOnlyAndComplete(t *testing.T) {
 
 // TestTheRegistryAnswersTheReadToolsOfSection9Today pins the exact set of
 // tools the server serves: the read tools of §9 whose use case exists, and
-// never the pending ones (S6: grants_list, transit_arrivals, air, doctor)
+// never the pending ones (S6: grants_list, transit_arrivals, air)
 // or the two writes of D-05. `beaches` entered with ENV-02.
 func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 	r := testRegistry(t)
@@ -91,13 +91,14 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"news":                  true,
 		"events":                true,
 		"beaches":               true,
+		"doctor":                true,
 		"search":                true,
 	}
 	got := map[string]bool{}
 	for _, tool := range r.Tools() {
 		got[tool.Name] = true
 	}
-	for _, name := range []string{"grants_list", "transit_arrivals", "air", "doctor"} {
+	for _, name := range []string{"grants_list", "transit_arrivals", "air"} {
 		if got[name] {
 			t.Errorf("tool %s is registered but its use case does not exist yet (S6)", name)
 		}

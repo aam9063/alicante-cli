@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/doctor.json",
+  "title": "DoctorResult",
+  "description": "The local diagnosis of `alicante doctor` (ARRANQUE §5.1, OPS-03): the binary, the paths, the configuration, the cache and the schemas the binary carries. Every check says what it observed; the ones that would need the network (Cl@ve, the sources) are reported as unchecked instead of being probed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "os", "arch", "go", "checks"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "The version of the binary that answered."
+    },
+    "os": {
+      "type": "string",
+      "description": "The operating system the binary was compiled for (runtime.GOOS)."
+    },
+    "arch": {
+      "type": "string",
+      "description": "The architecture the binary was compiled for (runtime.GOARCH)."
+    },
+    "go": {
+      "type": "string",
+      "description": "The Go toolchain the binary was built with."
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "detail"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name of the check: version, runtime, config, profiles, data, cache, config-loaded, schemas, clave, sources."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "missing", "error", "unchecked"],
+            "description": "What the check found: ok, missing (not created yet), error, or unchecked on purpose."
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The one-sentence answer a person reads."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The file or directory the check looked at, when it has one."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The size of the file, when the check measured one."
+          }
+        }
+      }
+    }
+  }
+}

@@ -49,3 +49,27 @@ func toolBeaches(a *app.App) Tool {
 		},
 	}
 }
+
+// toolDoctor is the local diagnosis: it reads the installation and never
+// touches the network, so it is safe for an agent to call at any time.
+func toolDoctor(a *app.App) Tool {
+	return Tool{
+		Name:        "doctor",
+		Description: "Diagnóstico de la instalación local: versión y binario, configuración, perfiles de cita, base local, caché y esquemas del contrato. No consulta las fuentes ni Cl@ve: lo que necesitaría red sale como «unchecked», con la forma de usarlo cuando haga falta.",
+		InputSchema: objectSchema(nil, nil),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.Doctor()
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res})
+		},
+	}
+}

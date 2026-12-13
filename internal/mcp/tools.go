@@ -42,6 +42,7 @@ func readTools() []func(*app.App) Tool {
 		toolNews,
 		toolEvents,
 		toolBeaches,
+		toolDoctor,
 		toolSearch,
 	}
 }
