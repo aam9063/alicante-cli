@@ -580,20 +580,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecho como handoff (Ola 2 · FARMA-01 · fallback de no-go de SPIKE-12). El servicio del turno queda pendiente de autorización del Colegio.
 
 ## recycling (alias: reciclaje)
-- Qué es (para la persona): Ecopuntos, ecoparques y enseres.
-- Subcomandos y flags: `recycling ecopoints [--date] [--district]`, `recycling ecoparks`, `recycling bulky`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante recycling ecopoints --json` (el cuerpo llega con la Ola 6B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): lo que la página del Ayuntamiento publica en texto del ecoparque (dos localizaciones, horario y las dos listas de residuos admitidos) y el handoff de la recogida de enseres; el calendario de ecopuntos no se sirve (la concesionaria lo publica como PDF imagen) y `meta.notice` lo dice con la causa y el enlace.
+- Subcomandos y flags: sin subcomandos; comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--grep`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--grep` filtra por texto en la localización, el horario o los residuos; `--offline` sin caché en proceso responde `source_unavailable` con **código 6** (no es un error de uso).
+- Cómo reproducir: `ALICANTE_BASE_URL_ECO=<servidor de capturas> bin/alicante recycling --json` (patrón `make e2e`: un httptest con `testdata/eco/`; sin servidor no hay red en los tests).
+- Herramienta MCP: ninguna (§9 no la lista; no se registra).
 - Grupo del índice: VIDA DIARIA · atajo 26.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: SRC-ECO y SRC-ENSERES · `www.alicante.es/es/contenidos/ecoparque-y-ecopuntos` · caché 24 h (ecopuntos).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/eco_point.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: los ecopuntos son móviles (calendario semanal); la recogida de enseres es escritura en la concesionaria: solo handoff.
-- Estado: pendiente (Ola 6B · DIA-01).
+- Código: internal/app/recycling.go → internal/source/eco/.
+- Fuente: SRC-ECO · `https://www.alicante.es/es/contenidos/ecoparque-y-ecopuntos` (una petición GET anónima) · caché 24 h (página estática de contenido municipal; su propio sello «Última actualización» llega en `meta.published_at`). El handoff de enseres cita SRC-ENSERES (canales documentados en ARRANQUE §2.1: teléfono de servicio y web de la concesionaria); su solicitud es escritura: solo handoff, sin POST.
+- Fila legal: docs/legal.md#SRC-ECO (firmada el 2026-12-11; la celda «Paquete» de la fila la anota el coordinador).
+- Esquema: `schemas/eco_point.json` (completado por DIA-01 solo con lo que la página publica en texto: ecoparque y handoff de enseres, `oneOf` por `kind`).
+- Capturas: `testdata/eco/ecoparque-y-ecopuntos.html` (página del Ayuntamiento, leída en origen el 2026-12-13, teléfonos enmascarados).
+- Trampas conocidas: la página escribe «Barítono Paco Latorre» donde la calle se llama «Barón Paco Latorre» (sic): se sirve tal cual la escribe la página (P-04, no se corrige la fuente); el horario y las dos localizaciones viven en una sola frase que se parte en tres piezas y cualquier otra redacción sale con código 7; las dos listas de residuos se publican una vez para el servicio y las llevan las dos localizaciones servidas; el calendario semanal de ecopuntos es un PDF imagen (`calendario-ecopunto.pdf` en `tuhacesalicante.com/quienes-somos/ecopunto/`, sin capa de texto, comprobado el 2026-12-13): no se parsea ni se inventa día ni horario, y `meta.notice` lleva la causa y el enlace.
+- Estado: hecha (DIA-01 · T1-T4; el calendario de ecopuntos queda fuera por la forma del PDF, la causa en `meta.notice`).
 
 ## water (alias: agua)
 - Qué es (para la persona): Cortes de agua programados.

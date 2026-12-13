@@ -235,9 +235,10 @@ func TestUnknownCommandExits2(t *testing.T) {
 // the usage code, so the index is real and the hole is visible. The cita row
 // has a body since CITA-01, the jobs row since OPO-01, the regs row since
 // NORM-01 and the pharmacies row since FARMA-01, so their bare invocations
-// are usage errors or bodies of their own and live in their own tests.
+// are usage errors or bodies of their own and live in their own tests. The
+// recycling row has a body since DIA-01.
 func TestNotImplementedCommandExits2(t *testing.T) {
-	for _, args := range [][]string{{"tramitar"}, {"recycling"}} {
+	for _, args := range [][]string{{"tramitar"}} {
 		stdout, stderr, code := runMain(args...)
 		if code != errs.ExitCode(errs.TypeUsage) {
 			t.Errorf("alicante %v: exit code %d, want %d", args, code, errs.ExitCode(errs.TypeUsage))
