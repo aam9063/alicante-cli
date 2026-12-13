@@ -800,20 +800,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecho (Ola 8 · AGENT-01).
 
 ## schema
-- Qué es (para la persona): Esquemas JSON de la salida.
-- Subcomandos y flags: `schema NAME`.
-- Cómo reproducir: sin implementar todavía.
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): Esquemas JSON de la salida: el contrato del producto, servido desde el binario.
+- Subcomandos y flags: `schema NAME` (§5.1). Sin nombre es error de uso (código 2) que lista los disponibles. `--json` y `--jsonl` se aceptan y no cambian nada: el documento ya es JSON (§6.2).
+- Cómo reproducir: `bin/alicante schema beach` imprime `schemas/beach.json` **byte por byte** (un test lo compara con el fichero); `bin/alicante schema envelope`; `bin/alicante schema no-existe; echo $?` sale 2 listando los nombres.
+- Herramienta MCP: ninguna (no es una fuente de datos; §9 no la lista).
 - Grupo del índice: HERRAMIENTAS · sin atajo de número.
 - Pantalla TUI: ninguna todavía.
-- Buscable con `search`: no todavía.
-- Código: pendiente → `schemas/` (los ficheros ya existen de MODEL-01).
-- Fuente: ninguna (esquemas embebidos).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/envelope.json` (y un esquema por salida; `make golden` los mantiene al día).
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (ola sin fijar en el backlog de §15).
+- Buscable con `search`: sí (índice comandos: nombre, alias y descripción).
+- Código: `schemas/embed.go` (el paquete `schemas` embebe los `*.json` del propio directorio del contrato) → `internal/app/schema.go` (caso de uso) → `internal/cli/schema.go` (cuerpo de la fila, OPS-02).
+- Fuente: ninguna (los esquemas viajan dentro del binario).
+- Fila legal: no aplica (no lee ninguna fuente).
+- Esquema: la respuesta **es** el esquema, sin sobre (§6.2, la excepción documentada).
+- Capturas: ninguna.
+- Trampas conocidas: el comando no envuelve la respuesta en §6.1 a propósito; el nombre es el del fichero sin `.json`; un esquema nuevo está disponible en cuanto se versiona en `schemas/` (lo embebe el build, sin paso de generación).
+- Estado: hecho (OPS-02).
 
 ## help (alias: ayuda)
 - Qué es (para la persona): Índice agrupado y guías por tema.
