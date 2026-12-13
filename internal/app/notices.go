@@ -29,6 +29,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/transparencia"
 	"github.com/aam9063/alicante-cli/internal/source/tributos"
 	"github.com/aam9063/alicante-cli/internal/source/web"
+	"github.com/aam9063/alicante-cli/internal/source/zbe"
 	"github.com/aam9063/alicante-cli/internal/store"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
@@ -107,6 +108,7 @@ type App struct {
 	grants    GrantsSource
 	playas    PlayasSource
 	eco       EcoSource
+	zbe       ZbeSource
 	air       AirSource
 	movilidad TramSource
 	taxes     TaxesSource
@@ -226,6 +228,7 @@ func New(version string, opts ...Option) *App {
 		grants:       bdns.NewClient(os.Getenv(bdnsBaseURLEnv), version),
 		playas:       playas.NewClient(os.Getenv(playasBaseURLEnv), version),
 		eco:          eco.NewClient(os.Getenv(ecoBaseURLEnv), version),
+		zbe:          zbe.NewClient(os.Getenv(zbeBaseURLEnv), version),
 		air:          aire.NewClient(os.Getenv(airBaseURLEnv), version),
 		movilidad:    movilidad.NewClient(os.Getenv(tramBaseURLEnv), version),
 		taxes:        tributos.NewClient(os.Getenv(tributosBaseEnv), version),

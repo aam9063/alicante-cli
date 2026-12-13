@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/zbe.json",
+  "title": "Zbe",
+  "description": "One item of the `zbe` answer (DIA-05, SRC-ZBE + SRC-NORMA): a cited passage — one numbered question of the FAQ page the portal publishes, or one article of the ordenanza served from the local norm index that `regs sync` fills — or the alta handoff. The command never interprets: it cites; the selection by --label and --resident is literal over the published text, never a verdict (S2, S3).",
+  "oneOf": [
+    {
+      "description": "One cited passage, verbatim of its source (P-04). The FAQ passages come from the portal page; the article passages come from the stored ordenanza, with the reference carrying its own publication data (BOP) when the stored row has them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "source_url", "retrieved_at", "kind", "reference", "heading", "text"],
+      "properties": {
+        "id": {
+          "description": "`pregunta-<n>` for a FAQ question, `articulo-<n>` for an ordenanza article, with the number the source itself writes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "description": "SRC-ZBE for a FAQ question, SRC-NORMA for an ordenanza article.",
+          "type": "string",
+          "enum": ["SRC-ZBE", "SRC-NORMA"]
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "description": "faq | article",
+          "type": "string",
+          "enum": ["faq", "article"]
+        },
+        "reference": {
+          "description": "The passage named as the source numbers it: «Pregunta 4», or «Artículo 9 · <ordenanza>, BOP nº 5, 9-1-2025» when the stored row carries the publication data.",
+          "type": "string",
+          "minLength": 1
+        },
+        "heading": {
+          "description": "The question of the FAQ, or the rubric of the article, verbatim; empty when the stored article carries no rubric (internal/pdftext leaves it nil), so it is not required to be non-empty.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The published text, verbatim; a FAQ answer keeps one paragraph per line (P-04).",
+          "type": "string",
+          "minLength": 1
+        },
+        "links": {
+          "description": "The http(s) links the passage publishes, in page order and without repeats; null when the passage publishes none.",
+          "type": ["array", "null"],
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "description": "The alta handoff of §6.4: the official channels of the Ayuntamiento (the OAC the FAQ page names and its own page), never a request the program sends (S5, P-03). The plataforma de control of the ZBE is not published yet, so no platform URL is invented.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "source_url", "retrieved_at", "kind", "handoff"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "description": "handoff",
+          "const": "handoff"
+        },
+        "handoff": {
+          "description": "The handoff object of §6.4 with the shape schemas/handoff.json fixes. This handoff asks no identification for the alta itself: level high (the request is the person's), methods web and in-person, clave_status unknown and checked_at null, because this program never consults Cl@ve and never sends the request.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["required", "level", "methods", "instructions"],
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "level": {
+              "description": "high | medium | low",
+              "type": "string"
+            },
+            "methods": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "url": {
+              "type": ["string", "null"],
+              "minLength": 1
+            },
+            "alternatives": {
+              "type": ["array", "null"],
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["method", "url"],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clave_status": {
+              "description": "ok | degraded | down | unknown",
+              "type": ["string", "null"]
+            },
+            "checked_at": {
+              "type": ["string", "null"],
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
