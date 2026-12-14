@@ -1,0 +1,5 @@
+Ruta del bus urbano · C6 · Alicante - Aeropuerto · 2 paradas
+
+ 1  Plaza de los Estudiantes · id 102 · zona A
+ 2  Aeropuerto - Salidas · id 108 · sin zona
+Fuente: Horario del bus urbano: conjunto 1392 del NAP, publicado por Vectalia / UTE MIA · atribución «Powered by MITRAMS» · https://nap.transportes.gob.es/ConjuntoDato/Detail/1392 · consultado hace menos de un minuto

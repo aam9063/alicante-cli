@@ -1,0 +1,61 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "108",
+      "source": "SRC-MOV",
+      "source_url": "https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+      "retrieved_at": "2026-12-13T09:01:00+01:00",
+      "name": "Aeropuerto - Salidas",
+      "lat": 38.2822,
+      "lon": -0.5584,
+      "zone": null,
+      "routes": [
+        {
+          "id": "VEC-C6-1",
+          "short_name": "C6",
+          "long_name": "Alicante - Aeropuerto",
+          "color": "CE142B",
+          "text_color": "FFFFFF"
+        }
+      ]
+    },
+    {
+      "id": "102",
+      "source": "SRC-MOV",
+      "source_url": "https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+      "retrieved_at": "2026-12-13T09:01:00+01:00",
+      "name": "Plaza de los Estudiantes",
+      "lat": 38.3452,
+      "lon": -0.4866,
+      "zone": "A",
+      "routes": [
+        {
+          "id": "VEC-B21",
+          "short_name": "21",
+          "long_name": "Playa San Juan",
+          "color": null,
+          "text_color": null
+        },
+        {
+          "id": "VEC-C6-1",
+          "short_name": "C6",
+          "long_name": "Alicante - Aeropuerto",
+          "color": "CE142B",
+          "text_color": "FFFFFF"
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "source": "SRC-MOV",
+    "source_url": "https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+    "retrieved_at": "2026-12-13T09:01:00+01:00",
+    "published_at": null,
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Horario del bus urbano: conjunto 1392 del NAP, publicado por Vectalia / UTE MIA · atribución «Powered by MITRAMS» · https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+    "notice": "Los tiempos son los del horario publicado (GTFS), no llegadas en tiempo real: el conjunto 1392 del NAP no publica GTFS-Realtime. El horario lo publica Vectalia / UTE MIA en el NAP; la reutilización lleva la atribución «Powered by MITRAMS» (https://nap.transportes.gob.es/ConjuntoDato/Detail/1392) y las condiciones propias del operador no están publicadas."
+  }
+}

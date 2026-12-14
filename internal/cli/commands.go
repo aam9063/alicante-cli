@@ -86,7 +86,7 @@ var commandSpecs = []cmdSpec{
 	{name: "holidays", aliases: []string{"inhabiles"}, short: "Días inhábiles en Alicante", group: "dinero"},
 
 	// CIUDAD
-	{name: "bus", short: "Autobuses urbanos: paradas, llegadas y rutas", group: "ciudad"},
+	{name: "bus", short: "Autobuses urbanos: paradas, horarios y rutas", group: "ciudad"},
 	{name: "tram", short: "El TRAM: paradas y próximos tranvías", group: "ciudad"},
 	{name: "parking", short: "Parkings públicos", group: "ciudad"},
 	{name: "air", aliases: []string{"aire"}, short: "Calidad del aire por estación", group: "ciudad"},
@@ -140,6 +140,7 @@ var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"recycling":    registerRecyclingBody,
 	"zbe":          registerZbeBody,
 	"air":          registerAirBody,
+	"bus":          registerBusBody,
 	"tram":         registerTramBody,
 	"mcp":          registerMCPBody,
 	"skills":       registerSkillsBody,

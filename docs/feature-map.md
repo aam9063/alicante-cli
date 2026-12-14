@@ -482,20 +482,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 ## CIUDAD
 
 ## bus
-- Qué es (para la persona): Autobuses urbanos: paradas, llegadas y rutas.
-- Subcomandos y flags: `bus stops|arrivals|route`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante bus stops --json` (el cuerpo llega con la Ola 6).
-- Herramienta MCP: `transit_arrivals` (readOnlyHint: true, Ola 6).
+- Qué es (para la persona): Autobuses urbanos: paradas, horarios programados y rutas.
+- Subcomandos y flags: `bus stops [--grep TEXTO] [--limit N]` · `bus arrivals --stop PARADA [--at HH:MM] [--limit N]` · `bus route CODIGO [--limit N]` (más los comunes de §5.2: `--json`, `--jsonl`, `--refresh`; `--offline` es error de uso). Sin subcomando la fila se niega con la lista; un subcomando desconocido también (exit 2). `--stop` es el identificador de la parada (o un texto que case con un solo nombre); `--at HH:MM` fija la hora de referencia (por defecto, la del reloj); `--since`/`--until`/`--grep` en las vistas que no los leen son error de uso.
+- Cómo reproducir: `ALICANTE_BASE_URL_BUS=<doble local>/descarga ALICANTE_NAP_TOKEN=… bin/alicante bus stops --json` (el doble local sirve el paso 1 con `enlaceDescarga` y el paso 2 con el ZIP GTFS; los tests lo hacen en `internal/cli/bus_test.go` e `internal/source/movilidad/bus_test.go`).
+- Herramienta MCP: `bus_stops`, `bus_arrivals`, `bus_route` (readOnlyHint: true; la fila `transit_arrivals` de §9 se sirve con estas tres).
 - Grupo del índice: CIUDAD · atajo 24.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/source/gtfs/` y `internal/source/movilidad/` (§8.3).
-- Fuente: EXT-GTFS-BUS y SRC-MOV · NAP de transporte y `movilidad.alicante.es` · caché 60 s (tiempos).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; la licencia del GTFS la fija H-01).
-- Esquema: `schemas/stop.json`, `schemas/arrival.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el GTFS se descarga con registro en el NAP (cabecera de autenticación).
-- Estado: pendiente (Ola 6 · MOV-01).
+- Código: `internal/app/bus.go` → `internal/source/movilidad/` (bus.go, el cliente de dos pasos; gtfs.go, el parser que comparte con el tram).
+- Fuente: SRC-MOV · conjunto NAP 1392 «Autobuses urbanos de Alicante», publicado por Vectalia / UTE MIA (`https://nap.transportes.gob.es/ConjuntoDato/Detail/1392`; descarga: `https://nap.transportes.gob.es/api/v2/fichero/1607/descarga` con cabecera `ApiKey`) · caché de 7 días **dentro del proceso** (el GTFS se republica por mes: una ventana de minutos no compra nada y una de meses serviría un horario cambiado; sin caché persistente).
+- Fila legal: docs/legal.md#SRC-MOV (lecturas en origen del 2026-12-13 anotadas por el dueño; licencia: la LDA del NAP, reutilización con la atribución «Powered by MITRAMS» y su enlace; las condiciones propias de Vectalia **no están publicadas**).
+- Esquema: `schemas/bus_stop.json` (paradas, con sus líneas) y `schemas/bus_arrival.json` (pasadas programadas; `bus arrivals`) · goldens `internal/cli/testdata/golden/bus-stops.txt`, `bus-stops.json`, `bus-stops.jsonl`, `bus-arrivals.txt`, `bus-arrivals.json`, `bus-arrivals.jsonl`, `bus-route.txt` y `bus-route.json`.
+- Capturas: `testdata/tram/google_transit.zip` sirve de carga GTFS estándar en los tests con el doble local (el GTFS real del bus se captura el día que el dueño ejecute con su token; no hay captura de bus en `testdata/`).
+- Trampas conocidas: **flujo de dos pasos del NAP**: paso 1 `GET /api/v2/fichero/1607/descarga` con la cabecera `ApiKey` (el Swagger la declara como esquema `JWT: {type: apiKey, name: ApiKey, in: header}`; sin ella el NAP responde 401), que contesta `{"success":true,"data":{"enlaceDescarga":"https://…amazonaws.com/…"}}`; paso 2 descargar esa URL prefirmada de S3 **sin la cabecera** y solo si su host es el que la respuesta nombra (la lista de hosts se deriva de la respuesta, nunca de un literal). **El token solo viene del entorno**: `ALICANTE_NAP_TOKEN` se lee en el momento de la llamada, nunca se guarda, se registra, se imprime ni se escribe; sin la variable el comando responde el fallo de credencial de la casa (exit 3) nombrando la variable y el conjunto 1392, y un 401 se cuenta como credencial rechazada, no como host bloqueado. **Sin GTFS-Realtime**: los horarios son los publicados, no llegadas en vivo, y `meta.notice` lo dice con esas palabras; no se calculan retrasos ni posiciones. **Licencia y atribución**: la LDA del NAP pide la atribución «Powered by MITRAMS» con enlace; las condiciones propias de Vectalia no están publicadas y se dice en `meta.notice`. El horario cruza medianoche con horas 24, 25… tal como el feed las publica; el día de servicio sale del calendario del propio horario; una parada o línea que no casa es `not_found` (exit 4) o vacío con su aviso, nunca un error de red; `--json` y `--jsonl` juntas son error de uso, y `--limit` negativo también.
+- Estado: hecho (Ola 6 · MOV-01 · texto, `--json`, `--jsonl`, las tres vistas, refusals y herramienta MCP).
 
 ## tram
 - Qué es (para la persona): El TRAM: paradas y próximos tranvías.

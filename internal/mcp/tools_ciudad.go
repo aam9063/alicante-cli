@@ -5,12 +5,130 @@ import (
 	"encoding/json"
 
 	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/aam9063/alicante-cli/internal/model"
 )
 
-// This file holds the read tools of the ciudad rows (§9). `beaches` entered
-// with ENV-02: the daily state of the Alicante beaches the concession holder
-// of the municipal water service publishes on the idrometeo.es platform.
-// transit_arrivals and air wait for their tasks.
+// This file holds the read tools of the ciudad rows (§9). The bus tools
+// carry MOV-01: the stops, the scheduled times and the routes of the urban
+// bus, out of the GTFS of the NAP dataset 1392 — the NAP publishes no
+// GTFS-Realtime, so the times are the published timetable and the notice
+// says so. `beaches` entered with ENV-02: the daily state of the Alicante
+// beaches the concession holder of the municipal water service publishes on
+// the idrometeo.es platform. air waits for its task.
+
+// toolBusStops lists the bus stops with the lines that pass by each one.
+func toolBusStops(a *app.App) Tool {
+	return Tool{
+		Name:        "bus_stops",
+		Description: "Paradas del bus urbano de Alicante con las líneas que pasan por cada una, desde el GTFS del conjunto 1392 del NAP (Vectalia / UTE MIA). El NAP no publica GTFS-Realtime: los tiempos de la fuente son los del horario publicado, no llegadas en vivo, y meta.notice lo dice.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"grep":    stringProp("filtra por texto en el nombre de la parada, sin expresiones regulares"),
+			"limit":   intProp("máximo de paradas a devolver"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("grep", "limit", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.BusStopsQuery{}
+			if q.Grep, _, err = av.str("grep"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Limit, err = av.limit(); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.BusStops(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Stops))
+		},
+	}
+}
+
+// toolBusArrivals serves the next scheduled times of one bus stop.
+func toolBusArrivals(a *app.App) Tool {
+	return Tool{
+		Name:        "bus_arrivals",
+		Description: "Próximos horarios de una parada del bus urbano para el día de servicio, desde la hora de referencia, según el horario publicado (conjunto 1392 del NAP). No hay GTFS-Realtime: no se calculan retrasos ni posiciones, y meta.notice lo dice. El identificador de la parada sale de bus_stops.",
+		InputSchema: objectSchema([]string{"stop"}, map[string]prop{
+			"stop":  stringProp("la parada: el identificador que lista bus_stops, o un texto que case con un solo nombre"),
+			"at":    stringProp("hora de referencia HH:MM (por defecto, la del reloj del servidor)"),
+			"limit": intProp("máximo de salidas a devolver"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("stop", "at", "limit"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.BusArrivalsQuery{}
+			if q.Stop, _, err = av.str("stop"); err != nil {
+				return errorResult(err), nil
+			}
+			if at, present, err := av.str("at"); err != nil {
+				return errorResult(err), nil
+			} else if present && at != "" {
+				parsed, err := model.ParseClock(at)
+				if err != nil {
+					return errorResult(usagef("El argumento «at» %q no es una hora válida: usa el formato HH:MM.", at)), nil
+				}
+				q.At = &parsed
+			}
+			if q.Limit, err = av.limit(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.BusArrivals(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Departures))
+		},
+	}
+}
+
+// toolBusRoute serves one bus line with the stops it serves.
+func toolBusRoute(a *app.App) Tool {
+	return Tool{
+		Name:        "bus_route",
+		Description: "Una línea del bus urbano con las paradas que sirve, en el orden del horario (conjunto 1392 del NAP). El código es el nombre corto de la línea o el route_id del horario; un nombre corto que case con varias rutas devuelve un error de uso con las candidatas.",
+		InputSchema: objectSchema([]string{"route"}, map[string]prop{
+			"route": stringProp("el nombre corto de la línea (por ejemplo C6) o el route_id del horario"),
+			"limit": intProp("máximo de paradas a devolver"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("route", "limit"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.BusRouteQuery{}
+			if q.Route, err = readRequiredString(av, "route"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Limit, err = av.limit(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.BusRoute(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Stops))
+		},
+	}
+}
 
 // toolBeaches lists the beach state of the platform.
 func toolBeaches(a *app.App) Tool {
