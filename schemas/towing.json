@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/towing.json",
+  "title": "TowingAnswer",
+  "description": "The single data item of the `towing` command (DIA-06, SRC-GRUA): what the trámite sheet of the depot withdrawal publishes in text - the depot address sentence, the fees cited line by line with the sheet's own headings and its remission to the fiscal ordinance, the documentation list and the annex links - plus the depot's schedule read from the local `places` index (SRC-EQUIP) with its own source and date. The fees are cited, never computed. There is no online lookup by plate: the project inventory records that the Ayuntamiento announced one, while the sheets captured on 2026-12-13 publish no such announcement (meta.notice), and the service-online vigilance watches for it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "source",
+    "source_url",
+    "retrieved_at",
+    "kind",
+    "title",
+    "where",
+    "fees_intro",
+    "fees",
+    "ordinance",
+    "documentation",
+    "annexes",
+    "depot"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "The source identifier of the trámite sheet: SRC-GRUA.",
+      "type": "string",
+      "const": "SRC-GRUA"
+    },
+    "source_url": {
+      "description": "The canonical URL of the sheet (P-05).",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kind": {
+      "description": "The item is one trámite sheet, not a listing.",
+      "const": "tramite"
+    },
+    "title": {
+      "description": "The h1 of the sheet, verbatim.",
+      "type": "string",
+      "minLength": 1
+    },
+    "where": {
+      "description": "The published sentence that names the depot and its address, verbatim: the sheet's own answer to 'dónde'. The phones the sentence carries are the sheet's own (the capture masks the digits; the shape is the contract).",
+      "type": "string",
+      "minLength": 1
+    },
+    "fees_intro": {
+      "description": "The sentence the sheet writes before its tariffs, verbatim.",
+      "type": "string",
+      "minLength": 1
+    },
+    "fees": {
+      "description": "The published tariffs, grouped by the sheet's own headings, every line verbatim (L3). Nothing is summed, rounded or selected by case: the case is the person's to choose, and the fiscal ordinance governs.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["heading", "lines"],
+        "properties": {
+          "heading": {
+            "description": "The group's own heading, verbatim ('Retiradas de vehículos de la vía pública.', 'Cuotas por almacenaje de vehículos.').",
+            "type": "string",
+            "minLength": 1
+          },
+          "lines": {
+            "description": "The published fee lines of the group, one per list item, verbatim.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "ordinance": {
+      "description": "The sheet's own remission to the fiscal ordinance, verbatim: the text where the tariffs govern.",
+      "type": "string",
+      "minLength": 1
+    },
+    "documentation": {
+      "description": "The list the sheet publishes in its 'Documentación a presentar' field, one item per published bullet, verbatim.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "annexes": {
+      "description": "The published annex links of the sheet (the PDF of the withdrawal authorisation).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "url"],
+        "properties": {
+          "label": {
+            "description": "The anchor text of the link, verbatim.",
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "description": "The link target exactly as the sheet publishes it.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "depot": {
+      "description": "The depot block from the local `places` index (L4): the schedule and the depot's own address with their source (SRC-EQUIP) and their date. Null when the index has no facility for the depot: no hour is invented, and meta.notice says so.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["id", "source", "source_url", "name", "address", "phones", "schedule", "indexed_at"],
+      "properties": {
+        "id": {
+          "description": "The slug of the facility sheet in the local index.",
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "description": "The depot's own source: SRC-EQUIP.",
+          "type": "string",
+          "const": "SRC-EQUIP"
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "The title the facility sheet publishes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "address": {
+          "description": "The address the facility sheet renders; null when it publishes none (P-04).",
+          "type": ["string", "null"]
+        },
+        "phones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "schedule": {
+          "description": "The opening hours as the facility sheet writes them, verbatim.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "indexed_at": {
+          "description": "The date the index was synced for this row; null when the stored row carries no readable stamp.",
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

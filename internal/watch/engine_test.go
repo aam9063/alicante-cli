@@ -179,7 +179,6 @@ func TestRunPendingSourceNamesTask(t *testing.T) {
 	for _, c := range []struct{ kind, task string }{
 		{"ecopoint", "DIA-01"},
 		{"water", "DIA-04"},
-		{"service-online", "DIA-06"},
 		{"housing-promo", "ola 5B (VIV-03)"},
 		{"sports-school", "ola 5C (DEP-05)"},
 	} {
@@ -207,8 +206,9 @@ func TestRunUnknownKind(t *testing.T) {
 	}
 }
 
-// TestRunEmptySource pins the empty answer: nothing to compare is a notice,
-// never an error and never a delivery.
+// TestRunEmptySource pins the empty answer: it is a notice, never an
+// error and never a delivery, and it still stores the reference (the
+// empty anchor of JD-A-001), so the next sighting is an event.
 func TestRunEmptySource(t *testing.T) {
 	r, events := runnerFor(func(context.Context, Spec) ([]Entry, error) { return nil, nil }, func(Event) error { return nil })
 	res, err := r.Run(context.Background(), noticeSpec())
@@ -220,6 +220,71 @@ func TestRunEmptySource(t *testing.T) {
 	}
 	if res.Notice == "" {
 		t.Error("the empty answer carries no notice")
+	}
+	id, hash, found, err := r.State.Load("w1")
+	if err != nil || !found {
+		t.Fatalf("the empty run stored no readable state: %v", err)
+	}
+	if id != "" || hash != "" {
+		t.Errorf("the empty run stored %q/%q, want the empty reference", id, hash)
+	}
+}
+
+// TestRunZeroEntriesThenOneDeliversTheTransition pins the 0 → 1
+// transition (JD-A-001): a probe that answers zero entries on the first
+// run and one entry on the second makes the second run deliver exactly
+// one event, because the first run stored the empty reference instead of
+// leaving the watch without a state to compare against.
+func TestRunZeroEntriesThenOneDeliversTheTransition(t *testing.T) {
+	var entries []Entry
+	var recorded []Event
+	r, _ := runnerFor(func(context.Context, Spec) ([]Entry, error) { return entries, nil },
+		func(e Event) error { recorded = append(recorded, e); return nil })
+	res, err := r.Run(context.Background(), noticeSpec())
+	if err != nil {
+		t.Fatalf("zero-entry Run: %v", err)
+	}
+	if res.Changed || len(recorded) != 0 {
+		t.Errorf("the zero-entry run delivered: changed=%v events=%d", res.Changed, len(recorded))
+	}
+	if !strings.Contains(res.Notice, "se guarda la referencia") {
+		t.Errorf("notice = %q, want the stored-reference sentence", res.Notice)
+	}
+	id, hash, found, err := r.State.Load("w1")
+	if err != nil {
+		t.Fatalf("Load after the zero-entry run: %v", err)
+	}
+	if !found {
+		t.Fatal("the zero-entry run stored no state, want the empty reference")
+	}
+	if id != "" || hash != "" {
+		t.Errorf("the zero-entry run stored %q/%q, want an empty reference no entry could look like", id, hash)
+	}
+	// The source publishes the entry: the engine delivers, it does not
+	// take the first sighting for a baseline.
+	entries = []Entry{{ID: "e-1", State: "disponible", Title: "Consulta por matrícula", URL: "https://example.invalid/consulta"}}
+	res, err = r.Run(context.Background(), noticeSpec())
+	if err != nil {
+		t.Fatalf("entry Run: %v", err)
+	}
+	if !res.Changed {
+		t.Error("the run after the stored empty reference must report Changed")
+	}
+	if len(recorded) != 1 {
+		t.Fatalf("delivered %d events, want exactly the one event of the transition", len(recorded))
+	}
+	if res.Delivered["stdout"] != 1 {
+		t.Errorf("delivered per sink = %v, want stdout:1", res.Delivered)
+	}
+	if e := recorded[0]; e.Title != "Consulta por matrícula" || e.URL != "https://example.invalid/consulta" {
+		t.Errorf("event = %+v, want the P-07 pair of the entry", e)
+	}
+	// And a third run with the same entry sees no change again.
+	if _, err := r.Run(context.Background(), noticeSpec()); err != nil {
+		t.Fatalf("third Run: %v", err)
+	}
+	if len(recorded) != 1 {
+		t.Errorf("the third run delivered again: events=%d, want the single event of the transition", len(recorded))
 	}
 }
 

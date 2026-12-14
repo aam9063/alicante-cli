@@ -1,8 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,8 +14,11 @@ import (
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/httpx"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
+	"github.com/aam9063/alicante-cli/internal/source/grua"
+	"github.com/aam9063/alicante-cli/internal/source/perdidos"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
 
@@ -197,7 +203,6 @@ func TestWatchRunPendingKindNamesTask(t *testing.T) {
 	}{
 		{"ecopoint", "DIA-01", 24 * time.Hour},
 		{"water", "DIA-04", 6 * time.Hour},
-		{"service-online", "DIA-06", 7 * 24 * time.Hour},
 	} {
 		if _, err := a.WatchAdd(context.Background(), WatchAddQuery{
 			Kind: watch.Kind(c.kind), Subject: "x", Every: c.every, Sinks: []string{"stdout"},
@@ -548,5 +553,279 @@ func TestWatchRunStdoutSinkUsesTheInstalledWriter(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "Edicto de prueba") {
 		t.Errorf("the installed writer got %q, want the notice", buf.String())
+	}
+}
+
+// ---- service-online (DIA-06 T8) ----
+
+// dia06Capture reads one committed capture of the wave.
+func dia06Capture(t *testing.T, rel string) []byte {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", rel))
+	if err != nil {
+		t.Fatalf("reading the committed capture %s: %v", rel, err)
+	}
+	return body
+}
+
+// dia06Server serves the two captures of the wave over loopback, the way
+// the portal serves them (text/html): the trámite sheet under /es/tramites/
+// and the lost-property page under /es/contenidos/. The caller rewrites the
+// bodies to make a service look real; the host is 127.0.0.1, the only one a
+// test may touch (ARRANQUE §10).
+func dia06Server(t *testing.T, sheet, page []byte) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := page
+		if strings.HasPrefix(r.URL.Path, "/es/tramites/") {
+			body = sheet
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// dia06App wires an App whose service-online probe reads the two pages from
+// the loopback server through the real source clients: the parsers stay in
+// internal/source/grua and internal/source/perdidos, the probe never parses
+// HTML again (AGENTS.md §5.1).
+func dia06App(t *testing.T, srv *httptest.Server) *App {
+	t.Helper()
+	return New("test",
+		WithTowingSource(grua.NewWithClient(srv.URL+"/es/tramites/retirada-deposito-mal-estacionado.html", httpx.New(httpx.Options{TestMode: true}))),
+		WithLostFoundSource(perdidos.NewWithClient(srv.URL+"/es/contenidos/objetos-perdidos.html", httpx.New(httpx.Options{TestMode: true}))),
+		WithClock(func() time.Time { return watchGoldenTime }),
+	)
+}
+
+// serviceOnlineSpec is the spec the probe tests run: the folded subject
+// names the page the vigilance watches (JD-A-006), one page per vigilance.
+func serviceOnlineSpec(subject string) watch.Spec {
+	return watch.Spec{
+		ID: "vigilancia-service-online", Kind: "service-online",
+		Subject: subject, Every: 7 * 24 * time.Hour, Sinks: []string{"stdout"},
+	}
+}
+
+// serviceOnlineProbe returns the armed probe of the kind.
+func serviceOnlineProbe(t *testing.T, a *App) watch.Probe {
+	t.Helper()
+	probe, ok := a.watchProbes()["service-online"]
+	if !ok || probe == nil {
+		t.Fatal("the kind service-online has no probe wired in watchProbes")
+	}
+	return probe
+}
+
+// TestWatchServiceOnlineProbeAnswersNothingWhileOnlyPromised pins the T8
+// rule over the loopback captures: each page still only promises its
+// online service («en breve», the sheet without the lookup), so a probe
+// pointed at either wording answers
+// zero entries and no error — data, which lets the engine record the
+// transition 0 → 1 when a query appears.
+func TestWatchServiceOnlineProbeAnswersNothingWhileOnlyPromised(t *testing.T) {
+	sheet := dia06Capture(t, filepath.Join("testdata", "grua", "retirada-deposito-mal-estacionado.html"))
+	page := dia06Capture(t, filepath.Join("testdata", "perdidos", "objetos-perdidos.html"))
+	a := dia06App(t, dia06Server(t, sheet, page))
+	probe := serviceOnlineProbe(t, a)
+	for _, subject := range []string{"portal on line", "matricula"} {
+		entries, err := probe(context.Background(), serviceOnlineSpec(subject))
+		if err != nil {
+			t.Fatalf("probe with subject %q: %v", subject, err)
+		}
+		if len(entries) != 0 {
+			t.Errorf("probe with subject %q = %d entries, want 0: the pages only promise the service", subject, len(entries))
+		}
+	}
+}
+
+// TestWatchServiceOnlineProbeReportsTheLostPropertyQueryWhenItIsReal pins
+// the T8 rule on SRC-PERDIDOS: a page whose portal wording stops being a
+// promise publishes the query, and the probe answers one entry with the
+// P-07 pair (the title the page writes, the URL of the page) and the day
+// the page publishes.
+func TestWatchServiceOnlineProbeReportsTheLostPropertyQueryWhenItIsReal(t *testing.T) {
+	sheet := dia06Capture(t, filepath.Join("testdata", "grua", "retirada-deposito-mal-estacionado.html"))
+	page := dia06Capture(t, filepath.Join("testdata", "perdidos", "objetos-perdidos.html"))
+	// The announcement becomes a service: the same portal wording, without
+	// the promise.
+	const promise = "<p>En breve dispondremos de un portal on line para realizar consultas.</p>"
+	const served = "<p>Ya puede realizar la consulta en línea: el portal on line de objetos perdidos está disponible.</p>"
+	rewritten := bytes.Replace(page, []byte(promise), []byte(served), 1)
+	if bytes.Equal(rewritten, page) {
+		t.Fatal("the rewrite did not touch the capture")
+	}
+	a := dia06App(t, dia06Server(t, sheet, rewritten))
+	entries, err := serviceOnlineProbe(t, a)(context.Background(), serviceOnlineSpec("portal on line"))
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want the one served query", len(entries))
+	}
+	got := entries[0]
+	if got.ID != "service-online-perdidos" {
+		t.Errorf("entry id = %q, want service-online-perdidos", got.ID)
+	}
+	if got.State != "disponible" {
+		t.Errorf("state = %q, want the served query", got.State)
+	}
+	if got.Title != "Objetos perdidos" {
+		t.Errorf("title = %q, want the title the page writes (P-07)", got.Title)
+	}
+	if got.URL != perdidos.PageURL {
+		t.Errorf("url = %q, want the URL of the page (P-07)", got.URL)
+	}
+	if got.Day.Format("2006-01-02") != "2023-04-05" {
+		t.Errorf("day = %s, want the «Última actualización» the page publishes", got.Day)
+	}
+}
+
+// TestWatchServiceOnlineProbeReportsThePlateLookupWhenTheSheetPublishesIt
+// pins the T8 rule on SRC-GRUA: a link of the anexos field whose label
+// names the plate (the key of the lookup) is the sheet publishing the
+// online lookup, and the probe answers one entry with the P-07 pair of the
+// sheet. The page of SRC-PERDIDOS stays promised, so exactly one entry.
+func TestWatchServiceOnlineProbeReportsThePlateLookupWhenTheSheetPublishesIt(t *testing.T) {
+	sheet := dia06Capture(t, filepath.Join("testdata", "grua", "retirada-deposito-mal-estacionado.html"))
+	page := dia06Capture(t, filepath.Join("testdata", "perdidos", "objetos-perdidos.html"))
+	const annex = "target=\"_blank\">Autorización Retirada Vehículo Depósito Municipal</a></span></div>"
+	const lookup = "target=\"_blank\">Autorización Retirada Vehículo Depósito Municipal</a> <a href=\"https://www.alicante.es/es/consulta-deposito\">Consulta por matrícula los vehículos retirados del depósito</a></span></div>"
+	rewritten := bytes.Replace(sheet, []byte(annex), []byte(lookup), 1)
+	if bytes.Equal(rewritten, sheet) {
+		t.Fatal("the rewrite did not touch the capture")
+	}
+	a := dia06App(t, dia06Server(t, rewritten, page))
+	entries, err := serviceOnlineProbe(t, a)(context.Background(), serviceOnlineSpec("matricula"))
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want the one published lookup", len(entries))
+	}
+	got := entries[0]
+	if got.ID != "service-online-grua" {
+		t.Errorf("entry id = %q, want service-online-grua", got.ID)
+	}
+	if got.Title != "Retirada del depósito municipal de un vehículo que ha sido retirado por encontrarse mal estacionado" {
+		t.Errorf("title = %q, want the title the sheet writes (P-07)", got.Title)
+	}
+	if got.URL != grua.PageURL {
+		t.Errorf("url = %q, want the URL of the sheet (P-07)", got.URL)
+	}
+	if got.Day.Format("2006-01-02") != "2024-04-05" {
+		t.Errorf("day = %s, want the «Última actualización» the sheet publishes", got.Day)
+	}
+}
+
+// TestWatchServiceOnlineProbeSelectsThePageWithTheSubject pins the
+// subject of the kind (JD-A-006): one vigilance watches one page and the
+// folded subject selects which — «portal» the lost-property page,
+// «matrícula» the depot sheet — accent- and case-insensitive (the house
+// filter.Fold). The unselected page is never read, so a subject that
+// names the sheet answers zero entries even when the other page serves
+// its query.
+func TestWatchServiceOnlineProbeSelectsThePageWithTheSubject(t *testing.T) {
+	sheet := dia06Capture(t, filepath.Join("testdata", "grua", "retirada-deposito-mal-estacionado.html"))
+	page := dia06Capture(t, filepath.Join("testdata", "perdidos", "objetos-perdidos.html"))
+	const promise = "<p>En breve dispondremos de un portal on line para realizar consultas.</p>"
+	const served = "<p>Ya puede realizar la consulta en línea: el portal on line de objetos perdidos está disponible.</p>"
+	rewritten := bytes.Replace(page, []byte(promise), []byte(served), 1)
+	a := dia06App(t, dia06Server(t, sheet, rewritten))
+	probe := serviceOnlineProbe(t, a)
+	// The subject names the portal, written with capitals and accents: the
+	// served page answers its one entry.
+	entries, err := probe(context.Background(), serviceOnlineSpec("PORTAL EN LÍNEA"))
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if len(entries) != 1 || entries[0].ID != "service-online-perdidos" {
+		t.Fatalf("entries = %+v, want the one served query of the portal page", entries)
+	}
+	// The subject names the plate: the vigilance watches the sheet, which
+	// publishes no lookup, and the served portal is not its answer.
+	entries, err = probe(context.Background(), serviceOnlineSpec("matricula"))
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("entries = %d, want 0: the subject watches the sheet, not the served portal", len(entries))
+	}
+}
+
+// TestWatchServiceOnlineProbeRequiresASubjectThatNamesOnePage pins the
+// subject rule of JD-A-006: a subject that names neither consultation (or
+// both) is a validation error that names the two wordings, and the probe
+// never reads any page for it — an App without sources fails with the
+// validation, not with a missing-source error.
+func TestWatchServiceOnlineProbeRequiresASubjectThatNamesOnePage(t *testing.T) {
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }))
+	probe := serviceOnlineProbe(t, a)
+	for _, subject := range []string{"", "consulta en línea", "portal y matrícula"} {
+		_, err := probe(context.Background(), serviceOnlineSpec(subject))
+		var e *watch.Error
+		if !errors.As(err, &e) || e.Code != watch.ErrValidation {
+			t.Fatalf("subject %q: error = %v, want a watch.ErrValidation", subject, err)
+		}
+		if !strings.Contains(e.Message, "matrícula") || !strings.Contains(e.Message, "portal") {
+			t.Errorf("subject %q: message %q does not name the two wordings", subject, e.Message)
+		}
+	}
+}
+
+// TestWatchServiceOnlineProbeTakesAPromiseForNoService pins the promise
+// rule of JD-A-007 on the sheet: an annex that announces the lookup as a
+// promise («en breve») is only the announcement, so the probe answers
+// zero entries and never reports it as available.
+func TestWatchServiceOnlineProbeTakesAPromiseForNoService(t *testing.T) {
+	sheet := dia06Capture(t, filepath.Join("testdata", "grua", "retirada-deposito-mal-estacionado.html"))
+	page := dia06Capture(t, filepath.Join("testdata", "perdidos", "objetos-perdidos.html"))
+	const annex = "target=\"_blank\">Autorización Retirada Vehículo Depósito Municipal</a></span></div>"
+	const promiseAnnex = "target=\"_blank\">Autorización Retirada Vehículo Depósito Municipal</a> <a href=\"https://www.alicante.es/es/consulta-deposito\">En breve, la consulta por matrícula de los vehículos retirados del depósito</a></span></div>"
+	rewritten := bytes.Replace(sheet, []byte(annex), []byte(promiseAnnex), 1)
+	if bytes.Equal(rewritten, sheet) {
+		t.Fatal("the rewrite did not touch the capture")
+	}
+	a := dia06App(t, dia06Server(t, rewritten, page))
+	entries, err := serviceOnlineProbe(t, a)(context.Background(), serviceOnlineSpec("matricula"))
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("entries = %d, want 0: the annex still only promises the lookup", len(entries))
+	}
+}
+
+// TestWatchServiceOnlineProbePropagatesTheSourceFailure pins that the
+// probe never swallows a source failure: a page that no longer answers
+// with the captured shape (a 404, the classified none of them) travels as
+// the source's own typed error.
+func TestWatchServiceOnlineProbePropagatesTheSourceFailure(t *testing.T) {
+	page := dia06Capture(t, filepath.Join("testdata", "perdidos", "objetos-perdidos.html"))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/es/tramites/") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(page)
+	}))
+	t.Cleanup(srv.Close)
+	a := dia06App(t, srv)
+	_, err := serviceOnlineProbe(t, a)(context.Background(), serviceOnlineSpec("matricula"))
+	if err == nil {
+		t.Fatal("probe = nil error, want the source failure to travel")
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v, want the source's own typed error", err)
+	}
+	if e.Type != errs.TypeSourceChanged {
+		t.Errorf("error type = %s, want source_changed", e.Type)
+	}
+	if !strings.Contains(e.Message, "La web del Ayuntamiento ha cambiado") {
+		t.Errorf("message = %q, want the changed-web sentence", e.Message)
 	}
 }

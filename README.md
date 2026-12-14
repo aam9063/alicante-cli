@@ -61,7 +61,7 @@ alicante watch rm vigilancia-notice-ordenanza
 | `taxes` | 1 día | sin asunto (recordatorio local, sin red) |
 | `ecopoint` | 1 día | texto plano · *fuente pendiente (DIA-01)* |
 | `water` | 6 h | texto plano · *fuente pendiente (DIA-04)* |
-| `service-online` | 7 días | texto plano · *fuente pendiente (DIA-06)* |
+| `service-online` | 7 días | una consulta por vigilancia: «matrícula» (depósito) o «portal» (objetos perdidos) |
 | `housing-promo`, `housing-call`, `housing-renewal` | 1 día | texto / fecha de alta · *ola 5B* |
 | `sports-window`, `sports-course`, `sports-grant` | 1 día | texto plano · *ola 5C* |
 | `track`, `sports-school` | 6 h | texto / deporte-categoría · *ola 5C* |

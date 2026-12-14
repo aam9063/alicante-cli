@@ -1,0 +1,36 @@
+Depósito municipal de vehículos · Retirada del depósito municipal de un vehículo que ha sido retirado por encontrarse mal estacionado
+
+Dónde (tal como lo publica la ficha):
+    Diríjase al Depósito Municipal de Vehículos de la calle Metalurgias s/n (tfno. [[TELEFONO_OCULTO]]-[[TELEFONO_OCULTO]]) , donde deberá abonar las tasas correspondientes al remolque y a la estancia del vehículo.
+
+La cuota tributaria exigida se corresponderá con las siguientes tarifas:
+· Retiradas de vehículos de la vía pública.
+    - Por retirada de motocicletas o cualquier otro vehículo de dos ruedas 51,81 €
+    - Por retirada de vehículos de hasta 1.500 Kg. de peso 106,09 €
+    - Por retirada de vehículos de más de 1.500 Kg. de peso 159,14 €
+· Cuotas por almacenaje de vehículos.
+    - Por almacenaje de motocicletas o cualquier otro vehículo de dos ruedas. 10,61 € / día
+    - Por almacenaje de vehículos de hasta 1.500 Kg. de peso. 21,22 € / día
+    - Por almacenaje de vehículos de más de 1.500 Kg. de peso. 31,83 € / día
+    - Por la inmovilización de vehículos de cualquier clase. 53,05 €
+
+Para más información, consulte la ordenanza fiscal por la cual se regulan las tasas de servicios generales.
+
+Documentación a presentar:
+    - DNI y Permiso de Conducción.
+    - Permiso de Circulación del vehículo.
+    - Tarjeta de Inspección Técnica.
+    - Certificado de Seguro Obligatorio.
+    - Si no es el propietario, autorización escrita del mismo.
+
+Anexos:
+    - Autorización Retirada Vehículo Depósito Municipal: https://www.alicante.es/sites/default/files/documentos/tramites/retirada-del-deposit-municipal-dun-vehicle-robat-que-ha-sigut-recuperat/autorizacion-retirada-vehiculo-deposito.pdf
+
+Horario del depósito (ficha de equipamiento, índice local de `places`):
+    Depósito Municipal de Vehículos (Babel) · Calle Metalúrgicas, 1, 03008
+    Horario: Nunca cierra.
+    Fuente: SRC-EQUIP · https://www.alicante.es/es/equipamientos/deposito-municipal-vehiculos-babel
+    Leído del índice el 2026-12-13T12:00:00+01:00
+
+Fuente: Ayuntamiento de Alicante · Ficha de trámite de la retirada · consultado hace menos de un minuto
+No hay consulta por matrícula en línea: el inventario del proyecto registra que el Ayuntamiento anunció una plataforma para esa consulta, pero las fichas capturadas el 2026-12-13 no publican ese anuncio; este comando no consulta ningún vehículo por matrícula, y la vigilancia service-online vigila cuándo aparezca. Las tasas son las que la propia ficha publica, citadas línea a línea: este comando no calcula importes ni elige «según el caso», y manda la ordenanza fiscal a la que la propia ficha remite. El horario del depósito no lo publica la ficha de trámite: sale de la ficha de equipamiento del depósito que lleva el índice local de `places`, con su fuente y su fecha.

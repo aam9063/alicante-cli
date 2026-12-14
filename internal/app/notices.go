@@ -21,9 +21,11 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/eco"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/equip"
+	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/guia"
 	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
+	"github.com/aam9063/alicante-cli/internal/source/perdidos"
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
 	"github.com/aam9063/alicante-cli/internal/source/playas"
 	"github.com/aam9063/alicante-cli/internal/source/pleno"
@@ -122,6 +124,8 @@ type App struct {
 	cita      CitaSource
 	street    StreetSource
 	agua      WaterSource
+	towing    TowingSource
+	perdidos  LostFoundSource
 	now       func() time.Time
 	version   string
 
@@ -258,6 +262,8 @@ func New(version string, opts ...Option) *App {
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
 		street:       guia.NewClient(os.Getenv(streetBaseEnv), version),
 		agua:         agua.NewClient(os.Getenv(aguaBaseURLEnv), version),
+		towing:       grua.NewClient(os.Getenv(gruaBaseURLEnv), version),
+		perdidos:     perdidos.NewClient(os.Getenv(perdidosBaseURLEnv), version),
 		now:          time.Now,
 		version:      version,
 		slotsMemo:    map[string]slotsEntry{},

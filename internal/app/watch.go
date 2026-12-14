@@ -11,8 +11,11 @@ import (
 
 	"github.com/aam9063/alicante-cli/internal/config"
 	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/filter"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/grua"
+	"github.com/aam9063/alicante-cli/internal/source/perdidos"
 	"github.com/aam9063/alicante-cli/internal/store"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
@@ -699,7 +702,183 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 			}
 			return out, nil
 		},
+		// service-online: the two pages whose online service is announced and
+		// does not exist yet (DIA-06 T8): the lookup by plate of the vehicle
+		// depot (SRC-GRUA, the trámite sheet) and the online lost-property
+		// query (SRC-PERDIDOS). The kind watches ONE page per vigilance
+		// (JD-A-006): the subject names the consultation it watches —
+		// «matrícula» selects the depot sheet, «portal» the lost-property
+		// page — because the two wordings never co-occur and one subject
+		// string cannot narrow both pages at once. The probe reads only the
+		// selected page through its already wired source (never HTML again)
+		// and answers one entry when that page publishes its query as
+		// something the person can use; a page that still only promises it
+		// answers zero entries, which is data and lets the engine record the
+		// transition 0 → 1 when the query appears (L5, JD-A-001). The entry
+		// carries the P-07 pair only: the title the page writes and the URL
+		// of the page, never third-party content and never the announcement
+		// as if it were a service.
+		"service-online": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			target, err := serviceOnlineTargetOf(spec.Subject)
+			if err != nil {
+				return nil, err
+			}
+			if target == serviceOnlineTargetPlate {
+				if a.towing == nil {
+					return nil, errs.New(errs.TypeInternal, "Falta la fuente de la ficha del depósito: la vigilancia service-online no puede ejecutarse.")
+				}
+				sheet, err := a.towing.Fetch(ctx, grua.Query{Refresh: false, Offline: false})
+				if err != nil {
+					return nil, err
+				}
+				if !serviceOnlinePlateLookup(sheet) {
+					return nil, nil
+				}
+				return []watch.Entry{{
+					ID:    "service-online-grua",
+					State: "disponible",
+					Day:   changedDayOf(sheet.ChangedAt),
+					Title: sheet.Title,
+					URL:   grua.PageURL,
+				}}, nil
+			}
+			if a.perdidos == nil {
+				return nil, errs.New(errs.TypeInternal, "Falta la fuente de objetos perdidos: la vigilancia service-online no puede ejecutarse.")
+			}
+			page, err := a.perdidos.Fetch(ctx, perdidos.Query{Refresh: false, Offline: false})
+			if err != nil {
+				return nil, err
+			}
+			if !serviceOnlineLostQuery(page) {
+				return nil, nil
+			}
+			return []watch.Entry{{
+				ID:    "service-online-perdidos",
+				State: "disponible",
+				Day:   changedDayOf(page.ChangedAt),
+				Title: page.Title,
+				URL:   perdidos.PageURL,
+			}}, nil
+		},
 	}
+}
+
+// The wording the service-online probe watches, written pre-folded
+// (filter.Fold: minúsculas, sin tildes) and documented from the captures of
+// DIA-06 (S2, L5): the lost-property page names its portal with «portal on
+// line» and carries it only as a promise; the plate is the key of the depot
+// lookup the sheet would publish; and the promise markers are the words a
+// page uses to promise («en breve», «próximamente») — a text that still
+// carries one is only the announcement, on both pages (JD-A-007).
+const (
+	serviceOnlinePortalWord   = "portal"
+	serviceOnlinePortalMarker = "portal on line"
+	serviceOnlinePlateMarker  = "matricula"
+	serviceOnlinePromiseBreve = "en breve"
+	serviceOnlinePromiseSoon  = "proximamente"
+)
+
+// serviceOnlineTarget is the page one service-online vigilance watches
+// (JD-A-006): the kind watches one page per vigilance and the subject
+// selects it, because the wording of the portal never co-occurs with the
+// wording of the plate lookup and one subject string cannot narrow both
+// pages at once.
+type serviceOnlineTarget int
+
+const (
+	// serviceOnlineTargetPlate watches the depot sheet (SRC-GRUA): the
+	// subject names the plate («matrícula»). The signal is an annex link
+	// whose label names the plate.
+	serviceOnlineTargetPlate serviceOnlineTarget = iota
+	// serviceOnlineTargetPortal watches the lost-property page
+	// (SRC-PERDIDOS): the subject names the portal («portal»). The signal
+	// is a paragraph that names «portal on line» without a promise.
+	serviceOnlineTargetPortal
+)
+
+// serviceOnlineTargetOf maps the folded subject onto the page the
+// vigilance watches. A subject that names neither consultation, or both,
+// is a validation error that names the two wordings: there is no empty
+// default that watches both pages (JD-A-006), and the subject is required
+// by the kind's own shape (SubjectGrep).
+func serviceOnlineTargetOf(subject string) (serviceOnlineTarget, error) {
+	folded := filter.Fold(subject)
+	hasPlate := strings.Contains(folded, serviceOnlinePlateMarker)
+	hasPortal := strings.Contains(folded, serviceOnlinePortalWord)
+	switch {
+	case hasPlate && !hasPortal:
+		return serviceOnlineTargetPlate, nil
+	case hasPortal && !hasPlate:
+		return serviceOnlineTargetPortal, nil
+	default:
+		return serviceOnlineTargetPlate, &watch.Error{
+			Code:    watch.ErrValidation,
+			Message: "La vigilancia service-online vigila una sola página: el asunto debe nombrar la consulta que vigila — «matrícula» para la consulta por matrícula del depósito (la ficha de trámite) o «portal» para el portal en línea de objetos perdidos.",
+		}
+	}
+}
+
+// isServiceOnlinePromise reports whether the folded text still only
+// promises the service: the promise markers are the words the pages use to
+// announce («en breve», «próximamente») and an announcement is never the
+// service (L5). The same check guards both branches (JD-A-007).
+func isServiceOnlinePromise(folded string) bool {
+	return strings.Contains(folded, serviceOnlinePromiseBreve) ||
+		strings.Contains(folded, serviceOnlinePromiseSoon)
+}
+
+// serviceOnlinePlateLookup reports whether the sheet publishes the online
+// lookup by plate: a link of its anexos field (the only links the sheet
+// publishes) whose folded label names the plate and does not still carry
+// a promise marker (JD-A-007). The check sees only that field: a query
+// published anywhere else — a new paragraph, another field of the sheet —
+// is not seen by this probe and keeps answering zero entries, silently;
+// it is not a changed web either, because the parser keeps matching the
+// captured shape and serves its data, never the code 7.
+func serviceOnlinePlateLookup(sheet grua.Sheet) bool {
+	for _, annex := range sheet.Annexes {
+		label := filter.Fold(annex.Label)
+		if !strings.Contains(label, serviceOnlinePlateMarker) {
+			continue
+		}
+		if isServiceOnlinePromise(label) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// serviceOnlineLostQuery reports whether the lost-property page publishes
+// its online query and not only the promise of it: one of the paragraphs
+// that name the portal (the page's own wording) must stop carrying a
+// promise marker (L5: the announcement is a fact about the page, never
+// the availability of the query).
+func serviceOnlineLostQuery(page perdidos.Page) bool {
+	for _, paragraph := range page.Procedure {
+		text := filter.Fold(paragraph)
+		if !strings.Contains(text, serviceOnlinePortalMarker) {
+			continue
+		}
+		if isServiceOnlinePromise(text) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// changedDayOf reads the day the page's «Última actualización» publishes
+// (AAAA-MM-DD); a page without one leaves the entry dayless (P-04).
+func changedDayOf(day string) time.Time {
+	if day == "" {
+		return time.Time{}
+	}
+	parsed, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return time.Time{}
+	}
+	return parsed
 }
 
 // watchStdoutOrStdout returns the writer of the stdout sink: the one the CLI

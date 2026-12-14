@@ -66,7 +66,9 @@ Los tipos y sus intervalos mínimos (la tabla de §5.3):
   taxes        1 día    · periodos voluntarios (recordatorio local)
   ecopoint     1 día    · (fuente pendiente, DIA-01)
   water        6 h      · (fuente pendiente, DIA-04)
-  service-online  7 días · (fuente pendiente, DIA-06)
+  service-online  7 días   · una consulta por vigilancia: el asunto
+                             nombra la página — «matrícula» (depósito) o
+                             «portal» (objetos perdidos)
   housing-promo / housing-call / housing-renewal  1 día · (ola 5B)
   sports-window / sports-course / sports-grant / track / sports-school
                          1 día / 6 h · (ola 5C)
