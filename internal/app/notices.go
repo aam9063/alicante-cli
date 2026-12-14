@@ -23,6 +23,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/equip"
 	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/guia"
+	"github.com/aam9063/alicante-cli/internal/source/incidencias"
 	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/perdidos"
@@ -99,35 +100,36 @@ func defaultProfilesPath() string {
 
 // App is the use-case layer every presentation package talks to.
 type App struct {
-	edictos   NoticesSource
-	boe       BOESource
-	dogv      DOGVSource
-	regs      RegsSource
-	urban     UrbanSource
-	news      NewsSource
-	agenda    AgendaSource
-	jobs      JobsSource
-	pools     PoolsSource
-	pleno     CouncilSource
-	placsp    PlacspSource
-	grants    GrantsSource
-	playas    PlayasSource
-	eco       EcoSource
-	zbe       ZbeSource
-	air       AirSource
-	movilidad TramSource
-	taxes     TaxesSource
-	budget    BudgetSource
-	tramites  ProceduresSource
-	sede      HolidaysSource
-	carpeta   CarpetaSource
-	cita      CitaSource
-	street    StreetSource
-	agua      WaterSource
-	towing    TowingSource
-	perdidos  LostFoundSource
-	now       func() time.Time
-	version   string
+	edictos     NoticesSource
+	boe         BOESource
+	dogv        DOGVSource
+	regs        RegsSource
+	urban       UrbanSource
+	news        NewsSource
+	agenda      AgendaSource
+	jobs        JobsSource
+	pools       PoolsSource
+	pleno       CouncilSource
+	placsp      PlacspSource
+	grants      GrantsSource
+	playas      PlayasSource
+	eco         EcoSource
+	zbe         ZbeSource
+	air         AirSource
+	movilidad   TramSource
+	taxes       TaxesSource
+	budget      BudgetSource
+	tramites    ProceduresSource
+	sede        HolidaysSource
+	carpeta     CarpetaSource
+	cita        CitaSource
+	street      StreetSource
+	agua        WaterSource
+	towing      TowingSource
+	perdidos    LostFoundSource
+	incidencias ReportIssueSource
+	now         func() time.Time
+	version     string
 
 	// regsIndex is the local norm index `regs show` reads (NORM-03 T4);
 	// regsIndexWriter is its writable half, the sink `regs sync` fills
@@ -264,6 +266,7 @@ func New(version string, opts ...Option) *App {
 		agua:         agua.NewClient(os.Getenv(aguaBaseURLEnv), version),
 		towing:       grua.NewClient(os.Getenv(gruaBaseURLEnv), version),
 		perdidos:     perdidos.NewClient(os.Getenv(perdidosBaseURLEnv), version),
+		incidencias:  incidencias.NewClient(os.Getenv(incidenciasBaseURLEnv), version),
 		now:          time.Now,
 		version:      version,
 		slotsMemo:    map[string]slotsEntry{},

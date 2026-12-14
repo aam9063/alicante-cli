@@ -49,6 +49,7 @@ func readTools() []func(*app.App) Tool {
 		toolWaterOutages,
 		toolTowing,
 		toolLostFound,
+		toolReportIssue,
 		toolDoctor,
 		toolSearch,
 	}

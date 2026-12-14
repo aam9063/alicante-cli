@@ -1,0 +1,32 @@
+Canales oficiales para avisar de incidencias · solo handoff
+
+¿Dónde pueden presentarse? (la lista de la ficha, en su orden):
+    - A través del siguiente FORMULARIO.
+      Enlace: FORMULARIO · https://www.alicante.es/es/formularios/formulario-avisos-incidencias-y-solicitud-informacion
+    - A través de las redes sociales SAIC.
+      Enlace: redes sociales SAIC · https://www.alicante.es/es/contenidos/redes-sociales-del-ayuntamiento-alicante
+    - A través del Servicio de Atención Telefónica 010 - [[TELEFONO_OCULTO]].
+      Enlace: Servicio de Atención Telefónica 010 - [[TELEFONO_OCULTO]] · https://www.alicante.es/es/contenidos/servicio-atencion-telefonica-010
+      Teléfono: [[TELEFONO_OCULTO]]
+    - Presencialmente con cita previa en las Oficinas de Atención Ciudadana (OAC), con modelo de Instancia General del Ayuntamiento.
+      Enlace: Oficinas de Atención Ciudadana (OAC) · https://www.alicante.es/es/contenidos/oficinas-atencion-ciudadana-oac
+      Enlace: Instancia General · http://www.alicante.es/es/tramites/instancia-general-del-ayuntamiento-alicante
+    - A través de la Sede Electrónica.
+      Enlace: Sede Electrónica · https://sedeelectronica.alicante.es/servicios.php
+
+Canales de las concesionarias (el párrafo aparte de la ficha, en su orden):
+    - Aguas de Alicante: Tel. [[TELEFONO_OCULTO]] / www.aguasdealicante.es/contacta
+      Enlace: www.aguasdealicante.es/contacta · http://www.aguasdealicante.es/contacta
+      Teléfono: [[TELEFONO_OCULTO]]
+    - Limpieza Pública 'Tú haces Alicante': Whatsapp [[TELEFONO_OCULTO]] / Tel. [[TELEFONO_OCULTO]] / https://tuhacesalicante.com
+      Enlace: https://tuhacesalicante.com · https://tuhacesalicante.com/atencion-al-ciudadano/
+      Teléfono: [[TELEFONO_OCULTO]]
+      Teléfono: [[TELEFONO_OCULTO]]
+    - Tratamiento contra plagas Mancomunidad de l'Alacantí: Tel. [[TELEFONO_OCULTO]] / http://www.mancomunidad-alacanti.org/denuncias/
+      Enlace: http://www.mancomunidad-alacanti.org/denuncias/ · http://www.mancomunidad-alacanti.org/denuncias/
+      Teléfono: [[TELEFONO_OCULTO]]
+
+  El aviso lo presenta la persona en uno de los canales publicados: el formulario enlazado, las redes sociales del SAIC, el teléfono 010, las OAC con cita previa o la Sede Electrónica. Este aviso es tuyo y este programa no envía nada: ni el formulario, ni una llamada, ni ninguna comunicación con las concesionarias.
+
+Fuente: Ayuntamiento de Alicante · Ficha de trámite de avisos e incidencias · consultado hace menos de un minuto
+Presentar un aviso es una escritura que la persona hace en los canales publicados: este programa no envía nada, ni el formulario, ni una llamada, ni ninguna comunicación con las concesionarias. La ficha publica canales de presentación, no un catálogo de incidencias por calle ni por tipo: no hay catálogo que consultar y ningún canal se elige por nadie. Los canales de las concesionarias (Aguas de Alicante para alcantarillado e imbornales, «Tú haces Alicante» para limpieza y la Mancomunidad de l'Alacantí para plagas) son de ellas y se rigen por sus propias condiciones. El inventario del proyecto nombraba esta página como https://www.alicante.es/es/node/8136: hoy ese nodo responde 301 a la ficha de trámite que este comando sirve.
