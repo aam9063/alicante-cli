@@ -692,20 +692,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecha (Ola 6B · DIA-06 · T1-T8).
 
 ## report-issue (alias: aviso)
-- Qué es (para la persona): Canales oficiales para avisar de incidencias.
-- Subcomandos y flags: sin subcomandos todavía (§5.1 define `report-issue` sin flags).
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante report-issue --json` (el cuerpo llega con la Ola 6).
-- Herramienta MCP: ninguna.
-- Grupo del índice: VIDA DIARIA · atajo 31.
+- Qué es (para la persona): Los canales oficiales para avisar de una incidencia o pedir información, tal como los publica la ficha de trámite. Presentar el aviso es una escritura que la persona hace en el canal que elija: este programa no envía nada — ni el formulario, ni una llamada, ni ninguna comunicación con las concesionarias — y ningún canal se elige por nadie.
+- Subcomandos y flags: sin subcomandos y sin argumentos (§5.1 define `report-issue` sin flags). Comunes de §5.2 (`--refresh`, `--offline`, `--json`, `--jsonl`; `--json` y `--jsonl` son excluyentes). Un argumento posicional o `--grep`/`--limit`/`--since`/`--until` se rechazan con exit 2: la respuesta es un handoff único y no hay lista que filtrar.
+- Cómo reproducir: `ALICANTE_BASE_URL_INCIDENCIAS=<servidor de capturas> bin/alicante report-issue --json` (patrón `make e2e`: un httptest con `testdata/avisos/`; sin servidor no hay red en los tests).
+- Herramienta MCP: `report_issue` (readOnlyHint: true).
+- Grupo del índice: VIDA DIARIA · atajo 31 (comparte fila con `calle` y `objetos-perdidos`).
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: SRC-INC · formulario SAIC y «Tú haces Alicante» · sin caché (solo canales).
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/handoff.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: fuera de la v1 como escritura: solo se dan los canales (handoff).
-- Estado: pendiente (Ola 6 · ENV-03).
+- Código: internal/cli/reportissue.go → internal/app/reportissue.go → internal/source/incidencias/.
+- Fuente: SRC-INC · `https://www.alicante.es/es/tramites/avisos-incidencias-y-solicitud-informacion` (una petición GET anónima; el inventario nombra `/es/node/8136`, que hoy responde 301 a esta ficha) · caché 24 h (fichas de trámite; §7.2).
+- Fila legal: docs/legal.md#SRC-INC (firmada el 2026-12-11; lectura en origen del 2026-12-14 anotada en la fila; el aviso legal del portal queda pendiente de fijar).
+- Esquema: `schemas/issue_channel.json` (cada canal con su texto, sus enlaces y sus teléfonos publicados, más el item de handoff del formulario; `oneOf` por `kind`; goldens `report-issue.txt`, `report-issue.json`, `report-issue.jsonl`).
+- Capturas: `testdata/avisos/avisos-incidencias-y-solicitud-informacion.html` (ficha de trámite completa, leída en origen el 2026-12-14 vía `/es/node/8136` 301, teléfonos enmascarados) con su ficha en `testdata/avisos/README.md`.
+- Trampas conocidas: los canales viven en la PROSA de `field-name-field-tramite-descripcion`, no en campos — la lista «¿Dónde pueden presentarse?» (formulario, redes del SAIC, teléfono 010, OAC con cita previa y Sede Electrónica) y, en un párrafo aparte, los canales de las concesionarias (Aguas de Alicante para alcantarillado e imbornales, limpieza «Tú haces Alicante» con WhatsApp y teléfono, y plagas de la Mancomunidad de l'Alacantí) —, así que el parser los cita tal cual: en el orden de la página, agrupados solo como la página los agrupa, sin reordenar «por tipo de incidencia» ni elegir cuál te toca (no hay catálogo de incidencias en la fuente); el elemento del OAC lleva dos enlaces publicados (las OAC y la Instancia General) y los dos se sirven; el canal de limpieza lleva dos teléfonos (WhatsApp y teléfono) y los dos se sirven; `/es/node/8136` (la URL del inventario) responde 301 a la ficha: el comando sirve la del destino y la notice lo dice; los teléfonos se sirven tal como la página los escribe y la captura los enmascara (`[[TELEFONO_OCULTO]]`): los tests fijan la forma, nunca los dígitos; un POST no existe en ningún camino: presentar es una escritura en un formulario ajeno (P-03) y el cliente solo lee (un GET al único host de la ficha).
+- Estado: hecha (Ola 6 · ENV-03 · T2-T6; T1 la captura llegó con la tarea).
 
 ## HERRAMIENTAS
 

@@ -238,6 +238,49 @@ func toolLostFound(a *app.App) Tool {
 	}
 }
 
+// toolReportIssue answers the `report-issue` row (ENV-03): the
+// presentation channels of a notice as the trámite sheet publishes them,
+// plus the handoff of the published form. It is read-only like every tool
+// of the registry: presenting the notice is a write the person does on the
+// published form, and this program sends nothing — not even a test
+// request (P-03).
+func toolReportIssue(a *app.App) Tool {
+	return Tool{
+		Name:        "report_issue",
+		Description: "Los canales oficiales para avisar de una incidencia o pedir información, tal como la ficha de trámite los publica: la lista «¿Dónde pueden presentarse?» (formulario, redes sociales del SAIC, teléfono 010, OAC con cita previa y Sede Electrónica) y, en un párrafo aparte, los canales de las concesionarias (Aguas de Alicante, «Tú haces Alicante» y la Mancomunidad de l'Alacantí), cada uno con su enlace y, si la ficha lo publica, su teléfono. Presentar el aviso es una escritura de la persona en el canal que elija: este programa no envía nada; la ficha publica canales, no un catálogo de incidencias por calle ni por tipo.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.ReportIssueQuery{}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.ReportIssue(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			items := make([]any, 0, len(res.Channels)+len(res.Concessionaries)+1)
+			for _, channel := range res.Channels {
+				items = append(items, channel)
+			}
+			for _, channel := range res.Concessionaries {
+				items = append(items, channel)
+			}
+			items = append(items, app.ReportIssueHandoffItemOf(res))
+			return successResult(res.Meta, items)
+		},
+	}
+}
+
 // toolDoctor is the local diagnosis: it reads the installation and never
 // touches the network, so it is safe for an agent to call at any time.
 func toolDoctor(a *app.App) Tool {
