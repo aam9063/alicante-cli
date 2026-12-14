@@ -596,20 +596,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecha (DIA-01 · T1-T4; el calendario de ecopuntos queda fuera por la forma del PDF, la causa en `meta.notice`).
 
 ## water (alias: agua)
-- Qué es (para la persona): Cortes de agua programados.
-- Subcomandos y flags: `water outages [--street]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante water outages --json` (el cuerpo llega con la Ola 6B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): el canal oficial de los cortes de agua programados, como handoff: el mapa que la concesionaria enlaza y su teléfono de averías 24 h. No hay lista de cortes que mostrar: la página no la publica, y lo que la fuente no publica va en `meta.notice`.
+- Subcomandos y flags: `water outages` (atajo `agua cortes`) más los comunes de §5.2 (`--refresh`, `--offline`, `--json`, `--jsonl`). `--street` existe y se rechaza con código 2: la fuente no publica cortes por calle y no hay lista oficial que filtrar (L4). Sin subcomando o con uno desconocido, código 2. `--json` y `--jsonl` son excluyentes.
+- Cómo reproducir: `ALICANTE_BASE_URL_AGUA=<servidor de capturas> bin/alicante water outages --json` (patrón `make e2e`: un httptest con `testdata/agua/`; sin servidor no hay red en los tests).
+- Herramienta MCP: `water_outages` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 27.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: EXT-AGUA · web de Aguas de Alicante · caché 6 h.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/water_outage.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: las alertas del propio servicio se enlazan, no se replican.
-- Estado: pendiente (Ola 6B · DIA-04).
+- Código: internal/app/water.go → internal/source/agua/.
+- Fuente: EXT-AGUA · `https://www.aguasdealicante.es/cortes-programados` (una petición GET anónima, el único host que toca el paquete) · caché 6 h (§7.2: «cortes de agua» 6 h).
+- Fila legal: docs/legal.md#EXT-AGUA (firmada el 2026-12-11; lectura en origen del 2026-12-13 anotada en la fila, licencia pendiente de fijar).
+- Esquema: `schemas/water_handoff.json` para el ítem que sirve el comando (`kind: handoff` con el canal, el teléfono y la intro publicados y el objeto `handoff` de §6.4; goldens `water.txt`, `water.json`, `water.jsonl`). `schemas/water_outage.json` sigue siendo **solo** la entidad normalizada de §4 que servirá el tipo `water` de WATCH-02: este comando no la sirve hoy porque la página no publica ningún corte, y el contrato de la entidad no se toca.
+- Capturas: `testdata/agua/cortes-programados.html` (página completa de la concesionaria, leída en origen el 2026-12-13, teléfonos enmascarados) con su ficha en `testdata/agua/README.md`.
+- Trampas conocidas: la página no publica ninguna lista de cortes por calle, fecha u hora (no hay tabla, ni lista, ni RSS, ni JSON): el detalle vive en el dashboard externo de ArcGIS (`amaem.maps.arcgis.com`), enlazado desde la página, y NO se consume (otro host, API sin documentar). `--street` se rechaza, nunca se simula un filtro. El artículo lleva un `<script>` del portal (jQuery) que no es contenido y no se sirve. El teléfono sale tal como lo publica el párrafo (en la captura va enmascarado). Solo lectura: ninguna petición escribe contra la concesionaria (AGENTS 5.1); las alertas del propio servicio se enlazan, no se replican.
+- Estado: hecha (DIA-04 · T2-T6; T1 la captura llegó con la ola).
 
 ## zbe (alias: zbe)
 - Qué es (para la persona): qué dice la ordenanza de la Zona de Bajas Emisiones para tu caso, citada — artículos de la ordenanza desde el índice local de normativa y preguntas frecuentes del portal — y el handoff del alta. No interpreta: cita; nunca dice "puedes entrar" o "no puedes".

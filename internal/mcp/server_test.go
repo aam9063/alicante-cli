@@ -52,15 +52,31 @@ func jobsFixture(t *testing.T) []byte {
 	return body
 }
 
-// testAppForFixtures builds an app whose edictos and oposiciones sources
-// point at loopback captures.
+// testAppForFixtures builds an app whose edictos, oposiciones and water
+// sources point at loopback captures.
 func testAppForFixtures(t *testing.T) *app.App {
 	t.Helper()
 	edictos := fixtureServer(t, "application/rss+xml", edictosFixture(t))
 	jobs := fixtureServer(t, "text/html; charset=utf-8", jobsFixture(t))
+	agua := fixtureServer(t, "text/html; charset=utf-8", aguaFixture(t))
 	t.Setenv("ALICANTE_BASE_URL_EDICTOS", edictos.URL)
 	t.Setenv("ALICANTE_BASE_URL_OPOSICIONES", jobs.URL+"/")
+	t.Setenv("ALICANTE_BASE_URL_AGUA", agua.URL+"/")
+	// The commands read the local index only through an injected adapter, so
+	// the tests never touch the user's store (DIA-02/DIA-04).
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	return app.New("test")
+}
+
+// aguaFixture loads the committed capture of the concessionaire's cuts page.
+func aguaFixture(t *testing.T) []byte {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "agua", "cortes-programados.html"))
+	if err != nil {
+		t.Fatalf("reading the water capture: %v", err)
+	}
+	return body
 }
 
 // serverOverPipes serves the registry over pipes the way the CLI runs it,
@@ -241,4 +257,36 @@ func textOf(t *testing.T, res *mcp.CallToolResult) string {
 		t.Fatalf("the result carries %d text contents, want exactly one: %v", len(texts), res.Content)
 	}
 	return strings.TrimSpace(texts[0])
+}
+
+// TestWaterOutagesAnswersTheFixture calls water_outages over stdio against
+// the committed capture of the concessionaire's page: the answer is the §6.1
+// envelope with the single handoff item, the source of the page and the
+// freshness stamp — the passthrough is proven, not just the registration
+// (DIA-04, JD-A-005).
+func TestWaterOutagesAnswersTheFixture(t *testing.T) {
+	session := serverOverPipes(t, testAppForFixtures(t))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "water_outages",
+	})
+	if err != nil {
+		t.Fatalf("tools/call water_outages: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("water_outages answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if len(env.Data) != 1 {
+		t.Fatalf("water_outages carries %d items, want the single handoff\nTEXT:\n%s", len(env.Data), text)
+	}
+	if env.Meta.Source != "EXT-AGUA" {
+		t.Errorf("meta.source = %q, want EXT-AGUA", env.Meta.Source)
+	}
+	if _, err := time.Parse(time.RFC3339, env.Meta.RetrievedAt); err != nil {
+		t.Errorf("meta.retrieved_at %q is not RFC3339: %v", env.Meta.RetrievedAt, err)
+	}
+	if !strings.Contains(text, "amaem.maps.arcgis.com") {
+		t.Errorf("the handoff does not carry the published map:\n%s", text)
+	}
 }
