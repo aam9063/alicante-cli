@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/housing_program_cited.json",
+  "title": "HousingProgramCited",
+  "description": "One item of the `housing programs` listing (VIV-01, SRC-PMVA): a programme of the Patronato with its published requirements verbatim, grouped and cited to the apartado of the page that publishes them, and the published channels to register as a handoff. The generic §4 entity of ARRANQUE §4 lives in schemas/housing_program.json — the contract internal/model validates and `alicante schema housing_program` serves — and was not touched by VIV-01 (the DIA-04 pattern: a published contract is not rewritten to fit a new consumer). This item never stores income, household composition or the person's situation, and never asserts eligibility (AGENTS §5.1): the eligibility is the Patronato's or the Generalitat's decision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "source_url", "retrieved_at", "name", "owner", "requirements", "how_to_register"],
+  "properties": {
+    "id": {
+      "description": "the stable identifier of the programme: the folded published name as a slug",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "the source identifier of the documents (SRC-PMVA)",
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "description": "the canonical URL of the published programmes page",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "name": {
+      "description": "the h4 heading of the programme, verbatim",
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "description": "the body that decides over the programme; never this command",
+      "type": "string",
+      "enum": ["PMVA", "EVha", "Ayuntamiento"]
+    },
+    "requirements": {
+      "description": "the published requirements of the programme, verbatim, with the citation that names where the page publishes them",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/requirement_group"
+      }
+    },
+    "how_to_register": {
+      "description": "the published handoff to register: the channels the page publishes, verbatim. This program presents nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["notice", "electronic", "in_person"],
+      "properties": {
+        "notice": {
+          "type": "string",
+          "minLength": 1
+        },
+        "electronic": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "url"],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "in_person": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "requirement_group": {
+      "description": "One group of published requirements with the citation that names them: the page's own apartado, or one clause of the bases.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["citation", "lines"],
+      "properties": {
+        "citation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["origin", "citation", "url"],
+          "properties": {
+            "origin": {
+              "description": "the document the requirements are published in",
+              "type": "string",
+              "enum": ["pagina_programas", "bases_generales"]
+            },
+            "citation": {
+              "description": "the human-readable citation: the published apartado for the page, the clause number for the bases",
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "lines": {
+          "description": "the published lines of the group, verbatim",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

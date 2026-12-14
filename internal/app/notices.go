@@ -30,6 +30,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
 	"github.com/aam9063/alicante-cli/internal/source/playas"
 	"github.com/aam9063/alicante-cli/internal/source/pleno"
+	"github.com/aam9063/alicante-cli/internal/source/pmva"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
 	"github.com/aam9063/alicante-cli/internal/source/transparencia"
@@ -129,6 +130,7 @@ type App struct {
 	towing      TowingSource
 	perdidos    LostFoundSource
 	incidencias ReportIssueSource
+	housing     HousingSource
 	now         func() time.Time
 	version     string
 
@@ -268,6 +270,7 @@ func New(version string, opts ...Option) *App {
 		agua:         agua.NewClient(os.Getenv(aguaBaseURLEnv), version),
 		towing:       grua.NewClient(os.Getenv(gruaBaseURLEnv), version),
 		perdidos:     perdidos.NewClient(os.Getenv(perdidosBaseURLEnv), version),
+		housing:      pmva.NewClient(os.Getenv(housingBaseURLEnv), version),
 		incidencias:  incidencias.NewClient(os.Getenv(incidenciasBaseURLEnv), version),
 		now:          time.Now,
 		version:      version,

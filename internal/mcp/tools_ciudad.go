@@ -512,3 +512,77 @@ func toolWaterOutages(a *app.App) Tool {
 		},
 	}
 }
+
+// toolHousingPrograms answers the `housing programs` row (VIV-01): the
+// municipal rental programmes the Patronato publishes, with their
+// requirements verbatim and their citation, and the published channels to
+// register as a handoff.
+func toolHousingPrograms(a *app.App) Tool {
+	return Tool{
+		Name:        "housing_programs",
+		Description: "Los programas municipales de arrendamiento del Patronato de la Vivienda de Alicante, con sus requisitos publicados verbatim y su cita al apartado de la página que los publica, y cómo apuntarse (handoff a los canales publicados). No decide si alguien cumple o tiene derecho a una vivienda: la elegibilidad la decide el Patronato o la Generalitat, y meta.notice lo dice. No publica viviendas libres ni resultados de adjudicación.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"limit":   intProp("máximo de programas a devolver"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("limit", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.HousingProgramsQuery{}
+			if q.Limit, err = av.limit(); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.HousingPrograms(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Programs))
+		},
+	}
+}
+
+// toolHousingRequirements answers the `housing requirements PROGRAMA`
+// row (VIV-01): the cited requirements of one programme, clause by
+// clause, with the clause number for the bases and the published line for
+// the page.
+func toolHousingRequirements(a *app.App) Tool {
+	return Tool{
+		Name:        "housing_requirements",
+		Description: "Los requisitos de un programa municipal de arrendamiento, cláusula por cláusula y con su cita: los apartados de la página y las cláusulas de las bases generales del censo del Patronato (8ª, 9ª, 12ª, 13ª, 19ª y 20ª), extraídas del PDF con el motor de extracción disponible (si esta máquina no puede leer el PDF, la respuesta sirve solo los requisitos de la página y meta.notice lo dice). No interpreta ni decide si alguien cumple: la elegibilidad la decide el Patronato o la Generalitat, y meta.notice lo dice. El nombre del programa sale de housing_programs.",
+		InputSchema: objectSchema([]string{"programme"}, map[string]prop{
+			"programme": stringProp("el programa: su nombre publicado o su identificador (sale de housing_programs)"),
+			"refresh":   boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline":   boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("programme", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.HousingRequirementsQuery{}
+			if q.Programme, err = readRequiredString(av, "programme"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.HousingRequirements(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Answer})
+		},
+	}
+}
