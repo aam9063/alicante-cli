@@ -1,0 +1,42 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "B1@102@1",
+      "source": "SRC-MOV",
+      "source_url": "https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+      "retrieved_at": "2026-12-13T09:01:00+01:00",
+      "stop_id": "102",
+      "stop_name": "Plaza de los Estudiantes",
+      "trip_id": "B1",
+      "line": "C6",
+      "headsign": "Aeropuerto",
+      "arrival_time": "09:10",
+      "departure_time": "09:10"
+    },
+    {
+      "id": "B2@102@2",
+      "source": "SRC-MOV",
+      "source_url": "https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+      "retrieved_at": "2026-12-13T09:01:00+01:00",
+      "stop_id": "102",
+      "stop_name": "Plaza de los Estudiantes",
+      "trip_id": "B2",
+      "line": "C6",
+      "headsign": "Aeropuerto",
+      "arrival_time": "09:45",
+      "departure_time": "09:45"
+    }
+  ],
+  "meta": {
+    "source": "SRC-MOV",
+    "source_url": "https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+    "retrieved_at": "2026-12-13T09:01:00+01:00",
+    "published_at": null,
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Horario del bus urbano: conjunto 1392 del NAP, publicado por Vectalia / UTE MIA · atribución «Powered by MITRAMS» · https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+    "notice": "Los tiempos son los del horario publicado (GTFS), no llegadas en tiempo real: el conjunto 1392 del NAP no publica GTFS-Realtime. El horario lo publica Vectalia / UTE MIA en el NAP; la reutilización lleva la atribución «Powered by MITRAMS» (https://nap.transportes.gob.es/ConjuntoDato/Detail/1392) y las condiciones propias del operador no están publicadas. La hora de referencia es 09:00 (la pedida con --at). El día de servicio es 2026-12-13, según el calendario del propio horario."
+  }
+}

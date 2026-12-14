@@ -117,6 +117,7 @@ type App struct {
 	zbe         ZbeSource
 	air         AirSource
 	movilidad   TramSource
+	bus         BusSource
 	taxes       TaxesSource
 	budget      BudgetSource
 	tramites    ProceduresSource
@@ -257,6 +258,7 @@ func New(version string, opts ...Option) *App {
 		zbe:          zbe.NewClient(os.Getenv(zbeBaseURLEnv), version),
 		air:          aire.NewClient(os.Getenv(airBaseURLEnv), version),
 		movilidad:    movilidad.NewClient(os.Getenv(tramBaseURLEnv), version),
+		bus:          movilidad.NewBusClient(os.Getenv(busBaseURLEnv), version),
 		taxes:        tributos.NewClient(os.Getenv(tributosBaseEnv), version),
 		budget:       transparencia.NewClient(os.Getenv(transparenciaBaseEnv), version),
 		sede:         sedeClient,

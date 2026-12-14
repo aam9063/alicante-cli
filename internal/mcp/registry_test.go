@@ -60,8 +60,9 @@ func TestEveryToolIsReadOnlyAndComplete(t *testing.T) {
 
 // TestTheRegistryAnswersTheReadToolsOfSection9Today pins the exact set of
 // tools the server serves: the read tools of §9 whose use case exists, and
-// never the pending ones (S6: grants_list, transit_arrivals, air)
-// or the two writes of D-05. `beaches` entered with ENV-02.
+// never the pending ones (S6: grants_list, air — the `transit_arrivals` row
+// of §9 is served as the three bus_* tools of MOV-01) or the two writes of
+// D-05. `beaches` entered with ENV-02.
 func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 	r := testRegistry(t)
 	want := map[string]bool{
@@ -90,6 +91,9 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"deadline_compute":      true,
 		"news":                  true,
 		"events":                true,
+		"bus_stops":             true,
+		"bus_arrivals":          true,
+		"bus_route":             true,
 		"beaches":               true,
 		"doctor":                true,
 		"search":                true,
