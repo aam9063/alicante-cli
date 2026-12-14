@@ -248,20 +248,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 ## VIVIENDA
 
 ## housing (alias: vivienda)
-- Qué es (para la persona): Censo, programas, promociones y convocatorias.
-- Subcomandos y flags: `programs`, `promotions [--status] [--neighbourhood] [--regime]`, `calls [--open]`, `requirements PROGRAMA`, `census`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante housing programs --json` (el cuerpo llega con la Ola 5B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): Censo, programas, promociones y convocatorias. Hoy responde `programs` y `requirements PROGRAMA`; el resto llega con VIV-02..04.
+- Subcomandos y flags: `programs [--limit N] [--refresh] [--offline]`, `requirements PROGRAMA [--refresh] [--offline]` (ocultos como los de `bus`; la raíz responde con la lista de subcomandos y sale 2 sin uno válido). Pendientes: `promotions [--status] [--neighbourhood] [--regime]`, `calls [--open]`, `census`.
+- Cómo reproducir: `ALICANTE_BASE_URL_PMVA=http://127.0.0.1:<puerto> bin/alicante housing programs --json` · `ALICANTE_BASE_URL_PMVA=http://127.0.0.1:<puerto> bin/alicante housing requirements emancipacion --json` (atajo `vivienda requisitos emancipacion`), con las capturas de `testdata/vivienda/` servidas en loopback en las tres rutas del documento (los tests de `internal/cli/housing_test.go` levantan el servidor).
+- Herramienta MCP: `housing_programs`, `housing_requirements` (readOnlyHint: true).
 - Grupo del índice: VIVIENDA · atajo 11.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: sí (índice vivienda: programas, promociones y convocatorias en caché).
-- Código: pendiente.
-- Fuente: SRC-PMVA, SRC-PROMO y SRC-BONO (con EXT-GVA-VIV para EVha y el Plan Vive) · webs del Patronato, la sede y la GVA · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/housing_program.json`, `schemas/housing_promotion.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: no hay un listado oficial único de promociones: cada estado lleva su fuente y su fecha; `housing` nunca decide si alguien cumple requisitos (§5.1).
-- Estado: pendiente (Ola 5B · VIV-01..04).
+- Código: `internal/cli/housing.go` → `internal/app/housing.go` → `internal/source/pmva/`.
+- Fuente: SRC-PMVA · `https://www.alicante.es/es/contenidos/alquiler-viviendas-sociales` (programas), `/es/tramites/inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato-municipal` (ficha del censo: el parser existe y está probado contra la captura, pero **ningún caso de uso la lee todavía** — el handoff sale de la página de programas; llega con VIV-02) y `https://www.alicante.es/sites/default/files/documentos/202409/bases-censo-demandantes-vivienda.pdf` (bases generales, 70 páginas con capa de texto; se lee con el motor disponible de `internal/pdftext` — el propio en Go o `pdftotext` si está instalado; si esta máquina no puede decodificar el texto del PDF, la respuesta sirve los requisitos de la página y lo dice en `meta.notice` con el enlace, y con `pdftotext` aparecen las citas de las cláusulas) · TTL 24 h · SRC-PROMO y SRC-BONO llegan con VIV-03/04 (con EXT-GVA-VIV para EVha y el Plan Vive).
+- Fila legal: `docs/legal.md#SRC-PMVA` (firmada el 2026-12-11; lecturas en origen del 2026-12-14 anotadas en la fila).
+- Esquema: `schemas/housing_program_cited.json` para el ítem que sirve `housing programs` (VIV-01: requisitos citados, agrupados y con su cita, más el handoff; el patrón de DIA-04 con `water`) y `schemas/housing_requirement.json` para el ítem de `housing requirements PROGRAMA` (VIV-01). `schemas/housing_program.json` es **solo** la entidad de §4 que `internal/model` valida y que `alicante schema housing_program` sirve: el contrato de la entidad no se toca en VIV-01. `schemas/housing_promotion.json` llega con VIV-03.
+- Capturas: `testdata/vivienda/alquiler-viviendas-sociales.html`, `testdata/vivienda/censo-solicitud-inscripcion.html`, `testdata/vivienda/bases-censo-demandantes-vivienda.pdf` (SPIKE-14, 2026-12-14).
+- Trampas conocidas: los requisitos del PDF viven en cláusulas numeradas (8ª, 9ª común y por programa en los apartados A/B/C, 12ª necesidad, 13ª límite IPREM, 19ª variación de datos, 20ª vigencia) y los de la página son prosa y listas: se citan tal cual, nunca resumidos; el PDF lleva el sello PortaFirmas en las 70 páginas y el parser limpia ese bloque con la forma exacta de la captura (un cambio de sello es código 7); la ficha del censo enlaza un tramitador con identificación (Cl@ve) en otro dominio que el comando nunca llama ni sugiere: la presentación es handoff; `housing` nunca decide si alguien cumple requisitos ni pide ingresos, unidad de convivencia ni situación de la persona (§5.1, golden + `internal/app/housing_test.go`); un programa que no existe se responde con las publicadas (código 4), sin adivinar; si el motor disponible no puede decodificar el texto del PDF de las bases (máquina sin `pdftotext`), la respuesta no falla: sirve los requisitos de la página con su cita y `meta.notice` dice qué no se ha podido leer, por qué y el enlace al PDF (con `pdftotext` aparecen las citas de las cláusulas); falla con `source_changed` (7) solo cuando la página también se pierde o cuando el motor externo leyó el PDF y las cláusulas ya no salen; no hay un listado oficial único de promociones: cada estado lleva su fuente y su fecha (VIV-03).
+- Estado: hecho para `programs` y `requirements PROGRAMA` (Ola 5B · VIV-01). Pendiente VIV-02 (`census`), VIV-03 (`promotions`), VIV-04 (`calls`).
 
 ## DEPORTES
 

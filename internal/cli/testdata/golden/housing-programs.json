@@ -1,0 +1,50 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "programa-municipal-de-arrendamiento-general",
+      "source": "SRC-PMVA",
+      "source_url": "https://www.alicante.es/es/contenidos/alquiler-viviendas-sociales",
+      "retrieved_at": "2026-12-14T12:00:00+01:00",
+      "name": "Programa Municipal de Arrendamiento General",
+      "owner": "PMVA",
+      "requirements": [
+        {
+          "citation": {
+            "origin": "pagina_programas",
+            "citation": "Página «Alquiler de viviendas sociales» del Ayuntamiento, apartado «Programa Municipal de Arrendamiento General»",
+            "url": "https://www.alicante.es/es/contenidos/alquiler-viviendas-sociales"
+          },
+          "lines": [
+            "Este programa está dirigido a cubrir la necesidad de alojamiento de la ciudadanía en general.",
+            "Los ingresos de la unidad convivencial, que se encuentren en el Barrio de San Blas, deben tener ingresos inferiores o iguales a 2,5 veces IPREM.",
+            "Acreditar la disposición actual de una fuente de ingresos regular, estable y suficiente para hacer frente a los pagos de alquiler."
+          ]
+        }
+      ],
+      "how_to_register": {
+        "notice": "La inscripción se presenta en los canales que la página publica: este comando no presenta nada. La presentación electrónica se hace en la Sede del Ayuntamiento con identificación; la tramitación es del Patronato (pmvalicante.org), donde prestan asistencia personalizada.",
+        "electronic": [
+          {
+            "label": "Solicitud inscripción",
+            "url": "https://www.alicante.es/es/tramites/inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato-municipal"
+          }
+        ],
+        "in_person": [
+          "Para realizar el trámite de forma presencial en las Oficinas de Atención Ciudadana (OAC) se debe solicitar cita previa: citaprevia.alicante.es."
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "SRC-PMVA",
+    "source_url": "https://www.alicante.es/es/contenidos/alquiler-viviendas-sociales",
+    "retrieved_at": "2026-12-14T12:00:00+01:00",
+    "published_at": "2026-09-24T10:00:17+02:00",
+    "age_seconds": 300,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El portal no publica viviendas disponibles, número de viviendas libres ni resultados de adjudicación: solo los programas y sus requisitos publicados. La inscripción es un handoff: este comando no presenta nada, y la presentación electrónica pide identificación en la Sede. La elegibilidad la decide el Patronato o la Generalitat: este comando solo sirve los requisitos publicados, con su cita. Los programas que publica la Generalitat no salen de esta página y este comando no los sirve: aquí solo están los municipales del Patronato."
+  }
+}

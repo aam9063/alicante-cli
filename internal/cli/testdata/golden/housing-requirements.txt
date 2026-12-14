@@ -1,0 +1,15 @@
+Requisitos · Programa Municipal de Emancipación para Jóvenes (Casco Antiguo)
+
+  — Página «Alquiler de viviendas sociales» del Ayuntamiento, apartado «Programa Municipal de Emancipación para Jóvenes (Casco Antiguo)»
+      La unidad de convivencia debe estar compuesta por una o dos personas, que mantengan una unión estable de pareja o matrimonio, cuya edad sea mayor de 18 y menor de 36 años a la fecha de presentación de la inscripción.
+      Ingresos inferiores o iguales a 2,5 veces IPREM.
+  — Bases generales del censo del Patronato (Junta General de 6-8-2024), cláusula 9ª, requisitos comunes
+      1. En todo caso será requisito necesario estar inscritas en el Registro de Demanda de Vivienda de la Comunitat Valenciana.
+      2. Contar con el empadronamiento como residente en la ciudad de Alicante, al menos los dos años anteriores a la fecha de inscripción.
+  — Bases generales del censo del Patronato (Junta General de 6-8-2024), cláusula 9ª, apartado C («Programa Municipal de Emancipación para Jóvenes»)
+      1. La unidad convivencial debe estar compuesta por una o dos personas, cuya edad esté comprendida entre los 18 y 35 años a la fecha de presentación de la inscripción.
+  — Bases generales del censo del Patronato (Junta General de 6-8-2024), cláusula 20ª («Vigencia y renovación de la inscripción»)
+      1. La inscripción en el Censo de Demandantes tendrá un plazo de vigencia de dos años a contar desde la fecha de alta inscripción.
+
+Fuente: SRC-PMVA · Patronato Municipal de la Vivienda · consultado hace 5 min
+El estado del expediente no se publica, y el baremo vive en el PDF de las bases, no en HTML: este comando cita las cláusulas del PDF. El portal no publica viviendas libres ni resultados de adjudicación. La elegibilidad la decide el Patronato o la Generalitat: este comando solo sirve los requisitos publicados, con su cita.
