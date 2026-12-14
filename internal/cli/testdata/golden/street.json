@@ -1,0 +1,63 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "kind": "candidate",
+      "name": "PASEO MAYOR",
+      "code": "C3984",
+      "chosen": true
+    },
+    {
+      "kind": "candidate",
+      "name": "CALLE MAYOR",
+      "code": "C3985",
+      "chosen": false
+    },
+    {
+      "kind": "candidate",
+      "name": "CALLE MAYOR-SANTA FAZ",
+      "code": "C3986",
+      "chosen": false
+    },
+    {
+      "kind": "candidate",
+      "name": "CALLE MAYOR-VERDEGAS",
+      "code": "C6008",
+      "chosen": false
+    },
+    {
+      "kind": "candidate",
+      "name": "CALLE OSA MAYOR",
+      "code": "C2002",
+      "chosen": false
+    },
+    {
+      "kind": "geometry",
+      "name": "PASEO MAYOR",
+      "code": "C3984",
+      "geometry_type": "MultiLineString",
+      "crs": "EPSG:25830",
+      "crs_name": "UTM huso 30N",
+      "box": {
+        "min_easting": 719939.1434,
+        "min_northing": 4247045.1857,
+        "max_easting": 720205.9981,
+        "max_northing": 4247213.413
+      },
+      "lines": 3,
+      "points": 12,
+      "segments": 9
+    }
+  ],
+  "meta": {
+    "source": "SRC-GUIA",
+    "source_url": "https://guiaurbana.alicante.es/callejero/servicios/direccion/",
+    "retrieved_at": "2026-12-13T12:05:00+01:00",
+    "published_at": null,
+    "age_seconds": 300,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La búsqueda corre sobre el catálogo oficial de vías del callejero de la Guía Urbana. El nombre oficial se sirve tal como lo escribe el callejero: en mayúsculas. El servicio no publica el barrio ni el distrito de la vía: lo que la fuente no publica no se inventa. Las coordenadas de la caja son UTM huso 30N (EPSG:25830), tal como las publica la fuente, sin convertir. El índice local de equipamientos está vacío: ejecuta `places sync` para llenarlo desde las fichas del portal."
+  }
+}
