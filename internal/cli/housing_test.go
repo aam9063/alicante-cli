@@ -22,22 +22,25 @@ import (
 // (P-08).
 const housingSampleStamp = "2026-12-14T12:00:00+01:00"
 
-// housingFixtureServer serves the three committed captures the way the
-// portal serves them; the host is 127.0.0.1, the only host a test may
-// touch (ARRANQUE §10).
+// housingFixtureServer serves the three committed captures of VIV-01
+// plus the four census sheets of VIV-02 the way the portal serves them;
+// the host is 127.0.0.1, the only host a test may touch (ARRANQUE §10).
 func housingFixtureServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	read := func(name string) []byte {
+	read := func(dir, name string) []byte {
 		t.Helper()
-		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "vivienda", name))
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", dir, name))
 		if err != nil {
 			t.Fatalf("reading the committed capture %s: %v", name, err)
 		}
 		return body
 	}
-	programmes := read("alquiler-viviendas-sociales.html")
-	census := read("censo-solicitud-inscripcion.html")
-	bases := read("bases-censo-demandantes-vivienda.pdf")
+	// The alta sheet lives once: testdata/censo/inscripcion.html is the
+	// capture VIV-02 unified with the copy VIV-01 used to keep in
+	// testdata/vivienda (JD-A-004); every fixture reads one file.
+	programmes := read("vivienda", "alquiler-viviendas-sociales.html")
+	census := read("censo", "inscripcion.html")
+	bases := read("vivienda", "bases-censo-demandantes-vivienda.pdf")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/es/contenidos/alquiler-viviendas-sociales", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -51,6 +54,18 @@ func housingFixtureServer(t *testing.T) *httptest.Server {
 		w.Header().Set("Content-Type", "application/pdf")
 		_, _ = w.Write(bases)
 	})
+	for path, name := range map[string]string{
+		"/es/tramites/renovacion-inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato": "renovacion.html",
+		"/es/tramites/modificacion-datos-inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del":   "modificacion.html",
+		"/es/tramites/baja-persona-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato-municipal": "baja-persona.html",
+		"/es/tramites/baja-toda-unidad-convivencial-censo-demandantes-viviendas-publicas-arrendamiento-del":    "baja-unidad.html",
+	} {
+		body := read("censo", name)
+		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(body)
+		})
+	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
@@ -357,10 +372,15 @@ func TestHousingRefusesWhatItCannotAnswer(t *testing.T) {
 	}{
 		{"bare row", []string{"housing"}},
 		{"bare alias", []string{"vivienda"}},
-		{"unknown subcommand", []string{"housing", "census"}},
+		{"unknown subcommand", []string{"housing", "promotions"}},
 		{"unknown alias path", []string{"vivienda", "promociones"}},
 		{"missing programme", []string{"housing", "requirements"}},
 		{"missing programme on alias", []string{"vivienda", "requisitos"}},
+		{"bad inscription date", []string{"housing", "census", "--inscription-date", "14-03-2025"}},
+		{"bad inscription date on alias", []string{"vivienda", "censo", "--inscription-date", "2025-3-14"}},
+		{"json with jsonl on census", []string{"housing", "census", "--json", "--jsonl"}},
+		{"grep on the census", []string{"housing", "census", "--grep", "baja"}},
+		{"limit on the census", []string{"housing", "census", "--limit", "1"}},
 		{"json with jsonl", []string{"housing", "programs", "--json", "--jsonl"}},
 		{"negative limit", []string{"housing", "programs", "--limit", "-1", "--json"}},
 		{"grep on the listing", []string{"housing", "programs", "--grep", "jovenes"}},
@@ -615,6 +635,409 @@ func TestHousingNeverAssertsEligibilityInItsOutput(t *testing.T) {
 			if strings.Contains(text, phrase) {
 				t.Errorf("alicante %v: stdout asserts eligibility: it carries %q", args, phrase)
 			}
+		}
+	}
+}
+
+// housingSampleCensusStep is one step of the deterministic census sample
+// the goldens pin: what the sheets of the capture publish, trimmed to the
+// lines the golden needs (the golden pins the render, not the parser).
+func housingSampleCensusStep(kind, title string, object, observations, documentation []string, bases *app.HousingLink, remind *app.HousingCensusReminder) app.HousingCensusStep {
+	models := []app.HousingLink{
+		{Label: "Modelo de «" + kind + "»", URL: "https://www.alicante.es/sites/default/files/documentos/202409/modelo-" + kind + ".pdf"},
+	}
+	return app.HousingCensusStep{
+		Kind:          kind,
+		Title:         title,
+		Source:        "SRC-PMVA",
+		SourceURL:     "https://www.alicante.es/es/tramites/ficha-" + kind,
+		RetrievedAt:   housingSampleStamp,
+		Object:        object,
+		Observations:  observations,
+		Documentation: documentation,
+		Models:        models,
+		Bases:         bases,
+		Handoff: app.HousingCensusHandoff{
+			Notice:                 app.HousingCensusHandoffNotice,
+			IdentificationRequired: true,
+			WithCertificate:        true,
+			Place:                  []string{},
+		},
+		RenewalReminder: remind,
+	}
+}
+
+// housingSampleCensusSteps is the deterministic census sample of the
+// goldens: the five procedures of the capture, with the renovación step
+// carrying the reminder computed over the published two-year rule for
+// the date the sample person passed (2025-03-14 → 2027-03-14).
+func housingSampleCensusSteps() []app.HousingCensusStep {
+	altaBases := &app.HousingLink{Label: "Bases generales del censo de demandantes de vivienda", URL: "https://www.alicante.es/sites/default/files/documentos/202409/bases-censo-demandantes-vivienda.pdf"}
+	return []app.HousingCensusStep{
+		housingSampleCensusStep("alta",
+			"Inscripción en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			[]string{
+				"El objeto del presente trámite es:",
+				"La Solicitud de Inscripción en el Censo de Demandantes de Vivienda Pública en Arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			[]string{
+				"Las inscripciones tendrán un periodo de vigencia de dos años a contar desde la fecha de alta de la inscripción, se podrá solicitar renovación de la inscripción dentro del plazo de vigencia. La no renovación, supondrá la baja de oficio del Censo.",
+			},
+			[]string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			altaBases, nil),
+		housingSampleCensusStep("renovacion",
+			"Renovación de la inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			[]string{
+				"El objeto del presente trámite es:",
+				"La renovación de la inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			[]string{
+				"Las inscripciones mantendrán su vigencia durante un plazo de dos años a contar desde la fecha de alta. La renovación deberá solicitarse dentro del periodo de vigencia. La falta de renovación determinará la baja de oficio en el Censo.",
+			},
+			[]string{}, nil,
+			&app.HousingCensusReminder{
+				Rule:            "Las inscripciones mantendrán su vigencia durante un plazo de dos años a contar desde la fecha de alta. La renovación deberá solicitarse dentro del periodo de vigencia. La falta de renovación determinará la baja de oficio en el Censo.",
+				Citation:        "Ficha de trámite «Renovación de la inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante» del Ayuntamiento (SRC-PMVA)",
+				URL:             "https://www.alicante.es/es/tramites/ficha-renovacion",
+				InscriptionDate: "2025-03-14",
+				ValidityUntil:   "2027-03-14",
+			}),
+		housingSampleCensusStep("modificacion",
+			"Modificación de los datos de inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			[]string{
+				"El objeto del presente trámite es:",
+				"La modificación de los datos de inscripción en el Censo, con el fin de mantener actualizada la información y mediante una variación de datos.",
+			},
+			[]string{
+				"La unidad de convivencia comunicará mediante declaración responsable en el plazo de un mes, cualquier modificación de los datos consignados y mantendrá actualizada la información que figura en el Censo de Demandantes de Viviendas Municipales.",
+			},
+			[]string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			nil, nil),
+		housingSampleCensusStep("baja-persona",
+			"Baja de una persona en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			[]string{
+				"El objeto del presente trámite es:",
+				"La Solicitud de baja de una persona en el Censo de Demandantes de Vivienda Pública en Arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			[]string{
+				"La salida de personas de la unidad de convivencia requerirá únicamente del consentimiento expreso de las personas salientes.",
+			},
+			[]string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			altaBases, nil),
+		housingSampleCensusStep("baja-unidad",
+			"Baja de toda la unidad convivencial en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			[]string{
+				"El objeto del presente trámite es:",
+				"La Solicitud de baja de la unidad convivencial en el Censo de Demandantes de Vivienda Pública en Arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			[]string{
+				"La baja de la unidad convivencial del censo requerirá del consentimiento expreso de todos los miembros mayores de 14 años.",
+			},
+			[]string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			altaBases, nil),
+	}
+}
+
+// sampleHousingCensusResult builds the deterministic census answer the
+// goldens pin, with a fixed clock.
+func sampleHousingCensusResult(t *testing.T) app.HousingCensusResult {
+	t.Helper()
+	now := time.Date(2026, 12, 14, 12, 5, 0, 0, time.FixedZone("CET", 3600))
+	return app.HousingCensusResult{
+		Steps: housingSampleCensusSteps(),
+		Meta:  housingSampleMeta(app.HousingCensusNotice, "https://www.alicante.es/es/tramites/inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato-municipal", now),
+	}
+}
+
+// TestGoldenHousingCensusText pins the readable census answer: header
+// with the count, one block per procedure with its published lines,
+// models and handoff, the renewal reminder with its date, and the footer
+// with source, freshness and notice.
+func TestGoldenHousingCensusText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingCensusText(&buf, sampleHousingCensusResult(t)); err != nil {
+		t.Fatalf("renderHousingCensusText: %v", err)
+	}
+	checkGolden(t, "housing-census.txt", buf.String())
+}
+
+// TestGoldenHousingCensusJSON pins the §6.1 envelope of the census
+// answer: one data item per procedure.
+func TestGoldenHousingCensusJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingCensusEnvelope(&buf, sampleHousingCensusResult(t)); err != nil {
+		t.Fatalf("renderHousingCensusEnvelope: %v", err)
+	}
+	checkGolden(t, "housing-census.json", buf.String())
+}
+
+// TestGoldenHousingCensusJSONL pins the one-envelope-per-procedure render
+// (CORE-01).
+func TestGoldenHousingCensusJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingCensusJSONL(&buf, sampleHousingCensusResult(t)); err != nil {
+		t.Fatalf("renderHousingCensusJSONL: %v", err)
+	}
+	checkGolden(t, "housing-census.jsonl", buf.String())
+}
+
+// TestHousingCensusValidatesAgainstItsSchema: every data item of the
+// census answer validates against its own schema, the contract of the
+// command (S6): schemas/housing_census_step.json, its own file, created
+// for this command (no housing_census schema existed in dev to rewrite).
+func TestHousingCensusValidatesAgainstItsSchema(t *testing.T) {
+	file, err := os.ReadFile(filepath.Join("..", "..", "schemas", "housing_census_step.json"))
+	if err != nil {
+		t.Fatalf("reading schemas/housing_census_step.json: %v", err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(file))
+	if err != nil {
+		t.Fatalf("parsing schemas/housing_census_step.json: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	compiler.AddResource("schemas/housing_census_step.json", doc)
+	sch, err := compiler.Compile("schemas/housing_census_step.json")
+	if err != nil {
+		t.Fatalf("compiling schemas/housing_census_step.json: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := renderHousingCensusEnvelope(&buf, sampleHousingCensusResult(t)); err != nil {
+		t.Fatalf("renderHousingCensusEnvelope: %v", err)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v", err)
+	}
+	if len(envelope.Data) != 5 {
+		t.Fatalf("the envelope carries %d items, want 5", len(envelope.Data))
+	}
+	for i, raw := range envelope.Data {
+		item, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("parsing data item %d: %v", i, err)
+		}
+		if err := sch.Validate(item); err != nil {
+			t.Errorf("data item %d does not validate against its schema: %v", i, err)
+		}
+	}
+}
+
+// TestHousingCensusServesTheFiveProceduresOnBothPaths: the real pmva
+// client runs over the loopback fixture server (the five census sheets
+// of testdata/censo) and the row answers the five procedures in text,
+// engine-independent, with the same answer on the Spanish alias.
+func TestHousingCensusServesTheFiveProceduresOnBothPaths(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ALICANTE_BASE_URL_PMVA", housingFixtureServer(t).URL)
+	rowOut, _, rowCode := runMain("housing", "census")
+	if rowCode != 0 {
+		t.Fatalf("housing census: exit %d", rowCode)
+	}
+	for _, kind := range []string{"[alta]", "[renovacion]", "[modificacion]", "[baja-persona]", "[baja-unidad]"} {
+		if !strings.Contains(rowOut, kind) {
+			t.Errorf("housing census: stdout does not carry the procedure %s", kind)
+		}
+	}
+	// The no-date reminder line, exactly as the renderer writes it: the
+	// census goldens always carry the reminder WITH a date, so this exact
+	// sentence is pinned here (JD-A-005).
+	if !strings.Contains(rowOut, "       La vigencia dura dos años desde la fecha de alta. Con --inscription-date AAAA-MM-DD el comando calcula hasta cuándo llega la tuya; la fecha no se guarda.") {
+		t.Errorf("housing census: stdout does not carry the no-date reminder line as the renderer writes it\n%s", rowOut)
+	}
+	if !strings.Contains(rowOut, "Recordatorio de renovación") || !strings.Contains(rowOut, "--inscription-date") {
+		t.Errorf("housing census: stdout does not carry the renewal reminder\n%s", rowOut)
+	}
+	aliasOut, _, aliasCode := runMain("vivienda", "censo")
+	if aliasCode != 0 {
+		t.Fatalf("vivienda censo: exit %d", aliasCode)
+	}
+	if aliasOut != rowOut {
+		t.Errorf("the Spanish alias does not answer the same as the English row")
+	}
+}
+
+// TestHousingCensusReminderEndToEnd: with --inscription-date the answer
+// says the validity period ends two years after the date the person
+// passed, in text and in --json; the reminder carries the published rule
+// and the computed end, and nothing else in the answer carries either
+// date.
+func TestHousingCensusReminderEndToEnd(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ALICANTE_BASE_URL_PMVA", housingFixtureServer(t).URL)
+	stdout, _, code := runMain("housing", "census", "--inscription-date", "2025-03-14")
+	if code != 0 {
+		t.Fatalf("housing census with a date: exit %d", code)
+	}
+	for _, want := range []string{
+		"Si la inscripción es del 2025-03-14, la vigencia de dos años llega hasta el 2027-03-14",
+		"Regla publicada: «Las inscripciones mantendrán su vigencia durante un plazo de dos años a contar desde la fecha de alta. La renovación deberá solicitarse dentro del periodo de vigencia.",
+		"La fecha no se guarda",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the reminder does not say %q\n%s", want, stdout)
+		}
+	}
+	stdoutJSON, _, code := runMain("housing", "census", "--inscription-date", "2025-03-14", "--json")
+	if code != 0 {
+		t.Fatalf("housing census --json with a date: exit %d", code)
+	}
+	var envelope struct {
+		Data []struct {
+			Kind            string `json:"kind"`
+			RenewalReminder *struct {
+				InscriptionDate string `json:"inscription_date"`
+				ValidityUntil   string `json:"validity_until"`
+			} `json:"renewal_reminder"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdoutJSON), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdoutJSON)
+	}
+	if len(envelope.Data) != 5 {
+		t.Fatalf("the envelope carries %d items, want 5", len(envelope.Data))
+	}
+	var reminders int
+	for _, item := range envelope.Data {
+		if item.Kind == "renovacion" {
+			reminders++
+			if item.RenewalReminder == nil ||
+				item.RenewalReminder.InscriptionDate != "2025-03-14" ||
+				item.RenewalReminder.ValidityUntil != "2027-03-14" {
+				t.Errorf("the renovación item lost its reminder dates: %+v", item.RenewalReminder)
+			}
+		} else if item.RenewalReminder != nil {
+			t.Errorf("the item %s carries a reminder that belongs to the renovación", item.Kind)
+		}
+	}
+	if reminders != 1 {
+		t.Fatalf("the envelope carries %d reminders, want 1", reminders)
+	}
+}
+
+// TestHousingCensusReminderLeapDayAndFutureEndToEnd pins the two honest
+// clauses of the reminder through the binary (JD-A-001, JD-A-003): an
+// alta on 29 February 2024 ends the two years on 2026-02-28 — the
+// anniversary does not exist that year — with the adjustment clause and
+// never the normalised 2026-03-01, and a future date is still served —
+// the arithmetic goes over the published rule — with the clause asking
+// the person to check it.
+func TestHousingCensusReminderLeapDayAndFutureEndToEnd(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ALICANTE_BASE_URL_PMVA", housingFixtureServer(t).URL)
+	stdout, _, code := runMain("housing", "census", "--inscription-date", "2024-02-29")
+	if code != 0 {
+		t.Fatalf("housing census with a leap-day alta: exit %d", code)
+	}
+	for _, want := range []string{
+		"la vigencia de dos años llega hasta el 2026-02-28",
+		"El aniversario de la alta no existe en el año en que los dos años terminan",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the leap-day reminder does not say %q\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "2026-03-01") {
+		t.Errorf("the reminder lands the two years after the real anniversary (2026-03-01)\n%s", stdout)
+	}
+	stdout, _, code = runMain("housing", "census", "--inscription-date", "2099-01-01")
+	if code != 0 {
+		t.Fatalf("housing census with a future date: exit %d", code)
+	}
+	for _, want := range []string{
+		"la vigencia de dos años llega hasta el 2101-01-01",
+		"La fecha de alta que pasaste es posterior a hoy",
+		"comprueba la fecha",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the future-date reminder does not say %q\n%s", want, stdout)
+		}
+	}
+}
+
+// TestHousingCensusDateIsNeverStoredEndToEnd pins the hard rule (S3)
+// through the binary: the XDG data and config directories of the run
+// carry no file before or after the call with a date — the date the
+// person passed is never written anywhere — and the answer carries the
+// date only where the reminder needs it.
+func TestHousingCensusDateIsNeverStoredEndToEnd(t *testing.T) {
+	dataDir := t.TempDir()
+	configDir := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataDir)
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	t.Setenv("ALICANTE_BASE_URL_PMVA", housingFixtureServer(t).URL)
+	stdout, _, code := runMain("housing", "census", "--inscription-date", "2025-03-14")
+	if code != 0 {
+		t.Fatalf("housing census with a date: exit %d", code)
+	}
+	if got, want := strings.Count(stdout, "2025-03-14"), 1; got != want {
+		t.Errorf("the answer carries the passed date %d times, want only the reminder's echo", got)
+	}
+	for _, dir := range []string{dataDir, configDir} {
+		err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() {
+				t.Errorf("the run wrote a file where nothing may be stored: %s", path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walking %s: %v", dir, err)
+		}
+	}
+}
+
+// TestHousingCensusOutputCarriesNoEligibilityAndNoTramitador pins the
+// two hard rules over the served output itself (S3, L4): no stdout of
+// the census says «cumples» or «tienes derecho», and the identification
+// tramitador URL the sheets link never appears — the sheets are a
+// handoff with the published channels, in text and in --json.
+func TestHousingCensusOutputCarriesNoEligibilityAndNoTramitador(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ALICANTE_BASE_URL_PMVA", housingFixtureServer(t).URL)
+	banned := []string{"cumples", "tienes derecho", "puedes optar", "te corresponde", "TramitadorExt", "bpmpmv", "useClave"}
+	for _, args := range [][]string{
+		{"housing", "census"},
+		{"housing", "census", "--inscription-date", "2025-03-14"},
+		{"housing", "census", "--json"},
+		{"housing", "census", "--jsonl"},
+		{"vivienda", "censo"},
+	} {
+		stdout, _, code := runMain(args...)
+		if code != 0 {
+			t.Fatalf("alicante %v: exit %d", args, code)
+		}
+		// Both spellings are checked: the raw output (case-sensitive, for
+		// the identifiers like TramitadorExt) and case-insensitively over
+		// the whole output, in plain code (JD-A-005).
+		low := strings.ToLower(stdout)
+		for _, phrase := range banned {
+			if strings.Contains(stdout, phrase) || strings.Contains(low, strings.ToLower(phrase)) {
+				t.Errorf("alicante %v: the output carries %q", args, phrase)
+			}
+		}
+	}
+}
+
+// TestHousingCensusHelpNamesTheForm: the help of the row names the census
+// form and its --inscription-date, and the subcommand exists on both
+// paths.
+func TestHousingCensusHelpNamesTheForm(t *testing.T) {
+	stdout, _, code := runMain("help", "housing")
+	if code != 0 {
+		t.Fatalf("help housing: exit %d", code)
+	}
+	for _, want := range []string{"housing census", "--inscription-date", "vivienda censo", "nunca se guarda"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the help of the row does not name %q\n%s", want, stdout)
 		}
 	}
 }

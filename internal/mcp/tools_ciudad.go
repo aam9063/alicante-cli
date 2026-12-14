@@ -550,6 +550,48 @@ func toolHousingPrograms(a *app.App) Tool {
 	}
 }
 
+// toolHousingCensus answers the `housing census` row (VIV-02): the five
+// trámite procedures of the censo de demandantes of the Patronato, what
+// each sheet publishes (object, observations, documentation, models),
+// the handoff of the presentation and the renewal reminder: the
+// published two-year rule and, when an inscription date is passed, the
+// date that period ends. The date is used for that arithmetic only and
+// is never stored.
+func toolHousingCensus(a *app.App) Tool {
+	return Tool{
+		Name:        "housing_census",
+		Description: "Los cinco trámites del censo de demandantes de vivienda pública del Patronato de Alicante — alta, renovación, modificación de datos, baja de la persona y baja de toda la unidad convivencial — con lo que cada ficha publica (objeto, observaciones, documentación, modelos y bases), el handoff de presentación (los canales publicados; la identificación y la firma son de la persona, y el tramitador con identificación que las fichas enlazan no se llama ni se enlaza) y el recordatorio de renovación: la regla publicada de dos años y, si se pasa inscription_date (AAAA-MM-DD, la fecha de alta), la fecha en que ese periodo termina — la fecha solo se usa para esa aritmética y nunca se guarda. No publica el estado del expediente de nadie y no decide si alguien cumple: la elegibilidad la decide el Patronato, y meta.notice lo dice.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"inscription_date": stringProp("fecha de alta en el censo (AAAA-MM-DD) para el recordatorio de renovación; opcional, solo se usa para la aritmética de la regla publicada y nunca se guarda"),
+			"refresh":          boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline":          boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("inscription_date", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.HousingCensusQuery{}
+			if date, present, err := av.str("inscription_date"); err != nil {
+				return errorResult(err), nil
+			} else if present {
+				q.InscriptionDate = date
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.HousingCensus(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Steps))
+		},
+	}
+}
+
 // toolHousingRequirements answers the `housing requirements PROGRAMA`
 // row (VIV-01): the cited requirements of one programme, clause by
 // clause, with the clause number for the bases and the published line for

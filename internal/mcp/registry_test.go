@@ -103,6 +103,7 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"street":                true,
 		"housing_programs":      true,
 		"housing_requirements":  true,
+		"housing_census":        true,
 		"water_outages":         true,
 		"towing":                true,
 		"lost_found":            true,

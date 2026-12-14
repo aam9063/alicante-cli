@@ -1,9 +1,10 @@
 package pmva
 
 // This file parses the trámite sheet of the censo inscription (the
-// captured shape of testdata/vivienda/censo-solicitud-inscripcion.html):
-// a Drupal trámite page whose fields carry the object, the models, the
-// bases, the documentation and the presentation block. The presentation
+// captured shape of testdata/censo/inscripcion.html, the capture VIV-02
+// unified with the copy VIV-01 used to keep in
+// testdata/vivienda/censo-solicitud-inscripcion.html): a Drupal trámite
+// page whose fields carry the object, the models, the bases, the documentation and the presentation block. The presentation
 // block links an identification tramitador (Cl@ve) on another site: the
 // sheet reports that identification is required, and the tramitador URL
 // itself never reaches any parsed field — the submission is a handoff the

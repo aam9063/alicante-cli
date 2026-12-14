@@ -35,6 +35,11 @@ type stubHousingSource struct {
 	// what one lost document does to the answer; err fails both.
 	pageErr  error
 	basesErr error
+	// census and censusErr serve the five census procedures; censusQueries
+	// records the queries the use case made.
+	census        []pmva.CensusProcedure
+	censusErr     error
+	censusQueries []pmva.Query
 }
 
 func (f *stubHousingSource) FetchProgrammes(context.Context, pmva.Query) (pmva.ProgrammesPage, error) {
@@ -55,6 +60,20 @@ func (f *stubHousingSource) FetchBases(context.Context, pmva.Query) (pmva.Bases,
 		return pmva.Bases{}, f.err
 	}
 	return f.bases, nil
+}
+
+// censusQueries records every census fetch the stub receives, so the tests
+// pin what the use case asks the source for (and that it asks it for
+// nothing that carries the inscription date of the person).
+func (f *stubHousingSource) FetchCensusProcedures(_ context.Context, q pmva.Query) ([]pmva.CensusProcedure, error) {
+	f.censusQueries = append(f.censusQueries, q)
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.censusErr != nil {
+		return nil, f.censusErr
+	}
+	return f.census, nil
 }
 
 // housingPageStub is the programmes page of the capture, with the lines
@@ -157,16 +176,19 @@ func stubHousingApp(t *testing.T) (*App, *stubHousingSource) {
 // engine-independent and runs on every machine.
 func housingFixtureServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	read := func(name string) []byte {
+	read := func(dir, name string) []byte {
 		t.Helper()
-		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "vivienda", name))
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", dir, name))
 		if err != nil {
 			t.Fatalf("reading the committed capture %s: %v", name, err)
 		}
 		return body
 	}
-	programmes := read("alquiler-viviendas-sociales.html")
-	census := read("censo-solicitud-inscripcion.html")
+	// The alta sheet lives once: testdata/censo/inscripcion.html is the
+	// capture VIV-02 unified with the copy VIV-01 used to keep in
+	// testdata/vivienda (JD-A-004); every fixture reads one file.
+	programmes := read("vivienda", "alquiler-viviendas-sociales.html")
+	census := read("censo", "inscripcion.html")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/es/contenidos/alquiler-viviendas-sociales", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -581,5 +603,442 @@ func TestHousingRequirementsMissingSpecificSectionIsSourceChanged(t *testing.T) 
 	}
 	if !strings.Contains(e.Detail, "Apartado con otro título") {
 		t.Errorf("the detail does not name the sections the bases publish: %q", e.Detail)
+	}
+}
+
+// housingCensusStub is the parsed outcome of the five census sheets of
+// the capture (testdata/censo/), the content the census tests pin, byte
+// for byte where it matters (P-04). The alta, baja-persona and
+// baja-unidad sheets publish bases and documentation; the renovation
+// publishes neither, but it publishes the two-year validity rule the
+// reminder is arithmetic over.
+func housingCensusStub() []pmva.CensusProcedure {
+	altaBases := pmva.DocumentLink{Label: "Bases generales del censo de demandantes de vivienda", URL: pmva.BasesURL}
+	altaRule := "Las inscripciones tendrán un periodo de vigencia de dos años a contar desde la fecha de alta de la inscripción, se podrá solicitar renovación de la inscripción dentro del plazo de vigencia. La no renovación, supondrá la baja de oficio del Censo."
+	renovacionRule := "Las inscripciones mantendrán su vigencia durante un plazo de dos años a contar desde la fecha de alta. La renovación deberá solicitarse dentro del periodo de vigencia. La falta de renovación determinará la baja de oficio en el Censo."
+	return []pmva.CensusProcedure{
+		{
+			Kind:  pmva.CensusAlta,
+			Title: "Inscripción en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			Object: []string{
+				"El objeto del presente trámite es:",
+				"La Solicitud de Inscripción en el Censo de Demandantes de Vivienda Pública en Arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			Observations: []string{altaRule},
+			ValidityRule: altaRule,
+			Models: []pmva.DocumentLink{
+				{Label: "solicititud programa arrendamiento general", URL: "https://www.alicante.es/sites/default/files/documentos/202409/solicitud-vivienda-general.pdf"},
+			},
+			Bases:                  &altaBases,
+			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			IdentificationRequired: true,
+			WithCertificate:        true,
+			PublishedAt:            "2026-10-01T09:23:31+02:00",
+			RetrievedAt:            housingGoldenTime,
+		},
+		{
+			Kind:  pmva.CensusRenovacion,
+			Title: "Renovación de la inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			Object: []string{
+				"El objeto del presente trámite es:",
+				"La renovación de la inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			Observations: []string{
+				renovacionRule,
+				"IMPORTANTE: Deberá ser renovado por la misma persona que presentó la solicitud de inscripción inicial.",
+			},
+			ValidityRule: renovacionRule,
+			Models: []pmva.DocumentLink{
+				{Label: "Declaración renovación censo CASTELLANO", URL: "https://www.alicante.es/sites/default/files/documentos/202606/cas-declaracion-responsable-renovacion-censo.pdf"},
+			},
+			IdentificationRequired: true,
+			WithCertificate:        true,
+			PublishedAt:            "2026-06-08T14:14:34+02:00",
+			RetrievedAt:            housingGoldenTime,
+		},
+		{
+			Kind:  pmva.CensusModificacion,
+			Title: "Modificación de los datos de inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			Object: []string{
+				"El objeto del presente trámite es:",
+				"La modificación de los datos de inscripción en el Censo, con el fin de mantener actualizada la información y mediante una variación de datos.",
+			},
+			Observations: []string{"La unidad de convivencia comunicará mediante declaración responsable en el plazo de un mes, cualquier modificación de los datos consignados y mantendrá actualizada la información que figura en el Censo de Demandantes de Viviendas Municipales."},
+			Models: []pmva.DocumentLink{
+				{Label: "modificación solicitud programa general", URL: "https://www.alicante.es/sites/default/files/documentos/202409/modificacion-solicitud-general.pdf"},
+			},
+			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			IdentificationRequired: true,
+			WithCertificate:        true,
+			PublishedAt:            "2026-10-01T09:47:25+02:00",
+			RetrievedAt:            housingGoldenTime,
+		},
+		{
+			Kind:  pmva.CensusBajaPersona,
+			Title: "Baja de una persona en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			Object: []string{
+				"El objeto del presente trámite es:",
+				"La Solicitud de baja de una persona en el Censo de Demandantes de Vivienda Pública en Arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			Observations: []string{"La salida de personas de la unidad de convivencia requerirá únicamente del consentimiento expreso de las personas salientes."},
+			Models: []pmva.DocumentLink{
+				{Label: "solicitud baja una persona programa arrendamiento general", URL: "https://www.alicante.es/sites/default/files/documentos/202409/baja-vivienda-general.pdf"},
+			},
+			Bases:                  &altaBases,
+			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			IdentificationRequired: true,
+			WithCertificate:        true,
+			PublishedAt:            "2026-10-01T09:54:39+02:00",
+			RetrievedAt:            housingGoldenTime,
+		},
+		{
+			Kind:  pmva.CensusBajaUnidad,
+			Title: "Baja de toda la unidad convivencial en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante",
+			Object: []string{
+				"El objeto del presente trámite es:",
+				"La Solicitud de baja de la unidad convivencial en el Censo de Demandantes de Vivienda Pública en Arrendamiento del Patronato Municipal de la Vivienda de Alicante.",
+			},
+			Observations: []string{"La baja de la unidad convivencial del censo requerirá del consentimiento expreso de todos los miembros mayores de 14 años."},
+			Models: []pmva.DocumentLink{
+				{Label: "solicitud baja unidad convivencial programa general", URL: "https://www.alicante.es/sites/default/files/documentos/202409/baja-todos-vivienda-general.pdf"},
+			},
+			Bases:                  &altaBases,
+			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
+			IdentificationRequired: true,
+			WithCertificate:        true,
+			PublishedAt:            "2026-10-01T09:55:44+02:00",
+			RetrievedAt:            housingGoldenTime,
+		},
+	}
+}
+
+// stubCensusApp builds an app over the stub source serving the five
+// census procedures, with a fixed clock.
+func stubCensusApp(t *testing.T) (*App, *stubHousingSource) {
+	t.Helper()
+	fake := &stubHousingSource{census: housingCensusStub()}
+	a := New("test", WithClock(func() time.Time { return housingGoldenTime.Add(5 * time.Minute) }), WithHousingSource(fake))
+	return a, fake
+}
+
+// TestHousingCensusServesTheFiveProcedures pins the census answer: the
+// five procedures in lifecycle order, each with its sheet's published
+// lines, models and handoff, the renovación step carrying the reminder
+// with the published rule, and the meta with source, freshness and
+// notice.
+func TestHousingCensusServesTheFiveProcedures(t *testing.T) {
+	a, _ := stubCensusApp(t)
+	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{})
+	if err != nil {
+		t.Fatalf("HousingCensus: %v", err)
+	}
+	if got, want := len(res.Steps), 5; got != want {
+		t.Fatalf("the census answers %d steps, want %d", got, want)
+	}
+	wantKinds := []string{"alta", "renovacion", "modificacion", "baja-persona", "baja-unidad"}
+	for i, kind := range wantKinds {
+		if res.Steps[i].Kind != kind {
+			t.Errorf("step %d kind = %q, want %q", i, res.Steps[i].Kind, kind)
+		}
+		if res.Steps[i].Title == "" || len(res.Steps[i].Object) == 0 || len(res.Steps[i].Observations) == 0 {
+			t.Errorf("step %s lost its published content", kind)
+		}
+		if len(res.Steps[i].Models) == 0 {
+			t.Errorf("step %s lost its published models", kind)
+		}
+		if !res.Steps[i].Handoff.IdentificationRequired {
+			t.Errorf("step %s does not report the identification its sheet asks for", kind)
+		}
+		if res.Steps[i].Source != "SRC-PMVA" || res.Steps[i].SourceURL == "" {
+			t.Errorf("step %s lost its provenance", kind)
+		}
+	}
+	if res.Steps[0].Bases == nil || res.Steps[0].Bases.URL != pmva.BasesURL {
+		t.Errorf("the alta step lost the published bases link: %+v", res.Steps[0].Bases)
+	}
+	if res.Steps[1].Bases != nil {
+		t.Errorf("the renovación step carries bases its sheet does not publish: %+v", res.Steps[1].Bases)
+	}
+	if got, want := len(res.Steps[1].Documentation), 0; got != want {
+		t.Errorf("the renovación step carries %d documentation items, want none (its sheet publishes none)", got)
+	}
+	remind := res.Steps[1].RenewalReminder
+	if remind == nil {
+		t.Fatal("the renovación step carries no renewal reminder")
+	}
+	if want := "Las inscripciones mantendrán su vigencia durante un plazo de dos años a contar desde la fecha de alta. La renovación deberá solicitarse dentro del periodo de vigencia. La falta de renovación determinará la baja de oficio en el Censo."; remind.Rule != want {
+		t.Errorf("reminder rule = %q, want the published sentence verbatim", remind.Rule)
+	}
+	if remind.URL != pmva.CensusProcedureURL(pmva.CensusRenovacion) {
+		t.Errorf("reminder URL = %q, want the published renovation sheet", remind.URL)
+	}
+	if remind.InscriptionDate != "" || remind.ValidityUntil != "" {
+		t.Errorf("without a date the reminder computed dates anyway: %q / %q", remind.InscriptionDate, remind.ValidityUntil)
+	}
+	for i, kind := range wantKinds {
+		if kind != "renovacion" && res.Steps[i].RenewalReminder != nil {
+			t.Errorf("step %s carries a renewal reminder that belongs to the renovación", kind)
+		}
+	}
+	if res.Meta.Source != "SRC-PMVA" || res.Meta.SourceURL != pmva.CensusURL {
+		t.Errorf("meta source = %q / %q, want SRC-PMVA and the alta sheet", res.Meta.Source, res.Meta.SourceURL)
+	}
+	if res.Meta.Notice == nil {
+		t.Fatal("the census answer carries no notice")
+	}
+}
+
+// TestHousingCensusNoticeNamesWhatTheCensusDoesNotPublish: the notice
+// says the three things the hard rules ask (no expediente state, the
+// submission happens on the published channels with identification and
+// not here, the eligibility is the Patronato's decision).
+func TestHousingCensusNoticeNamesWhatTheCensusDoesNotPublish(t *testing.T) {
+	a, _ := stubCensusApp(t)
+	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{})
+	if err != nil {
+		t.Fatalf("HousingCensus: %v", err)
+	}
+	notice := strings.ToLower(*res.Meta.Notice)
+	for _, phrase := range []string{"no publica el estado del expediente", "identificación", "no se llama ni se enlaza", "no presenta nada", "decide el patronato"} {
+		if !strings.Contains(notice, phrase) {
+			t.Errorf("the notice misses %q: %s", phrase, *res.Meta.Notice)
+		}
+	}
+}
+
+// TestHousingCensusReminderComputesThePublishedTwoYears pins the
+// arithmetic: with the date the person registered, the reminder says the
+// two years end on that date plus two years, echoing the date the person
+// passed and citing the published rule. The arithmetic is over the
+// published sentence, never invented.
+func TestHousingCensusReminderComputesThePublishedTwoYears(t *testing.T) {
+	a, _ := stubCensusApp(t)
+	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{InscriptionDate: "2025-03-14"})
+	if err != nil {
+		t.Fatalf("HousingCensus with a date: %v", err)
+	}
+	remind := res.Steps[1].RenewalReminder
+	if remind == nil {
+		t.Fatal("the renovación step carries no renewal reminder")
+	}
+	if got, want := remind.InscriptionDate, "2025-03-14"; got != want {
+		t.Errorf("reminder inscription_date = %q, want %q", got, want)
+	}
+	if got, want := remind.ValidityUntil, "2027-03-14"; got != want {
+		t.Errorf("reminder validity_until = %q, want %q (two years over the published rule)", got, want)
+	}
+	if want := "Las inscripciones mantendrán su vigencia durante un plazo de dos años a contar desde la fecha de alta. La renovación deberá solicitarse dentro del periodo de vigencia. La falta de renovación determinará la baja de oficio en el Censo."; remind.Rule != want {
+		t.Errorf("reminder rule = %q, want the published sentence verbatim", remind.Rule)
+	}
+}
+
+// TestHousingCensusReminderEndsOnTheRealAnniversary pins the arithmetic
+// of the two-year period over the public use case (JD-A-001): the end is
+// the anniversary of the alta two years later and, when that year has no
+// such day — an alta on 29 February — the last day of that month, never
+// a date after the real anniversary. The table states which cases need
+// the adjustment: only the 29 February of a leap year loses its day —
+// every 31-day month keeps its 31st two whole years later, so a 31st of
+// a month can never land on a 30-day month with whole years (the
+// 2024-08-31 and 2025-01-31 rows pin exactly that).
+func TestHousingCensusReminderEndsOnTheRealAnniversary(t *testing.T) {
+	a, _ := stubCensusApp(t)
+	cases := []struct {
+		alta       string
+		wantEnd    string
+		wantAdjust bool
+	}{
+		{"2025-03-14", "2027-03-14", false},
+		{"2024-02-29", "2026-02-28", true},
+		{"2020-02-29", "2022-02-28", true},
+		{"2024-08-31", "2026-08-31", false},
+		{"2025-01-31", "2027-01-31", false},
+		{"2023-02-28", "2025-02-28", false},
+	}
+	for _, tc := range cases {
+		res, err := a.HousingCensus(context.Background(), HousingCensusQuery{InscriptionDate: tc.alta})
+		if err != nil {
+			t.Fatalf("alta %s: HousingCensus: %v", tc.alta, err)
+		}
+		remind := res.Steps[1].RenewalReminder
+		if remind == nil {
+			t.Fatalf("alta %s: the renovación step carries no renewal reminder", tc.alta)
+		}
+		if got, want := remind.ValidityUntil, tc.wantEnd; got != want {
+			t.Errorf("alta %s: validity_until = %q, want %q", tc.alta, got, want)
+		}
+		if got, want := remind.Adjusted, tc.wantAdjust; got != want {
+			t.Errorf("alta %s: adjusted = %v, want %v", tc.alta, got, want)
+		}
+	}
+}
+
+// TestHousingCensusReminderSaysWhenTheDateIsFuture pins the honest
+// answer for a date after today (JD-A-003): the arithmetic is still
+// served — it goes over the published rule — and the reminder reports
+// the future date so the person checks it. A date before today carries
+// no such flag.
+func TestHousingCensusReminderSaysWhenTheDateIsFuture(t *testing.T) {
+	// stubCensusApp fixes the clock at 2026-12-14 12:05 CET.
+	a, _ := stubCensusApp(t)
+	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{InscriptionDate: "2099-01-01"})
+	if err != nil {
+		t.Fatalf("HousingCensus with a future date: %v", err)
+	}
+	remind := res.Steps[1].RenewalReminder
+	if remind == nil {
+		t.Fatal("the renovación step carries no renewal reminder")
+	}
+	if !remind.Future {
+		t.Error("a date after today is served without the future-date clause")
+	}
+	if got, want := remind.ValidityUntil, "2101-01-01"; got != want {
+		t.Errorf("validity_until = %q, want %q (the arithmetic is still served)", got, want)
+	}
+	res, err = a.HousingCensus(context.Background(), HousingCensusQuery{InscriptionDate: "2025-03-14"})
+	if err != nil {
+		t.Fatalf("HousingCensus with a past date: %v", err)
+	}
+	if res.Steps[1].RenewalReminder.Future {
+		t.Error("a date before today carried the future-date clause")
+	}
+}
+
+// TestHousingCensusRefusesAnInvalidDate: a date that is not AAAA-MM-DD
+// is the house's usage error (exit 2), and no date at all is fine.
+func TestHousingCensusRefusesAnInvalidDate(t *testing.T) {
+	a, _ := stubCensusApp(t)
+	for _, bad := range []string{"14-03-2025", "2025-13-01", "2025-3-14", "ayer", "2025-03-14T10:00:00Z"} {
+		_, err := a.HousingCensus(context.Background(), HousingCensusQuery{InscriptionDate: bad})
+		if err == nil {
+			t.Fatalf("the invalid date %q answered anyway", bad)
+		}
+		e, ok := err.(*errs.Error)
+		if !ok || e.Type != errs.TypeUsage {
+			t.Fatalf("error for %q = %v, want usage", bad, err)
+		}
+	}
+	if _, err := a.HousingCensus(context.Background(), HousingCensusQuery{}); err != nil {
+		t.Errorf("no date at all must answer: %v", err)
+	}
+}
+
+// TestHousingCensusNeverConcludesEligibility pins the hard rule of
+// ARRANQUE §5.1 over the census answer (S2, S3): no output says «cumples»,
+// «tienes derecho» or any equivalent, and the notice names who decides.
+func TestHousingCensusNeverConcludesEligibility(t *testing.T) {
+	a, _ := stubCensusApp(t)
+	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{InscriptionDate: "2025-03-14"})
+	if err != nil {
+		t.Fatalf("HousingCensus: %v", err)
+	}
+	raw, err := json.Marshal(res)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	text := strings.ToLower(string(raw))
+	for _, phrase := range []string{"cumples", "no cumples", "tienes derecho", "puedes optar", "te corresponde"} {
+		if strings.Contains(text, phrase) {
+			t.Errorf("the census answer asserts eligibility: it carries %q", phrase)
+		}
+	}
+	if !strings.Contains(strings.ToLower(*res.Meta.Notice), "patronato") {
+		t.Error("the notice does not name who decides the eligibility")
+	}
+}
+
+// TestHousingCensusCarriesNoPersonalDataField pins the hard rule (S3)
+// over the census types: no field for income, household unit or the
+// person's situation — the date of the reminder is the only personal
+// datum the query may carry, and the next test pins what happens to it.
+func TestHousingCensusCarriesNoPersonalDataField(t *testing.T) {
+	banned := []string{"ingreso", "income", "unidad", "household", "situacion", "situation", "renta", "salario"}
+	types := []reflect.Type{
+		reflect.TypeOf(HousingCensusQuery{}),
+		reflect.TypeOf(HousingCensusStep{}),
+		reflect.TypeOf(HousingCensusHandoff{}),
+		reflect.TypeOf(HousingCensusReminder{}),
+	}
+	for _, typ := range types {
+		for i := 0; i < typ.NumField(); i++ {
+			field := typ.Field(i)
+			tag := strings.ToLower(field.Tag.Get("json"))
+			for _, phrase := range banned {
+				if strings.Contains(strings.ToLower(field.Name), phrase) || strings.Contains(tag, phrase) {
+					t.Errorf("%s.%s carries a personal-data field or key (%s)", typ.Name(), field.Name, phrase)
+				}
+			}
+		}
+	}
+}
+
+// TestHousingCensusDateIsUsedForArithmeticAndNeverStored pins the fate of
+// the date the person passed: it reaches the source in no query (the
+// fetch carries only the cache flags), it appears in the answer only in
+// the reminder's own two date fields (the echoed date and the computed
+// end of the validity), and no store of the app is opened or written
+// anywhere in the call.
+func TestHousingCensusDateIsUsedForArithmeticAndNeverStored(t *testing.T) {
+	a, fake := stubCensusApp(t)
+	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{InscriptionDate: "2025-03-14"})
+	if err != nil {
+		t.Fatalf("HousingCensus: %v", err)
+	}
+	// The fetch never carries the date: the source query has no field for
+	// it and the use case passes only the cache flags.
+	if len(fake.censusQueries) != 1 {
+		t.Fatalf("the use case asked the source %d times, want one fetch", len(fake.censusQueries))
+	}
+	if fake.censusQueries[0] != (pmva.Query{}) {
+		t.Errorf("the census fetch carries %v, want only the zero cache flags", fake.censusQueries[0])
+	}
+	// The answer carries the date exactly twice: the echo and the
+	// arithmetic result, both inside the renovación reminder.
+	raw, err := json.Marshal(res)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if got, want := strings.Count(string(raw), "2025-03-14"), 1; got != want {
+		t.Errorf("the answer carries the passed date %d times, want only the reminder's echo", got)
+	}
+	if got, want := strings.Count(string(raw), "2027-03-14"), 1; got != want {
+		t.Errorf("the answer carries the computed end date %d times, want only the reminder's arithmetic", got)
+	}
+	// No store of the app was touched: the use case opens nothing (the
+	// handles stay nil) and nothing else changed.
+	if a.indexDB != nil || a.jobStoreDB != nil || a.watchStoreDB != nil {
+		t.Error("the census use case opened a store handle")
+	}
+}
+
+// TestHousingCensusSourceErrorsPropagate: a source that changed shape or
+// is unavailable reaches the census answer as its own typed error, never
+// a shorter list of procedures.
+func TestHousingCensusSourceErrorsPropagate(t *testing.T) {
+	changed := errs.New(errs.TypeSourceChanged, "La web del Ayuntamiento ha cambiado: los documentos de vivienda del Patronato ya no responden como antes.")
+	a := New("test", WithHousingSource(&stubHousingSource{censusErr: changed}))
+	if _, err := a.HousingCensus(context.Background(), HousingCensusQuery{}); err != changed {
+		t.Errorf("HousingCensus with a changed web: %v, want the source_changed error", err)
+	}
+}
+
+// TestHousingCensusTramitadorNeverTravels pins the hard rule over the
+// census answer: the identification tramitador URL the sheets link never
+// reaches any output of the use case.
+func TestHousingCensusTramitadorNeverTravels(t *testing.T) {
+	a, _ := stubCensusApp(t)
+	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{})
+	if err != nil {
+		t.Fatalf("HousingCensus: %v", err)
+	}
+	raw, err := json.Marshal(res)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	dump := string(raw)
+	for _, banned := range []string{"TramitadorExt", "bpmpmv", "useClave"} {
+		if strings.Contains(dump, banned) {
+			t.Errorf("the census answer carries the identification tramitador (%q)", banned)
+		}
 	}
 }

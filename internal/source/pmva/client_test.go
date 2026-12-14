@@ -20,17 +20,20 @@ import (
 // test may touch (ARRANQUE §10).
 func fixtureServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	html := func(name string) []byte {
+	html := func(dir, name string) []byte {
 		t.Helper()
-		body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "vivienda", name))
+		body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", dir, name))
 		if err != nil {
 			t.Fatalf("reading the committed capture %s: %v", name, err)
 		}
 		return body
 	}
-	programmes := html("alquiler-viviendas-sociales.html")
-	census := html("censo-solicitud-inscripcion.html")
-	bases := html("bases-censo-demandantes-vivienda.pdf")
+	programmes := html("vivienda", "alquiler-viviendas-sociales.html")
+	// The alta sheet lives once: testdata/censo/inscripcion.html is the
+	// capture VIV-02 unified with the copy VIV-01 used to keep in
+	// testdata/vivienda (JD-A-004); every fixture reads one file.
+	census := html("censo", "inscripcion.html")
+	bases := html("vivienda", "bases-censo-demandantes-vivienda.pdf")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/es/contenidos/alquiler-viviendas-sociales", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
