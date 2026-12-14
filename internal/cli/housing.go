@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -15,19 +17,21 @@ import (
 
 // This file holds the body of the `housing` row (alias `vivienda`):
 // the municipal rental programmes (`housing programs`), the cited
-// requirements of one programme (`housing requirements PROGRAMA`) and
-// the five trámite procedures of the censo de demandantes (`housing
-// census`, VIV-02, with the renewal reminder). The row answers bare with
-// the list of its subcommands and on its hidden subcommands (the index
-// presents the row and the help names the forms, P-14, like the ones of
-// `bus` and `places`). It reads its flags, asks the use-case layer of
-// internal/app (never the source packages, AGENTS §5.1) and renders the
-// result: readable lines by default, the §6.1 envelope with --json, one
-// envelope per line with --jsonl. The requirements are cited, never
-// summarized, and the row never decides who qualifies: that is the
-// Patronato's decision (ARRANQUE §5.1, S2–S4). The date the person
-// passes for the renewal reminder (--inscription-date) is used for the
-// arithmetic of that one answer and never stored.
+// requirements of one programme (`housing requirements PROGRAMA`), the
+// five trámite procedures of the censo de demandantes (`housing census`,
+// VIV-02, with the renewal reminder) and the crossed convocatorias of
+// housing aid (`housing calls`, VIV-04: BDNS, the municipal Bono call and
+// the DOGV). The row answers bare with the list of its subcommands and on
+// its hidden subcommands (the index presents the row and the help names
+// the forms, P-14, like the ones of `bus` and `places`). It reads its
+// flags, asks the use-case layer of internal/app (never the source
+// packages, AGENTS §5.1) and renders the result: readable lines by
+// default, the §6.1 envelope with --json, one envelope per line with
+// --jsonl. The requirements are cited, never summarized, and the row
+// never decides who qualifies: that is the órgano's decision (ARRANQUE
+// §5.1, S2–S4). The date the person passes for the renewal reminder
+// (--inscription-date) is used for the arithmetic of that one answer and
+// never stored.
 
 // registerHousingBody attaches the real body of the `housing` row: the
 // family root refuses to answer without a subcommand, and the two
@@ -64,7 +68,21 @@ func registerHousingBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 		RunE:    b.runHousingCensus,
 	}
 	census.Flags().String("inscription-date", "", "fecha de alta en el censo (AAAA-MM-DD) para el recordatorio de renovación; solo se usa para la aritmética de la regla publicada y nunca se guarda")
-	cmd.AddCommand(programs, requirements, census)
+	calls := &cobra.Command{
+		Use:     "calls",
+		Aliases: []string{"convocatorias"},
+		Short:   "Convocatorias de vivienda publicadas, cruzadas con BDNS y el DOGV",
+		Hidden:  true,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return errs.New(errs.TypeUsage, "El listado de convocatorias no lleva argumentos: usa --open para quedarte con las abiertas.")
+			}
+			return nil
+		},
+		RunE: b.runHousingCalls,
+	}
+	calls.Flags().Bool("open", false, "solo las convocatorias cuyo plazo publicado cubre hoy (aritmética sobre las fechas publicadas, no una decisión)")
+	cmd.AddCommand(programs, requirements, census, calls)
 }
 
 // housingLong is the help text of the row: what it answers, what it never
@@ -74,9 +92,11 @@ const housingLong = `Los programas municipales de arrendamiento del Patronato de
   alicante housing programs [--limit N] [--refresh] [--offline] [--json] [--jsonl]
   alicante housing requirements PROGRAMA [--refresh] [--offline] [--json] [--jsonl]
   alicante housing census [--inscription-date AAAA-MM-DD] [--refresh] [--offline] [--json] [--jsonl]
+  alicante housing calls [--open] [--refresh] [--offline] [--json] [--jsonl]
   alicante vivienda programas            (atajo en español)
   alicante vivienda requisitos PROGRAMA  (atajo en español)
   alicante vivienda censo                (atajo en español)
+  alicante vivienda convocatorias        (atajo en español)
 
 programs lista los programas publicados con sus requisitos verbatim, citados
 al apartado de la página que los publica, y cómo apuntarse (handoff).
@@ -98,20 +118,32 @@ recordatorio de renovación: la regla publicada de dos años y, si pasas
 --inscription-date AAAA-MM-DD, la fecha en que ese periodo termina. La
 fecha solo se usa para esa aritmética y nunca se guarda.
 
+calls responde las convocatorias de vivienda que el Ayuntamiento publica,
+cruzando tres fuentes: BDNS (las convocatorias del Ayuntamiento,
+acotadas por el título publicado), la convocatoria municipal del Bono
+Alquiler Joven (su noticia, con la cuantía, las condiciones y el plazo;
+y sus bases PDF con los puntos que cita el motor disponible — si esta
+máquina no puede leerlas, la respuesta lleva lo que la noticia publica y
+lo dice en el aviso) y el DOGV (los anuncios del Ayuntamiento del número
+del día, acotados por el mismo título publicado). Con --open te quedas
+con las convocatorias cuyo plazo publicado cubre hoy: el estado
+abierto o cerrado es aritmética sobre las fechas publicadas y la fecha
+de hoy, no una decisión, y una convocatoria sin plazo publicado no
+calcula estado ni se asume abierta.
+
 Este comando nunca decide si alguien cumple o tiene derecho a una
-vivienda: la elegibilidad la decide el Patronato o la Generalitat, y el
-aviso de la respuesta lo dice. Tampoco pide ni guarda ingresos, unidad de
-convivencia ni situación de la persona. Lo que la fuente no publica
-(viviendas libres, resultados de adjudicación, estado del expediente)
-va al aviso, nunca se inventa.`
+vivienda: la elegibilidad la decide el órgano que convoca — el Patronato
+o la Generalitat —, y el aviso de la respuesta lo dice. Tampoco pide ni
+guarda ingresos, unidad de convivencia ni situación de la persona. Lo
+que la fuente no publica va al aviso, nunca se inventa.`
 
 // runHousingRoot answers the bare `housing` row: without a subcommand the
 // body refuses with the list; an unknown one names itself (§5.2, exit 2).
 func (b *builder) runHousingRoot(c *cobra.Command, args []string) error {
 	if len(args) > 0 {
-		return errs.Newf(errs.TypeUsage, "Subcomando desconocido: «housing %s». Los subcomandos de housing son: programs, requirements PROGRAMA y census.", args[0])
+		return errs.Newf(errs.TypeUsage, "Subcomando desconocido: «housing %s». Los subcomandos de housing son: programs, requirements PROGRAMA, census y calls.", args[0])
 	}
-	return errs.New(errs.TypeUsage, "Elige un subcomando: `housing programs`, `housing requirements PROGRAMA` o `housing census`. Ejecuta `alicante housing programs` para ver los programas publicados.")
+	return errs.New(errs.TypeUsage, "Elige un subcomando: `housing programs`, `housing requirements PROGRAMA`, `housing census` o `housing calls`. Ejecuta `alicante housing programs` para ver los programas publicados.")
 }
 
 // runHousingPrograms runs the listing: query flags in, use case out,
@@ -606,6 +638,260 @@ func renderHousingCensusEnvelope(w io.Writer, res app.HousingCensusResult) error
 func renderHousingCensusJSONL(w io.Writer, res app.HousingCensusResult) error {
 	for _, step := range res.Steps {
 		body, err := marshalHousingCensusStep(step)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runHousingCalls runs the crossed convocatorias listing: query flags in,
+// use case out, render to stdout.
+func (b *builder) runHousingCalls(c *cobra.Command, _ []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q, err := housingCallsQuery(c)
+	if err != nil {
+		return err
+	}
+	a := newApp(b.version)
+	defer func() { _ = a.Close() }()
+	res, err := a.HousingCalls(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderHousingCallsJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderHousingCallsEnvelope(w, res)
+	}
+	return renderHousingCallsText(w, res)
+}
+
+// housingCallsQuery reads the flags of the crossed listing. The common
+// flags that cannot change a published-listing answer (--grep, --since,
+// --until, --limit) are refused instead of silently ignored.
+func housingCallsQuery(c *cobra.Command) (app.HousingCallsQuery, error) {
+	var q app.HousingCallsQuery
+	var err error
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Open, err = c.Flags().GetBool("open"); err != nil {
+		return q, usageFlag(err)
+	}
+	for _, name := range []string{"grep", "since", "until", "limit"} {
+		if flag := c.Flags().Lookup(name); flag != nil && flag.Changed {
+			return q, errs.Newf(errs.TypeUsage, "La opción --%s no cambia nada en las convocatorias de vivienda: el cruce sirve las convocatorias publicadas completas, no un filtro de texto sobre ellas.", name)
+		}
+	}
+	return q, nil
+}
+
+// housingCallState renders the computed state of one call, always as what
+// it is: arithmetic over the published dates, not a decision (L4). A call
+// whose source publishes no deadline shows exactly that.
+func housingCallState(call app.HousingCall) string {
+	if call.Open == nil {
+		return "sin plazo publicado — no calcula estado y no se asume abierta"
+	}
+	if *call.Open {
+		return "abierta (aritmética sobre las fechas publicadas, no una decisión)"
+	}
+	return "cerrada (aritmética sobre las fechas publicadas, no una decisión)"
+}
+
+// housingCallWindow renders the published window of one call; a call
+// whose source publishes no window shows the Bono's deadline sentence or
+// exactly that the source publishes none (P-04).
+func housingCallWindow(call app.HousingCall) string {
+	if call.Kind == "bono" && call.Deadline != nil {
+		return *call.Deadline
+	}
+	if call.OpenFrom == nil && call.OpenTo == nil {
+		return "la fuente no publica plazo"
+	}
+	window := "—"
+	if call.OpenFrom != nil {
+		window = *call.OpenFrom
+	}
+	if call.OpenTo != nil {
+		window += " → " + *call.OpenTo
+	}
+	return window
+}
+
+// housingCallAmount renders the published amount of one call: the verbatim
+// line the news publishes for the Bono, the published presupuesto for
+// BDNS, or nothing the source does not publish.
+func housingCallAmount(call app.HousingCall) string {
+	if call.Amount != nil {
+		return *call.Amount
+	}
+	if call.Budget != nil {
+		return strconv.FormatFloat(*call.Budget, 'f', -1, 64)
+	}
+	return ""
+}
+
+// housingCallsCount is the count phrase of the header with Spanish
+// agreement: one convocatoria, zero and more are N convocatorias.
+func housingCallsCount(n int) string {
+	if n == 1 {
+		return "1 convocatoria"
+	}
+	return fmt.Sprintf("%d convocatorias", n)
+}
+
+// renderHousingCallsText writes the readable crossing: header with the
+// count, one block per call with its published data and its evidence, and
+// the footer with the sources it crossed, the freshness and the notice
+// (P-05).
+func renderHousingCallsText(w io.Writer, res app.HousingCallsResult) error {
+	if _, err := fmt.Fprintf(w, "Convocatorias de vivienda · %s\n\n", housingCallsCount(len(res.Calls))); err != nil {
+		return err
+	}
+	if len(res.Calls) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin convocatorias de vivienda que servir."); err != nil {
+			return err
+		}
+	}
+	for i, call := range res.Calls {
+		if _, err := fmt.Fprintf(w, "%2d  [%s] %s\n\n", i+1, call.Kind, oneLine(call.Title)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "     Órgano: %s · Estado: %s\n", oneLine(call.Organ), housingCallState(call)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "     Plazo publicado: %s\n", housingCallWindow(call)); err != nil {
+			return err
+		}
+		if amount := housingCallAmount(call); amount != "" {
+			if _, err := fmt.Fprintf(w, "     Cuantía: %s\n", oneLine(amount)); err != nil {
+				return err
+			}
+		}
+		if len(call.Conditions) > 0 {
+			if err := renderHousingCensusLines(w, "     Condiciones:", call.Conditions); err != nil {
+				return err
+			}
+		}
+		if len(call.Channels) > 0 {
+			if _, err := fmt.Fprintln(w, "     Canales:"); err != nil {
+				return err
+			}
+			for _, channel := range call.Channels {
+				if _, err := fmt.Fprintf(w, "       - %s: %s\n", channel.Label, channel.URL); err != nil {
+					return err
+				}
+			}
+		}
+		if call.Bases != nil {
+			if _, err := fmt.Fprintf(w, "     Bases: %s — motor %s, %d páginas, %s citados\n", call.Bases.URL, call.Bases.Engine, call.Bases.Pages, housingCallSectionList(call.Bases.Sections)); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprintf(w, "     Evidencia: %s — %s\n", housingCallStatusDate(call), call.Evidence[0].URL); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "     Fuente: %s · %s\n\n", call.Source, call.SourceURL); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "Fuentes: %s · %s\n", housingCallSources(res.Calls), freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// housingCallStatusDate renders the status date of one call and the kind
+// of evidence that carries it.
+func housingCallStatusDate(call app.HousingCall) string {
+	date := call.StatusDate
+	if date == "" {
+		date = "sin fecha"
+	}
+	if len(call.Evidence) == 0 {
+		return date
+	}
+	if call.Evidence[0].Date != nil {
+		date = *call.Evidence[0].Date
+	}
+	return date + " (" + call.Evidence[0].Kind + ")"
+}
+
+// housingCallSectionList renders the numbers and headings of the cited
+// bases points, for the one-line bases clause of the render.
+func housingCallSectionList(sections []app.HousingCallSection) string {
+	names := make([]string, 0, len(sections))
+	for _, s := range sections {
+		names = append(names, s.Number+". "+s.Heading)
+	}
+	return strings.Join(names, " · ")
+}
+
+// housingCallSources renders the sources the crossing read, in kind order,
+// for the footer.
+func housingCallSources(calls []app.HousingCall) string {
+	seen := map[string]bool{}
+	var out []string
+	for _, kind := range []string{"bono", "bdns", "dogv"} {
+		for _, call := range calls {
+			if call.Kind == kind && !seen[call.Source] {
+				seen[call.Source] = true
+				out = append(out, call.Source)
+			}
+		}
+	}
+	if len(out) == 0 {
+		return "sin fuentes"
+	}
+	return strings.Join(out, " · ")
+}
+
+// marshalHousingCall encodes one call without HTML escaping, so titles and
+// URLs with «&» stay readable in the JSON contract.
+func marshalHousingCall(call app.HousingCall) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(call); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderHousingCallsEnvelope writes the §6.1 response of the crossing: one
+// data item per call.
+func renderHousingCallsEnvelope(w io.Writer, res app.HousingCallsResult) error {
+	calls := make([]json.RawMessage, 0, len(res.Calls))
+	for _, call := range res.Calls {
+		body, err := marshalHousingCall(call)
+		if err != nil {
+			return err
+		}
+		calls = append(calls, body)
+	}
+	return output.JSON(w, output.Envelope{Data: calls, Meta: res.Meta})
+}
+
+// renderHousingCallsJSONL writes one envelope per call (CORE-01).
+func renderHousingCallsJSONL(w io.Writer, res app.HousingCallsResult) error {
+	for _, call := range res.Calls {
+		body, err := marshalHousingCall(call)
 		if err != nil {
 			return err
 		}

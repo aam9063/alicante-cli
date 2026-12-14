@@ -628,3 +628,41 @@ func toolHousingRequirements(a *app.App) Tool {
 		},
 	}
 }
+
+// toolHousingCalls answers the `housing calls` row (VIV-04): the crossed
+// convocatorias of housing aid — BDNS narrowed by the published title, the
+// municipal Bono call from its news piece and its bases, and the DOGV
+// announcements of the day narrowed the same way — each with its evidence
+// and the arithmetic `open` of the published dates.
+func toolHousingCalls(a *app.App) Tool {
+	return Tool{
+		Name:        "housing_calls",
+		Description: "Las convocatorias de vivienda que el Ayuntamiento de Alicante publica, cruzando tres fuentes: BDNS (las convocatorias del Ayuntamiento, acotadas por el título publicado — la acotación se declara en meta.notice), la convocatoria municipal del Bono Alquiler Joven (su noticia, con la cuantía, las condiciones y el plazo; y sus bases PDF con los puntos que cita el motor disponible — si la máquina no puede leerlas, la respuesta lleva lo que la noticia publica y meta.notice lo dice) y el DOGV (los anuncios del Ayuntamiento del número del día, acotados por el mismo título publicado). El estado abierto o cerrado es aritmética sobre las fechas publicadas y la fecha de hoy, no una decisión: una convocatoria sin plazo publicado lleva open null y no se asume abierta. Con open=true te quedas con las que ese cálculo declara abiertas. No hay listado por municipio de EVha ni del Registro de Vivienda, la Generalitat publica su propio Bono por ejercicio y este comando no decide si alguien cumple: la elegibilidad la decide el órgano que convoca, y meta.notice lo dice.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"open":    boolProp("solo las convocatorias cuyo plazo publicado cubre hoy (aritmética sobre las fechas publicadas, no una decisión)"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("open", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.HousingCallsQuery{}
+			if q.Open, _, err = av.boolean("open"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.HousingCalls(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Calls))
+		},
+	}
+}

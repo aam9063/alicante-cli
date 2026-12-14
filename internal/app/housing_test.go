@@ -16,6 +16,8 @@ import (
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/bdns"
+	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/pmva"
 )
 
@@ -40,6 +42,13 @@ type stubHousingSource struct {
 	census        []pmva.CensusProcedure
 	censusErr     error
 	censusQueries []pmva.Query
+	// bonoNews, bonoBases and their errors serve the two fetches of the
+	// Bono call (VIV-04); bonoBasesErr carries the typed sentinel of the
+	// bases this machine cannot read (L5).
+	bonoNews     pmva.BonoNews
+	bonoNewsErr  error
+	bonoBases    *pmva.BonoBases
+	bonoBasesErr error
 }
 
 func (f *stubHousingSource) FetchProgrammes(context.Context, pmva.Query) (pmva.ProgrammesPage, error) {
@@ -62,9 +71,9 @@ func (f *stubHousingSource) FetchBases(context.Context, pmva.Query) (pmva.Bases,
 	return f.bases, nil
 }
 
-// censusQueries records every census fetch the stub receives, so the tests
-// pin what the use case asks the source for (and that it asks it for
-// nothing that carries the inscription date of the person).
+// FetchCensusProcedures records every census fetch the stub receives, so
+// the tests pin what the use case asks the source for (and that it asks it
+// for nothing that carries the inscription date of the person).
 func (f *stubHousingSource) FetchCensusProcedures(_ context.Context, q pmva.Query) ([]pmva.CensusProcedure, error) {
 	f.censusQueries = append(f.censusQueries, q)
 	if f.err != nil {
@@ -74,6 +83,33 @@ func (f *stubHousingSource) FetchCensusProcedures(_ context.Context, q pmva.Quer
 		return nil, f.censusErr
 	}
 	return f.census, nil
+}
+
+// FetchBonoNews serves the parsed news of the Bono call (VIV-04).
+func (f *stubHousingSource) FetchBonoNews(context.Context, pmva.Query) (pmva.BonoNews, error) {
+	if f.err != nil {
+		return pmva.BonoNews{}, f.err
+	}
+	if f.bonoNewsErr != nil {
+		return pmva.BonoNews{}, f.bonoNewsErr
+	}
+	return f.bonoNews, nil
+}
+
+// FetchBonoBases serves the parsed bases of the Bono call; a nil pointer
+// with no error answers the typed sentinel of the bases this machine
+// cannot read (L5).
+func (f *stubHousingSource) FetchBonoBases(context.Context, pmva.Query) (pmva.BonoBases, error) {
+	if f.err != nil {
+		return pmva.BonoBases{}, f.err
+	}
+	if f.bonoBasesErr != nil {
+		return pmva.BonoBases{}, f.bonoBasesErr
+	}
+	if f.bonoBases == nil {
+		return pmva.BonoBases{}, pmva.ErrBonoBasesUnreadableHere
+	}
+	return *f.bonoBases, nil
 }
 
 // housingPageStub is the programmes page of the capture, with the lines
@@ -1040,5 +1076,532 @@ func TestHousingCensusTramitadorNeverTravels(t *testing.T) {
 		if strings.Contains(dump, banned) {
 			t.Errorf("the census answer carries the identification tramitador (%q)", banned)
 		}
+	}
+}
+
+// ---- VIV-04: `housing calls`, the crossed convocatorias ----
+
+// stubCallsGrants serves a hand-built BDNS feed, the way the real client
+// answers (the emisor criterion already applied by the source).
+type stubCallsGrants struct {
+	feed bdns.Feed
+	err  error
+}
+
+func (f *stubCallsGrants) Grants(context.Context, bdns.Query) (bdns.Feed, error) {
+	if f.err != nil {
+		return bdns.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// stubCallsDOGV serves a hand-built day of the DOGV and records the dates
+// the use case asks for.
+type stubCallsDOGV struct {
+	day   dogv.Day
+	err   error
+	dates []string
+}
+
+func (f *stubCallsDOGV) Announcements(_ context.Context, date string, _ dogv.Query) (dogv.Day, error) {
+	f.dates = append(f.dates, date)
+	if f.err != nil {
+		return dogv.Day{}, f.err
+	}
+	return f.day, nil
+}
+
+// housingCallsBonoNewsStub is the parsed news of the Bono call, the lines
+// the parser tests pin over the capture, trimmed to what the use-case
+// tests need (P-04).
+func housingCallsBonoNewsStub() pmva.BonoNews {
+	return pmva.BonoNews{
+		Title:  "Bases Ayudas destinadas al Alquiler de la Vivienda.",
+		Amount: "La cuantía de las ayudas podrá alcanzar un máximo de 400 euros mensuales con un máximo de 12 mensualidades en 2026, lo que permite recibir hasta 4.800 euros por beneficiario hasta agotar el crédito disponible.",
+		Conditions: []string{
+			"Los solicitantes deberán presentar un contrato de arrendamiento de vivienda con un mínimo de duración de un año y un alquiler que no podrá exceder los 1.000 euros mensuales.",
+			"En ningún caso podrán presentarse solicitudes por arrendamientos de habitaciones ni subarrendamientos de viviendas.",
+		},
+		Deadline: "El plazo para presentación de solicitudes será del 14 de mayo de 2026 al 12 de junio de 2026 a través de la sede electrónica municipal mediante el trámite específico habilitado.",
+		OpenFrom: "2026-05-14",
+		OpenTo:   "2026-06-12",
+		Links: []pmva.DocumentLink{
+			{Label: "Enlace directo para tramitar la solicitud", URL: "https://www.alicante.es/es/tramites/ayudas-destinadas-al-alquiler-vivienda-2026"},
+		},
+		BasesLink:   pmva.DocumentLink{Label: "Bases Ayudas Alquiler Vivienda 2026", URL: pmva.BonoBasesURL},
+		PublishedAt: "2026-05-08T13:30:30+02:00",
+		RetrievedAt: housingGoldenTime,
+	}
+}
+
+// housingCallsBonoBasesStub is the parsed bases of the Bono call, the
+// numbered points the parser tests pin over the capture.
+func housingCallsBonoBasesStub() *pmva.BonoBases {
+	return &pmva.BonoBases{
+		Sections: []pmva.BonoSection{
+			{Number: "1", Heading: "OBJETO Y FINALIDAD", Lines: []string{"1.1 – El objeto de estas Bases es regular un programa de subvenciones, para el ejercicio 2026."}},
+			{Number: "3", Heading: "REQUISITOS DE LOS SOLICITANTES PARA PODER ACCEDER A LA AYUDA", Lines: []string{"a) Ser persona física mayor de edad de hasta 35 años cumplidos en el momento de la solicitud."}},
+			{Number: "7", Heading: "SOLICITUDES Y PLAZO", Lines: []string{"Las solicitudes, acompañadas de la documentación detallada en la Base 5, se presentarán únicamente mediante trámite electrónico."}},
+			{Number: "8", Heading: "CUANTÍA Y FINANCIACIÓN DE LAS AYUDAS", Lines: []string{"8.2 - La cuantía máxima de cada subvención otorgada al amparo de esta convocatoria no podrá exceder en ningún caso de 400 euros mensuales."}},
+		},
+		Pages:       9,
+		Quality:     "ok",
+		Engine:      "test",
+		RetrievedAt: housingGoldenTime,
+	}
+}
+
+// housingCallsGrantsStub is the BDNS feed the tests pin: the Bono
+// convocatoria of the capture (its code 904546 is the one SPIKE-14
+// documents) and one non-housing convocatoria of the same emisor, whose
+// published title decides that it is not a housing one.
+func housingCallsGrantsStub() bdns.Feed {
+	openFrom := "2026-12-01"
+	openTo := "2027-01-31"
+	budget := 248000.0
+	return bdns.Feed{
+		Grants: []bdns.Grant{
+			{
+				ID: "700001", Source: "EXT-BDNS", SourceURL: bdns.SourceURL,
+				RetrievedAt: housingGoldenTime,
+				BDNSCode:    "904546",
+				Title:       "AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026",
+				Organ:       "AYUNTAMIENTO DE ALICANTE", Municipality: "ALICANTE",
+				ReceivedAt: "2026-05-11",
+				Budget:     &budget, OpenFrom: &openFrom, OpenTo: &openTo,
+				URL: bdns.PortalURL("904546"),
+			},
+			{
+				ID: "700002", Source: "EXT-BDNS", SourceURL: bdns.SourceURL,
+				RetrievedAt: housingGoldenTime,
+				BDNSCode:    "904547",
+				Title:       "SUBVENCIONES A ASOCIACIONES DE FESTIVALES DE LA CIUDAD",
+				Organ:       "AYUNTAMIENTO DE ALICANTE", Municipality: "ALICANTE",
+				ReceivedAt: "2026-05-12",
+				URL:        bdns.PortalURL("904547"),
+			},
+		},
+		PagesRead:   1,
+		RetrievedAt: housingGoldenTime,
+	}
+}
+
+// housingCallsDOGVStub is the day of the DOGV the tests pin: two
+// announcements of the Ayuntamiento, one of them a housing one by its
+// published title, and one announcement of another organism the source
+// itself leaves out of Items.
+func housingCallsDOGVStub() dogv.Day {
+	return dogv.Day{
+		Date:   "2026-12-14",
+		Number: "10511",
+		Items: []dogv.Announcement{
+			{ID: "2026/11234", Title: "RESOLUCIÓN DE 8 DE MAYO DE 2026, SOBRE AYUDAS AL ALQUILER DE VIVIENDA PARA JÓVENES", Issuer: "Ayuntamiento de Alicante", URL: "https://dogv.gva.es/es/resultat-dogv?signatura=2026/11234"},
+			{ID: "2026/11235", Title: "ANUNCIO DE LICITACIÓN DEL SERVICIO DE LIMPIEZA VIARIA", Issuer: "Ayuntamiento de Alicante", URL: "https://dogv.gva.es/es/resultat-dogv?signatura=2026/11235"},
+		},
+		Total:       3,
+		RetrievedAt: housingGoldenTime,
+	}
+}
+
+// stubCallsApp builds an app over the three stubs, with the fixed clock of
+// the housing tests (2026-12-14 12:05 CET).
+func stubCallsApp(t *testing.T) (*App, *stubHousingSource, *stubCallsGrants, *stubCallsDOGV) {
+	t.Helper()
+	housing := &stubHousingSource{
+		page:      housingPageStub(t),
+		bases:     housingBasesStub(t),
+		bonoNews:  housingCallsBonoNewsStub(),
+		bonoBases: housingCallsBonoBasesStub(),
+	}
+	grants := &stubCallsGrants{feed: housingCallsGrantsStub()}
+	dogvStub := &stubCallsDOGV{day: housingCallsDOGVStub()}
+	a := New("test",
+		WithClock(func() time.Time { return housingGoldenTime.Add(5 * time.Minute) }),
+		WithHousingSource(housing),
+		WithGrantsSource(grants),
+		WithDOGVSource(dogvStub))
+	return a, housing, grants, dogvStub
+}
+
+// TestHousingCallsCrossesTheThreeSources pins the crossing (S9): the
+// municipal Bono call from the news, the BDNS convocatorias of the
+// Ayuntamiento narrowed by the published title, and the DOGV announcements
+// of the day narrowed the same way — each with its provenance and its
+// evidence, and the notice saying the state is arithmetic, the narrowing,
+// and what no source publishes.
+func TestHousingCallsCrossesTheThreeSources(t *testing.T) {
+	a, _, _, _ := stubCallsApp(t)
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{})
+	if err != nil {
+		t.Fatalf("HousingCalls: %v", err)
+	}
+	if got, want := len(res.Calls), 3; got != want {
+		t.Fatalf("the crossing answers %d calls, want 3\nNOTICE: %s", got, *res.Meta.Notice)
+	}
+	// The kinds, in the order the crossing builds them: the municipal call
+	// first, then BDNS, then the DOGV day.
+	for i, kind := range []string{"bono", "bdns", "dogv"} {
+		if res.Calls[i].Kind != kind {
+			t.Errorf("call %d kind = %q, want %q", i, res.Calls[i].Kind, kind)
+		}
+	}
+	bono := res.Calls[0]
+	if bono.Title != "Bases Ayudas destinadas al Alquiler de la Vivienda." {
+		t.Errorf("bono title = %q, want the published one", bono.Title)
+	}
+	if bono.Source != "SRC-PMVA" || bono.SourceURL != pmva.BonoNewsURL {
+		t.Errorf("bono provenance = %q / %q, want SRC-PMVA and the published news", bono.Source, bono.SourceURL)
+	}
+	if bono.Amount == nil || !strings.Contains(*bono.Amount, "400 euros mensuales") {
+		t.Errorf("the bono call lost the published amount: %v", bono.Amount)
+	}
+	if bono.Deadline == nil || !strings.Contains(*bono.Deadline, "sede electrónica municipal") {
+		t.Errorf("the bono call lost the published deadline and channel: %v", bono.Deadline)
+	}
+	if len(bono.Conditions) != 2 {
+		t.Errorf("the bono call carries %d conditions, want the published two", len(bono.Conditions))
+	}
+	if len(bono.Channels) == 0 {
+		t.Error("the bono call lost the published submission links")
+	}
+	if got, want := bono.StatusDate, "2026-05-08"; got != want {
+		t.Errorf("bono status_date = %q, want %q (the date the news stamps)", got, want)
+	}
+	if bono.Bases == nil {
+		t.Fatal("the bono call lost its bases")
+	}
+	if got, want := bono.Bases.Engine, "test"; got != want {
+		t.Errorf("bases engine = %q, want %q", got, want)
+	}
+	if got, want := len(bono.Bases.Sections), 4; got != want {
+		t.Errorf("the bases carry %d sections, want the four cited points", got)
+	}
+	if got, want := bono.Bases.URL, pmva.BonoBasesURL; got != want {
+		t.Errorf("bases url = %q, want %q", got, want)
+	}
+	bdnsCall := res.Calls[1]
+	if got, want := bdnsCall.ID, "904546"; got != want {
+		t.Errorf("bdns id = %q, want the published code %q", got, want)
+	}
+	if bdnsCall.Budget == nil || *bdnsCall.Budget != 248000.0 {
+		t.Errorf("bdns budget = %v, want the published one", bdnsCall.Budget)
+	}
+	if bdnsCall.OpenFrom == nil || *bdnsCall.OpenFrom != "2026-12-01" {
+		t.Errorf("bdns open_from = %v, want the published one", bdnsCall.OpenFrom)
+	}
+	dogvCall := res.Calls[2]
+	if got, want := dogvCall.ID, "2026/11234"; got != want {
+		t.Errorf("dogv id = %q, want the published signatura %q", got, want)
+	}
+	if got, want := dogvCall.StatusDate, "2026-12-14"; got != want {
+		t.Errorf("dogv status_date = %q, want %q (the fechaSumario of the day)", got, want)
+	}
+	if dogvCall.Open != nil {
+		t.Errorf("dogv open = %v, want null: the DOGV publishes no deadline", *dogvCall.Open)
+	}
+	for i, call := range res.Calls {
+		if len(call.Evidence) == 0 || call.Evidence[0].URL == "" {
+			t.Errorf("call %d carries no evidence with URL", i)
+		}
+		if call.StatusDate == "" {
+			t.Errorf("call %d carries no status date", i)
+		}
+	}
+}
+
+// TestHousingCallsNarrowingIsTitleOnlyAndSaid pins the narrowing: the
+// published title decides what enters, never a guess, and meta.notice
+// names the words and the counts of what was read and what entered.
+func TestHousingCallsNarrowingIsTitleOnlyAndSaid(t *testing.T) {
+	a, _, grants, _ := stubCallsApp(t)
+	// The stub feed carries one housing and one non-housing convocatoria
+	// of the same emisor; the DOGV day carries two announcements of the
+	// Ayuntamiento, one housing one by its published title.
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{})
+	if err != nil {
+		t.Fatalf("HousingCalls: %v", err)
+	}
+	for _, call := range res.Calls {
+		if call.Title == "SUBVENCIONES A ASOCIACIONES DE FESTIVALES DE LA CIUDAD" {
+			t.Error("a convocatoria whose published title carries no housing word entered the crossing")
+		}
+		if call.Title == "ANUNCIO DE LICITACIÓN DEL SERVICIO DE LIMPIEZA VIARIA" {
+			t.Error("a DOGV announcement whose published title carries no housing word entered the crossing")
+		}
+	}
+	if len(grants.feed.Grants) != 2 {
+		t.Fatalf("the stub feed carries %d convocatorias, want the two the test pins", len(grants.feed.Grants))
+	}
+	notice := *res.Meta.Notice
+	if !strings.Contains(notice, "se acotó por el título publicado") {
+		t.Errorf("the notice does not say how the crossing was narrowed: %s", notice)
+	}
+	if !strings.Contains(notice, "vivienda, viviendas, alquiler, lloguer, habitatge, habitatges") {
+		t.Errorf("the notice does not name the words the narrowing used: %s", notice)
+	}
+	if !strings.Contains(notice, "2 convocatorias del Ayuntamiento leídas en 1 página; 1 entró") {
+		t.Errorf("the notice does not say what BDNS was read and what entered: %s", notice)
+	}
+	if !strings.Contains(notice, "3 disposiciones leídas; 1 entró") {
+		t.Errorf("the notice does not say what the DOGV day carried and what entered: %s", notice)
+	}
+	if !strings.Contains(notice, "ayuntamiento leídas en 1") && !strings.Contains(notice, "2 convocatorias del Ayuntamiento leídas") {
+		t.Errorf("the notice misses the BDNS read count: %s", notice)
+	}
+}
+
+// TestHousingCallsOpenIsArithmeticOverThePublishedDates pins the state
+// rule (L4): `open` is only the arithmetic of the published dates with the
+// house clock — a call whose published deadline covers today is open, one
+// whose deadline has passed is closed, and one without a published
+// deadline has no computed state at all.
+func TestHousingCallsOpenIsArithmeticOverThePublishedDates(t *testing.T) {
+	// The fixed clock is 2026-12-14: the BDNS stub window
+	// (2026-12-01 → 2027-01-31) covers today, the Bono deadline
+	// (12-06-2026) has passed, and the DOGV publishes no deadline.
+	a, _, _, _ := stubCallsApp(t)
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{})
+	if err != nil {
+		t.Fatalf("HousingCalls: %v", err)
+	}
+	states := map[string]*bool{}
+	for _, call := range res.Calls {
+		states[call.Kind] = call.Open
+	}
+	if states["bdns"] == nil || !*states["bdns"] {
+		t.Errorf("bdns open = %v, want true (the published window covers today)", states["bdns"])
+	}
+	if states["bono"] == nil || *states["bono"] {
+		t.Errorf("bono open = %v, want false (the published deadline has passed)", states["bono"])
+	}
+	if states["dogv"] != nil {
+		t.Errorf("dogv open = %v, want null (no published deadline, no computed state)", states["dogv"])
+	}
+}
+
+// TestHousingCallsOpenFilterKeepsOnlyTheArithmeticOpenOnes pins --open: it
+// filters over the computed fact, keeps the open ones, leaves out the ones
+// without a published deadline, and the notice counts what stayed out.
+func TestHousingCallsOpenFilterKeepsOnlyTheArithmeticOpenOnes(t *testing.T) {
+	a, _, _, _ := stubCallsApp(t)
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{Open: true})
+	if err != nil {
+		t.Fatalf("HousingCalls with --open: %v", err)
+	}
+	if got, want := len(res.Calls), 1; got != want {
+		t.Fatalf("--open answers %d calls, want the one whose published window covers today\nNOTICE: %s", got, *res.Meta.Notice)
+	}
+	if res.Calls[0].Kind != "bdns" {
+		t.Errorf("--open kept the %s call, want the bdns one", res.Calls[0].Kind)
+	}
+	notice := strings.ToLower(*res.Meta.Notice)
+	if !strings.Contains(notice, "solo las convocatorias cuyo plazo publicado cubre hoy") {
+		t.Errorf("the notice does not say the filter it applied: %s", *res.Meta.Notice)
+	}
+	if !strings.Contains(notice, "1 quedan fuera porque la fuente no publica su plazo, y no se asume ninguna apertura") {
+		t.Errorf("the notice does not count the calls without a published deadline: %s", *res.Meta.Notice)
+	}
+}
+
+// TestHousingCallsNoticeSaysWhatTheRulesAsk pins the four sentences the
+// crossing owes the person: the state is arithmetic and not a decision;
+// no per-municipality list exists from EVha or the Registro de Vivienda;
+// the Generalitat publishes its own Bono per exercise, not per
+// municipality; and the BDNS dynamic-data warning the reuse conditions
+// demand.
+func TestHousingCallsNoticeSaysWhatTheRulesAsk(t *testing.T) {
+	a, _, _, _ := stubCallsApp(t)
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{})
+	if err != nil {
+		t.Fatalf("HousingCalls: %v", err)
+	}
+	notice := *res.Meta.Notice
+	for _, want := range []string{
+		"aritmética sobre las fechas que publica la fuente",
+		"no una decisión",
+		"quien fija o prorroga el plazo es el órgano que convoca",
+		"No existe un listado público de convocatorias por municipio de EVha ni del Registro de Vivienda",
+		"La Generalitat publica su propio Bono Alquiler Joven por ejercicio, no por municipio",
+		bdnsNoticeBase,
+	} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("the notice misses %q\nNOTICE: %s", want, notice)
+		}
+	}
+}
+
+// TestHousingCallsNeverConcludesEligibility pins the hard rule of AGENTS
+// §5.1 (S4, S5): no output of the crossing says «cumples», «tienes
+// derecho» or any equivalent, and the notice names who decides.
+func TestHousingCallsNeverConcludesEligibility(t *testing.T) {
+	a, _, _, _ := stubCallsApp(t)
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{Open: true})
+	if err != nil {
+		t.Fatalf("HousingCalls: %v", err)
+	}
+	raw, err := json.Marshal(res)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	text := strings.ToLower(string(raw))
+	for _, phrase := range []string{"cumples", "no cumples", "tienes derecho", "puedes optar", "te corresponde"} {
+		if strings.Contains(text, phrase) {
+			t.Errorf("the calls answer asserts eligibility: it carries %q", phrase)
+		}
+	}
+	if !strings.Contains(strings.ToLower(*res.Meta.Notice), "el órgano que convoca") {
+		t.Error("the notice does not name who decides the calls")
+	}
+}
+
+// TestHousingCallsCarriesNoPersonalDataField pins the hard rule (S4) over
+// the calls types: no field for income, household unit or the person's
+// situation.
+func TestHousingCallsCarriesNoPersonalDataField(t *testing.T) {
+	banned := []string{"ingreso", "income", "unidad", "household", "situacion", "situation", "renta", "salario"}
+	types := []reflect.Type{
+		reflect.TypeOf(HousingCallsQuery{}),
+		reflect.TypeOf(HousingCall{}),
+		reflect.TypeOf(HousingEvidence{}),
+		reflect.TypeOf(HousingCallBases{}),
+		reflect.TypeOf(HousingCallSection{}),
+	}
+	for _, typ := range types {
+		for i := 0; i < typ.NumField(); i++ {
+			field := typ.Field(i)
+			tag := strings.ToLower(field.Tag.Get("json"))
+			for _, phrase := range banned {
+				if strings.Contains(strings.ToLower(field.Name), phrase) || strings.Contains(tag, phrase) {
+					t.Errorf("%s.%s carries a personal-data field or key (%s)", typ.Name(), field.Name, phrase)
+				}
+			}
+		}
+	}
+}
+
+// TestHousingCallsDegradesWhenTheBasesAreUnreadableHere pins the honest
+// degradation (L5): when the bases PDF cannot be read on this machine, the
+// crossing still serves the call — what the news publishes is where the
+// deadline lives — and meta.notice says what could not be read, why, and
+// that installing pdftotext brings the points back. Nothing is invented.
+func TestHousingCallsDegradesWhenTheBasesAreUnreadableHere(t *testing.T) {
+	a, housing, _, _ := stubCallsApp(t)
+	housing.bonoBases = nil // the typed sentinel answers instead
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{})
+	if err != nil {
+		t.Fatalf("a bases PDF this machine cannot read must not fail the crossing: %v", err)
+	}
+	if got, want := len(res.Calls), 3; got != want {
+		t.Fatalf("the degraded crossing answers %d calls, want 3", got)
+	}
+	if res.Calls[0].Bases != nil {
+		t.Error("the degraded bono call carries bases it could not read")
+	}
+	if res.Calls[0].Amount == nil || res.Calls[0].Deadline == nil {
+		t.Error("the degraded bono call lost what the news publishes")
+	}
+	notice := *res.Meta.Notice
+	for _, want := range []string{
+		"Las bases del Bono no se han podido leer en esta máquina",
+		pmva.BonoBasesURL,
+		"la cuantía, las condiciones y el plazo",
+		"con la herramienta pdftotext instalada",
+	} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("the degraded notice misses %q\nNOTICE: %s", want, notice)
+		}
+	}
+}
+
+// TestHousingCallsNoDOGVPublication: a day the DOGV does not publish is
+// data, not a failure: the crossing answers without the DOGV part and the
+// notice says so (PUB-06).
+func TestHousingCallsNoDOGVPublication(t *testing.T) {
+	a, _, _, dogvStub := stubCallsApp(t)
+	dogvStub.day = dogv.Day{NoPublication: true}
+	res, err := a.HousingCalls(context.Background(), HousingCallsQuery{})
+	if err != nil {
+		t.Fatalf("HousingCalls on a day without publication: %v", err)
+	}
+	for _, call := range res.Calls {
+		if call.Kind == "dogv" {
+			t.Error("a day without publication carried a dogv call anyway")
+		}
+	}
+	if !strings.Contains(*res.Meta.Notice, "no publicó número el día") {
+		t.Errorf("the notice does not say the DOGV published nothing that day: %s", *res.Meta.Notice)
+	}
+}
+
+// TestHousingCallsSourceErrorsPropagate: a source that fails stops the
+// crossing with its typed error, never a shorter answer.
+func TestHousingCallsSourceErrorsPropagate(t *testing.T) {
+	changed := errs.New(errs.TypeSourceChanged, "La web del Ayuntamiento ha cambiado: los documentos de vivienda del Patronato ya no responden como antes.")
+	// The housing source fails.
+	a, housing, _, _ := stubCallsApp(t)
+	housing.bonoNewsErr = changed
+	if _, err := a.HousingCalls(context.Background(), HousingCallsQuery{}); !errors.Is(err, changed) {
+		t.Errorf("HousingCalls with a lost news: %v, want the source_changed error", err)
+	}
+	// The BDNS source fails.
+	a, _, grants, _ := stubCallsApp(t)
+	grants.err = errs.New(errs.TypeUpstreamUnavailable, "El API de BDNS no responde bien ahora mismo.")
+	if _, err := a.HousingCalls(context.Background(), HousingCallsQuery{}); err == nil {
+		t.Error("a failing BDNS answered anyway")
+	}
+	// The DOGV source fails.
+	a, _, _, dogvStub := stubCallsApp(t)
+	dogvStub.err = errs.New(errs.TypeNetwork, "No hay conexión con el DOGV ahora mismo.")
+	if _, err := a.HousingCalls(context.Background(), HousingCallsQuery{}); err == nil {
+		t.Error("a failing DOGV answered anyway")
+	}
+	// A base failure that is not the unreadable sentinel stops too: a
+	// changed web is a finding for a person, never a silent drop.
+	a, housing, _, _ = stubCallsApp(t)
+	housing.bonoBasesErr = changed
+	if _, err := a.HousingCalls(context.Background(), HousingCallsQuery{}); !errors.Is(err, changed) {
+		t.Errorf("HousingCalls with changed bases: %v, want the source_changed error", err)
+	}
+}
+
+// TestHousingCallsOpenWindowBoundaries pins the arithmetic at the edges the
+// review named: a window that ends today is still open (the published
+// deadline covers the day), an inverted window is closed and decidible, and a
+// BDNS grant with no published window has no computed state, exactly like the
+// DOGV one (VIV-04, JD-A-006).
+func TestHousingCallsOpenWindowBoundaries(t *testing.T) {
+	today := "2026-12-14"
+	cases := []struct {
+		name     string
+		from, to *string
+		wantOpen bool
+		wantDec  bool
+	}{
+		{"termina hoy", strPtr("2026-12-01"), strPtr(today), true, true},
+		{"empezó ayer y termina hoy", strPtr("2026-12-13"), strPtr(today), true, true},
+		{"ventana invertida", strPtr("2027-01-31"), strPtr("2026-12-01"), false, true},
+		{"sin ventana publicada", nil, nil, false, false},
+		{"solo fin publicado, ya pasado", nil, strPtr("2026-12-13"), false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			open, decidable := windowCovers(today, Grant{OpenFrom: c.from, OpenTo: c.to})
+			if decidable != c.wantDec {
+				t.Fatalf("decidable = %v, want %v", decidable, c.wantDec)
+			}
+			if decidable && open != c.wantOpen {
+				t.Errorf("open = %v, want %v", open, c.wantOpen)
+			}
+		})
+	}
+	// A BDNS call with no published window carries no computed state in the
+	// served item either, the same as the DOGV one.
+	open, decidable := windowCovers(today, Grant{})
+	call := housingBDNSCall(bdns.Grant{Title: "Ayudas al alquiler sin plazo publicado"}, today)
+	if decidable && call.Open == nil {
+		t.Errorf("a decidible call must carry its state (open=%v, decidable=%v)", open, decidable)
+	}
+	if !decidable && call.Open != nil {
+		t.Errorf("a call with no published window served open = %v, want null", *call.Open)
 	}
 }

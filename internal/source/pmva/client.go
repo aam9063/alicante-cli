@@ -1,8 +1,9 @@
 package pmva
 
-// This file is the client of the three documents of SRC-PMVA: one polite
-// fetch per document (the programmes page, the census trámite sheet and
-// the bases PDF), with its own cache namespace. It owns the fetch policy
+// This file is the client of the documents of SRC-PMVA: one polite fetch
+// per document (the programmes page, the census trámite sheet, the bases
+// PDF, the news of the Bono call and the bases PDF of the Bono call), each
+// with its own cache namespace. It owns the fetch policy
 // (own User-Agent via internal/httpx, one request per cache window, no
 // retry of a block) and is the only place that reaches the source: every
 // other package goes through it via internal/app (AGENTS.md §5.1).
@@ -42,16 +43,18 @@ const BasesPath = "/sites/default/files/documentos/202409/bases-censo-demandante
 // BasesURL is the canonical URL of the bases generales PDF.
 const BasesURL = "https://www.alicante.es" + BasesPath
 
-// TTL is the cache freshness window of the three documents: §7.2 puts the
-// trámite sheets and the static municipal content at 24 h, and the bases
-// are the approved PDF of the Junta General of 6-8-2024.
+// TTL is the cache freshness window of the documents of the source: §7.2
+// puts the trámite sheets, the static municipal content and the news pages
+// at 24 h, and the bases are the approved PDFs the Junta approves.
 const TTL = 24 * time.Hour
 
-// Cache namespaces of the three documents inside internal/httpx.
+// Cache namespaces of the five documents inside internal/httpx.
 const (
 	programmesCache = "pmva-programas"
 	censusCache     = "pmva-censo"
 	basesCache      = "pmva-bases"
+	bonoNewsCache   = "pmva-bono-noticia"
+	bonoBasesCache  = "pmva-bono-bases"
 )
 
 // changedMessage is the one-sentence Spanish message of every
@@ -182,6 +185,45 @@ func (c *Client) FetchBases(ctx context.Context, q Query) (Bases, error) {
 	bases, err := parseBases(body)
 	if err != nil {
 		return Bases{}, err
+	}
+	bases.RetrievedAt = retrievedAt
+	bases.Stale = stale
+	bases.FromCache = fromCache
+	return bases, nil
+}
+
+// FetchBonoNews reads the news of the municipal Bono Alquiler Joven call
+// and parses it (VIV-04), with the same policy and the same changed-web
+// guard: a news that lost a part its capture documents is source_changed,
+// never a shorter answer.
+func (c *Client) FetchBonoNews(ctx context.Context, q Query) (BonoNews, error) {
+	body, retrievedAt, stale, fromCache, err := c.fetch(ctx, bonoNewsCache, "/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda", q)
+	if err != nil {
+		return BonoNews{}, err
+	}
+	news, err := parseBonoNews(body)
+	if err != nil {
+		return BonoNews{}, err
+	}
+	news.RetrievedAt = retrievedAt
+	news.Stale = stale
+	news.FromCache = fromCache
+	return news, nil
+}
+
+// FetchBonoBases reads the bases PDF of the Bono call and parses its
+// numbered points through internal/pdftext, with the same policy. When the
+// available engine cannot decode its text on this machine the typed
+// sentinel ErrBonoBasesUnreadableHere answers, and the use-case layer
+// composes the answer around what the news publishes (L5).
+func (c *Client) FetchBonoBases(ctx context.Context, q Query) (BonoBases, error) {
+	body, retrievedAt, stale, fromCache, err := c.fetch(ctx, bonoBasesCache, BonoBasesPath, q)
+	if err != nil {
+		return BonoBases{}, err
+	}
+	bases, err := parseBonoBases(body)
+	if err != nil {
+		return BonoBases{}, err
 	}
 	bases.RetrievedAt = retrievedAt
 	bases.Stale = stale
