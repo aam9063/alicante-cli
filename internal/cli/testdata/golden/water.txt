@@ -1,0 +1,11 @@
+Cortes de agua programados · solo handoff
+
+Agradecemos tu comprensión por las molestias que los cortes de suministro pueden ocasionarte A continuación, encontrarás información de todas esas interrupciones en el servicio necesarias para realizar mantenimiento o reparaciones imprescindibles en la red de distribución.
+
+Canal oficial: https://amaem.maps.arcgis.com/apps/dashboards/6e9803356d1348df8f2a62c04f33cc9a
+Teléfono de averías e incidencias (24 h, 365 días): [[TELEFONO_OCULTO]]
+
+  El detalle de los cortes lo publica la concesionaria en el mapa de cortes programados que enlaza su página: ábrelo tú. Para averías e incidencias, el teléfono de averías disponible las 24 h, los 365 días del año: [[TELEFONO_OCULTO]]. Este programa no envía nada y no consulta el mapa por ti.
+
+Fuente: Aguas de Alicante · consultado hace menos de un minuto
+La página de cortes programados de la concesionaria no publica ninguna lista de cortes por calle, fecha u hora: no hay tabla, ni lista, ni RSS, ni JSON. El detalle por calle lo publica ella en su dashboard de ArcGIS (https://amaem.maps.arcgis.com/apps/dashboards/6e9803356d1348df8f2a62c04f33cc9a), enlazado desde la propia página, y este programa no lo consulta: es otro host sin una fuente declarada. El teléfono publicado es el de averías e incidencias, disponible las 24 h los 365 días del año. Los compromisos de servicio de la concesionaria están en otra página.

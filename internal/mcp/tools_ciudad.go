@@ -251,3 +251,39 @@ func toolZbe(a *app.App) Tool {
 		},
 	}
 }
+
+// toolWaterOutages answers the `water` row (DIA-04): the honest handoff of
+// the official cuts channel of the water concession holder (EXT-AGUA). The
+// page publishes no cut, no street, no date and no hour, so there is no
+// street argument to take: the tool serves the published dashboard link,
+// the emergency phone and the introduction, and the notice says where the
+// detail lives. It is read-only like every tool of the registry: this
+// program sends nothing to the concession holder.
+func toolWaterOutages(a *app.App) Tool {
+	return Tool{
+		Name:        "water_outages",
+		Description: "El canal oficial de los cortes de agua programados de Aguas de Alicante, como handoff: el mapa de cortes que enlaza su página, el teléfono de averías e incidencias (24 h, 365 días) y el texto introductorio, tal como la página los publica. La página no publica ninguna lista de cortes por calle, fecha u hora: no hay nada que filtrar; el detalle vive en el dashboard de ArcGIS de la concesionaria y este programa no lo consulta ni envía nada.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.WaterQuery{Subcommand: "outages"}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.Water(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Outage})
+		},
+	}
+}

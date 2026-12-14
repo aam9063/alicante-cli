@@ -12,6 +12,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/agua"
 	"github.com/aam9063/alicante-cli/internal/source/aire"
 	"github.com/aam9063/alicante-cli/internal/source/bdns"
 	"github.com/aam9063/alicante-cli/internal/source/boe"
@@ -120,6 +121,7 @@ type App struct {
 	carpeta   CarpetaSource
 	cita      CitaSource
 	street    StreetSource
+	agua      WaterSource
 	now       func() time.Time
 	version   string
 
@@ -255,6 +257,7 @@ func New(version string, opts ...Option) *App {
 		carpeta:      sedeClient,
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
 		street:       guia.NewClient(os.Getenv(streetBaseEnv), version),
+		agua:         agua.NewClient(os.Getenv(aguaBaseURLEnv), version),
 		now:          time.Now,
 		version:      version,
 		slotsMemo:    map[string]slotsEntry{},

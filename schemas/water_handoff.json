@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/water_handoff.json",
+  "title": "WaterOutageHandoff",
+  "description": "The handoff item of the `water outages` command (DIA-04, EXT-AGUA): the honest handoff of the official cuts channel of the water concession holder. The page publishes no cut, no street, no date and no hour - there is no table, no list, no RSS and no JSON - so the item carries the three things the page publishes (the dashboard link, the emergency phone, the introductory text) next to the handoff object of §6.4. The ArcGIS dashboard behind the link is another host this program does not consume.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "source",
+    "source_url",
+    "retrieved_at",
+    "kind",
+    "map_url",
+    "phone",
+    "intro",
+    "handoff"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kind": {
+      "description": "The item is a handoff, never a served cut: the page publishes no cut to serve.",
+      "const": "handoff"
+    },
+    "map_url": {
+      "description": "The link the page's button publishes: the cuts dashboard of ArcGIS Online where the detail lives, as published, byte for byte.",
+      "type": "string",
+      "minLength": 1
+    },
+    "phone": {
+      "description": "The emergency phone as the page's emergency paragraph publishes it, verbatim (fixtures mask the digits; the shape is the contract).",
+      "type": "string",
+      "minLength": 1
+    },
+    "intro": {
+      "description": "The introductory text of the page, as the page writes it: the heading and the paragraphs before the button, without the portal script.",
+      "type": "string",
+      "minLength": 1
+    },
+    "handoff": {
+      "description": "The handoff object of §6.4 with the shape schemas/handoff.json fixes. This handoff asks no identification: level high (a cut that affects the supply is urgent), methods web and phone, clave_status unknown and checked_at null, because this program never consults Cl@ve and never sends anything to the concession holder.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required",
+        "level",
+        "methods",
+        "instructions"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "level": {
+          "description": "high | medium | low",
+          "type": "string"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "alternatives": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method",
+              "url"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clave_status": {
+          "description": "ok | degraded | down | unknown",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checked_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}
