@@ -104,7 +104,7 @@ var kinds = []kindRow{
 	{Kind: "ecopoint", Min: Every1Day, Pending: "DIA-01", SubjectKind: SubjectGrep},
 	{Kind: "water", Min: Every6Hours, Pending: "DIA-04", SubjectKind: SubjectGrep},
 	{Kind: "taxes", Min: Every1Day, SubjectKind: SubjectNone},
-	{Kind: "service-online", Min: Every7Days, Pending: "DIA-06", SubjectKind: SubjectGrep},
+	{Kind: "service-online", Min: Every7Days, SubjectKind: SubjectGrep},
 	{Kind: "housing-promo", Min: Every1Day, Pending: "ola 5B (VIV-03)", SubjectKind: SubjectGrep},
 	{Kind: "housing-call", Min: Every1Day, Pending: "ola 5B (VIV-04)", SubjectKind: SubjectGrep},
 	{Kind: "sports-window", Min: Every1Day, Pending: "ola 5C (DEP-01)", SubjectKind: SubjectGrep},

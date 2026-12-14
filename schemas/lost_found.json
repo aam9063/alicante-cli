@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/lost_found.json",
+  "title": "LostFoundAnswer",
+  "description": "The single data item of the `lost-found` command (DIA-06, SRC-PERDIDOS): the procedure of the lost-property office of the Policía Local as the contenidos page publishes it - one item per published paragraph - plus the attention hours and the office line, verbatim. online_query_announced is the fact that the page announces an online query portal ('la página anuncia que…'), never the availability of the query: today there is no online lost-property query (meta.notice). The page publishes no phone of its own for the office and no fees.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "source",
+    "source_url",
+    "retrieved_at",
+    "kind",
+    "title",
+    "procedure",
+    "hours",
+    "office",
+    "online_query_announced"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "The source identifier of the page: SRC-PERDIDOS.",
+      "type": "string",
+      "const": "SRC-PERDIDOS"
+    },
+    "source_url": {
+      "description": "The canonical URL of the page (P-05).",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kind": {
+      "description": "The item is the procedure of one office.",
+      "const": "procedimiento"
+    },
+    "title": {
+      "description": "The h1 of the page, verbatim.",
+      "type": "string",
+      "minLength": 1
+    },
+    "procedure": {
+      "description": "The procedure as the page publishes it, one item per published paragraph, verbatim. The announcement of the online portal is one of these paragraphs.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "hours": {
+      "description": "The attention hours as the page publishes them, verbatim.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "office": {
+      "description": "The office line of the page, verbatim.",
+      "type": "string",
+      "minLength": 1
+    },
+    "online_query_announced": {
+      "description": "true when the page announces an online query portal («en breve»); null when the page says nothing about it — which is not the same as saying the query does not exist",
+      "type": ["boolean", "null"]
+    }
+  }
+}

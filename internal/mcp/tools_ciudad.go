@@ -174,6 +174,70 @@ func toolStreet(a *app.App) Tool {
 	}
 }
 
+// toolTowing answers the `towing` row (DIA-06): the trámite sheet of the
+// depot withdrawal, cited, plus the depot's schedule from the local
+// `places` index.
+func toolTowing(a *app.App) Tool {
+	return Tool{
+		Name:        "towing",
+		Description: "Depósito municipal de vehículos: la ficha de trámite de la retirada tal como la publica el portal — la frase con la dirección del depósito, las tasas línea a línea con los encabezamientos de la propia ficha y su remisión a la ordenanza fiscal, la documentación y el anexo del PDF — más el horario del depósito desde su ficha de equipamiento (índice local de `places`). Las tasas se citan, no se calculan. No hay consulta por matrícula en línea: el inventario del proyecto registra que el Ayuntamiento anunció una plataforma para esa consulta, pero las fichas capturadas el 2026-12-13 no publican ese anuncio; hoy no existe y la vigilancia service-online vigila cuándo aparezca.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.TowingQuery{}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.Towing(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Answer})
+		},
+	}
+}
+
+// toolLostFound answers the `lost-found` row (DIA-06): the procedure,
+// hours and office of the lost-property office as the contenidos page
+// publishes them.
+func toolLostFound(a *app.App) Tool {
+	return Tool{
+		Name:        "lost_found",
+		Description: "La oficina de objetos perdidos de la Policía Local: el procedimiento párrafo a párrafo, el horario de atención presencial y la oficina, tal como los publica la página. La página anuncia que «en breve» habrá un portal en línea para consultas: se sirve como un hecho sobre la página y hoy no existe ninguna consulta en línea, así que el agente no debe ofrecerla. La página no publica teléfono propio de la oficina ni tasas.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.LostFoundQuery{}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.LostFound(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Answer})
+		},
+	}
+}
+
 // toolDoctor is the local diagnosis: it reads the installation and never
 // touches the network, so it is safe for an agent to call at any time.
 func toolDoctor(a *app.App) Tool {

@@ -59,11 +59,14 @@ type Runner struct {
 }
 
 // Run executes one vigilance: probe, fingerprint, deliver the changes, save
-// the state. The first run of a watch delivers nothing: the baseline is
-// stored, so a runner that starts up does not flood the channels with
+// the state. The first run that sees entries delivers nothing: the baseline
+// is stored, so a runner that starts up does not flood the channels with
 // everything the source currently serves; from the second run on, every
-// entry whose fingerprint differs is an event. meta.last_entry_id in the
-// run answer carries what the baseline left.
+// entry whose fingerprint differs is an event. A run that answers zero
+// entries is also a run (JD-A-001): it stores the empty reference, so the
+// next run that sees an entry compares against it and delivers instead of
+// taking the first sighting for a baseline. meta.last_entry_id in the run
+// answer carries what the baseline left.
 func (r *Runner) Run(ctx context.Context, spec Spec) (RunResult, error) {
 	res := RunResult{WatchID: spec.ID, Kind: spec.Kind, Delivered: map[string]int{}}
 	if !IsKnown(spec.Kind) {
@@ -88,7 +91,15 @@ func (r *Runner) Run(ctx context.Context, spec Spec) (RunResult, error) {
 		return res, err
 	}
 	if len(entries) == 0 {
-		res.Notice = "La fuente no sirvió ninguna entrada para este asunto: nada que comparar."
+		// A run that answers zero entries is still a run (JD-A-001): the
+		// state is saved with an empty anchor and the run's stamp, the
+		// same fields the state always stores, so the next run that sees
+		// an entry compares against this reference and delivers the event
+		// through the sinks instead of taking it for the baseline.
+		if err := r.State.Save(spec.ID, "", "", r.Now().Format(time.RFC3339)); err != nil {
+			return res, &Error{Code: ErrDelivery, Message: fmt.Sprintf("No se pudo guardar el estado de la vigilancia: %v.", err)}
+		}
+		res.Notice = "La fuente no sirvió ninguna entrada para este asunto: se guarda la referencia y se avisará cuando la publique."
 		return res, nil
 	}
 

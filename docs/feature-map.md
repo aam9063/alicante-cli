@@ -628,20 +628,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecha (Ola 6B · DIA-05 · T1-T6).
 
 ## towing (alias: grua)
-- Qué es (para la persona): Grúa y depósito de vehículos.
-- Subcomandos y flags: sin subcomandos todavía (§5.1 define `towing` sin flags).
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante towing --json` (el cuerpo llega con la Ola 6B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): El depósito municipal de vehículos: dónde está, las tasas publicadas según el caso, la documentación a presentar y el horario del depósito. Las tasas se citan, no se calculan: el comando no suma importes ni elige «según el caso» por nadie.
+- Subcomandos y flags: sin subcomandos y sin argumentos (§5.1 define `towing` sin flags). Comunes de §5.2 (`--refresh`, `--offline`, `--json`, `--jsonl`; `--json` y `--jsonl` son excluyentes). Un argumento posicional o `--grep`/`--limit`/`--since`/`--until` se rechazan con exit 2: la ficha es una sola y no hay lista que filtrar.
+- Cómo reproducir: `ALICANTE_BASE_URL_GRUA=<servidor de capturas> bin/alicante towing --json` (patrón `make e2e`: un httptest con `testdata/grua/`; sin servidor no hay red en los tests).
+- Herramienta MCP: `towing` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 29.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: SRC-GRUA · fichas de trámite y ordenanza fiscal (tasas) · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: no hay consulta por matrícula en línea («en breve» según la web): vigilancia `service-online` cuando aparezca.
-- Estado: pendiente (Ola 6B · DIA-06).
+- Código: internal/cli/towing.go → internal/app/towing.go → internal/source/grua/ (ficha de trámite) + índice local de equipamientos (internal/app/places.go, tabla `facilities`) para el horario del depósito.
+- Fuente: SRC-GRUA · `https://www.alicante.es/es/tramites/retirada-del-deposito-municipal-vehiculo-que-ha-sido-retirado-encontrarse-mal-estacionado` (una petición GET anónima) · caché 24 h (fichas de trámite; §7.2). El horario del depósito vive en otra ficha (SRC-EQUIP, `deposito-municipal-vehiculos-babel`): llega del índice local de `places sync`, con su fuente y su fecha; con el índice sin la ficha no se inventa ningún horario y `meta.notice` lo dice.
+- Fila legal: docs/legal.md#SRC-GRUA (firmada el 2026-12-11; lecturas en origen del 2026-12-13 anotadas en la fila; la licencia queda pendiente).
+- Esquema: `schemas/towing.json` (el ítem único de trámite con el bloque `depot` del índice; goldens `towing.txt`, `towing.json`, `towing.jsonl`).
+- Capturas: `testdata/grua/retirada-deposito-mal-estacionado.html` (ficha de trámite completa, leída en origen el 2026-12-13, teléfonos enmascarados), `testdata/grua/deposito-municipal-vehiculos-babel.html` (ficha de equipamiento del depósito, misma fecha) y `testdata/perdidos/objetos-perdidos.html` (la tercera de la ola), con su ficha en `testdata/grua/README.md`.
+- Trampas conocidas: son TRES tipos de contenido distintos en la misma ola — la ficha de grúa es `node-type-tramites` (campos `field-tramite-*`), la del depósito `node-type-equipamientos` (SRC-EQUIP, ya parseada) y la de objetos perdidos `node-type-contenidos` —, así que `towing` y `lost-found` llevan parser propio y no comparten forma (DIA-06 L2); el horario del depósito no está en la ficha de trámite («Nunca cierra.» está en el equipamiento): se sirve con su fuente y su fecha del índice local, nunca duplicado a mano (L4); las tasas son las de la propia ficha, citadas verbatim con su remisión a la ordenanza fiscal: no se calculan ni se resumen (L3); no hay consulta por matrícula en línea: el inventario del proyecto registra que el Ayuntamiento anunció una plataforma para esa consulta, pero las fichas capturadas el 2026-12-13 no publican ese anuncio (JD-A-005); va en `meta.notice` y la vigilancia `service-online` (asunto «matrícula», una consulta por vigilancia) avisa cuando aparezca; los teléfonos de la ficha van enmascarados en la captura (`[[TELEFONO_OCULTO]]`).
+- Estado: hecha (Ola 6B · DIA-06 · T1-T8).
 
 ## places (alias: equipamientos)
 - Qué es (para la persona): Bibliotecas, centros sociales, mercados, oficinas, polideportivos y museos: dirección, teléfono, horario y, si lo pides, si está abierto ahora. El inventario lo construye `places sync` en un índice local; el portal no publica ningún listado de equipamientos.
@@ -676,20 +676,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecha (Ola 6B · DIA-03 · T3-T6).
 
 ## lost-found (alias: objetos-perdidos)
-- Qué es (para la persona): Oficina de objetos perdidos.
-- Subcomandos y flags: sin subcomandos todavía (§5.1 define `lost-found` sin flags).
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante lost-found --json` (el cuerpo llega con la Ola 6B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): La oficina de objetos perdidos de la Policía Local: su procedimiento, su horario y su dirección, tal como los publica la página.
+- Subcomandos y flags: sin subcomandos y sin argumentos (§5.1 define `lost-found` sin flags). Comunes de §5.2 (`--refresh`, `--offline`, `--json`, `--jsonl`; `--json` y `--jsonl` son excluyentes). Un argumento posicional o `--grep`/`--limit`/`--since`/`--until` se rechazan con exit 2: el procedimiento es uno solo y no hay lista que filtrar.
+- Cómo reproducir: `ALICANTE_BASE_URL_PERDIDOS=<servidor de capturas> bin/alicante lost-found --json` (patrón `make e2e`: un httptest con `testdata/perdidos/`; sin servidor no hay red en los tests).
+- Herramienta MCP: `lost_found` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 31.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
-- Código: pendiente.
-- Fuente: SRC-PERDIDOS · fichas de la Policía Local · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: la consulta en línea anunciada («en breve») todavía no existe: vigilancia `service-online`.
-- Estado: pendiente (Ola 6B · DIA-06).
+- Código: internal/cli/lostfound.go → internal/app/lostfound.go → internal/source/perdidos/.
+- Fuente: SRC-PERDIDOS · `https://www.alicante.es/es/contenidos/objetos-perdidos` (una petición GET anónima) · caché 24 h (página estática de contenido municipal, como las otras páginas de contenido del portal; su sello propio llega en `meta.published_at` desde `og:updated_time`).
+- Fila legal: docs/legal.md#SRC-PERDIDOS (firmada el 2026-12-11; lecturas en origen del 2026-12-13 anotadas en la fila; la licencia queda pendiente).
+- Esquema: `schemas/lost_found.json` (el ítem único de procedimiento; goldens `lost-found.txt`, `lost-found.json`, `lost-found.jsonl`).
+- Capturas: `testdata/perdidos/objetos-perdidos.html` (página completa, leída en origen el 2026-12-13) con su ficha en `testdata/grua/README.md`.
+- Trampas conocidas: la página es `node-type-contenidos`, no una ficha de trámite: otro parser propio (DIA-06 L2); el anuncio del portal en línea se sirve como lo que es, un hecho sobre la página («la página anuncia que…», campo `online_query_announced`), nunca como un servicio disponible (L5): hoy no hay ninguna consulta en línea de objetos perdidos y `meta.notice` lo dice; la oficina no publica teléfono propio ni tasas: van a `meta.notice`, nunca inventados; la devolución por correo, por la Policía Local del municipio de los documentos o por el consulado es lo que la propia página escribe, párrafo a párrafo; una página que pierde el procedimiento, el «Horario» o la oficina sale con código 7 (la forma capturada es la única que el parser sirve), pero si lo que pierde es el anuncio del portal no es código 7: el hecho se sirve sin fijar (`online_query_announced: null`, con la notice de que la página ya no lo publica) y la vigilancia `service-online` (asunto «portal», una consulta por vigilancia) vigila el anuncio y avisa cuando se haga real (JD-A-003).
+- Estado: hecha (Ola 6B · DIA-06 · T1-T8).
 
 ## report-issue (alias: aviso)
 - Qué es (para la persona): Canales oficiales para avisar de incidencias.
@@ -734,7 +734,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: no todavía.
 - Código: `internal/watch/` (motor, tipos, intervalos, sinks y cargas HTTP) ← `internal/app/watch.go` (caso de uso: probes por tipo, credenciales del entorno, config 0600 y `store.watch_state`) ← `internal/cli/watch.go` (cuerpo, render y goldens).
-- Fuente: ninguna propia (vigila las fuentes ya servidas por tipo, §5.3; los tipos con fuente pendiente —`ecopoint`, `water`, `service-online`, `housing-*`, `sports-*`, `track`, `sports-school`— se registran con su intervalo y su asunto, y `watch run` rechaza consultarlos nombrando su tarea, no se inventa nada).
+- Fuente: ninguna propia (vigila las fuentes ya servidas por tipo, §5.3; los tipos con fuente pendiente —`ecopoint`, `water`, `housing-*`, `sports-*`, `track`, `sports-school`— se registran con su intervalo y su asunto, y `watch run` rechaza consultarlos nombrando su tarea, no se inventa nada).
 - Fila legal: pendiente (no consulta ninguna web nueva; los sinks apuntan a donde la persona configure).
 - Esquema: `schemas/watch.json` (la vigilancia guardada) y `schemas/watch_event.json` (el aviso que entrega un sink).
 - Capturas: ninguna todavía (los dobles de test viven en el código: `httptest` para webhook/telegram/ntfy, binario falso en el PATH para desktop, servidor SMTP mínimo en 127.0.0.1).
