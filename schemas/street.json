@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/street.json",
+  "title": "Street",
+  "description": "One item of the `street` answer (DIA-03, SRC-GUIA): a candidate of the official street catalogue — the official name verbatim and the official code —, the geometry summary of the chosen candidate in the source's own CRS, or one nearby facility resolved from the local `places` index. What the service does not publish (barrio, district, nearby-facilities relation) is said in meta.notice, never guessed in.",
+  "oneOf": [
+    {
+      "description": "One candidate: the official name of the street exactly as the callejero publishes it (its uppercase form) and its official code.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "code", "chosen"],
+      "properties": {
+        "kind": {
+          "description": "candidate",
+          "const": "candidate"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "description": "the official street code of the callejero",
+          "type": "string",
+          "minLength": 1
+        },
+        "chosen": {
+          "description": "true on the candidate whose geometry the answer serves (the service's own top ranking); the only derived field of the item",
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "description": "The geometry summary of the chosen candidate: the published type, the bounding box in the source's own CRS (EPSG:25830, UTM zone 30N, never converted to WGS84) and the counts of the published shape.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "code", "geometry_type", "crs", "crs_name", "box", "lines", "points", "segments"],
+      "properties": {
+        "kind": {
+          "description": "geometry",
+          "const": "geometry"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "geometry_type": {
+          "description": "the geometry type the service publishes",
+          "type": "string",
+          "minLength": 1
+        },
+        "crs": {
+          "description": "the coordinate reference system of the box, exactly as the source publishes it",
+          "type": "string",
+          "minLength": 1
+        },
+        "crs_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "box": {
+          "description": "the bounding box of the geometry, in EPSG:25830 metres, untouched (P-04)",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_easting", "min_northing", "max_easting", "max_northing"],
+          "properties": {
+            "min_easting": {
+              "type": "number"
+            },
+            "min_northing": {
+              "type": "number"
+            },
+            "max_easting": {
+              "type": "number"
+            },
+            "max_northing": {
+              "type": "number"
+            }
+          }
+        },
+        "lines": {
+          "description": "count of published lines",
+          "type": "integer",
+          "minimum": 0
+        },
+        "points": {
+          "description": "count of published vertices",
+          "type": "integer",
+          "minimum": 0
+        },
+        "segments": {
+          "description": "count of published segments",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "description": "One nearby facility, resolved from the local `places` index (DIA-02) by distance in UTM over the street geometry, radius 500 m. The service publishes no nearby-facilities relation: this is the only cross the row serves, and only while the index has rows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "distance_m", "source", "source_url", "indexed_at"],
+      "properties": {
+        "kind": {
+          "description": "nearby",
+          "const": "nearby"
+        },
+        "id": {
+          "description": "the /es/equipamientos/<slug> identifier of the facility sheet in the local index",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "facility_kind": {
+          "description": "the innermost level of the published taxonomy («Bibliotecas»); null when the sheet names no type",
+          "type": ["string", "null"]
+        },
+        "address": {
+          "description": "the address the sheet renders; null when it publishes none",
+          "type": ["string", "null"]
+        },
+        "distance_m": {
+          "description": "the distance to the street geometry, in metres over the UTM coordinates, rounded to the nearest metre",
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "description": "the facility's own source (the equipamientos portal)",
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "indexed_at": {
+          "description": "the date the index was synced for this row; null when the stored row carries no readable stamp, which meta.notice then counts",
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    }
+  ]
+}

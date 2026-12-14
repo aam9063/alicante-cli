@@ -20,6 +20,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/eco"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/equip"
+	"github.com/aam9063/alicante-cli/internal/source/guia"
 	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
@@ -118,6 +119,7 @@ type App struct {
 	sede      HolidaysSource
 	carpeta   CarpetaSource
 	cita      CitaSource
+	street    StreetSource
 	now       func() time.Time
 	version   string
 
@@ -252,6 +254,7 @@ func New(version string, opts ...Option) *App {
 		sede:         sedeClient,
 		carpeta:      sedeClient,
 		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
+		street:       guia.NewClient(os.Getenv(streetBaseEnv), version),
 		now:          time.Now,
 		version:      version,
 		slotsMemo:    map[string]slotsEntry{},

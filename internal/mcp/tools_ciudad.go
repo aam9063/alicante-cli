@@ -124,6 +124,56 @@ func toolPlaceShow(a *app.App) Tool {
 	}
 }
 
+// toolStreet answers the `street` row (DIA-03): one read of the official
+// street catalogue of the Guía Urbana, with the candidates and the geometry
+// of the chosen one, in the source's own coordinates.
+func toolStreet(a *app.App) Tool {
+	return Tool{
+		Name:        "street",
+		Description: "Callejero oficial de la Guía Urbana: busca el texto sobre el catálogo oficial de vías y sirve los candidatos con su nombre oficial (en mayúsculas, tal como lo escribe el callejero) y su código oficial, más la geometría del primer candidato con su caja en UTM huso 30N (EPSG:25830), tal como la publica la fuente, sin convertir. La Guía Urbana no publica barrio ni distrito ni equipamientos cercanos: los cercanos salen del índice local de `places` (radio de 500 m sobre el trazo) solo cuando el índice tiene filas.",
+		InputSchema: objectSchema([]string{"text"}, map[string]prop{
+			"text":    stringProp("el texto de la vía a buscar en el catálogo oficial del callejero"),
+			"limit":   intProp("máximo de candidatos a devolver"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("text", "limit", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.StreetQuery{}
+			if q.Text, err = readRequiredString(av, "text"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Limit, err = av.limit(); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.Street(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			items := make([]any, 0, len(res.Candidates)+len(res.Nearby)+1)
+			for _, cand := range res.Candidates {
+				items = append(items, cand)
+			}
+			if res.Geometry != nil {
+				items = append(items, *res.Geometry)
+			}
+			for _, near := range res.Nearby {
+				items = append(items, near)
+			}
+			return successResult(res.Meta, items)
+		},
+	}
+}
+
 // toolDoctor is the local diagnosis: it reads the installation and never
 // touches the network, so it is safe for an agent to call at any time.
 func toolDoctor(a *app.App) Tool {

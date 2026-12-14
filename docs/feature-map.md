@@ -660,20 +660,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecha (Ola 6B · DIA-02 · T2-T7).
 
 ## street (alias: calle)
-- Qué es (para la persona): Callejero oficial.
-- Subcomandos y flags: `street NOMBRE`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante street Explanada --json` (el cuerpo llega con la Ola 6B).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): Callejero oficial de la Guía Urbana: busca el texto sobre el catálogo oficial de vías de guiaurbana.alicante.es y sirve los candidatos con su nombre oficial (en mayúsculas, tal como lo escribe el callejero) y su código oficial, más la geometría del primer candidato: su caja en UTM huso 30N (EPSG:25830), tal como la publica la fuente y sin convertir.
+- Subcomandos y flags: `street TEXTO [--limit N] [--refresh] [--offline]` más los comunes (`--json`, `--jsonl`; `--json` y `--jsonl` son excluyentes). Varios palabras se unen con espacios. Sin texto, error de uso (exit 2); `--limit` negativo, error de uso (exit 2). `--grep`, `--since` y `--until` se rechazan (exit 2) porque no pueden cambiar nada: la búsqueda es el texto indicado y el servicio ya responde con su orden. Una consulta sin resultados sale 0 y lo dice (el servicio responde 200 con la lista vacía).
+- Cómo reproducir: `ALICANTE_BASE_URL_GUIA=<servidor de capturas> bin/alicante street mayor --json` (patrón `make e2e`: un httptest en 127.0.0.1 con `testdata/guia/`; sin servidor no hay red en los tests).
+- Herramienta MCP: `street` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 31.
 - Pantalla TUI: ninguna todavía.
-- Buscable con `search`: sí (índice del callejero oficial).
-- Código: pendiente → `internal/source/opendata/` (§8.3).
-- Fuente: SRC-OPEN y SRC-GUIA · `datosabiertos.alicante.es` (callejero CSV/XLS) · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas; la licencia de cada conjunto se copia en `meta.license`).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: los conjuntos de datos abiertos tienen licencias mezcladas (ODbL, CC BY, sin especificar).
-- Estado: pendiente (Ola 6B · DIA-03).
+- Buscable con `search`: no todavía (la ola no añade el callejero al buscador universal).
+- Código: internal/cli/street.go → internal/app/street.go → internal/source/guia/ + índice local de equipamientos (internal/app/places.go, tabla `facilities` de internal/store).
+- Fuente: SRC-GUIA · `guiaurbana.alicante.es/callejero/servicios/direccion/` (el mismo host del visor; el servicio se descubrió en el bundle de la SPA, `/main-77JJRPKB.js`, decisión del dueño S8: la vía SRC-OPEN del callejero CSV queda fuera de esta ola) · caché 7 días para las dos lecturas (§7.2 no nombra ventana para el callejero; elegida la de los datos estáticos, decisión en `odd/tasks/DIA-03-street.md` L6).
+- Fila legal: docs/legal.md#SRC-GUIA (firmada el 2026-12-11; lecturas en origen del 2026-12-13 anotadas en la fila; la licencia queda pendiente).
+- Esquema: `schemas/street.json` (candidato, resumen de geometría y equipamiento cercano; goldens `street.txt`, `street.json`, `street.jsonl`, `street-empty.txt`, `street-empty.json`).
+- Capturas: `testdata/guia/direccion-mayor.json`, `testdata/guia/direccion-sin-resultados.json`, `testdata/guia/direccion-C3985-geojson.json` (leídas en origen el 2026-12-13) con su ficha en `testdata/guia/README.md`.
+- Trampas conocidas: el visor es una SPA Angular y su HTML no lleva ni una calle; el servicio vive en el bundle (`/main-77JJRPKB.js`) y es el mismo host (ruta relativa `/callejero/servicios/direccion/`), así que no hay fuente nueva que declarar; el servicio no publica barrio ni distrito (el GeoJSON no trae `properties`) ni una relación de equipamientos cercanos: va a `meta.notice`, y los cercanos salen solo del índice local de `places` (DIA-02) por distancia en UTM, radio de 500 m sobre el trazo, y solo si el índice tiene filas; las coordenadas son UTM (EPSG:25830), no WGS84: nunca se convierten (DIA-03 L4); el nombre oficial llega en mayúsculas; una consulta sin resultados responde 200 con la lista vacía y es un éxito (exit 0), no un error.
+- Estado: hecha (Ola 6B · DIA-03 · T3-T6).
 
 ## lost-found (alias: objetos-perdidos)
 - Qué es (para la persona): Oficina de objetos perdidos.

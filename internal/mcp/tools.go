@@ -45,6 +45,7 @@ func readTools() []func(*app.App) Tool {
 		toolZbe,
 		toolPlaces,
 		toolPlaceShow,
+		toolStreet,
 		toolDoctor,
 		toolSearch,
 	}
