@@ -290,3 +290,199 @@ func TestWaterOutagesAnswersTheFixture(t *testing.T) {
 		t.Errorf("the handoff does not carry the published map:\n%s", text)
 	}
 }
+
+// censoMCPFixtureServer serves the five census sheets of testdata/censo
+// the way the portal serves them; the host is 127.0.0.1, the only host a
+// test may touch (ARRANQUE §10). The alta is testdata/censo/
+// inscripcion.html, the capture VIV-02 unified with the copy VIV-01
+// used to keep in testdata/vivienda (JD-A-004): every fixture reads one
+// file.
+func censoMCPFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(name string) []byte {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "censo", name))
+		if err != nil {
+			t.Fatalf("reading the committed census capture %s: %v", name, err)
+		}
+		return body
+	}
+	sheets := map[string]string{
+		// The five real slugs of the portal, as the table of
+		// internal/source/pmva pins them.
+		"/es/tramites/inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato-municipal":  "inscripcion.html",
+		"/es/tramites/renovacion-inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato": "renovacion.html",
+		"/es/tramites/modificacion-datos-inscripcion-censo-demandantes-viviendas-publicas-arrendamiento-del":   "modificacion.html",
+		"/es/tramites/baja-persona-censo-demandantes-viviendas-publicas-arrendamiento-del-patronato-municipal": "baja-persona.html",
+		"/es/tramites/baja-toda-unidad-convivencial-censo-demandantes-viviendas-publicas-arrendamiento-del":    "baja-unidad.html",
+	}
+	mux := http.NewServeMux()
+	for path, name := range sheets {
+		body := read(name)
+		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(body)
+		})
+	}
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestHousingCensusAnswersTheFixture drives the housing_census tool over
+// stdio against the five census sheets of testdata/censo (JD-A-002):
+// without an inscription date the reminder carries the published rule
+// and no dates for anyone; with one, it carries the arithmetic end; a
+// bad date answers the §6.3 usage error envelope, never a silent
+// rule-only reminder. The isolated XDG directories of the run stay
+// empty: the census opens no store and writes nothing (S3).
+func TestHousingCensusAnswersTheFixture(t *testing.T) {
+	dataDir, configDir := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataDir)
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	t.Setenv("ALICANTE_BASE_URL_PMVA", censoMCPFixtureServer(t).URL)
+	session := serverOverPipes(t, app.New("test"))
+
+	typed := func(t *testing.T, text string) struct {
+		Data []struct {
+			Kind            string `json:"kind"`
+			RenewalReminder *struct {
+				Rule            string `json:"rule"`
+				InscriptionDate string `json:"inscription_date"`
+				ValidityUntil   string `json:"validity_until"`
+			} `json:"renewal_reminder"`
+		} `json:"data"`
+		Meta struct {
+			Source string `json:"source"`
+		} `json:"meta"`
+	} {
+		t.Helper()
+		var typedEnv struct {
+			Data []struct {
+				Kind            string `json:"kind"`
+				RenewalReminder *struct {
+					Rule            string `json:"rule"`
+					InscriptionDate string `json:"inscription_date"`
+					ValidityUntil   string `json:"validity_until"`
+				} `json:"renewal_reminder"`
+			} `json:"data"`
+			Meta struct {
+				Source string `json:"source"`
+			} `json:"meta"`
+		}
+		if err := json.Unmarshal([]byte(text), &typedEnv); err != nil {
+			t.Fatalf("the tool answer is not an envelope with typed items: %v\n%s", err, text)
+		}
+		return typedEnv
+	}
+
+	// Without a date: the rule-only reminder over the five steps.
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "housing_census"})
+	if err != nil {
+		t.Fatalf("tools/call housing_census: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("housing_census answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if len(env.Data) != 5 {
+		t.Fatalf("housing_census carries %d items, want the five procedures\nTEXT:\n%s", len(env.Data), text)
+	}
+	if env.Meta.Source != "SRC-PMVA" {
+		t.Errorf("meta.source = %q, want SRC-PMVA", env.Meta.Source)
+	}
+	noDate := typed(t, text)
+	var reminders int
+	for _, item := range noDate.Data {
+		if item.Kind != "renovacion" {
+			if item.RenewalReminder != nil {
+				t.Errorf("the item %s carries a reminder that belongs to the renovación", item.Kind)
+			}
+			continue
+		}
+		reminders++
+		if item.RenewalReminder == nil {
+			t.Fatal("the renovación item carries no renewal reminder")
+		}
+		if item.RenewalReminder.Rule == "" {
+			t.Error("the rule-only reminder lost the published rule")
+		}
+		if item.RenewalReminder.InscriptionDate != "" || item.RenewalReminder.ValidityUntil != "" {
+			t.Errorf("without a date the reminder computed dates anyway: %q / %q", item.RenewalReminder.InscriptionDate, item.RenewalReminder.ValidityUntil)
+		}
+	}
+	if reminders != 1 {
+		t.Fatalf("the answer carries %d reminders, want 1\nTEXT:\n%s", reminders, text)
+	}
+
+	// With a date: the arithmetic end appears in the answer.
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "housing_census",
+		Arguments: map[string]any{
+			"inscription_date": "2025-03-14",
+		},
+	})
+	if err != nil {
+		t.Fatalf("tools/call housing_census with a date: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("housing_census with a date answered a tool error: %s", res.Content)
+	}
+	withDate := typed(t, textOf(t, res))
+	var dated bool
+	for _, item := range withDate.Data {
+		if item.Kind != "renovacion" || item.RenewalReminder == nil {
+			continue
+		}
+		dated = true
+		if got, want := item.RenewalReminder.InscriptionDate, "2025-03-14"; got != want {
+			t.Errorf("inscription_date = %q, want %q", got, want)
+		}
+		if got, want := item.RenewalReminder.ValidityUntil, "2027-03-14"; got != want {
+			t.Errorf("validity_until = %q, want %q (the arithmetic end of the passed date)", got, want)
+		}
+	}
+	if !dated {
+		t.Fatal("the dated answer lost the renovación reminder: a broken argument plumbing answers a rule-only reminder")
+	}
+
+	// A bad date: the §6.3 usage error envelope, never a silent
+	// rule-only reminder.
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "housing_census",
+		Arguments: map[string]any{
+			"inscription_date": "14-03-2025",
+		},
+	})
+	if err != nil {
+		t.Fatalf("tools/call housing_census with a bad date: %v", err)
+	}
+	if !res.IsError {
+		t.Fatal("a bad inscription_date must answer a tool error, not a silent rule-only reminder")
+	}
+	eType, eCode := decodeErrorEnvelope(t, textOf(t, res))
+	if eType != "usage" {
+		t.Errorf("error type = %q, want usage", eType)
+	}
+	if eCode != 2 {
+		t.Errorf("exit_code = %d, want 2", eCode)
+	}
+
+	// Nothing was stored: the isolated XDG directories carry no file
+	// before or after the three calls (S3: the date is never written).
+	for _, dir := range []string{dataDir, configDir} {
+		err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() {
+				t.Errorf("the MCP run wrote a file where nothing may be stored: %s", path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walking %s: %v", dir, err)
+		}
+	}
+}

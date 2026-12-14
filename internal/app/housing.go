@@ -30,6 +30,7 @@ import (
 type HousingSource interface {
 	FetchProgrammes(ctx context.Context, q pmva.Query) (pmva.ProgrammesPage, error)
 	FetchBases(ctx context.Context, q pmva.Query) (pmva.Bases, error)
+	FetchCensusProcedures(ctx context.Context, q pmva.Query) ([]pmva.CensusProcedure, error)
 }
 
 // housingBaseURLEnv is the environment variable the fetch harness uses to

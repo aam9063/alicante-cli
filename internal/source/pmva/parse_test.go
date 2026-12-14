@@ -137,7 +137,7 @@ func TestParseProgrammesChanged(t *testing.T) {
 // bases link, the documentation, and the identification handoff the
 // presentation block carries (never its tramitador URL).
 func TestParseCensusCapture(t *testing.T) {
-	sheet, err := parseCensus(fixture(t, "censo-solicitud-inscripcion.html"))
+	sheet, err := parseCensus(censoFixture(t, "inscripcion.html"))
 	if err != nil {
 		t.Fatalf("parseCensus: %v", err)
 	}
@@ -174,7 +174,7 @@ func TestParseCensusCapture(t *testing.T) {
 // identification tramitador the census sheet links is never carried in
 // any parsed field — the submission is a handoff the person makes.
 func TestParseCensusNeverCarriesTheTramitadorURL(t *testing.T) {
-	body := fixture(t, "censo-solicitud-inscripcion.html")
+	body := censoFixture(t, "inscripcion.html")
 	sheet, err := parseCensus(body)
 	if err != nil {
 		t.Fatalf("parseCensus: %v", err)
@@ -200,7 +200,7 @@ func (s CensusSheet) stringDump() string {
 // TestParseCensusChanged: a body that lost the fields the capture
 // documents stops with source_changed.
 func TestParseCensusChanged(t *testing.T) {
-	body := fixture(t, "censo-solicitud-inscripcion.html")
+	body := censoFixture(t, "inscripcion.html")
 	trimmed := strings.Replace(string(body), "field-tramite-bases", "field-tramite-otro", 1)
 	if _, err := parseCensus([]byte(trimmed)); err == nil {
 		t.Fatal("a sheet without its bases field parsed anyway")
