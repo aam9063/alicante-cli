@@ -170,6 +170,14 @@ func programmeID(name string) string {
 	return strings.Join(words, "-")
 }
 
+// SlugID answers the stable identifier of a published name: the folded
+// name as a slug, the same one the programmes carry. The callers outside
+// the package (the use-case layer of VIV-04) use it for the published
+// title of the Bono news, whose identifier is the title itself.
+func SlugID(name string) string {
+	return programmeID(name)
+}
+
 // keepSlug keeps the letters and digits of one word of the identifier.
 func keepSlug(w string) string {
 	var b strings.Builder

@@ -26,11 +26,15 @@ import (
 )
 
 // HousingSource is the fetch interface of the Patronato documents the use
-// cases need; the real implementation lives in internal/source/pmva.
+// cases need; the real implementation lives in internal/source/pmva. The
+// two Bono fetches (VIV-04) cross the news and the bases of the municipal
+// call.
 type HousingSource interface {
 	FetchProgrammes(ctx context.Context, q pmva.Query) (pmva.ProgrammesPage, error)
 	FetchBases(ctx context.Context, q pmva.Query) (pmva.Bases, error)
 	FetchCensusProcedures(ctx context.Context, q pmva.Query) ([]pmva.CensusProcedure, error)
+	FetchBonoNews(ctx context.Context, q pmva.Query) (pmva.BonoNews, error)
+	FetchBonoBases(ctx context.Context, q pmva.Query) (pmva.BonoBases, error)
 }
 
 // housingBaseURLEnv is the environment variable the fetch harness uses to

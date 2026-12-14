@@ -486,3 +486,142 @@ func TestHousingCensusAnswersTheFixture(t *testing.T) {
 		}
 	}
 }
+
+// ---- VIV-04: the housing_calls stdio call test ----
+
+// bonoBDNSFixtureServer serves the two endpoints the BDNS client touches:
+// the first search page, whose content is built in the test (the Bono
+// convocatoria of SPIKE-14 narrowed in by its published title, one
+// non-housing convocatoria of the same emisor and one row of another
+// municipio the emisor criterion leaves out), and one detail per kept
+// convocatoria. Nothing is committed and nothing is real network.
+func bonoBDNSFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	search := `{"content":[` +
+		`{"id":700001,"numeroConvocatoria":"904546","descripcion":"AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026","fechaRecepcion":"2026-05-11","nivel1":"LOCAL","nivel2":"ALICANTE","nivel3":"AYUNTAMIENTO DE ALICANTE"},` +
+		`{"id":700002,"numeroConvocatoria":"904547","descripcion":"SUBVENCIONES A ASOCIACIONES DE FESTIVALES DE LA CIUDAD","fechaRecepcion":"2026-05-12","nivel1":"LOCAL","nivel2":"ALICANTE","nivel3":"AYUNTAMIENTO DE ALICANTE"},` +
+		`{"id":700003,"numeroConvocatoria":"904548","descripcion":"AYUDAS PARA EL MANTENIMIENTO DE VIVIENDAS EN BENISSA","fechaRecepcion":"2026-05-12","nivel1":"LOCAL","nivel2":"BENISSA","nivel3":"AYUNTAMIENTO DE BENISSA"}` +
+		`],"last":true}`
+	details := map[string]string{
+		"904546": `{"codigoBDNS":"904546","descripcion":"AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026","presupuestoTotal":248000.0,"fechaInicioSolicitud":"2026-12-01","fechaFinSolicitud":"2027-01-31","tiposBeneficiarios":[{"descripcion":"Personas físicas"}]}`,
+		"904547": `{"codigoBDNS":"904547","descripcion":"SUBVENCIONES A ASOCIACIONES DE FESTIVALES DE LA CIUDAD"}`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/bdnstrans/api/convocatorias/busqueda":
+			_, _ = w.Write([]byte(search))
+		case "/bdnstrans/api/convocatorias":
+			detail, ok := details[r.URL.Query().Get("numConv")]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write([]byte(detail))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// bonoDOGVFixtureServer serves one day of the DOGV built in the test: two
+// announcements of the Ayuntamiento, one of them a housing one by its
+// published title. The date the client asks for never changes the body:
+// the day is what the fixture says, and the fixed fechaSumario stamps it.
+func bonoDOGVFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	day := `{"cabecera":{"numeroDogv":10511,"fecha":"14-12-2026","any":"2026"},"disposiciones":[` +
+		`{"id":1,"titulo":"RESOLUCIÓN DE 8 DE MAYO DE 2026, SOBRE AYUDAS AL ALQUILER DE VIVIENDA PARA JÓVENES","seccion":{"id":1,"descripcion":"I. DISPOSICIONES GENERALES"},"subseccion":{"id":2,"descripcion":"Ayuntamiento de Alicante"},"paginaInicial":"1234","organismo":"Ayuntamiento de Alicante","consolidacion":false,"fechaPublicacion":"14/12/2026","codigoInsercion":"2026/11234","numOrden":1,"urlPdf":"","borrador":false},` +
+		`{"id":2,"titulo":"ANUNCIO DE LICITACIÓN DEL SERVICIO DE LIMPIEZA VIARIA","seccion":{"id":1,"descripcion":"III. CONVENIOS Y ACUERDOS"},"subseccion":{"id":2,"descripcion":"Ayuntamiento de Alicante"},"paginaInicial":"1240","organismo":"Ayuntamiento de Alicante","consolidacion":false,"fechaPublicacion":"14/12/2026","codigoInsercion":"2026/11235","numOrden":2,"urlPdf":"","borrador":false}` +
+		`],"fechaSumario":"14-12-2026"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(day))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestHousingCallsAnswersTheFixture drives the housing_calls tool over
+// stdio (the lesson of VIV-02: pinning a name is not enough), with the
+// BDNS, DOGV and pmva clients over loopback fixtures built in the test —
+// the news and the bases are the committed captures of the call, the BDNS
+// and DOGV bodies are built here and never real network. The answer is
+// the §6.1 envelope with the three kinds, the narrowing is said in
+// meta.notice and the handler really runs.
+func TestHousingCallsAnswersTheFixture(t *testing.T) {
+	dataDir, configDir := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataDir)
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	news, err := os.ReadFile(filepath.Join("..", "..", "testdata", "convocatorias", "bono-noticia.html"))
+	if err != nil {
+		t.Fatalf("reading the committed news capture: %v", err)
+	}
+	bases, err := os.ReadFile(filepath.Join("..", "..", "testdata", "convocatorias", "bases-bono-2026.pdf"))
+	if err != nil {
+		t.Fatalf("reading the committed bases capture: %v", err)
+	}
+	pmvaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(news)
+		case "/sites/default/files/documentos/202605/bases-aprobadas-jgl-28-04-2026.pdf":
+			w.Header().Set("Content-Type", "application/pdf")
+			_, _ = w.Write(bases)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(pmvaSrv.Close)
+	t.Setenv("ALICANTE_BASE_URL_PMVA", pmvaSrv.URL)
+	t.Setenv("ALICANTE_BASE_URL_BDNS", bonoBDNSFixtureServer(t).URL)
+	t.Setenv("ALICANTE_BASE_URL_DOGV", bonoDOGVFixtureServer(t).URL)
+	session := serverOverPipes(t, app.New("test"))
+
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "housing_calls"})
+	if err != nil {
+		t.Fatalf("tools/call housing_calls: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("housing_calls answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if len(env.Data) != 3 {
+		t.Fatalf("housing_calls carries %d items, want the three kinds (bono, bdns, dogv)\nTEXT:\n%s", len(env.Data), text)
+	}
+	if env.Meta.Source != "SRC-PMVA" {
+		t.Errorf("meta.source = %q, want SRC-PMVA", env.Meta.Source)
+	}
+	if !strings.Contains(text, "904546") {
+		t.Error("the answer lost the BDNS convocatoria of the fixture")
+	}
+	if !strings.Contains(text, "se acotó por el título publicado") {
+		t.Error("meta.notice does not say how the crossing was narrowed")
+	}
+	if strings.Contains(strings.ToLower(text), "cumples") || strings.Contains(strings.ToLower(text), "tienes derecho") {
+		t.Error("the answer asserts eligibility")
+	}
+	// The --open argument reaches the handler: only the convocatoria whose
+	// published window covers today survives the filter, and the tool
+	// still answers an envelope.
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "housing_calls",
+		Arguments: map[string]any{
+			"open": true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("tools/call housing_calls with open: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("housing_calls with open answered a tool error: %s", res.Content)
+	}
+	opened := decodeEnvelope(t, textOf(t, res))
+	if len(opened.Data) != 1 {
+		t.Fatalf("housing_calls with open carries %d items, want the one whose published window covers today\nTEXT:\n%s", len(opened.Data), textOf(t, res))
+	}
+}

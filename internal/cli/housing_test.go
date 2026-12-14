@@ -386,6 +386,11 @@ func TestHousingRefusesWhatItCannotAnswer(t *testing.T) {
 		{"grep on the listing", []string{"housing", "programs", "--grep", "jovenes"}},
 		{"grep on the answer", []string{"housing", "requirements", "general", "--grep", "jovenes"}},
 		{"limit on the answer", []string{"housing", "requirements", "general", "--limit", "1"}},
+		{"json with jsonl on calls", []string{"housing", "calls", "--json", "--jsonl"}},
+		{"grep on the calls", []string{"housing", "calls", "--grep", "bono"}},
+		{"limit on the calls", []string{"housing", "calls", "--limit", "1"}},
+		{"argument on the calls", []string{"housing", "calls", "abierto"}},
+		{"argument on the calls alias", []string{"vivienda", "convocatorias", "abiertas"}},
 	}
 	for _, tc := range cases {
 		stdout, _, code := runMain(tc.args...)
@@ -1039,5 +1044,323 @@ func TestHousingCensusHelpNamesTheForm(t *testing.T) {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("the help of the row does not name %q\n%s", want, stdout)
 		}
+	}
+}
+
+// ---- VIV-04: `housing calls`, the crossed convocatorias ----
+
+// housingCallsSampleNotice is the notice the goldens pin: the composition
+// the app-level tests pin over the stub crossing, written out here so the
+// golden sample is deterministic.
+const housingCallsSampleNotice = "El estado abierto o cerrado de una convocatoria es aritmética sobre las fechas que publica la fuente y la fecha de hoy, no una decisión: quien fija o prorroga el plazo es el órgano que convoca. No existe un listado público de convocatorias por municipio de EVha ni del Registro de Vivienda de la Comunitat Valenciana (SPIKE-14): lo de Alicante sale de BDNS y de la web municipal. La Generalitat publica su propio Bono Alquiler Joven por ejercicio, no por municipio: este comando no sirve la convocatoria de la Generalitat. El cruce con BDNS se acotó por el título publicado: solo entran las convocatorias cuyo título lleva una de estas palabras — vivienda, viviendas, alquiler, lloguer, habitatge, habitatges — (2 convocatorias del Ayuntamiento leídas en 1 página; 1 entraron). El DOGV se consultó en el número del día 2026-12-14: solo entran sus anuncios del Ayuntamiento, acotados por el mismo título publicado (3 disposiciones leídas; 1 entraron). Fuente de los datos: Base de Datos Nacional de Subvenciones (SNPSAP). El API advierte que la información es dinámica: los datos pueden corregirse, modificarse o eliminarse después de su extracción."
+
+// housingCallsSampleMeta is the meta of the golden answers, fixed.
+func housingCallsSampleMeta() output.Meta {
+	published := "2026-05-08T13:30:30+02:00"
+	return output.Meta{
+		Source:      "SRC-PMVA",
+		SourceURL:   "https://www.alicante.es/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda",
+		RetrievedAt: housingSampleStamp,
+		PublishedAt: &published,
+		Attribution: "Ayuntamiento de Alicante",
+		Notice:      strPtr(housingCallsSampleNotice),
+	}.WithAge(time.Date(2026, 12, 14, 12, 5, 0, 0, time.FixedZone("CET", 3600)))
+}
+
+// housingCallsSample is the deterministic crossing the goldens pin: the
+// three kinds of the capture (the Bono news, the BDNS convocatoria of
+// SPIKE-14 narrowed in by its published title, the DOGV announcement),
+// with the arithmetic states the fixed clock computes.
+func housingCallsSample() app.HousingCallsResult {
+	openFrom := "2026-05-14"
+	openTo := "2026-06-12"
+	closed := false
+	amount := "La cuantía de las ayudas podrá alcanzar un máximo de 400 euros mensuales con un máximo de 12 mensualidades en 2026, lo que permite recibir hasta 4.800 euros por beneficiario hasta agotar el crédito disponible."
+	deadline := "El plazo para presentación de solicitudes será del 14 de mayo de 2026 al 12 de junio de 2026 a través de la sede electrónica municipal mediante el trámite específico habilitado."
+	bdnsFrom := "2026-12-01"
+	bdnsTo := "2027-01-31"
+	open := true
+	budget := 248000.0
+	return app.HousingCallsResult{
+		Calls: []app.HousingCall{
+			{
+				ID:          "bases-ayudas-destinadas-al-alquiler-de-la-vivienda",
+				Kind:        "bono",
+				Source:      "SRC-PMVA",
+				SourceURL:   "https://www.alicante.es/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda",
+				RetrievedAt: housingSampleStamp,
+				Title:       "Bases Ayudas destinadas al Alquiler de la Vivienda.",
+				URL:         "https://www.alicante.es/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda",
+				Organ:       "Ayuntamiento de Alicante",
+				StatusDate:  "2026-05-08",
+				OpenFrom:    &openFrom,
+				OpenTo:      &openTo,
+				Open:        &closed,
+				Amount:      &amount,
+				Conditions: []string{
+					"Los solicitantes deberán presentar un contrato de arrendamiento de vivienda con un mínimo de duración de un año y un alquiler que no podrá exceder los 1.000 euros mensuales.",
+					"En ningún caso podrán presentarse solicitudes por arrendamientos de habitaciones ni subarrendamientos de viviendas.",
+				},
+				Deadline: &deadline,
+				Channels: []app.HousingLink{
+					{Label: "Enlace directo para tramitar la solicitud", URL: "https://www.alicante.es/es/tramites/ayudas-destinadas-al-alquiler-vivienda-2026"},
+				},
+				Evidence: []app.HousingEvidence{
+					{Date: strPtr("2026-05-08"), URL: "https://www.alicante.es/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda", Kind: "noticia"},
+					{URL: "https://www.alicante.es/sites/default/files/documentos/202605/bases-aprobadas-jgl-28-04-2026.pdf", Kind: "pdf"},
+				},
+				Bases: &app.HousingCallBases{
+					URL:    "https://www.alicante.es/sites/default/files/documentos/202605/bases-aprobadas-jgl-28-04-2026.pdf",
+					Engine: "pdftotext-xpdf",
+					Pages:  9,
+					Sections: []app.HousingCallSection{
+						{Number: "1", Heading: "OBJETO Y FINALIDAD", Lines: []string{"1.1 – El objeto de estas Bases es regular un programa de subvenciones, para el ejercicio 2026."}},
+						{Number: "3", Heading: "REQUISITOS DE LOS SOLICITANTES PARA PODER ACCEDER A LA AYUDA", Lines: []string{"a) Ser persona física mayor de edad de hasta 35 años cumplidos en el momento de la solicitud."}},
+						{Number: "7", Heading: "SOLICITUDES Y PLAZO", Lines: []string{"Las solicitudes, acompañadas de la documentación detallada en la Base 5, se presentarán únicamente mediante trámite electrónico."}},
+						{Number: "8", Heading: "CUANTÍA Y FINANCIACIÓN DE LAS AYUDAS", Lines: []string{"8.2 - La cuantía máxima de cada subvención otorgada al amparo de esta convocatoria no podrá exceder en ningún caso de 400 euros mensuales."}},
+					},
+				},
+			},
+			{
+				ID:          "904546",
+				Kind:        "bdns",
+				Source:      "EXT-BDNS",
+				SourceURL:   "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/busqueda",
+				RetrievedAt: housingSampleStamp,
+				Title:       "AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026",
+				URL:         "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/904546",
+				Organ:       "AYUNTAMIENTO DE ALICANTE",
+				StatusDate:  "2026-05-11",
+				OpenFrom:    &bdnsFrom,
+				OpenTo:      &bdnsTo,
+				Open:        &open,
+				Budget:      &budget,
+				Conditions:  []string{},
+				Channels:    []app.HousingLink{},
+				Evidence: []app.HousingEvidence{
+					{Date: strPtr("2026-05-11"), URL: "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/904546", Kind: "bdns"},
+				},
+			},
+			{
+				ID:          "2026/11234",
+				Kind:        "dogv",
+				Source:      "EXT-DOGV",
+				SourceURL:   "https://dogv.gva.es/dogv-portal/dogv?date=2026-12-14&lang=es",
+				RetrievedAt: housingSampleStamp,
+				Title:       "RESOLUCIÓN DE 8 DE MAYO DE 2026, SOBRE AYUDAS AL ALQUILER DE VIVIENDA PARA JÓVENES",
+				URL:         "https://dogv.gva.es/es/resultat-dogv?signatura=2026/11234",
+				Organ:       "Ayuntamiento de Alicante",
+				StatusDate:  "2026-12-14",
+				Conditions:  []string{},
+				Channels:    []app.HousingLink{},
+				Evidence: []app.HousingEvidence{
+					{Date: strPtr("2026-12-14"), URL: "https://dogv.gva.es/es/resultat-dogv?signatura=2026/11234", Kind: "boletin"},
+				},
+			},
+		},
+		Meta: housingCallsSampleMeta(),
+	}
+}
+
+// TestGoldenHousingCallsText pins the readable crossing: header with the
+// count, one block per call with its published data and its evidence, and
+// the footer with the sources, the freshness and the notice.
+func TestGoldenHousingCallsText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingCallsText(&buf, housingCallsSample()); err != nil {
+		t.Fatalf("renderHousingCallsText: %v", err)
+	}
+	checkGolden(t, "housing-calls.txt", buf.String())
+}
+
+// TestGoldenHousingCallsJSON pins the §6.1 envelope of the crossing.
+func TestGoldenHousingCallsJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingCallsEnvelope(&buf, housingCallsSample()); err != nil {
+		t.Fatalf("renderHousingCallsEnvelope: %v", err)
+	}
+	checkGolden(t, "housing-calls.json", buf.String())
+}
+
+// TestGoldenHousingCallsJSONL pins the one-envelope-per-line render
+// (CORE-01).
+func TestGoldenHousingCallsJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingCallsJSONL(&buf, housingCallsSample()); err != nil {
+		t.Fatalf("renderHousingCallsJSONL: %v", err)
+	}
+	checkGolden(t, "housing-calls.jsonl", buf.String())
+}
+
+// TestHousingCallsValidatesAgainstItsSchema: every data item of the
+// crossing validates against schemas/housing_call.json, its own file (the
+// contract of the row, S6).
+func TestHousingCallsValidatesAgainstItsSchema(t *testing.T) {
+	file, err := os.ReadFile(filepath.Join("..", "..", "schemas", "housing_call.json"))
+	if err != nil {
+		t.Fatalf("reading schemas/housing_call.json: %v", err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(file))
+	if err != nil {
+		t.Fatalf("parsing schemas/housing_call.json: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	compiler.AddResource("schemas/housing_call.json", doc)
+	sch, err := compiler.Compile("schemas/housing_call.json")
+	if err != nil {
+		t.Fatalf("compiling schemas/housing_call.json: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := renderHousingCallsEnvelope(&buf, housingCallsSample()); err != nil {
+		t.Fatalf("renderHousingCallsEnvelope: %v", err)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v", err)
+	}
+	for i, raw := range envelope.Data {
+		item, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("parsing data item %d: %v", i, err)
+		}
+		if err := sch.Validate(item); err != nil {
+			t.Errorf("data item %d does not validate against its schema: %v", i, err)
+		}
+	}
+}
+
+// housingCallsFixtureServers serves the three sources of the crossing over
+// loopback: the two committed captures of the Bono call, a BDNS search
+// page and detail built in the test (the emisor publishes the Bono
+// convocatoria of SPIKE-14 and one non-housing convocatoria), and a DOGV
+// day built in the test. No test listens on 0.0.0.0 and nothing touches
+// the real network (ARRANQUE §10).
+func housingCallsFixtureServers(t *testing.T) (pmvaURL, bdnsURL, dogvURL string) {
+	t.Helper()
+	news, err := os.ReadFile(filepath.Join("..", "..", "testdata", "convocatorias", "bono-noticia.html"))
+	if err != nil {
+		t.Fatalf("reading the committed news capture: %v", err)
+	}
+	bases, err := os.ReadFile(filepath.Join("..", "..", "testdata", "convocatorias", "bases-bono-2026.pdf"))
+	if err != nil {
+		t.Fatalf("reading the committed bases capture: %v", err)
+	}
+	pmvaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(news)
+		case "/sites/default/files/documentos/202605/bases-aprobadas-jgl-28-04-2026.pdf":
+			w.Header().Set("Content-Type", "application/pdf")
+			_, _ = w.Write(bases)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(pmvaSrv.Close)
+	search := `{"content":[` +
+		`{"id":700001,"numeroConvocatoria":"904546","descripcion":"AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026","fechaRecepcion":"2026-05-11","nivel1":"LOCAL","nivel2":"ALICANTE","nivel3":"AYUNTAMIENTO DE ALICANTE"},` +
+		`{"id":700002,"numeroConvocatoria":"904547","descripcion":"SUBVENCIONES A ASOCIACIONES DE FESTIVALES DE LA CIUDAD","fechaRecepcion":"2026-05-12","nivel1":"LOCAL","nivel2":"ALICANTE","nivel3":"AYUNTAMIENTO DE ALICANTE"},` +
+		`{"id":700003,"numeroConvocatoria":"904548","descripcion":"AYUDAS PARA EL MANTENIMIENTO DE VIVIENDAS EN BENISSA","fechaRecepcion":"2026-05-12","nivel1":"LOCAL","nivel2":"BENISSA","nivel3":"AYUNTAMIENTO DE BENISSA"}` +
+		`],"last":true}`
+	details := map[string]string{
+		"904546": `,{"codigoBDNS":"904546","descripcion":"AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026","presupuestoTotal":248000.0,"fechaInicioSolicitud":"2026-12-01","fechaFinSolicitud":"2027-01-31","tiposBeneficiarios":[{"descripcion":"Personas físicas"}]}`,
+		"904547": `,{"codigoBDNS":"904547","descripcion":"SUBVENCIONES A ASOCIACIONES DE FESTIVALES DE LA CIUDAD"}`,
+	}
+	bdnsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/bdnstrans/api/convocatorias/busqueda":
+			_, _ = w.Write([]byte(search))
+		case "/bdnstrans/api/convocatorias":
+			detail, ok := details[r.URL.Query().Get("numConv")]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write([]byte(strings.TrimPrefix(detail, ",")))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(bdnsSrv.Close)
+	day := `{"cabecera":{"numeroDogv":10511,"fecha":"14-12-2026","any":"2026"},"disposiciones":[` +
+		`{"id":1,"titulo":"RESOLUCIÓN DE 8 DE MAYO DE 2026, SOBRE AYUDAS AL ALQUILER DE VIVIENDA PARA JÓVENES","seccion":{"id":1,"descripcion":"I. DISPOSICIONES GENERALES"},"subseccion":{"id":2,"descripcion":"Ayuntamiento de Alicante"},"paginaInicial":"1234","organismo":"Ayuntamiento de Alicante","consolidacion":false,"fechaPublicacion":"14/12/2026","codigoInsercion":"2026/11234","numOrden":1,"urlPdf":"","borrador":false},` +
+		`{"id":2,"titulo":"ANUNCIO DE LICITACIÓN DEL SERVICIO DE LIMPIEZA VIARIA","seccion":{"id":1,"descripcion":"III. CONVENIOS Y ACUERDOS"},"subseccion":{"id":2,"descripcion":"Ayuntamiento de Alicante"},"paginaInicial":"1240","organismo":"Ayuntamiento de Alicante","consolidacion":false,"fechaPublicacion":"14/12/2026","codigoInsercion":"2026/11235","numOrden":2,"urlPdf":"","borrador":false}` +
+		`],"fechaSumario":"14-12-2026"}`
+	dogvSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(day))
+	}))
+	t.Cleanup(dogvSrv.Close)
+	return pmvaSrv.URL, bdnsSrv.URL, dogvSrv.URL
+}
+
+// TestHousingCallsServesTheAnswerOnBothPaths pins the equivalence of the
+// English row and its Spanish alias over the real clients: the crossing
+// runs the pmva, BDNS and DOGV clients over loopback fixtures and serves
+// the three kinds, and the alias carries the same honesty
+// engine-independently (S8).
+func TestHousingCallsServesTheAnswerOnBothPaths(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	pmvaURL, bdnsURL, dogvURL := housingCallsFixtureServers(t)
+	t.Setenv("ALICANTE_BASE_URL_PMVA", pmvaURL)
+	t.Setenv("ALICANTE_BASE_URL_BDNS", bdnsURL)
+	t.Setenv("ALICANTE_BASE_URL_DOGV", dogvURL)
+	for _, args := range [][]string{{"housing", "calls"}, {"vivienda", "convocatorias"}} {
+		stdout, stderr, code := runMain(args...)
+		if code != 0 {
+			t.Fatalf("alicante %v: exit %d, stderr %q", args, code, stderr)
+		}
+		if !strings.Contains(stdout, "[bono] Bases Ayudas destinadas al Alquiler de la Vivienda.") {
+			t.Errorf("alicante %v: stdout does not carry the municipal call", args)
+		}
+		if !strings.Contains(stdout, "904546") {
+			t.Errorf("alicante %v: stdout does not carry the BDNS convocatoria", args)
+		}
+		if !strings.Contains(stdout, "[dogv]") {
+			t.Errorf("alicante %v: stdout does not carry the DOGV announcement", args)
+		}
+		if !strings.Contains(stdout, "aritmética sobre las fechas publicadas") {
+			t.Errorf("alicante %v: the state is not declared as arithmetic", args)
+		}
+		if strings.Contains(stdout, "cumples") || strings.Contains(stdout, "tienes derecho") {
+			t.Errorf("alicante %v: the output asserts eligibility", args)
+		}
+	}
+}
+
+// TestHousingCallsJSONPathServesTheEnvelope: the --json render of the
+// crossing over the loopback fixtures is the §6.1 envelope with the three
+// items, whatever engine reads the bases PDF (S8).
+func TestHousingCallsJSONPathServesTheEnvelope(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	pmvaURL, bdnsURL, dogvURL := housingCallsFixtureServers(t)
+	t.Setenv("ALICANTE_BASE_URL_PMVA", pmvaURL)
+	t.Setenv("ALICANTE_BASE_URL_BDNS", bdnsURL)
+	t.Setenv("ALICANTE_BASE_URL_DOGV", dogvURL)
+	stdout, stderr, code := runMain("housing", "calls", "--json")
+	if code != 0 {
+		t.Fatalf("alicante housing calls --json: exit %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+		Meta struct {
+			Source string `json:"source"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 3 {
+		t.Fatalf("the envelope carries %d items, want the three kinds\n%s", len(envelope.Data), stdout)
+	}
+	if envelope.Meta.Source != "SRC-PMVA" {
+		t.Errorf("meta.source = %q, want SRC-PMVA", envelope.Meta.Source)
 	}
 }
