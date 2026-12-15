@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/perdidos"
 	"github.com/aam9063/alicante-cli/internal/source/pmva"
+	"github.com/aam9063/alicante-cli/internal/source/promociones"
 	"github.com/aam9063/alicante-cli/internal/store"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
@@ -796,6 +798,11 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 				}
 				out = append(out, entry)
 			}
+			// The engine anchors on entries[0] and reads the list as
+			// newest-first: without this order a new call in BDNS or DOGV —
+			// the very event this vigilance exists for — lands after the
+			// anchor and no event is delivered (JD-A-002).
+			housingCallNewestFirst(out)
 			return out, nil
 		},
 		// housing-renewal: the renewal reminder of the censo de
@@ -828,7 +835,72 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 				URL:   pmva.CensusProcedureURL(pmva.CensusRenovacion),
 			}}, nil
 		},
+		// housing-promo: one entry per promotion of the curated list whose
+		// state the portal still publishes through its news (VIV-05 T4). The
+		// probe loops the curated list (repository data: no promotion exists
+		// outside it), reads each latest evidence through the promotions
+		// package's own client and parser — never HTML again, and the base
+		// comes from the environment so the tests and the fetch harness point
+		// it at loopback (AGENTS.md §2) — and narrows over the published
+		// title and the promotion name folded, the way the other listing
+		// kinds do (the empty subject cannot reach a served kind:
+		// Spec.Validate demands one for SubjectGrep, and the guard keeps the
+		// probe honest if it is ever called directly). The state is the one
+		// the list serves — always resting on the captured evidence, never a
+		// decision about who qualifies (S4) — and the day is the one the
+		// evidence publishes. A piece the portal no longer serves answers no
+		// entry for that promotion (data, which lets the engine record the
+		// 0 → 1 transition when the piece reappears or a new state lands) and
+		// a failing source travels as its own typed error, never as silence.
+		"housing-promo": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			// One client per run: its cache lives in memory for this pass,
+			// so each piece is requested at most once here and a new run
+			// asks again (internal/httpx keeps no disk cache).
+			client := promociones.NewClient(armEnv(promoNewsBaseURLEnv), a.version)
+			subject := filter.Fold(spec.Subject)
+			out := make([]watch.Entry, 0, len(promociones.Curated))
+			for _, promotion := range promociones.Curated {
+				if len(promotion.Evidence) == 0 {
+					continue
+				}
+				evidence := promotion.Evidence[len(promotion.Evidence)-1]
+				news, found, err := client.FetchNews(ctx, evidence.URL)
+				if err != nil {
+					return nil, err
+				}
+				if !found {
+					continue
+				}
+				if spec.Subject != "" &&
+					!strings.Contains(filter.Fold(news.Title), subject) &&
+					!strings.Contains(filter.Fold(promotion.Name), subject) {
+					continue
+				}
+				out = append(out, watch.Entry{
+					ID:    "promocion-" + promotion.Slug,
+					State: string(promotion.Status),
+					Day:   promoNewsDayOf(news.PublishedAt),
+					Title: news.Title,
+					URL:   evidence.URL,
+				})
+			}
+			// Newest first, like the engine's anchor contract asks: a state
+			// change on a promotion that is not the first of the curated list
+			// becomes the anchor and delivers its event (JD-A-001).
+			housingCallNewestFirst(out)
+			return out, nil
+		},
 	}
+}
+
+// housingCallNewestFirst sorts the entries of a listing probe newest first
+// (newest Day on top, ties keeping the probe's own order): the engine anchors
+// on the first entry, so an older-first list would hide every change that is
+// not the first of it (VIV-05, JD-A-001 and JD-A-002).
+func housingCallNewestFirst(entries []watch.Entry) {
+	sort.SliceStable(entries, func(i, j int) bool {
+		return entries[i].Day.After(entries[j].Day)
+	})
 }
 
 // The wording the service-online probe watches, written pre-folded
@@ -949,6 +1021,29 @@ func housingCallStateOf(open *bool) string {
 	default:
 		return "cerrada"
 	}
+}
+
+// promoNewsBaseURLEnv is the environment variable the fetch harness uses
+// to point the promotions news client at a local fixture server
+// (AGENTS.md §2: make e2e; VIV-05 pass two).
+const promoNewsBaseURLEnv = "ALICANTE_BASE_URL_SRC_PROMO"
+
+// promoNewsDayOf reads the day a news piece publishes (its
+// article:published_time stamp, RFC3339, already validated by the parser)
+// as the calendar day of the stamp's own offset: the day the evidence
+// publishes, truncated to midnight so the fingerprint never shifts the
+// date across a time-zone conversion. A stamp that cannot be read leaves
+// the entry dayless (P-04: nothing is guessed).
+func promoNewsDayOf(stamp string) time.Time {
+	parsed, err := time.Parse(time.RFC3339, stamp)
+	if err != nil {
+		return time.Time{}
+	}
+	day, err := time.Parse(dateDayLayout, parsed.Format(dateDayLayout))
+	if err != nil {
+		return time.Time{}
+	}
+	return day
 }
 
 // changedDayOf reads the day the page's «Última actualización» publishes
