@@ -16,6 +16,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/perdidos"
+	"github.com/aam9063/alicante-cli/internal/source/pmva"
 	"github.com/aam9063/alicante-cli/internal/store"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
@@ -760,6 +761,73 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 				URL:   perdidos.PageURL,
 			}}, nil
 		},
+		// housing-call: one entry per convocatoria de vivienda the
+		// Ayuntamiento publishes (VIV-05 T1). The probe reads through the
+		// HousingCalls use case, exactly the wiring the `housing calls`
+		// command serves, and narrows over the published title folded, the
+		// way the other listing kinds do (the empty subject cannot reach a
+		// served kind: Spec.Validate demands one for SubjectGrep, and the
+		// guard keeps the probe honest if it is ever called directly). The
+		// state is the open/closed fact the use case computes over the
+		// published dates — or the unknown word when the source publishes
+		// no deadline — and never a decision about who qualifies (S4). A
+		// source that publishes nothing answers zero entries, which is
+		// data (the engine records the 0 → 1 reference), and a source that
+		// fails travels as its own typed error, never as silence.
+		"housing-call": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.HousingCalls(ctx, HousingCallsQuery{})
+			if err != nil {
+				return nil, err
+			}
+			subject := filter.Fold(spec.Subject)
+			out := make([]watch.Entry, 0, len(res.Calls))
+			for _, call := range res.Calls {
+				if spec.Subject != "" && !strings.Contains(filter.Fold(call.Title), subject) {
+					continue
+				}
+				entry := watch.Entry{
+					ID:    call.ID,
+					State: housingCallStateOf(call.Open),
+					Title: call.Title,
+					URL:   call.URL,
+				}
+				if day, err := time.Parse(dateDayLayout, call.StatusDate); err == nil {
+					entry.Day = day
+				}
+				out = append(out, entry)
+			}
+			return out, nil
+		},
+		// housing-renewal: the renewal reminder of the censo de
+		// demandantes (VIV-05 T2). The subject is the enrolment date the
+		// person introduced themselves (SubjectEnrolmentDate, AAAA-MM-DD);
+		// it lives in the local config 0600 alone and this probe is local
+		// arithmetic, without network: it reuses the real-anniversary rule
+		// of VIV-02 (housingCensusValidityEnd), so an alta on 29 February
+		// ends the two years on 28 February. The state is the renewal day
+		// itself — the computed fact, never a decision and never a claim
+		// of eligibility (S4) — and the id derives from the enrolment date
+		// and the renewal day: no other field of the entry carries the
+		// date of the person (P-07, the engine's SubjectEnrolmentDate
+		// contract). An invalid date is the typed validation error.
+		"housing-renewal": func(_ context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			alta, err := time.Parse(housingCensusDateLayout, strings.TrimSpace(spec.Subject))
+			if err != nil {
+				return nil, &watch.Error{
+					Code:    watch.ErrValidation,
+					Message: fmt.Sprintf("La vigilancia housing-renewal necesita una fecha de alta AAAA-MM-DD válida: %q no lo es. La fecha vive solo en la configuración local y el recordatorio es local, sin red.", spec.Subject),
+				}
+			}
+			end, _ := housingCensusValidityEnd(alta)
+			renewal := end.Format(housingCensusDateLayout)
+			return []watch.Entry{{
+				ID:    fmt.Sprintf("renovacion-censo-%s-%s", alta.Format(housingCensusDateLayout), renewal),
+				State: renewal,
+				Day:   end,
+				Title: "Toca renovar la inscripción del censo de demandantes de vivienda: la vigencia dura dos años desde el alta",
+				URL:   pmva.CensusProcedureURL(pmva.CensusRenovacion),
+			}}, nil
+		},
 	}
 }
 
@@ -866,6 +934,21 @@ func serviceOnlineLostQuery(page perdidos.Page) bool {
 		return true
 	}
 	return false
+}
+
+// housingCallStateOf names the state of one convocatoria for the probe:
+// the open/closed fact the use case computed over the published dates, or
+// the unknown word when the source publishes no deadline (P-04: nothing
+// is guessed in, and nothing here is a decision about who qualifies).
+func housingCallStateOf(open *bool) string {
+	switch {
+	case open == nil:
+		return "desconocido"
+	case *open:
+		return "abierta"
+	default:
+		return "cerrada"
+	}
 }
 
 // changedDayOf reads the day the page's «Última actualización» publishes

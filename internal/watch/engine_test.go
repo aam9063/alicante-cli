@@ -196,6 +196,45 @@ func TestRunPendingSourceNamesTask(t *testing.T) {
 	}
 }
 
+// TestRunHousingKindsProbe pins pass one of VIV-05: `housing-call` and
+// `housing-renewal` are served kinds now, so a run probes them instead of
+// answering the pending-source error; `housing-promo` stays pending until
+// its source lands.
+func TestRunHousingKindsProbe(t *testing.T) {
+	probed := map[Kind]int{}
+	r := &Runner{
+		Probes: map[Kind]Probe{
+			"housing-call": func(_ context.Context, _ Spec) ([]Entry, error) {
+				probed["housing-call"]++
+				return nil, nil
+			},
+			"housing-renewal": func(_ context.Context, _ Spec) ([]Entry, error) {
+				probed["housing-renewal"]++
+				return nil, nil
+			},
+		},
+		Sinks: map[string]Deliverer{
+			"stdout": DelivererFunc(func(context.Context, Event) error { return nil }),
+		},
+		State: newMemState(),
+		Now:   func() time.Time { return noticeGoldenTime },
+	}
+	for _, kind := range []Kind{"housing-call", "housing-renewal"} {
+		spec := Spec{ID: "w-" + string(kind), Kind: kind, Subject: "x", Every: 24 * time.Hour, Sinks: []string{"stdout"}}
+		if _, err := r.Run(context.Background(), spec); err != nil {
+			t.Fatalf("%s: Run = %v, want the probe to run (the kind is served)", kind, err)
+		}
+		if probed[kind] != 1 {
+			t.Errorf("%s: probe ran %d times, want 1", kind, probed[kind])
+		}
+	}
+	// The pass-two kind stays pending.
+	_, err := r.Run(context.Background(), Spec{ID: "w-promo", Kind: "housing-promo", Subject: "x", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err == nil || !strings.Contains(err.Error(), "ola 5B (VIV-03)") {
+		t.Errorf("housing-promo: error = %v, want the pending-source failure naming its task", err)
+	}
+}
+
 // TestRunUnknownKind pins the unknown-kind usage failure.
 func TestRunUnknownKind(t *testing.T) {
 	r, _ := runnerFor(func(context.Context, Spec) ([]Entry, error) { return nil, nil }, func(Event) error { return nil })

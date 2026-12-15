@@ -69,7 +69,11 @@ Los tipos y sus intervalos mínimos (la tabla de §5.3):
   service-online  7 días   · una consulta por vigilancia: el asunto
                              nombra la página — «matrícula» (depósito) o
                              «portal» (objetos perdidos)
-  housing-promo / housing-call / housing-renewal  1 día · (ola 5B)
+  housing-promo  1 día    · (fuente pendiente, ola 5B · VIV-03)
+  housing-call   1 día    · convocatorias de vivienda (asunto texto)
+  housing-renewal 1 día   · renovación del censo de vivienda (asunto
+                             fecha de alta AAAA-MM-DD; recordatorio
+                             local, sin red)
   sports-window / sports-course / sports-grant / track / sports-school
                          1 día / 6 h · (ola 5C)
 

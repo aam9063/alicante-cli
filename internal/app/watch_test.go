@@ -19,6 +19,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/perdidos"
+	"github.com/aam9063/alicante-cli/internal/source/pmva"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
 
@@ -827,5 +828,210 @@ func TestWatchServiceOnlineProbePropagatesTheSourceFailure(t *testing.T) {
 	}
 	if !strings.Contains(e.Message, "La web del Ayuntamiento ha cambiado") {
 		t.Errorf("message = %q, want the changed-web sentence", e.Message)
+	}
+}
+
+// ---- housing-call and housing-renewal (VIV-05, pass one) ----
+
+// housingCallProbe returns the armed probe of the housing-call kind.
+func housingCallProbe(t *testing.T, a *App) watch.Probe {
+	t.Helper()
+	probe, ok := a.watchProbes()["housing-call"]
+	if !ok || probe == nil {
+		t.Fatal("the kind housing-call has no probe wired in watchProbes")
+	}
+	return probe
+}
+
+// housingRenewalProbe returns the armed probe of the housing-renewal kind.
+func housingRenewalProbe(t *testing.T, a *App) watch.Probe {
+	t.Helper()
+	probe, ok := a.watchProbes()["housing-renewal"]
+	if !ok || probe == nil {
+		t.Fatal("the kind housing-renewal has no probe wired in watchProbes")
+	}
+	return probe
+}
+
+// housingCallSpec is the spec the housing-call probe tests run.
+func housingCallSpec(subject string) watch.Spec {
+	return watch.Spec{
+		ID: "vigilancia-housing-call", Kind: "housing-call",
+		Subject: subject, Every: 24 * time.Hour, Sinks: []string{"stdout"},
+	}
+}
+
+// housingRenewalSpec is the spec the housing-renewal probe tests run.
+func housingRenewalSpec(subject string) watch.Spec {
+	return watch.Spec{
+		ID: "vigilancia-housing-renewal", Kind: "housing-renewal",
+		Subject: subject, Every: 24 * time.Hour, Sinks: []string{"stdout"},
+	}
+}
+
+// TestWatchHousingCallProbeAnswersOneEntryPerCall pins the probe (VIV-05
+// T1): it reads through the HousingCalls use case — the same wiring the
+// `housing calls` command uses — and answers one entry per convocatoria
+// the Ayuntamiento publishes as housing, each with the call's own id, its
+// computed open/closed state (or the unknown word when the source
+// publishes no deadline), the day the source publishes and the P-07 pair
+// (the published title and the URL of the call).
+func TestWatchHousingCallProbeAnswersOneEntryPerCall(t *testing.T) {
+	a, _, _, _ := stubCallsApp(t)
+	entries, err := housingCallProbe(t, a)(context.Background(), housingCallSpec("vivienda"))
+	if err != nil {
+		t.Fatalf("housing-call probe: %v", err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("entries = %d, want one per convocatoria (3)", len(entries))
+	}
+	// The order is the crossing's own: the municipal Bono call, then BDNS,
+	// then the DOGV day.
+	bono, bdnsCall, dogvCall := entries[0], entries[1], entries[2]
+	if got, want := bdnsCall.ID, "904546"; got != want {
+		t.Errorf("bdns entry id = %q, want the published code %q", got, want)
+	}
+	if got, want := bdnsCall.State, "abierta"; got != want {
+		t.Errorf("bdns entry state = %q, want the computed open state %q", got, want)
+	}
+	if got, want := bdnsCall.Day.Format("2006-01-02"), "2026-05-11"; got != want {
+		t.Errorf("bdns entry day = %s, want the status date the source publishes", got)
+	}
+	if bdnsCall.Title != "AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026" {
+		t.Errorf("bdns entry title = %q, want the published one (P-07)", bdnsCall.Title)
+	}
+	if bdnsCall.URL == "" {
+		t.Error("the bdns entry carries no URL (P-07)")
+	}
+	if got, want := bono.State, "cerrada"; got != want {
+		t.Errorf("bono entry state = %q, want the computed closed state %q", got, want)
+	}
+	if got, want := bono.Day.Format("2006-01-02"), "2026-05-08"; got != want {
+		t.Errorf("bono entry day = %s, want the date the news stamps", got)
+	}
+	if bono.Title != "Bases Ayudas destinadas al Alquiler de la Vivienda." {
+		t.Errorf("bono entry title = %q, want the published one (P-07)", bono.Title)
+	}
+	if bono.URL == "" {
+		t.Error("the bono entry carries no URL (P-07)")
+	}
+	if got, want := dogvCall.ID, "2026/11234"; got != want {
+		t.Errorf("dogv entry id = %q, want the published signatura %q", got, want)
+	}
+	if got, want := dogvCall.State, "desconocido"; got != want {
+		t.Errorf("dogv entry state = %q, want the unknown word: the DOGV publishes no deadline", got)
+	}
+	if got, want := dogvCall.Day.Format("2006-01-02"), "2026-12-14"; got != want {
+		t.Errorf("dogv entry day = %s, want the fechaSumario of the day", got)
+	}
+	if dogvCall.URL == "" {
+		t.Error("the dogv entry carries no URL (P-07)")
+	}
+}
+
+// TestWatchHousingCallProbeNarrowsByTheFoldedTitle pins the subject rule:
+// SubjectGrep narrows over the published title folded (the house
+// filter.Fold), accent- and case-insensitive, like the other listing
+// kinds; a subject no title carries answers zero entries, which is data
+// and never an error.
+func TestWatchHousingCallProbeNarrowsByTheFoldedTitle(t *testing.T) {
+	a, _, _, _ := stubCallsApp(t)
+	probe := housingCallProbe(t, a)
+	entries, err := probe(context.Background(), housingCallSpec("Habitual"))
+	if err != nil {
+		t.Fatalf("probe with the narrowed subject: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want only the convocatoria whose published title carries the word", len(entries))
+	}
+	if entries[0].ID != "904546" {
+		t.Errorf("entry id = %q, want the bdns one", entries[0].ID)
+	}
+	entries, err = probe(context.Background(), housingCallSpec("lloguer"))
+	if err != nil {
+		t.Fatalf("probe with a subject no title carries: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("entries = %d, want 0: nothing matches, and that is data", len(entries))
+	}
+}
+
+// TestWatchHousingCallProbePropagatesTheSourceFailure pins that the probe
+// never swallows a source failure: a crossing that cannot read its
+// sources travels as the source's own typed error, never as zero entries.
+func TestWatchHousingCallProbePropagatesTheSourceFailure(t *testing.T) {
+	changed := errs.New(errs.TypeSourceChanged, "La web del Ayuntamiento ha cambiado.")
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }),
+		WithHousingSource(&stubHousingSource{bonoNews: housingCallsBonoNewsStub(), bonoBases: housingCallsBonoBasesStub()}),
+		WithGrantsSource(&stubCallsGrants{err: changed}))
+	_, err := housingCallProbe(t, a)(context.Background(), housingCallSpec("vivienda"))
+	if err == nil {
+		t.Fatal("probe = nil error, want the source failure to travel")
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v, want the source's own typed error", err)
+	}
+	if e.Type != errs.TypeSourceChanged {
+		t.Errorf("error type = %s, want source_changed", e.Type)
+	}
+}
+
+// TestWatchHousingRenewalProbeComputesTheRealAnniversary pins the probe
+// (VIV-05 T2): the subject is the enrolment date (SubjectEnrolmentDate),
+// the entry is the renewal date computed with the same real-anniversary
+// arithmetic of VIV-02 — an alta on 29 February ends the two years on 28
+// February, never on 1 March — the state names the renewal day itself
+// (never a decision and never a claim of eligibility), and the entry
+// carries the P-07 pair of the census renovation page. The enrolment date
+// travels only inside the derived id: the title carries no date of the
+// person.
+func TestWatchHousingRenewalProbeComputesTheRealAnniversary(t *testing.T) {
+	// A bare app: the reminder is local arithmetic, without network.
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }))
+	for _, c := range []struct{ subject, want string }{
+		{"2024-02-29", "2026-02-28"},
+		{"2025-01-15", "2027-01-15"},
+	} {
+		entries, err := housingRenewalProbe(t, a)(context.Background(), housingRenewalSpec(c.subject))
+		if err != nil {
+			t.Fatalf("housing-renewal probe with %s: %v", c.subject, err)
+		}
+		if len(entries) != 1 {
+			t.Fatalf("entries = %d, want the one renewal entry", len(entries))
+		}
+		got := entries[0]
+		if got.State != c.want {
+			t.Errorf("state = %q, want the renewal day %q", got.State, c.want)
+		}
+		if got.Day.Format("2006-01-02") != c.want {
+			t.Errorf("day = %s, want the computed renewal day %q", got.Day, c.want)
+		}
+		if !strings.Contains(got.ID, c.subject) || !strings.Contains(got.ID, c.want) {
+			t.Errorf("id = %q, want it derived from the enrolment date and the renewal day", got.ID)
+		}
+		if strings.Contains(got.Title, c.subject) {
+			t.Errorf("title = %q, want no enrolment date in it: the date lives in the local config alone (P-07)", got.Title)
+		}
+		if want := pmva.CensusProcedureURL(pmva.CensusRenovacion); got.URL != want {
+			t.Errorf("url = %q, want the census renovation page %q", got.URL, want)
+		}
+	}
+}
+
+// TestWatchHousingRenewalProbeRejectsAnInvalidDate pins the subject rule:
+// a subject that is not a valid AAAA-MM-DD date is the typed validation
+// error, never a computed day and never a zero-entries answer.
+func TestWatchHousingRenewalProbeRejectsAnInvalidDate(t *testing.T) {
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }))
+	for _, subject := range []string{"2024-13-45", "15/01/2024", "no-soy-fecha"} {
+		_, err := housingRenewalProbe(t, a)(context.Background(), housingRenewalSpec(subject))
+		var e *watch.Error
+		if !errors.As(err, &e) || e.Code != watch.ErrValidation {
+			t.Fatalf("subject %q: error = %v, want a watch.ErrValidation", subject, err)
+		}
+		if !strings.Contains(e.Message, "AAAA-MM-DD") {
+			t.Errorf("subject %q: message %q does not name the date shape", subject, e.Message)
+		}
 	}
 }
