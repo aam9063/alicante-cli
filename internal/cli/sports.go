@@ -1,0 +1,417 @@
+package cli
+
+// This file holds the bodies of the `sports facilities` and
+// `sports account` rows (DEP-03, aliases `instalaciones` and `cuenta`):
+// what the Concejalía de Deportes publishes in text about its facilities —
+// address, horario, reservation — and the facts of the sign-up as a
+// registered user, as a handoff to the gestiones platform. They read their
+// flags, ask the use-case layer of internal/app (never the source
+// packages, AGENTS §5.1) and render what it hands over.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/spf13/cobra"
+)
+
+// registerSportsFacilitiesBody attaches the real body of the
+// `facilities` row.
+func registerSportsFacilitiesBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsFacilitiesLong
+	fs := cmd.Flags()
+	fs.String("kind", "", "filtra por el tipo publicado de la ficha (piscinas, polideportivos, pabellones...): sin acentos ni mayúsculas")
+	fs.Bool("open-now", false, "no se calcula: la fuente no publica el estado de apertura en vivo, open_now sale null y la salida da el horario publicado con su enlace")
+	cmd.RunE = b.runSportsFacilities
+}
+
+// registerSportsAccountBody attaches the real body of the `account` row.
+func registerSportsAccountBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsAccountLong
+	cmd.RunE = b.runSportsAccount
+}
+
+// sportsFacilitiesLong is the help text of the row: what it answers and
+// how.
+const sportsFacilitiesLong = `Las instalaciones deportivas municipales de Alicante.
+
+  alicante sports facilities [--kind TIPO] [--open-now] [--json] [--jsonl]
+  alicante deportes instalaciones          (atajo en español)
+
+Sirve lo que la Guía de Instalaciones Deportivas del portal publica en
+texto: las 27 fichas con su dirección, su horario tal como está escrito y,
+cuando la ficha lo dice, cómo se reserva. Las piscinas no publican su
+horario en la ficha: enlazan la noticia de horarios, y aquí sale el
+calendario que esa noticia publica, línea a línea, con sus fechas de
+entrada en vigor y sus estados («CERRADA al baño libre»).
+
+  --kind      filtra por el tipo publicado de la ficha (piscinas,
+              polideportivos, pabellones...), sin acentos ni mayúsculas
+  --open-now  no se calcula: la fuente no publica el estado de apertura en
+              vivo, así que open_now sale null y la salida da el horario
+              publicado con su enlace; nunca se adivina
+
+La reserva es el paso siguiente de la persona: las fichas que lo dicen
+envían la reserva a las oficinas de la Concejalía, no hay reserva en línea
+de instalaciones, y la entrada en la plataforma de gestiones es tuya.`
+
+// sportsAccountLong is the help text of the `account` row.
+const sportsAccountLong = `Cómo darte de alta como persona usuaria de la Concejalía de Deportes.
+
+  alicante sports account [--json] [--jsonl]
+  alicante deportes cuenta          (atajo en español)
+
+Sirve lo que la ficha del trámite publica: la plataforma de gestiones con
+lo que permite, los diez puntos de tramitación donde el alta se hace en
+persona, la documentación que hay que llevar y la regla para clubes y
+entidades. El alta es presencial y la entrada en la plataforma la haces
+tú: este programa no se identifica en nombre de nadie, no lee ni guarda
+contraseñas ni credenciales, y el dominio de identificación nunca se
+consulta desde aquí.`
+
+// runSportsFacilities runs the facilities body: query flags in, use case
+// out, render to stdout.
+func (b *builder) runSportsFacilities(c *cobra.Command, _ []string) error {
+	q, err := sportsFacilitiesQuery(c)
+	if err != nil {
+		return err
+	}
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	a := newApp(b.version)
+	res, err := a.SportsFacilities(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsFacilitiesJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsFacilitiesEnvelope(w, res)
+	}
+	return renderSportsFacilitiesText(w, res)
+}
+
+// runSportsAccount runs the account body.
+func (b *builder) runSportsAccount(c *cobra.Command, _ []string) error {
+	q, err := sportsAccountQuery(c)
+	if err != nil {
+		return err
+	}
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	a := newApp(b.version)
+	res, err := a.SportsAccount(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsAccountJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsAccountEnvelope(w, res)
+	}
+	return renderSportsAccountText(w, res)
+}
+
+// sportsFacilitiesQuery reads the flags of the facilities command into the
+// use-case query.
+func sportsFacilitiesQuery(c *cobra.Command) (app.SportsFacilitiesQuery, error) {
+	q := app.SportsFacilitiesQuery{}
+	var err error
+	if q.Kind, err = c.Flags().GetString("kind"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Grep, err = c.Flags().GetString("grep"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Limit, err = c.Flags().GetInt("limit"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Limit < 0 {
+		return q, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
+	}
+	if q.OpenNow, err = c.Flags().GetBool("open-now"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return q, usageFlag(err)
+	}
+	return q, nil
+}
+
+// sportsAccountQuery reads the flags of the account command.
+func sportsAccountQuery(c *cobra.Command) (app.SportsAccountQuery, error) {
+	var q app.SportsAccountQuery
+	var err error
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return q, usageFlag(err)
+	}
+	return q, nil
+}
+
+// sportsFacilitiesCount is the count phrase of the header with Spanish
+// agreement: one instalación, zero and more are N instalaciones.
+func sportsFacilitiesCount(n int) string {
+	if n == 1 {
+		return "1 instalación"
+	}
+	return fmt.Sprintf("%d instalaciones", n)
+}
+
+// renderSportsFacilitiesText writes the readable output of §5.4/UX-04: a
+// one-line header with what it is and how many facilities the guide
+// publishes, one block per facility with the address, the published
+// horario, the structured hours when the ficha links the hours news and
+// the reservation facts, the open-now notice when --open-now ran, and a
+// footer with the attribution (P-05) and the freshness, followed by the
+// notice.
+func renderSportsFacilitiesText(w io.Writer, res app.SportsFacilitiesResult) error {
+	if _, err := fmt.Fprintf(w, "Instalaciones deportivas · %s\n\n", sportsFacilitiesCount(len(res.Facilities))); err != nil {
+		return err
+	}
+	if len(res.Facilities) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin instalaciones con los filtros indicados."); err != nil {
+			return err
+		}
+	}
+	for i, f := range res.Facilities {
+		if _, err := fmt.Fprintf(w, "%2d  %s\n", i+1, oneLine(f.Name)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    Tipo: %s\n", oneLine(textOf(f.KindPath))); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "    Dirección: %s\n", oneLine(textOf(f.Address))); err != nil {
+			return err
+		}
+		if err := renderSportsSchedule(w, f); err != nil {
+			return err
+		}
+		if err := renderSportsReservation(w, f); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// renderSportsSchedule writes the published horario of one facility: the
+// lines the ficha writes and, when the ficha links the hours news, the
+// structured entries the news publishes, with their effective dates and
+// states, and the link to the news itself. When a facility publishes no
+// schedule at all, the line says so instead of inventing one (P-04).
+func renderSportsSchedule(w io.Writer, f app.SportsFacility) error {
+	if len(f.Schedule) == 0 && f.ScheduleURL == nil && len(f.Hours) == 0 {
+		if _, err := fmt.Fprintln(w, "    Horario: la ficha no publica horario"); err != nil {
+			return err
+		}
+		return nil
+	}
+	for _, line := range f.Schedule {
+		if _, err := fmt.Fprintf(w, "    Horario: %s\n", oneLine(line)); err != nil {
+			return err
+		}
+	}
+	if len(f.Hours) > 0 {
+		for _, e := range f.Hours {
+			line := oneLine(e.Raw)
+			if e.EffectiveDate != nil {
+				line += " (desde el " + *e.EffectiveDate + ")"
+			}
+			if e.Space != nil {
+				line += " — " + oneLine(*e.Space)
+			}
+			if _, err := fmt.Fprintf(w, "    Horario: %s\n", line); err != nil {
+				return err
+			}
+		}
+	}
+	if f.ScheduleURL != nil {
+		if _, err := fmt.Fprintf(w, "    Horario publicado en: %s\n", *f.ScheduleURL); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renderSportsReservation writes the reservation facts one facility
+// publishes: the sentence of the ficha when it says how to reserve, and
+// the online answer when the ficha gives one. A ficha that says nothing
+// about reservations prints nothing: the null is for the JSON contract.
+func renderSportsReservation(w io.Writer, f app.SportsFacility) error {
+	if f.ReservableOnline == nil && f.ReservationText == nil {
+		return nil
+	}
+	answer := "La ficha no dice si se reserva en línea"
+	switch {
+	case f.ReservableOnline != nil && *f.ReservableOnline:
+		answer = "La ficha habla de reserva en línea"
+	case f.ReservableOnline != nil:
+		answer = "La ficha no ofrece reserva en línea: la reserva va por las oficinas"
+	}
+	if _, err := fmt.Fprintf(w, "    Reserva: %s\n", answer); err != nil {
+		return err
+	}
+	if f.ReservationText != nil {
+		if _, err := fmt.Fprintf(w, "    Reserva: %s\n", oneLine(*f.ReservationText)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// textOf is the readable text of an optional field: a nil stays empty, so
+// the readable output never prints «null» or «<nil>» where the source
+// publishes nothing (the JSON contract answers the null, §6.1).
+func textOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// marshalSportsItem encodes one item without HTML escaping, so names and
+// URLs with «&» stay readable in the JSON contract.
+func marshalSportsItem(item any) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(item); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderSportsFacilitiesEnvelope writes the §6.1 response: one envelope
+// with the normalized facilities and the meta block.
+func renderSportsFacilitiesEnvelope(w io.Writer, res app.SportsFacilitiesResult) error {
+	items := make([]json.RawMessage, 0, len(res.Facilities))
+	for _, f := range res.Facilities {
+		raw, err := marshalSportsItem(f)
+		if err != nil {
+			return err
+		}
+		items = append(items, raw)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderSportsFacilitiesJSONL writes one envelope per line (CORE-01).
+func renderSportsFacilitiesJSONL(w io.Writer, res app.SportsFacilitiesResult) error {
+	for _, f := range res.Facilities {
+		raw, err := marshalSportsItem(f)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renderSportsAccountText writes the readable output of the account row:
+// the platform handoff, the exclusion of entities, the ten in-person
+// points, the documentation and the clubs rule, followed by the footer.
+func renderSportsAccountText(w io.Writer, res app.SportsAccountResult) error {
+	acc := res.Account
+	if _, err := fmt.Fprint(w, "Alta como persona usuaria de la Concejalía de Deportes\n\n"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "Plataforma de gestiones (la entrada es tuya): %s\n", acc.PlatformURL); err != nil {
+		return err
+	}
+	if len(acc.Allows) > 0 {
+		if _, err := fmt.Fprintln(w, "\nLa plataforma permite:"); err != nil {
+			return err
+		}
+		for _, a := range acc.Allows {
+			if _, err := fmt.Fprintf(w, "  %s\n", oneLine(a)); err != nil {
+				return err
+			}
+		}
+	}
+	if acc.EntitiesExcluded != nil {
+		if _, err := fmt.Fprintf(w, "\n%s\n", oneLine(*acc.EntitiesExcluded)); err != nil {
+			return err
+		}
+	}
+	if len(acc.Points) > 0 {
+		if _, err := fmt.Fprintf(w, "\nPuntos de tramitación (el alta se hace en persona): %d\n", len(acc.Points)); err != nil {
+			return err
+		}
+		for _, p := range acc.Points {
+			if _, err := fmt.Fprintf(w, "  %s\n", oneLine(p)); err != nil {
+				return err
+			}
+		}
+	}
+	if len(acc.Documentation) > 0 {
+		if _, err := fmt.Fprintln(w, "\nDocumentación a presentar:"); err != nil {
+			return err
+		}
+		for _, d := range acc.Documentation {
+			if _, err := fmt.Fprintf(w, "  %s\n", oneLine(d)); err != nil {
+				return err
+			}
+		}
+	}
+	if acc.ClubsNote != nil {
+		if _, err := fmt.Fprintf(w, "\nClubes y entidades: %s\n", oneLine(*acc.ClubsNote)); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// renderSportsAccountEnvelope writes the §6.1 response: one envelope with
+// the account item and the meta block.
+func renderSportsAccountEnvelope(w io.Writer, res app.SportsAccountResult) error {
+	raw, err := marshalSportsItem(res.Account)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// renderSportsAccountJSONL writes the one-envelope-per-line contract
+// (CORE-01).
+func renderSportsAccountJSONL(w io.Writer, res app.SportsAccountResult) error {
+	raw, err := marshalSportsItem(res.Account)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}

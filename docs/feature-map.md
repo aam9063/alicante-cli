@@ -830,3 +830,35 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Capturas: ninguna todavía.
 - Trampas conocidas: ninguna conocida.
 - Estado: hecho (Ola 1 · UX-02).
+
+## facilities (alias: instalaciones)
+- Qué es (para la persona): las instalaciones deportivas municipales de la Concejalía de Deportes — dirección, horario publicado y cómo se reserva — tal como la Guía de Instalaciones Deportivas del portal las publica en texto; para las piscinas, además las líneas de la noticia de horarios de baño libre con sus fechas de entrada en vigor y sus estados («CERRADA al baño libre»). No publica estado de apertura en vivo: la fuente no lo da, `open_now` sale `null` y la salida lo dice con el horario y su enlace.
+- Subcomandos y flags: sin subcomandos; `--kind TIPO` (tipo publicado de la ficha, sin acentos ni mayúsculas), `--open-now` (aceptado y sin efecto de cálculo: la fuente no publica el estado en vivo, `meta.notice` lo dice) y comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--grep`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--offline` sin caché en proceso responde `source_unavailable` con **código 6**.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports facilities --json` (un httptest con `testdata/dep-web/`); `bin/alicante deportes instalaciones` es el mismo comando por la ruta anidada de §5.1.
+- Herramienta MCP: `sports_facilities` (readOnlyHint: true).
+- Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `cuenta`).
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: internal/app/sports_facilities.go → internal/source/dep-web/.
+- Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/equipamientos/deportes` (la Guía, + 27 fichas y la noticia de horarios que las piscinas enlazan; una petición por recurso, 10 s entre peticiones) · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-WEB (firmada el 2026-12-11).
+- Esquema: `schemas/sports-facilities.json` (DEP-03 solo con lo que las fichas y la noticia publican en texto; `open_now` const null).
+- Capturas: `testdata/dep-web/` (30 recursos del 2026-12-15, una petición por recurso, 10 s entre peticiones; teléfonos y correos con los tokens de `scripts/scan_pii.sh`; ficha de captura en su README).
+- Trampas conocidas: el horario de las piscinas no está en su ficha: el campo remite a la noticia `…/es/noticias/horario-bano-libre-piscinas-municipales-4` (el sufijo `-4` cambia: se vigila la página que la contiene, SPIKE-15 §8); las fechas de entrada en vigor no llevan año y se resuelven con el año que la propia noticia sella; varias fichas no publican horario ni «Lugar y forma de reserva» y salen `null`; el nombre oficial de algunas instalaciones lleva el nombre de la persona a quien está dedicada — es el nombre de la instalación, nunca un campo de persona, y ningún dato de contacto sale del comando.
+- Estado: hecha (DEP-03 · T1-T2).
+
+## account (alias: cuenta)
+- Qué es (para la persona): cómo darse de alta como persona usuaria de la Concejalía de Deportes — la plataforma de gestiones con lo que permite, los diez puntos de tramitación donde el alta se hace en persona, la documentación que hay que llevar y la regla para clubes y entidades. La entrada en la plataforma la hace la persona: handoff, nunca una identificación de este programa.
+- Subcomandos y flags: sin subcomandos; comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--offline` sin caché en proceso responde `source_unavailable` con **código 6**.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports account --json`; `bin/alicante deportes cuenta` es el mismo comando por la ruta anidada de §5.1.
+- Herramienta MCP: `sports_account` (readOnlyHint: true).
+- Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `instalaciones`).
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: no todavía.
+- Código: internal/app/sports_account.go → internal/source/dep-web/.
+- Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/tramites/tramite-alta-como-usuario-registrado-concejalia-deportes` (una petición GET anónima) · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-WEB (firmada el 2026-12-11).
+- Esquema: `schemas/sports-account.json` (DEP-03 solo con lo que la ficha del trámite publica en texto).
+- Capturas: `testdata/dep-web/alta-usuario.html` (2026-12-15, con el correo institucional y los teléfonos con los tokens de `scripts/scan_pii.sh`).
+- Trampas conocidas: la plataforma `w2.alicante.es/ciudadano/` es dominio de identificación (AGENTS §5.1): el comando sirve su URL como handoff y nunca la abre, la lee ni le escribe; la aplicación no está habilitada para entidades deportivas (los clubes van a las oficinas centrales) y lo dice la propia ficha; la documentación del menor exige el documento de su padre/madre/tutor y la acreditación de filiación — tipos de documento, nunca nombres; ningún dato de contacto ni de persona sale del comando.
+- Estado: hecha (DEP-03 · T1-T2).
