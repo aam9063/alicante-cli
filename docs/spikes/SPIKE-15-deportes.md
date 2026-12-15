@@ -5,8 +5,14 @@ Lectura en origen del **2026-12-15**. Dos superficies distintas:
 - `www.alicante.es` (Concejalía de Deportes): **26 peticiones** anónimas, una por
   recurso, 10 s entre peticiones (`robots.txt`: `Crawl-delay: 10`), ninguna 403 ni
   429 ni anti-bot; un 301 de slug. Tamaños medidos con `curl -w`.
-- `deporte-escolar.alicante.es` y `w2.alicante.es/ciudadano/`: **bloqueadas** (ver
-  §7 y §8). No se insistió.
+- `deporte-escolar.alicante.es`: **parada por 429** (ver §7).
+- `w2.alicante.es/ciudadano/`: **sin respuesta observable** — fetch fallido, estado
+  desconocido (ver §8). No se insistió.
+
+El registro de las 26 peticiones a `www.alicante.es` (URL, estado y bytes) está en §9.
+Las capturas en crudo se tomaron en un directorio de trabajo y **no se versionan en
+este PR**: cada tarea de la ola guardará las suyas, anonimizadas, en
+`testdata/<fuente>/` con su ficha de captura.
 
 Lo que sigue es lo que publican las páginas, no una interpretación.
 
@@ -29,7 +35,10 @@ nombre de persona entra en ningún paquete, ni de menores ni de adultos.
   2026-11-16.
 - **Publica** en el propio HTML: requisitos (alta como usuario registrado), catálogo
   por edades en prosa (acuáticos desde 12 meses; sala desde 16; mayores en activo
-  desde 63), **las ventanas de la temporada** y **18 PDF** por programa.
+  desde 63), **las ventanas de la temporada** y **18 ficheros PDF** (algunos con
+  sufijos de versión `_1`/`_2`/`_3`/`_5`, que es la razón de que 9 programas den 18
+  enlaces: normas de acceso a sala y libre ×4, piscinas ×2, piscina Babel ×2, y el
+  resto de uno en uno).
 - **Ventanas capturadas (texto de la página, invierno 2026-2027):** preinscripción
   online 17-8 → 17-9-2026; sorteo 21-9-2026 (primer número 5.226); pago 21 → 24-9;
   vacantes online desde 29-9 (adultos) y 1-10-2026 (menores), 9:00. Verano 2026:
@@ -46,10 +55,12 @@ nombre de persona entra en ningún paquete, ni de menores ni de adultos.
   1 página con capa de texto (maqueta de cartel: los datos salen desordenados;
   precios 52,20 € aquagym, 43,50 € natación menores, 18,80 € GAP).
 - **Defecto de la fuente:** la página publica un enlace roto a un fichero local
-  (`href="http://file:///C:/Users/mocarla/Downloads/normas_de_acceso_sala_y_libre.pdf"`).
-  No se sigue ni se sirve; si la norma de acceso hace falta, se busca el PDF real.
-- **No publica:** plazas ni cupos (viven en `w2`, tras login), catálogo en JSON, un
-  PDF único por temporada.
+  (`href="http://file:///C:/Users/<usuario>/Downloads/normas_de_acceso_sala_y_libre.pdf"`,
+  redactado el nombre de usuario). No se sigue ni se sirve; ese mismo documento se
+  enlaza bien en su URL de `sites/default/files`.
+- **No publica:** plazas ni cupos (no aparecen en la página; lo probable es que
+  estén dentro de `w2`, tras login, pero eso no se observó), catálogo en JSON, un PDF
+  único por temporada.
 
 ## 2. SRC-DEP-PISTA — Estadio de Atletismo «Joaquín Villar»
 
@@ -96,11 +107,12 @@ nombre de persona entra en ningún paquete, ni de menores ni de adultos.
   Cada una enlaza a las fichas y describe el **procedimiento de reserva** (alta previa
   como usuario registrado; personas usuarias por `w2`; entidades por la sede).
 - **La guía:** `https://www.alicante.es/es/equipamientos/deportes` — **200, 24 486 B**
-  — enlaza **28 fichas** `/es/equipamientos/<slug>`: 3 piscinas, el complejo Monte
-  Tossal, el estadio de atletismo, la zona de la playa, 11 polideportivos y
-  pabellones, 3 campos de fútbol, la ciudad deportiva, el centro de tecnificación, y
-  las dos oficinas (central y de atención al público). **Es el inventario que el
-  portal no publica en `/es/equipamientos`.**
+  — enlaza **27 fichas** `/es/equipamientos/<slug>` (28 enlaces, uno es la guía a sí
+  misma): 2 piscinas municipales, el complejo Monte Tossal, 10 polideportivos,
+  4 pabellones, 3 campos de fútbol, 2 ciudades deportivas, el centro de
+  tecnificación, el estadio de atletismo, la zona deportiva de la playa y las
+  2 oficinas (central y de atención al público). **Es el inventario que el portal no
+  publica en `/es/equipamientos`.**
 - **Forma de cada ficha (`node-type-equipamientos`):** `field-name-field-equipamiento-horario`,
   `field-equipamiento-tipo`, `field-equipamiento-descripcion`,
   `field-equipamiento-masinfo`, `field-contacto`, `field-contacto-email`, y la
@@ -117,8 +129,10 @@ nombre de persona entra en ningún paquete, ni de menores ni de adultos.
   baño libre». **Es una noticia, no un campo**: para el calendario de apertura y
   cierre hay que modelar la variante de temporada y la fecha de entrada en vigor, y
   la vigilancia debe mirar esta página (la URL lleva sufijo `-4`, o sea que cambia).
-- La noticia y las fichas traen teléfono y correo institucionales: en las capturas van
-  con los tokens de `scripts/scan_pii.sh` (`[[TELEFONO_OCULTO]]`/`[[CORREO_OCULTO]]`).
+- La noticia y las fichas traen teléfono y correo institucionales. Las capturas en
+  crudo no se versionan aquí; cuando una tarea las guarde en `testdata/<fuente>/`,
+  esos dos datos van con los tokens de `scripts/scan_pii.sh`
+  (`[[TELEFONO_OCULTO]]`/`[[CORREO_OCULTO]]`), como el resto de capturas del repo.
 - **No publica:** un calendario de apertura/cierre estructurado (solo notas por
   noticia), ni disponibilidad de pistas (va dentro de `w2`).
 
@@ -257,3 +271,44 @@ nombre de persona entra en ningún paquete, ni de menores ni de adultos.
 5. **Ningún nombre de persona** en ningún paquete ni salida (dueño, 2026-12-15); los
    datos de Deporte Escolar los sirve un tercero (Clupik/Levrade) y las modificaciones
    de partido van por Google Forms: la fila legal de SRC-DEP-ESC debe decirlo.
+
+## 9. Registro de las peticiones a `www.alicante.es` (2026-12-15)
+
+Todas anónimas, en este orden, con 10 s entre una y otra (salvo los PDF, que no
+llevan espera añadida en el guion: el guion duerme 10 s también tras ellos).
+`curl -w '%{http_code} %{size_download}'`, compresión aceptada.
+
+| # | URL (`https://www.alicante.es` + …) | Estado | Bytes |
+|---|---|---|---|
+| 1 | `/es/contenidos/pista-atletismo` | 200 | 20 747 |
+| 2 | `/es/contenidos/subvenciones-ambito-del-deporte` | 200 | 20 959 |
+| 3 | `/es/normativa/deportes` | 200 | 18 638 |
+| 4 | `/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales` | 200 | 20 266 |
+| 5 | `/es/normativa/reglamento-uso-instalaciones-deportivas-municipales-del-ayuntamiento-alicante` | 200 | 19 381 |
+| 6 | `/es/tramites/deportes` | 200 | 22 986 |
+| 7 | `/es/contenidos/calendario-anual-eventos-deportivos` | 200 | 20 935 |
+| 8 | `/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas` | 200 | 25 401 |
+| 9 | `/es/contenidos/actividades-deportivas-municipales` | 301 | 0 |
+| 10 | `/es/equipamientos/estadio-atletismo-joaquin-villar` | 200 | 25 196 |
+| 11 | `/sites/default/files/documentos/202601/protocolo_de_uso_del_estadio_de_atletismo_joaquin_villar_de_alicante.pdf` | 200 | 366 574 |
+| 12 | `/sites/default/files/documentos/202603/bases-reservas-instalaciones-deportivas-municipales-temporada-2026-2027.pdf` | 200 | 246 345 |
+| 13 | `/sites/default/files/documentos/202509/guia-basica-preguntas-frecuentes-1.pdf` | 200 | 974 694 |
+| 14 | `/es/contenidos/instalaciones-deportivas-municipales` | 200 | 21 782 |
+| 15 | `/es/tramites/tramite-alta-como-usuario-registrado-concejalia-deportes` | 200 | 23 089 |
+| 16 | `/es/contenidos/pabellones-polideportivos-y-campos-futbol` | 200 | 22 100 |
+| 17 | `/es/contenidos/piscinas-deportivas-municipales` | 200 | 22 445 |
+| 18 | `/es/contenidos/zona-deportiva-playa-san-juan` | 200 | 21 656 |
+| 19 | `/es/contenidos/eventos-deportivos-2026` | 200 | 21 534 |
+| 20 | `/es/contenidos/eventos-deportivos-2027` | 200 | 21 896 |
+| 21 | `/es/equipamientos/deportes` | 200 | 24 486 |
+| 22 | `/es/noticias/horario-bano-libre-piscinas-municipales-4` | 200 | 19 940 |
+| 23 | `/es/equipamientos/complejo-piscinas-monte-tossal-jose-antonio-chicoy` | 200 | 23 713 |
+| 24 | `/es/equipamientos/piscina-municipal-luis-asensi-antigua-cochera-tranvias` | 200 | 23 040 |
+| 25 | `/es/equipamientos/piscina-municipal-parque` | 200 | 22 555 |
+| 26 | `/es/equipamientos/zona-deportiva-playa-san-juan` | 200 | 21 654 |
+
+Fuera de `www.alicante.es`: dos peticiones a `https://deporte-escolar.alicante.es`
+(`/` y `/es/section/baloncesto`, 200, bytes desconocidos — la herramienta del
+explorador no los reporta) y la tercera, `https://deporte-escolar.alicante.es/es/tournaments`,
+429; y dos intentos a `w2.alicante.es/ciudadano/` y `/ciudadano/home.php`, ambos con
+fetch fallido y estado desconocido.

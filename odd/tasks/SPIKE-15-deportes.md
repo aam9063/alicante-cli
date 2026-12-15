@@ -1,10 +1,7 @@
 # SPIKE-15 · Deportes: lecturas en origen de la ola 5C
 
-Ola 5C (deportes). Descubrimiento en origen antes de escribir ningún parser:
-una petición por recurso, anónima, `Crawl-delay: 10`, y parada ante
-403/429/WAF/anti-bot/timeout con la URL exacta. Salida: este spike
-(`docs/spikes/SPIKE-15-deportes.md`) y las lecturas anotadas en
-`docs/legal.md` (sin tocar su firma). Modelo: `docs/spikes/SPIKE-14-vivienda.md`.
+Rama `al/spike-15-deportes` (worktree `alicante-cli-wt/spike-15`) desde `dev` · dueño: la Concejalía de Deportes de `www.alicante.es`, `deporte-escolar.alicante.es` y `w2.alicante.es/ciudadano/`.
+Modelo: `docs/spikes/SPIKE-14-vivienda.md`; salida: `docs/spikes/SPIKE-15-deportes.md` y las lecturas anotadas en `docs/legal.md` (sin tocar su firma).
 
 ## Specs
 
@@ -35,6 +32,7 @@ una petición por recurso, anónima, `Crawl-delay: 10`, y parada ante
   > | `sports book` / `sports enrol` | `deportes reservar`, `deportes inscribir` | Handoff a la plataforma para reservar, inscribirse o comprar abonos; con navegador, `tramitar` (D-21) |
   > | `sports prices [--activity] [--resident]` | `deportes precios` | Precio público y bonificaciones, artículo por artículo de la ordenanza; las bonificaciones solo para personas empadronadas |
   > | `sports refund` | `deportes devoluciones` | Reglas de baja, devolución de precios públicos y anulación de reservas con sus plazos, citadas; trámite de devolución por handoff |
+  > | `sports track [status\|hours\|rules\|tickets\|closures]` | `pista`, `atletismo` | Pista de atletismo Joaquín Villar: si está abierta ahora y hasta qué hora, horario de hoy y de la semana con su periodo (general, verano, festivos), cierres por competición u obras, quién puede entrar y cómo (federados, entidades, entrada, abono), registro de usuario, precios citados de la ordenanza y normas del protocolo vigente (con su fecha) |
   > | `sports school [calendars\|standings\|schedule\|rules] [--sport] [--category]` | `deporte-escolar` | Deporte Escolar Municipal: calendarios, horarios, clasificaciones y normativa |
   > | `sports entities [reservations\|events\|campus\|grants]` | `deportes entidades` | La parte burocrática de clubes, centros y asociaciones: plazos, documentación exigida, bases y enlace al trámite de cada cosa |
 
@@ -49,9 +47,9 @@ una petición por recurso, anónima, `Crawl-delay: 10`, y parada ante
 
 ## Tasks
 
-- T1 · S1–S7 · inline (descubrimiento delegado a `gentle-ai-explore`, captura en crudo inline) · captura en origen de `www.alicante.es` (26 recursos); `deporte-escolar.alicante.es` y `w2.alicante.es/ciudadano/` con bloqueo anotado · commit: (pendiente)
-- T2 · S1 · inline · redactar `docs/spikes/SPIKE-15-deportes.md` con la forma real de cada fuente, lo que publica y lo que no · commit: (pendiente)
-- T3 · S2, S5 · inline · anotar en `docs/legal.md` las lecturas en origen con fecha (sin tocar la firma) · commit: (pendiente)
+- T1 · S1–S7 · inline (descubrimiento delegado a `gentle-ai-explore`, captura en crudo inline) · captura en origen de `www.alicante.es` (26 recursos, registro en la §9 del spike); `deporte-escolar.alicante.es` parada por 429; `w2.alicante.es/ciudadano/` sin respuesta observable · commit: ed014ed
+- T2 · S1 · inline · redactar `docs/spikes/SPIKE-15-deportes.md` con la forma real de cada fuente, lo que publica y lo que no · commit: ed014ed
+- T3 · S2, S5 · inline · anotar en `docs/legal.md` las lecturas en origen con fecha (sin tocar la firma) · commit: ed014ed
 
 ## Log
 
@@ -65,7 +63,9 @@ L1 (petición del dueño, verbatim):
 >    w2.alicante.es/ciudadano/ (solo lo visible sin entrar; su entrada ya es dominio de
 >    identificación en internal/tramitar), y trámites de entidades y subvenciones deportivas.
 >    DEP-08 (catálogo tramitar) espera a que yo recorra un trámite real.
-> ... ante 403/WAF/anti-bot/timeout, parar y preguntar con la URL exacta.
+
+L1b (misma petición, regla de método, verbatim):
+> ante 403/WAF/anti-bot/timeout, parar y preguntar con la URL exacta.
 
 L2 (decisiones de método, sesión 2026-12-15): el descubrimiento se delega a dos
 exploradores read-only (`gentle-ai-explore`, superficies disjuntas: `www.alicante.es`
@@ -104,3 +104,11 @@ desglosada y `field-equipamiento-horario`, y los horarios de apertura y cierre v
 en la noticia `…/es/noticias/horario-bano-libre-piscinas-municipales-4`. Todo el
 detalle, con tamaños y formas, en `docs/spikes/SPIKE-15-deportes.md`; las lecturas
 quedan anotadas en las filas SRC-DEP-* de `docs/legal.md` (P-12) sin tocar la firma.
+
+L6 (ronda de correcciones de la revisión adversarial `jd-judge-a`, 2026-12-15): la
+revisión pidió añadir la fila `sports track` al extracto de specs, corregir el censo
+de fichas a 27, explicitar que las capturas en crudo no se versionan en este PR y
+Añadir el registro de peticiones, redactar el nombre de usuario de un enlace roto,
+no llamar «bloqueada» a la fuente sin respuesta observable, precisar el origen de los
+18 PDF y quitar un paréntesis de inferencia. Todo aplicado; las cifras se
+recontaron contra las capturas (27 fichas = 28 enlaces menos la guía a sí misma).
