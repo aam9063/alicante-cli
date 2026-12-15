@@ -20,6 +20,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/perdidos"
 	"github.com/aam9063/alicante-cli/internal/source/pmva"
+	"github.com/aam9063/alicante-cli/internal/source/promociones"
 	"github.com/aam9063/alicante-cli/internal/watch"
 )
 
@@ -887,7 +888,22 @@ func TestWatchHousingCallProbeAnswersOneEntryPerCall(t *testing.T) {
 	}
 	// The order is the crossing's own: the municipal Bono call, then BDNS,
 	// then the DOGV day.
-	bono, bdnsCall, dogvCall := entries[0], entries[1], entries[2]
+	// The probe answers newest first, the order the engine's anchor contract
+	// reads (JD-A-001/JD-A-002): find each entry by its id and pin the order
+	// apart.
+	byID := map[string]watch.Entry{}
+	for _, e := range entries {
+		byID[e.ID] = e
+	}
+	bono, bdnsCall, dogvCall := byID["bases-ayudas-destinadas-al-alquiler-de-la-vivienda"], byID["904546"], byID["2026/11234"]
+	for i := 1; i < len(entries); i++ {
+		if entries[i].Day.After(entries[i-1].Day) {
+			t.Errorf("entries are not newest first: %s after %s", entries[i].Day.Format("2006-01-02"), entries[i-1].Day.Format("2006-01-02"))
+		}
+	}
+	if got, want := entries[0].ID, "2026/11234"; got != want {
+		t.Errorf("first entry = %q, want the newest (%q): the engine anchors on it", got, want)
+	}
 	if got, want := bdnsCall.ID, "904546"; got != want {
 		t.Errorf("bdns entry id = %q, want the published code %q", got, want)
 	}
@@ -1033,5 +1049,206 @@ func TestWatchHousingRenewalProbeRejectsAnInvalidDate(t *testing.T) {
 		if !strings.Contains(e.Message, "AAAA-MM-DD") {
 			t.Errorf("subject %q: message %q does not name the date shape", subject, e.Message)
 		}
+	}
+}
+
+// ---- housing-promo (VIV-05, pass two) ----
+
+// promoNewsBaseEnv is the environment variable the probe reads the news
+// base URL from; the tests point it at the loopback server.
+const promoNewsBaseEnv = "ALICANTE_BASE_URL_SRC_PROMO"
+
+// promocionesServer serves the committed captures of testdata/promociones/
+// over loopback, each at the path the portal serves it
+// (promociones.NewsPaths). The slugs named in missing answer 404: the
+// source publishes nothing there. The host is 127.0.0.1, the only one a
+// test may touch (ARRANQUE §10).
+func promocionesServer(t *testing.T, missing ...string) *httptest.Server {
+	t.Helper()
+	gone := map[string]bool{}
+	for _, slug := range missing {
+		gone[slug] = true
+	}
+	mux := http.NewServeMux()
+	for slug, path := range promociones.NewsPaths {
+		slug, path := slug, path
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			if gone[slug] {
+				http.NotFound(w, r)
+				return
+			}
+			body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "promociones", slug+".html"))
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(body)
+		})
+	}
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// housingPromoProbe returns the armed probe of the housing-promo kind.
+func housingPromoProbe(t *testing.T, a *App) watch.Probe {
+	t.Helper()
+	probe, ok := a.watchProbes()["housing-promo"]
+	if !ok || probe == nil {
+		t.Fatal("the kind housing-promo has no probe wired in watchProbes")
+	}
+	return probe
+}
+
+// housingPromoSpec is the spec the housing-promo probe tests run.
+func housingPromoSpec(subject string) watch.Spec {
+	return watch.Spec{
+		ID: "vigilancia-housing-promo", Kind: "housing-promo",
+		Subject: subject, Every: 24 * time.Hour, Sinks: []string{"stdout"},
+	}
+}
+
+// TestWatchHousingPromoProbeAnswersOneEntryPerPromotion pins the probe
+// (VIV-05 T4): it reads the news of every promotion of the curated list
+// through the promotions package's own client and parser — never HTML
+// again, and only the loopback server of the test — and answers one entry
+// per promotion the source still publishes, each with the state the list
+// serves, the day the evidence publishes, and the P-07 pair: the title the
+// piece writes and the URL of that piece.
+func TestWatchHousingPromoProbeAnswersOneEntryPerPromotion(t *testing.T) {
+	t.Setenv(promoNewsBaseEnv, promocionesServer(t).URL)
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }))
+	entries, err := housingPromoProbe(t, a)(context.Background(), housingPromoSpec("vivienda"))
+	if err != nil {
+		t.Fatalf("housing-promo probe: %v", err)
+	}
+	if len(entries) != 4 {
+		t.Fatalf("entries = %d, want one per promotion of the curated list (4)", len(entries))
+	}
+	// Newest first, the order the engine's anchor reads: a state change on a
+	// promotion that is not the first of the curated list becomes the anchor
+	// and delivers its event (JD-A-001).
+	for i := 1; i < len(entries); i++ {
+		if entries[i].Day.After(entries[i-1].Day) {
+			t.Errorf("promo entries are not newest first: %s after %s", entries[i].Day.Format("2006-01-02"), entries[i-1].Day.Format("2006-01-02"))
+		}
+	}
+	cases := []struct {
+		slug  string
+		id    string
+		state string
+		day   string
+		title string
+	}{
+		{"porton-entrega", "promocion-porton-entrega", "entregada", "2026-04-01",
+			"El Patronato de la Vivienda da las 10 primeras llaves de viviendas jóvenes de El Portón"},
+		{"san-gabriel", "promocion-san-gabriel", "en_obras", "2026-01-12",
+			"Alicante acelera las obras de 14 viviendas de jóvenes en San Gabriel para darlas en verano"},
+		{"ceuta", "promocion-ceuta", "licitacion", "2025-03-13",
+			"Alicante construirá 32 viviendas sociales en la calle Ceuta por 3,5 millones"},
+		{"rabasa", "promocion-rabasa", "en_obras", "2025-04-04",
+			"Alicante acoge en Rabasa la promoción de viviendas de alquiler asequible del Plan Vive"},
+	}
+	byID := map[string]watch.Entry{}
+	for _, e := range entries {
+		byID[e.ID] = e
+	}
+	for _, c := range cases {
+		got, ok := byID[c.id]
+		if !ok {
+			t.Errorf("no entry with id %q: the promotion of the list is missing", c.id)
+			continue
+		}
+		if got.State != c.state {
+			t.Errorf("%s: state = %q, want the state the list serves %q", c.id, got.State, c.state)
+		}
+		if got.Day.Format("2006-01-02") != c.day {
+			t.Errorf("%s: day = %s, want the day the evidence publishes (%s)", c.id, got.Day, c.day)
+		}
+		if got.Title != c.title {
+			t.Errorf("%s: title = %q, want the title the piece writes (P-07)", c.id, got.Title)
+		}
+		if want := promociones.NewsURLOf(c.slug); got.URL != want {
+			t.Errorf("%s: url = %q, want the URL of the evidence piece %q (P-07)", c.id, got.URL, want)
+		}
+	}
+}
+
+// TestWatchHousingPromoProbeNarrowsByTheFoldedSubject pins the subject
+// rule: SubjectGrep narrows over the published title and the promotion
+// name folded (the house filter.Fold), accent- and case-insensitive, like
+// the other listing kinds; a subject no title nor name carries answers
+// zero entries, which is data and never an error.
+func TestWatchHousingPromoProbeNarrowsByTheFoldedSubject(t *testing.T) {
+	t.Setenv(promoNewsBaseEnv, promocionesServer(t).URL)
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }))
+	probe := housingPromoProbe(t, a)
+	entries, err := probe(context.Background(), housingPromoSpec("PORTÓN"))
+	if err != nil {
+		t.Fatalf("probe with the narrowed subject: %v", err)
+	}
+	if len(entries) != 1 || entries[0].ID != "promocion-porton-entrega" {
+		t.Fatalf("entries = %+v, want only the Portón promotion", entries)
+	}
+	entries, err = probe(context.Background(), housingPromoSpec("zarzal"))
+	if err != nil {
+		t.Fatalf("probe with a subject nothing carries: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("entries = %d, want 0: nothing matches, and that is data", len(entries))
+	}
+}
+
+// TestWatchHousingPromoProbeSkipsAPromotionTheSourceNoLongerPublishes pins
+// the honest answer when the portal stopped serving a piece: that
+// promotion contributes no entry (data, never an error) and the others
+// still come, so the engine records the 0 → 1 transition when the piece
+// reappears or a new state lands.
+func TestWatchHousingPromoProbeSkipsAPromotionTheSourceNoLongerPublishes(t *testing.T) {
+	t.Setenv(promoNewsBaseEnv, promocionesServer(t, "ceuta").URL)
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }))
+	entries, err := housingPromoProbe(t, a)(context.Background(), housingPromoSpec("vivienda"))
+	if err != nil {
+		t.Fatalf("housing-promo probe: %v", err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("entries = %d, want one per still-published promotion (3)", len(entries))
+	}
+	for _, e := range entries {
+		if e.ID == "promocion-ceuta" {
+			t.Errorf("entry %q came back: the source publishes nothing there", e.ID)
+		}
+	}
+}
+
+// TestWatchHousingPromoProbePropagatesTheSourceFailure pins that the probe
+// never swallows a source failure: a piece that lost a part its capture
+// documents travels as the source's own typed error (source_changed),
+// never as zero entries that look like data.
+func TestWatchHousingPromoProbePropagatesTheSourceFailure(t *testing.T) {
+	srv := promocionesServer(t)
+	t.Setenv(promoNewsBaseEnv, srv.URL)
+	// One piece loses the shape its capture documents: the body field.
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "promociones", "ceuta.html"))
+	if err != nil {
+		t.Fatalf("reading the capture: %v", err)
+	}
+	broken := strings.Replace(string(body), "field-name-field-noticia-contenido", "field-name-body", 1)
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(broken))
+	})
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }))
+	_, err = housingPromoProbe(t, a)(context.Background(), housingPromoSpec("vivienda"))
+	if err == nil {
+		t.Fatal("probe = nil error, want the source failure to travel")
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error %v, want the source's own typed error", err)
+	}
+	if e.Type != errs.TypeSourceChanged {
+		t.Errorf("error type = %s, want source_changed", e.Type)
 	}
 }

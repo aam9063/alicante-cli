@@ -98,3 +98,49 @@ test-first (5 pruebas de sonda en `internal/app/watch_test.go`, tabla en
 loopback con las capturas (XDG aislados): `housing-call` ve 3 convocatorias
 y `housing-renewal` con alta 2024-02-29 resuelve `renovacion-censo-
 2024-02-29-2026-02-28`.
+
+**L6 · segunda pasada: `housing-promo` cableada.** El tipo deja de estar
+`Pending` en la tabla, la ayuda de `watch` y su fila del Feature Map lo
+dicen, y la entrada `## housing` declara las tres vigilancias con lo que
+mira cada una. La sonda recorre la lista curada (datos del repositorio:
+ninguna promoción fuera de ella) y lee la última evidencia de cada una a
+través del cliente nuevo de `internal/source/promociones/` (cliente.go:
+un RFC3339 por pieza, 24 h de caché, la URL canónica reescrita con
+`ALICANTE_BASE_URL_SRC_PROMO` para el arnés de capturas), nunca HTML otra
+vez; la entrada lleva el id derivado del slug («promocion-<slug>»), el
+estado que la lista sirve, el día que la evidencia publica (el de su
+propio sello article:published_time, truncado a medianoche) y el par P-07
+de la pieza (su dc:title y su URL). El asunto acota sobre el título
+publicado y el nombre plegados, como en `housing-call`; una noticia que
+el portal ya no sirve (404) no produce entrada (dato, que el motor guarda
+como referencia 0 → 1) y una pieza que pierde su forma o una petición
+bloqueada viajan con el error tipado de la fuente, nunca como silencio.
+Verificado test-first (4 pruebas de sonda en `internal/app/watch_test.go`
+contra un servidor en loopback con las capturas, tabla en
+`internal/watch/kind_test.go`, motor en `internal/watch/engine_test.go`,
+cliente en `internal/source/promociones/client_test.go`), `go build ./...`
+y `go test ./internal/... ./cmd/...` en verde, `scripts/check.sh` en verde,
+y con el binario contra un servidor en loopback con las capturas (XDG
+aislados): `housing-promo` con asunto «vivienda» ve las 4 promociones de
+la lista (porton-entrega entregada 2026-04-01, san-gabriel en_obras
+2026-01-12, ceuta licitacion 2025-03-13, rabasa en_obras 2025-04-04) y
+`watch add --type housing-promo` ya no responde «fuente pendiente».
+
+**L7 · ronda de revisión (JD-A, una ronda).**
+
+- **JD-A-001 y JD-A-002 (medias) — el ancla del motor.** El motor ancla en
+  `entries[0]` y lee la lista como «más nuevo primero», pero las dos sondas de
+  listado devolvían el orden de la lista curada / del cruce: un cambio en una
+  entrada que no fuera la primera (una convocatoria nueva en BDNS o DOGV, un
+  re-sello de una promoción que no abre la lista) **no entregaba nada**, y en
+  silencio. Corregido ordenando las dos sondas por día descendente, con el
+  orden pinneado en los tests. Es el mismo tipo de fallo que el estado vacío
+  del motor en DIA-06: la vigilancia existe para avisar del cambio más
+  probable, y era justo el que se perdía.
+- **JD-A-003**: la pasada dos estaba sin commitear; entra en el commit de la
+  rama.
+- **JD-A-004**: el Feature Map decía «abierto/cerrado/null» y la sonda emite
+  «desconocido»; corregido el texto.
+- **JD-A-005**: la «caché de 24 h» del cliente de noticias es en memoria y el
+  cliente se crea por pasada: cada pieza se pide una vez por ejecución y la
+  ventana no cruza dos ejecuciones. El comentario lo dice ahora tal cual.
