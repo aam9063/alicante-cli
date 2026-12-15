@@ -80,6 +80,7 @@ Vectalia / UTE MIA). Rama `al/mov-01-bus`.
 | T4 | `internal/cli`: cuerpo de `bus` con sus tres subcomandos, renders, `--json`, `--jsonl`, esquema y goldens | S1, S5, S6 | `internal/cli/bus.go` |
 | T5 | Herramienta MCP de solo lectura y Feature Map | S6 | `internal/mcp/`, `docs/feature-map.md` |
 | T6 | Lecturas en origen y licencia anotadas en la fila SRC-MOV (sin tocar la firma) | S7, S8, S9 | `docs/legal.md` |
+| T7 | Captura real del GTFS del bus en `testdata/bus/` con su ficha, test del parser contra ella, atribución y `live_test` | S6, S9 | `testdata/bus/`, `internal/source/movilidad/`, `docs/legal.md` |
 
 ## Log
 
@@ -125,3 +126,28 @@ herramientas MCP `bus_stops`/`bus_arrivals`/`bus_route` pinneadas en
 tests usan el doble local sobre 127.0.0.1 con el ZIP GTFS ya capturado del
 tram; el token de prueba se deriva del nombre del test en tiempo de
 ejecución, así que no queda ningún literal de credencial en el diff.
+
+**L3 · la captura real del GTFS del bus (2026-12-15, verbatim del dueño en chat):**
+el dueño puso `ALICANTE_NAP_TOKEN` en su ventana de PowerShell, comprobó que
+`.\bin\alicante.exe bus stops --json` devuelve el sobre con `schema_version: 1` y
+las paradas (p. ej. id `3172`), y bajó el ZIP con el flujo de dos pasos a
+`testdata\bus\Vectalia_Alicante.zip` (**1 908 265 bytes**). El ZIP está ahora en
+este worktree (`al/mov-01-gtfs`): 7 ficheros (`agency.txt`, `calendar_dates.txt`,
+`routes.txt`, `shapes.txt`, `stops.txt`, `stop_times.txt`, `trips.txt`), 6 146 133
+bytes desempaquetados, sello de los ficheros 2026-12-13 13:39, agencia `UTE MIA`
+(`https://alicante.vectalia.es/`). La URL prefirmada no se imprimió ni se guardó.
+
+**L7 · T7 ejecutado (agente, 2026-12-15).** La captura real quedó en el
+worktree (`testdata/bus/Vectalia_Alicante.zip`, 1 908 265 bytes, sha256
+`468e621f…`, 7 ficheros) con su ficha `testdata/bus/README.md`; el parser
+existente del tram la lee sin cambios (los cuatro test de
+`bus_capture_test.go` pasan contra el ZIP real: BOM en todas las cabeceras,
+calendario solo con `calendar_dates.txt`, integridad referencial,
+horas 24+ de viajes que cruzan medianoche — no hizo falta arreglar nada del
+parser). El test lee el ZIP directamente y no se versiona ninguna copia
+extraída: `agency.txt` lleva el teléfono y el correo del operador, que
+`scan_pii.sh` cazaría en texto. `live_test.go` cubre ahora el feed del bus
+(solo `ALICANTE_NAP_TOKEN`, skip limpio sin la variable, sin imprimir token
+ni URL prefirmada). Fila SRC-MOV de `docs/legal.md` anotada con la captura
+del 2026-12-15 en la celda de lectura en origen, sin tocar la firma
+(12 columnas intactas).
