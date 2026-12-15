@@ -129,6 +129,10 @@ var protocolSectionMarkers = []string{
 
 // protocolFooter is the running footer of the pages: a section that runs
 // into it stops there, so the last rule never absorbs it.
+var spaceRuns = regexp.MustCompile(`\s+`)
+
+// protocolFooter is the running footer of the pages: a section that runs
+// into it stops there, so the last rule never absorbs it.
 var protocolFooter = regexp.MustCompile(`Protocolo de Usuarios del Estadio de Atletismo Joaquín Villar de Alicante`)
 
 // protocolTitleLine is the shape of the title line.
@@ -139,8 +143,8 @@ var effectiveDayInTitle = regexp.MustCompile(`(?i)A PARTIR DEL (\d{1,2}) DE ([A-
 
 // entryPriceLine and abonoPriceLine read the tariff of §2.2.
 var (
-	entryPriceLine = regexp.MustCompile(`Entrada 1 uso:\s*([0-9]+,[0-9]{2})\s*€`)
-	abonoPriceLine = regexp.MustCompile(`Abono para (\d+) usos:\s*([0-9]+,[0-9]{2})\s*€`)
+	entryPriceLine = regexp.MustCompile(`Entrada 1 uso\s*:\s*([0-9]+,[0-9]{2})\s*€`)
+	abonoPriceLine = regexp.MustCompile(`Abono para (\d+) usos\s*:\s*([0-9]+,[0-9]{2})\s*€`)
 	expiryLine     = regexp.MustCompile(`caducidad de (\d+) meses`)
 )
 
@@ -257,7 +261,14 @@ func parseTrackProtocol(text, engine, quality string) (TrackProtocol, error) {
 	if strings.TrimSpace(text) == "" {
 		return TrackProtocol{}, changed("el protocolo de uso no lleva capa de texto: el PDF ya no se puede leer")
 	}
-	clean := pdfNoise.Replace(text)
+	// The two engines of internal/pdftext lay the text out differently: the
+	// external pdftotext keeps the lines of the PDF and the Go reader puts
+	// one token per line. Everything the parser reads is the flow of the
+	// document, so the whitespace runs collapse to one space and both
+	// readings give the same text (a machine without pdftotext serves the
+	// same answer).
+	clean := spaceRuns.ReplaceAllString(pdfNoise.Replace(text), " ")
+	clean = strings.TrimSpace(clean)
 	clean = emailLike.ReplaceAllString(clean, contactToken)
 	title := protocolTitle(clean)
 	if title == "" {
@@ -316,17 +327,16 @@ func parseTrackProtocol(text, engine, quality string) (TrackProtocol, error) {
 
 // protocolTitle is the first line of the document.
 func protocolTitle(text string) string {
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if protocolTitleLine.MatchString(line) {
-			return line
-		}
+	rest := strings.TrimSpace(text)
+	if rest == "" || !protocolTitleLine.MatchString(rest) {
 		return "" // the first line of the document is its title
 	}
-	return ""
+	// The title is its first sentence: with the Go reader the whole
+	// document can come joined, and the title still ends at its period.
+	if j := strings.Index(rest, ". "); j >= 0 {
+		return strings.TrimSpace(rest[:j+1])
+	}
+	return rest
 }
 
 // effectiveDateOf reads the day the title names («a partir del 1 de abril
