@@ -72,7 +72,12 @@ ficha (README) y los teléfonos y correos institucionales con los tokens de
 «dep-web/ (por decidir)» a `internal/source/dep-web/` y la firma de la fila no se
 toca; `--open-now` no puede inventar estado: si la fuente no publica la apertura de
 ahora, el campo lo dice (`null`) y la salida da el horario publicado con su enlace;
-ningún nombre de persona entra en el esquema, ni de menores ni de adultos (S6 + S4).
+ningún nombre de persona entra en el esquema, ni de menores ni de adultos (S6 + S4),
+y — ratificado por el dueño el 2026-12-15 al preguntarle por la revisión adversarial —
+los nombres oficiales de las instalaciones que llevan nombre de persona («Luis
+Asensi», «Joaquín Villar», «Pitiu Rochel», «Sandra Paños», «José Antonio Chicoy»,
+«Nacho Novoa», «Antonio Valls») se sirven tal cual los publica el Ayuntamiento: son el
+topónimo oficial de la instalación, no el dato de una persona.
 
 L4 (implementación de T1-T2 por el agente escritor, 2026-12-15): capturas ya
 versionadas (commit de captura); paquete `internal/source/dep-web/` (cliente

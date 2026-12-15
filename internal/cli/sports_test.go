@@ -405,7 +405,7 @@ func sampleSportsAccount() app.SportsAccountResult {
 		PlatformURL:      "https://w2.alicante.es/ciudadano/",
 		Allows:           []string{"Reservas de pistas de pádel.", "Reservas de pistas del Área Deportiva de la Playa de San Juan (próximamente)", "Inscripción en actividades y cursillos.", "Compra de abonos para el uso piscina, pista de atletismo, etc,.", "Gestión de pagos y anulaciones de los servicios anteriores."},
 		EntitiesExcluded: strPtrOf("La aplicación no está habilitada para su utilización por parte de entidades deportivas."),
-		Points:           []string{`Estadio de Atletismo "Joaquín Villar"`, "Ciudad Deportiva \"Antonio Valls\"", "Campo de Fútbol El Cabo"},
+		Points:           []string{`Estadio de Atletismo "Joaquín Villar"`, "Ciudad Deportiva \"Antonio Valls\"", "Complejo de Piscinas Monte Tossal \"José Antonio Chicoy\"", "Pabellón Municipal Central \"Pitiu Rochel\"", "Pabellón Municipal Florida Babel", "Piscina Municipal \"Luis Asensi\" (antigua Cochera de Tranvías)", "Piscina Municipal Vía Parque", "Pabellón Ciudad Jardín \"Nacho Novoa\"", "Polideportivo Rubén Berenguer Ayala (Albufereta)", "Campo de Fútbol El Cabo"},
 		Documentation:    []string{"Usuario particular:", "Si el usuario es mayor de edad, deberá aportar: DNI, NIE ó Pasaporte", "Si el usuario es menor de edad, deberá aportar: DNI, NIE o Pasaporte (Si lo tuviera), y DNI, NIE o Pasaporte (del padre, madre o tutor), además de acreditar la filiación familiar."},
 		ClubsNote:        strPtrOf("Consultar con las oficinas centrales de la Concejalía de Deportes"),
 	}
