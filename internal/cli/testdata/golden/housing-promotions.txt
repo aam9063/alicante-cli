@@ -1,0 +1,19 @@
+Promociones de vivienda pública y protegida · 2 promociones
+
+ 1  El Portón (15 viviendas de alquiler joven) — Casco Antiguo
+
+     Régimen: alquiler_asequible · Estado: entregada · Fecha del estado: 2026-04-01
+     Evidencia (noticia, meta 2025-12-15, texto 2025-12-13): https://www.alicante.es/es/noticias/alicante-termina-15-viviendas-alquiler-joven-del-porton-casco-antiguo
+       «Alicante termina las 15 viviendas del Portón en el Casco Antiguo e inicia el proceso de selección de inquilinos de hasta 35 años de la bolsa de vivienda con el objetivo de poder entregar las llaves en febrero»
+       — evidencia anterior: el estado servido es el de la última evidencia
+     Evidencia (noticia, meta 2026-04-01, texto 2026-03-31): https://www.alicante.es/es/noticias/patronato-vivienda-da-10-primeras-llaves-viviendas-jovenes-porton
+       «El Patronato Municipal de la Vivienda ha entregado este martes las primeras 10 nuevas viviendas de alquiler asequible para jóvenes en la promoción de El Portón»
+
+ 2  Calle Ceuta, 5 (32 viviendas sociales) — San Blas
+
+     Régimen: alquiler_social · Estado: licitacion · Fecha del estado: 2025-03-13
+     Evidencia (noticia, 2025-03-13): https://www.alicante.es/es/noticias/alicante-construira-32-viviendas-sociales-calle-ceuta-35-millones
+       «El Ayuntamiento de Alicante saca a concurso la construcción de 32 nuevas viviendas en un solar de la calle Ceuta, 5»
+
+Fuente: SRC-PROMO · consultado hace 5 min
+La lista de promociones es curada y versionada en el repositorio: el portal no publica una ficha por promoción ni un campo de estado (SPIKE-14), así que cada estado se sostiene en la noticia capturada que lo dice, con su URL y su fecha (decisión del dueño, VIV-03). La lista solo sirve lo que una captura respalda: si el inventario del dueño registra un estado posterior del que no hay noticia capturada, no se sirve. Los filtros --status, --neighbourhood y --regime son literales: encajan, sin acentos ni mayúsculas, sobre lo que la evidencia publica, nunca sobre una interpretación. Este comando no decide si alguien cumple requisitos ni pide o guarda ingresos, unidad de convivencia o situación de la persona: la elegibilidad la decide el Patronato o la Generalitat (AGENTS §5.1).
