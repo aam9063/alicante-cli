@@ -269,20 +269,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 `calendar`, `courses`, `track`, `book`, `school` y `entities` son comandos de primer nivel y filas del índice; la raíz oculta `sports` (alias `deportes`) sostiene las rutas anidadas de §5.1 (`sports calendar`, …), que reenvían al mismo cuerpo.
 
 ## calendar (alias: calendario)
-- Qué es (para la persona): Fechas de preinscripción, sorteo y matrícula.
-- Subcomandos y flags: `calendar [--season] [--for personas|menores|entidades]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante calendar --json` (el cuerpo llega con la Ola 5C).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): la línea de tiempo de la temporada deportiva municipal — ventanas de la página de actividades (preinscripción online, sorteo, pago, vacantes por público) y plazos de cada trámite del listado de la Concejalía (Deporte Escolar, reservas de temporada de entidades, campus, subvenciones) — cada una con su fuente, su texto literal y su enlace. No preinscribe, matricula ni reserva nada.
+- Subcomandos y flags: sin subcomandos; `--season AAAA-AAAA` y `--for personas|menores|entidades`, más los comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--offline` sin caché en proceso responde `source_unavailable` con **código 6**; un `--for` desconocido es error de uso con **código 2** que nombra las tres audiencias.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports calendar --season 2026-2027 --json` (httptest con `testdata/dep-web/`); `bin/alicante deportes calendario` es la misma fila por la ruta anidada de §5.1.
+- Herramienta MCP: `sports_calendar` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 12.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: sí (índice deportes: fechas y normas en caché).
-- Código: pendiente.
-- Fuente: SRC-DEP-WEB · `www.alicante.es` (área Deportes) · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/sports_window.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 5C · DEP-01). Ruta anidada de §5.1: `sports calendar`.
+- Código: internal/app/sports_calendar.go → internal/source/dep-web/ (calendar.go).
+- Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas` y `https://www.alicante.es/es/tramites/deportes` · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-WEB (firmada el 2026-12-11; lecturas en origen del 2026-12-15 anotadas).
+- Esquema: `schemas/sports-calendar.json`.
+- Capturas: `testdata/dep-web/` (`actividades-deportivas.html` y `tramites-deportes.html`, del 2026-12-15, anonimizadas con los tokens de `scripts/scan_pii.sh`).
+- Trampas conocidas: el año que una ventana no escribe (pago, por ejemplo) se toma de la temporada que la página nombra (`Nueva Temporada de invierno 2026-2027`) y nunca de la fecha de captura; si falta, sale `null`; la audiencia se toma de lo que dice el título o la etiqueta (`entidades`, `menores`, y lo demás, `personas`), sin adivinarla por el tema; las filas sin plazo publicado no salen; las fechas se ordenan por su inicio y las que no traen fecha van al final.
+- Estado: hecha (DEP-01 · T1-T3).
 
 ## courses (alias: cursos)
 - Qué es (para la persona): Natación y actividades por edad e instalación.

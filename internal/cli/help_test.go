@@ -180,7 +180,6 @@ func TestFamilyRoutesRunTheRow(t *testing.T) {
 		args   []string
 		detail string
 	}{
-		{[]string{"deportes", "calendario"}, "alicante calendar"},
 		{[]string{"deportes", "cursos"}, "alicante courses"},
 		{[]string{"deportes", "reservar"}, "alicante book"},
 		{[]string{"deportes", "escolar"}, "alicante school"},

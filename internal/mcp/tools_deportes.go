@@ -137,3 +137,43 @@ func toolSportsTrack(a *app.App) Tool {
 		},
 	}
 }
+
+// toolSportsCalendar answers `sports calendar` (DEP-01): the dates of the
+// sports season in one timeline, with their source, their literal text and
+// their link. Read-only: nothing is preinscribed, enrolled or booked.
+func toolSportsCalendar(a *app.App) Tool {
+	return Tool{
+		Name:        "sports_calendar",
+		Description: "El calendario de la temporada deportiva municipal de Alicante: la línea de tiempo con las fechas que la Concejalía de Deportes publica en texto — ventanas de la página de actividades (preinscripción online, sorteo, pago, vacantes por público) y plazos de cada trámite del listado (Deporte Escolar, reservas de temporada de entidades, campus, subvenciones) — cada una con su fuente, su texto literal y su enlace. El año que una ventana no escribe se toma de la temporada que la página nombra. Este programa no preinscribe, matricula ni reserva nada.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"season":  stringProp("la temporada que se pide, como 2026-2027: casa con la que nombra la página y con los años de las fechas"),
+			"for":     enumProp("para quién: la audiencia se toma de lo que dice el título o la etiqueta de la fuente", "personas", "menores", "entidades"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("season", "for", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.SportsCalendarQuery{}
+			if q.Season, _, err = av.str("season"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.For, _, err = av.str("for"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.SportsCalendar(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Entries))
+		},
+	}
+}

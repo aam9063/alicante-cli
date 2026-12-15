@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -660,4 +661,154 @@ func renderSportsTrackJSONL(w io.Writer, res app.SportsTrackResult) error {
 		return err
 	}
 	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// registerSportsCalendarBody attaches the real body of the `calendar` row
+// (DEP-01, alias `calendario`).
+func registerSportsCalendarBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsCalendarLong
+	fs := cmd.Flags()
+	fs.String("season", "", "la temporada que se pide, como 2026-2027: casa con la que nombra la página y con los años de las fechas")
+	fs.String("for", "", "para quién: personas, menores o entidades (sale de lo que dice el título o la etiqueta de la fuente)")
+	cmd.RunE = b.runSportsCalendar
+}
+
+// sportsCalendarLong is the help text of the calendar row.
+const sportsCalendarLong = `El calendario de la temporada deportiva municipal.
+
+  alicante sports calendar [--season 2026-2027] [--for personas|menores|entidades] [--json] [--jsonl]
+  alicante deportes calendario [--season ...] [--for ...]     (atajo en español)
+
+Una línea de tiempo con las fechas que la Concejalía de Deportes publica en
+texto, cada una con su fuente y su enlace: las ventanas de la página de
+actividades (preinscripción online, sorteo, pago, vacantes por público) y el
+plazo de cada trámite del listado de la Concejalía (Deporte Escolar, reservas
+de temporada de entidades, campus, subvenciones...).
+
+  --season    filtra por la temporada que nombra la página (2026-2027) o por
+              los años de las fechas; lo que no se puede situar no sale
+  --for       personas, menores o entidades; la audiencia sale de lo que dice
+              el título o la etiqueta de la fuente, y lo que no la nombra sale
+              para todo el mundo
+
+El año que una ventana no escribe se toma de la temporada que la página nombra;
+si no la nombra, la fecha queda sin año y así se dice. Este programa no
+preinscribe, matricula ni reserva nada: da las fechas y la página donde se
+hace. Primera consulta sin caché: dos páginas con el Crawl-delay de 10 s
+entre petición y petición (P-06).`
+
+// runSportsCalendar runs the calendar body: the filters in, the use case
+// out, render to stdout.
+func (b *builder) runSportsCalendar(c *cobra.Command, _ []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.SportsCalendarQuery{}
+	var err error
+	if q.Season, err = c.Flags().GetString("season"); err != nil {
+		return usageFlag(err)
+	}
+	if q.For, err = c.Flags().GetString("for"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	res, err := a.SportsCalendar(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsCalendarJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsCalendarEnvelope(w, res)
+	}
+	return renderSportsCalendarText(w, res)
+}
+
+// renderSportsCalendarText writes the timeline: one line per window with
+// its date range, its audience, its title and its literal source text.
+func renderSportsCalendarText(w io.Writer, res app.SportsCalendarResult) error {
+	if _, err := fmt.Fprintf(w, "Calendario de la temporada · %d ventanas\n\n", len(res.Entries)); err != nil {
+		return err
+	}
+	if len(res.Entries) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin fechas con los filtros indicados."); err != nil {
+			return err
+		}
+	}
+	for _, e := range res.Entries {
+		if _, err := fmt.Fprintf(w, "%s  %s\n", calendarSpanText(e), oneLine(e.Title)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "        %s · %s\n", e.Kind, strings.Join(e.For, ", ")); err != nil {
+			return err
+		}
+		if e.Text != "" {
+			if _, err := fmt.Fprintf(w, "        %s\n", oneLine(e.Text)); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprintf(w, "        %s\n", e.URL); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// calendarSpanText is the date column of one entry: both dates, the one
+// the source names, or the words that say it names none.
+func calendarSpanText(e app.SportsCalendarEntry) string {
+	switch {
+	case e.From != nil && e.To != nil && *e.From != *e.To:
+		return *e.From + " → " + *e.To
+	case e.From != nil:
+		return *e.From + "        "
+	case e.To != nil:
+		return "hasta " + *e.To
+	default:
+		return "sin fecha   "
+	}
+}
+
+// renderSportsCalendarEnvelope writes the §6.1 response: one envelope with
+// the timeline and the meta block.
+func renderSportsCalendarEnvelope(w io.Writer, res app.SportsCalendarResult) error {
+	items := make([]json.RawMessage, 0, len(res.Entries))
+	for _, e := range res.Entries {
+		raw, err := marshalSportsItem(e)
+		if err != nil {
+			return err
+		}
+		items = append(items, raw)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderSportsCalendarJSONL writes one envelope per line (CORE-01).
+func renderSportsCalendarJSONL(w io.Writer, res app.SportsCalendarResult) error {
+	for _, e := range res.Entries {
+		raw, err := marshalSportsItem(e)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
