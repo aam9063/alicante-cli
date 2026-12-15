@@ -230,10 +230,9 @@ func avisoDateOf(text, stamp string) string {
 		return ""
 	}
 	year := m[3]
-	if year == "" {
-		year = yearOf(stamp)
-	}
 	if len(year) != 4 {
+		// A notice that names no year gets no date: the day the portal last
+		// touched the page is not the day the notice was written (P-04).
 		return ""
 	}
 	return fmt.Sprintf("%s-%02d-%02d", year, month, n)

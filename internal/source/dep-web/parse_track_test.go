@@ -265,3 +265,17 @@ func TestParseTrackProtocolRejectsATextlessPDF(t *testing.T) {
 		t.Fatal("a text-less body parsed without error, want source_changed")
 	}
 }
+
+// TestAvisoDateOfNeverInventsAYear: a notice that names no year gets no
+// date; the day the portal last touched the page is not the day the notice
+// was written (P-04).
+func TestAvisoDateOfNeverInventsAYear(t *testing.T) {
+	withYear := avisoDateOf("a partir del 13 de julio de 2026", "2026-07-04T11:54:27+02:00")
+	if withYear != "2026-07-13" {
+		t.Errorf("notice with year = %q, want 2026-07-13", withYear)
+	}
+	yearless := avisoDateOf("a partir del 13 de julio", "2026-07-04T11:54:27+02:00")
+	if yearless != "" {
+		t.Errorf("yearless notice = %q, want empty: no year is invented", yearless)
+	}
+}
