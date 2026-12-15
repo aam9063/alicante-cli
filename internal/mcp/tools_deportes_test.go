@@ -1,6 +1,7 @@
 package mcp
 
-// This file proves the two deportes tools answer with the JSON contract
+// This file proves the deportes tools (facilities, account, track and
+// calendar) answer with the JSON contract
 // over stdio, against the committed captures of testdata/dep-web served on
 // loopback (AGENTS.md §10: no network beyond 127.0.0.1 in tests).
 

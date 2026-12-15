@@ -748,7 +748,11 @@ func renderSportsCalendarText(w io.Writer, res app.SportsCalendarResult) error {
 		if _, err := fmt.Fprintf(w, "%s  %s\n", calendarSpanText(e), oneLine(e.Title)); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "        %s · %s\n", e.Kind, strings.Join(e.For, ", ")); err != nil {
+		who := strings.Join(e.For, ", ")
+		if who == "" {
+			who = "todos"
+		}
+		if _, err := fmt.Fprintf(w, "        %s · %s\n", e.Kind, who); err != nil {
 			return err
 		}
 		if e.Text != "" {

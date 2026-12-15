@@ -10,6 +10,7 @@ package app
 
 import (
 	"context"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -59,6 +60,9 @@ type SportsCalendarResult struct {
 // sportsCalendarAudiences are the audiences the row names for --for.
 var sportsCalendarAudiences = []string{"personas", "menores", "entidades"}
 
+// sportsSeasonShape is the shape of --season: two four-digit years.
+var sportsSeasonShape = regexp.MustCompile(`^[0-9]{4}-[0-9]{4}$`)
+
 // sportsCalendarSourcesNotice says where the dates come from: the two pages
 // of the Concejalía, each one linked.
 const sportsCalendarSourcesNotice = "Las ventanas de la temporada salen de la página de actividades deportivas municipales (" + depweb.ActivitiesURL + ") y los plazos de cada trámite del listado de la Concejalía (" + depweb.TramitesURL + "). Cada entrada lleva su página."
@@ -73,6 +77,9 @@ const sportsCalendarFilterNotice = "La fuente no ofrece filtrado en el origen: -
 func (a *App) SportsCalendar(ctx context.Context, q SportsCalendarQuery) (SportsCalendarResult, error) {
 	if q.For != "" && !sportsCalendarAudienceKnown(q.For) {
 		return SportsCalendarResult{}, errs.New(errs.TypeUsage, "La opción --for debe ser una de: "+strings.Join(sportsCalendarAudiences, ", ")+".")
+	}
+	if q.Season != "" && !sportsSeasonShape.MatchString(q.Season) {
+		return SportsCalendarResult{}, errs.New(errs.TypeUsage, "La opción --season debe tener la forma AAAA-AAAA, como 2026-2027.")
 	}
 	src := newSportsSource(a.version)
 	activities, err := src.FetchActivitiesCalendar(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
@@ -98,11 +105,17 @@ func (a *App) SportsCalendar(ctx context.Context, q SportsCalendarQuery) (Sports
 		kept = append(kept, e)
 	}
 	sportsCalendarOrder(kept)
+	// The freshness of the answer is the freshness of its two pages: the
+	// older read stamps the answer and either stale page marks it stale.
+	retrieved := activities.RetrievedAt
+	if !tramites.RetrievedAt.IsZero() && tramites.RetrievedAt.Before(retrieved) {
+		retrieved = tramites.RetrievedAt
+	}
 	meta := output.Meta{
 		Source:      depweb.SourceID,
 		SourceURL:   depweb.ActivitiesURL,
-		RetrievedAt: activities.RetrievedAt.Format(time.RFC3339),
-		Stale:       activities.Stale,
+		RetrievedAt: retrieved.Format(time.RFC3339),
+		Stale:       activities.Stale || tramites.Stale,
 		Attribution: sportsAttribution,
 	}
 	notices := []string{sportsCalendarSourcesNotice}
@@ -130,8 +143,10 @@ func sportsCalendarAudienceKnown(forWhom string) bool {
 // page.
 func calendarEntryOfWindow(w depweb.CalendarWindow, sourceURL string) SportsCalendarEntry {
 	forWhom := w.For
-	if len(forWhom) == 0 {
-		forWhom = []string{"personas"}
+	if forWhom == nil {
+		// The page names no audience for the window: it is for everyone,
+		// and it is not labelled an audience the source never wrote.
+		forWhom = []string{}
 	}
 	return SportsCalendarEntry{
 		ID:        "ventana-" + w.Kind + "-" + calendarSlug(w.Title),
@@ -156,7 +171,7 @@ func calendarEntryOfTramite(row depweb.TramitePlazo, sourceURL string) SportsCal
 		SourceURL: row.URL,
 		Kind:      "tramite",
 		Title:     row.Title,
-		For:       row.For,
+		For:       nonNilAudience(row.For),
 		Season:    nil,
 		From:      optionalOf(row.From),
 		To:        optionalOf(row.To),
@@ -169,7 +184,7 @@ func calendarEntryOfTramite(row depweb.TramitePlazo, sourceURL string) SportsCal
 // audience is one of the entry's audiences, and the season is either the
 // one the page names or the one whose years the dates fall in.
 func sportsCalendarMatches(e SportsCalendarEntry, q SportsCalendarQuery) bool {
-	if q.For != "" {
+	if q.For != "" && len(e.For) > 0 {
 		found := false
 		for _, who := range e.For {
 			if who == q.For {
@@ -265,4 +280,13 @@ func calendarSlug(title string) string {
 		}
 	}
 	return strings.Trim(b.String(), "-")
+}
+
+// nonNilAudience keeps the audience list of an entry as a list: an empty
+// audience (the source names nobody) marshals as [] and not as null.
+func nonNilAudience(who []string) []string {
+	if who == nil {
+		return []string{}
+	}
+	return who
 }

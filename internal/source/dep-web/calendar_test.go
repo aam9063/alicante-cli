@@ -47,6 +47,9 @@ func TestParseActivitiesCalendarServesTheWindows(t *testing.T) {
 	if got := byKind["pago"]; len(got) != 1 || got[0].From != "2026-09-21" || got[0].To != "2026-09-24" {
 		t.Errorf("pago = %+v, want 2026-09-21 to 2026-09-24 (year from the season)", got)
 	}
+	if got := byKind["matriculacion"]; len(got) != 1 || got[0].From != "2026-05-25" {
+		t.Errorf("matriculacion (verano) = %+v, want 2026-05-25 from the summer heading", got)
+	}
 	if got := byKind["vacantes"]; len(got) != 2 {
 		t.Errorf("vacantes = %d windows, want the adult and the minors ones", len(got))
 	} else {
@@ -86,5 +89,36 @@ func TestParseTramitesCalendarServesTheDeadlines(t *testing.T) {
 	}
 	if escolar.URL == "" {
 		t.Error("the Deporte Escolar row carries no link")
+	}
+}
+
+// TestParseTramitesCalendarDatesEveryRow: every plazo row of the capture
+// carries its two dates (a plazoRange regression must not leave rows
+// undated and green).
+func TestParseTramitesCalendarDatesEveryRow(t *testing.T) {
+	cal, err := parseTramitesCalendar(readCalendarCapture(t, tramitesCapture))
+	if err != nil {
+		t.Fatalf("parseTramitesCalendar: %v", err)
+	}
+	if len(cal.Rows) != 11 {
+		t.Fatalf("rows = %d, want the 11 plazo rows the capture publishes", len(cal.Rows))
+	}
+	for _, row := range cal.Rows {
+		if row.From == "" || row.To == "" {
+			t.Errorf("row %q: dates %q..%q, want both read from its plazo %q", row.Title, row.From, row.To, row.Plazo)
+		}
+	}
+}
+
+// TestDayOfNeverInventsADate: an unknown month or an impossible day answers
+// empty, never a date invented (P-04).
+func TestDayOfNeverInventsADate(t *testing.T) {
+	if got := dayOf("17", "agosto", "2026"); got != "2026-08-17" {
+		t.Errorf("dayOf = %q, want 2026-08-17", got)
+	}
+	for _, c := range [][3]string{{"17", "agostoo", "2026"}, {"31", "febrero", "2026"}, {"17", "agosto", ""}, {"0", "agosto", "2026"}} {
+		if got := dayOf(c[0], c[1], c[2]); got != "" {
+			t.Errorf("dayOf(%v) = %q, want empty", c, got)
+		}
 	}
 }
