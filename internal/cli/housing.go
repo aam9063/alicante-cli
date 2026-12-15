@@ -19,9 +19,11 @@ import (
 // the municipal rental programmes (`housing programs`), the cited
 // requirements of one programme (`housing requirements PROGRAMA`), the
 // five trámite procedures of the censo de demandantes (`housing census`,
-// VIV-02, with the renewal reminder) and the crossed convocatorias of
+// VIV-02, with the renewal reminder), the crossed convocatorias of
 // housing aid (`housing calls`, VIV-04: BDNS, the municipal Bono call and
-// the DOGV). The row answers bare with the list of its subcommands and on
+// the DOGV) and the curated list of promotions with the evidence of every
+// state (`housing promotions`, VIV-03). The row answers bare with the
+// list of its subcommands and on
 // its hidden subcommands (the index presents the row and the help names
 // the forms, P-14, like the ones of `bus` and `places`). It reads its
 // flags, asks the use-case layer of internal/app (never the source
@@ -82,7 +84,23 @@ func registerHousingBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 		RunE: b.runHousingCalls,
 	}
 	calls.Flags().Bool("open", false, "solo las convocatorias cuyo plazo publicado cubre hoy (aritmética sobre las fechas publicadas, no una decisión)")
-	cmd.AddCommand(programs, requirements, census, calls)
+	promotions := &cobra.Command{
+		Use:     "promotions",
+		Aliases: []string{"promociones"},
+		Short:   "Promociones públicas y protegidas, cada estado con su fecha y su evidencia",
+		Hidden:  true,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return errs.New(errs.TypeUsage, "El listado de promociones no lleva argumentos: usa --status, --neighbourhood o --regime para filtrar.")
+			}
+			return nil
+		},
+		RunE: b.runHousingPromotions,
+	}
+	promotions.Flags().String("status", "", "filtra por el estado publicado: entregada, en_obras, licitacion... (encaje literal, sin acentos ni mayúsculas)")
+	promotions.Flags().String("neighbourhood", "", "filtra por el barrio publicado (encaje literal, sin acentos ni mayúsculas)")
+	promotions.Flags().String("regime", "", "filtra por el régimen publicado: alquiler_social, alquiler_asequible... (encaje literal, sin acentos ni mayúsculas)")
+	cmd.AddCommand(programs, requirements, census, calls, promotions)
 }
 
 // housingLong is the help text of the row: what it answers, what it never
@@ -93,10 +111,12 @@ const housingLong = `Los programas municipales de arrendamiento del Patronato de
   alicante housing requirements PROGRAMA [--refresh] [--offline] [--json] [--jsonl]
   alicante housing census [--inscription-date AAAA-MM-DD] [--refresh] [--offline] [--json] [--jsonl]
   alicante housing calls [--open] [--refresh] [--offline] [--json] [--jsonl]
+  alicante housing promotions [--status ESTADO] [--neighbourhood BARRIO] [--regime REGIMEN] [--json] [--jsonl]
   alicante vivienda programas            (atajo en español)
   alicante vivienda requisitos PROGRAMA  (atajo en español)
   alicante vivienda censo                (atajo en español)
   alicante vivienda convocatorias        (atajo en español)
+  alicante vivienda promociones          (atajo en español)
 
 programs lista los programas publicados con sus requisitos verbatim, citados
 al apartado de la página que los publica, y cómo apuntarse (handoff).
@@ -131,6 +151,15 @@ abierto o cerrado es aritmética sobre las fechas publicadas y la fecha
 de hoy, no una decisión, y una convocatoria sin plazo publicado no
 calcula estado ni se asume abierta.
 
+promotions responde la lista curada y versionada en el repositorio de
+las promociones de vivienda pública y protegida: el portal no publica
+una ficha por promoción ni un campo de estado, así que cada estado se
+sostiene en la noticia capturada que lo dice, con su URL y su fecha
+(status_date). Los filtros --status, --neighbourhood y --regime son
+literales: encajan, sin acentos ni mayúsculas, sobre lo que la
+evidencia publica; un estado o régimen que no es uno de los publicados
+se responde con un error de uso que los nombra.
+
 Este comando nunca decide si alguien cumple o tiene derecho a una
 vivienda: la elegibilidad la decide el órgano que convoca — el Patronato
 o la Generalitat —, y el aviso de la respuesta lo dice. Tampoco pide ni
@@ -141,9 +170,9 @@ que la fuente no publica va al aviso, nunca se inventa.`
 // body refuses with the list; an unknown one names itself (§5.2, exit 2).
 func (b *builder) runHousingRoot(c *cobra.Command, args []string) error {
 	if len(args) > 0 {
-		return errs.Newf(errs.TypeUsage, "Subcomando desconocido: «housing %s». Los subcomandos de housing son: programs, requirements PROGRAMA, census y calls.", args[0])
+		return errs.Newf(errs.TypeUsage, "Subcomando desconocido: «housing %s». Los subcomandos de housing son: programs, requirements PROGRAMA, census, calls y promotions.", args[0])
 	}
-	return errs.New(errs.TypeUsage, "Elige un subcomando: `housing programs`, `housing requirements PROGRAMA`, `housing census` o `housing calls`. Ejecuta `alicante housing programs` para ver los programas publicados.")
+	return errs.New(errs.TypeUsage, "Elige un subcomando: `housing programs`, `housing requirements PROGRAMA`, `housing census`, `housing calls` o `housing promotions`. Ejecuta `alicante housing programs` para ver los programas publicados.")
 }
 
 // runHousingPrograms runs the listing: query flags in, use case out,
@@ -892,6 +921,176 @@ func renderHousingCallsEnvelope(w io.Writer, res app.HousingCallsResult) error {
 func renderHousingCallsJSONL(w io.Writer, res app.HousingCallsResult) error {
 	for _, call := range res.Calls {
 		body, err := marshalHousingCall(call)
+		if err != nil {
+			return err
+		}
+		if err := output.JSONL(w, output.Envelope{Data: []json.RawMessage{body}, Meta: res.Meta}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runHousingPromotions runs the curated promotions listing: query flags
+// in, use case out, render to stdout. The list is repository data, so
+// the row needs no source: it answers whatever the flags say.
+func (b *builder) runHousingPromotions(c *cobra.Command, _ []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q, err := housingPromotionsQuery(c)
+	if err != nil {
+		return err
+	}
+	a := newApp(b.version)
+	defer func() { _ = a.Close() }()
+	res, err := a.HousingPromotions(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderHousingPromotionsJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderHousingPromotionsEnvelope(w, res)
+	}
+	return renderHousingPromotionsText(w, res)
+}
+
+// housingPromotionsQuery reads the flags of the curated listing. The
+// common flags that cannot change a curated-listing answer (--grep,
+// --since, --until, --limit) and the no-op transport flags (--refresh,
+// --offline: the list is repository data, not a fetch — JD-A-008) are
+// refused instead of silently ignored.
+func housingPromotionsQuery(c *cobra.Command) (app.HousingPromotionsQuery, error) {
+	var q app.HousingPromotionsQuery
+	var err error
+	if q.Status, err = c.Flags().GetString("status"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Neighbourhood, err = c.Flags().GetString("neighbourhood"); err != nil {
+		return q, usageFlag(err)
+	}
+	if q.Regime, err = c.Flags().GetString("regime"); err != nil {
+		return q, usageFlag(err)
+	}
+	for _, name := range []string{"refresh", "offline"} {
+		if flag := c.Flags().Lookup(name); flag != nil && flag.Changed {
+			return q, errs.Newf(errs.TypeUsage, "La opción --%s no cambia nada en el listado de promociones: la lista es curada y versionada en el repositorio — no se vuelve a pedir a la red ni se cachea, se sirve tal cual con sus evidencias capturadas.", name)
+		}
+	}
+	for _, name := range []string{"grep", "since", "until", "limit"} {
+		if flag := c.Flags().Lookup(name); flag != nil && flag.Changed {
+			return q, errs.Newf(errs.TypeUsage, "La opción --%s no cambia nada en el listado de promociones: la lista es curada y sus filtros propios son --status, --neighbourhood y --regime.", name)
+		}
+	}
+	return q, nil
+}
+
+// renderHousingPromotionsText writes the readable listing: header with
+// the count, one block per promotion with its published state, its
+// status date and its evidences in publication order — the last one is
+// the evidence of the state served, the earlier ones are history and
+// the render says so (JD-A-001) — each with its two published dates:
+// both, said which is which (meta = article:published_time, texto = the
+// dateline inside the text), when they differ, and one when they
+// coincide (JD-A-002). The footer carries the source, the freshness and
+// the notice (P-05).
+func renderHousingPromotionsText(w io.Writer, res app.HousingPromotionsResult) error {
+	if _, err := fmt.Fprintf(w, "Promociones de vivienda pública y protegida · %s\n\n", housingPromotionsCount(len(res.Promotions))); err != nil {
+		return err
+	}
+	if len(res.Promotions) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin promociones que servir con esos filtros: la lista curada no lleva ninguna que encaje."); err != nil {
+			return err
+		}
+	}
+	for i, p := range res.Promotions {
+		if _, err := fmt.Fprintf(w, "%2d  %s — %s\n\n", i+1, p.Name, p.Neighbourhood); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "     Régimen: %s · Estado: %s · Fecha del estado: %s\n", p.Regime, p.Status, p.StatusDate); err != nil {
+			return err
+		}
+		for j, ev := range p.Evidence {
+			if _, err := fmt.Fprintf(w, "     Evidencia (%s, %s): %s\n", ev.Kind, housingPromotionDates(ev), ev.URL); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(w, "       «%s»\n", ev.Sentence); err != nil {
+				return err
+			}
+			if j < len(p.Evidence)-1 {
+				if _, err := fmt.Fprintln(w, "       — evidencia anterior: el estado servido es el de la última evidencia"); err != nil {
+					return err
+				}
+			}
+		}
+		if _, err := fmt.Fprint(w, "\n"); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "Fuente: %s · %s\n", res.Meta.Source, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// housingPromotionDates renders the two published dates of one evidence:
+// when the machine date (article:published_time) and the dateline the
+// text writes differ, both travel and the render says which is which;
+// when they coincide, one (JD-A-002).
+func housingPromotionDates(ev app.HousingPromotionEvidence) string {
+	if ev.Dateline == "" || ev.Dateline == ev.Date {
+		return ev.Date
+	}
+	return "meta " + ev.Date + ", texto " + ev.Dateline
+}
+
+// housingPromotionsCount is the count phrase of the header with Spanish
+// agreement: una promoción, cero y más son N promociones.
+func housingPromotionsCount(n int) string {
+	if n == 1 {
+		return "1 promoción"
+	}
+	return fmt.Sprintf("%d promociones", n)
+}
+
+// marshalHousingPromotion encodes one promotion without HTML escaping,
+// so names and URLs with «&» stay readable in the JSON contract.
+func marshalHousingPromotion(p app.HousingPromotion) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(p); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// renderHousingPromotionsEnvelope writes the §6.1 response of the
+// listing: one data item per promotion.
+func renderHousingPromotionsEnvelope(w io.Writer, res app.HousingPromotionsResult) error {
+	items := make([]json.RawMessage, 0, len(res.Promotions))
+	for _, p := range res.Promotions {
+		body, err := marshalHousingPromotion(p)
+		if err != nil {
+			return err
+		}
+		items = append(items, body)
+	}
+	return output.JSON(w, output.Envelope{Data: items, Meta: res.Meta})
+}
+
+// renderHousingPromotionsJSONL writes one envelope per promotion
+// (CORE-01).
+func renderHousingPromotionsJSONL(w io.Writer, res app.HousingPromotionsResult) error {
+	for _, p := range res.Promotions {
+		body, err := marshalHousingPromotion(p)
 		if err != nil {
 			return err
 		}

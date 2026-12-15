@@ -372,8 +372,8 @@ func TestHousingRefusesWhatItCannotAnswer(t *testing.T) {
 	}{
 		{"bare row", []string{"housing"}},
 		{"bare alias", []string{"vivienda"}},
-		{"unknown subcommand", []string{"housing", "promotions"}},
-		{"unknown alias path", []string{"vivienda", "promociones"}},
+		{"unknown subcommand", []string{"housing", "estados"}},
+		{"unknown alias path", []string{"vivienda", "estados"}},
 		{"missing programme", []string{"housing", "requirements"}},
 		{"missing programme on alias", []string{"vivienda", "requisitos"}},
 		{"bad inscription date", []string{"housing", "census", "--inscription-date", "14-03-2025"}},
@@ -391,6 +391,15 @@ func TestHousingRefusesWhatItCannotAnswer(t *testing.T) {
 		{"limit on the calls", []string{"housing", "calls", "--limit", "1"}},
 		{"argument on the calls", []string{"housing", "calls", "abierto"}},
 		{"argument on the calls alias", []string{"vivienda", "convocatorias", "abiertas"}},
+		{"argument on the promotions", []string{"housing", "promotions", "porton"}},
+		{"argument on the promotions alias", []string{"vivienda", "promociones", "porton"}},
+		{"json with jsonl on promotions", []string{"housing", "promotions", "--json", "--jsonl"}},
+		{"grep on the promotions", []string{"housing", "promotions", "--grep", "porton"}},
+		{"limit on the promotions", []string{"housing", "promotions", "--limit", "1"}},
+		{"since on the promotions", []string{"housing", "promotions", "--since", "2026-01-01"}},
+		{"refresh on the promotions", []string{"housing", "promotions", "--refresh"}},
+		{"offline on the promotions", []string{"housing", "promotions", "--offline"}},
+		{"status with extra words on the promotions", []string{"housing", "promotions", "--status", "entregada hoy"}},
 	}
 	for _, tc := range cases {
 		stdout, _, code := runMain(tc.args...)
@@ -1362,5 +1371,319 @@ func TestHousingCallsJSONPathServesTheEnvelope(t *testing.T) {
 	}
 	if envelope.Meta.Source != "SRC-PMVA" {
 		t.Errorf("meta.source = %q, want SRC-PMVA", envelope.Meta.Source)
+	}
+}
+
+// ---- VIV-03: the housing promotions subcommand ----
+
+// sampleHousingPromotion is the El Portón entry the goldens pin, as the
+// review round unified it (JD-A-001, JD-A-002): ONE promotion with its
+// TWO evidences in publication order — the works-finished piece first
+// (history), the handed-keys piece last (the state served) — each with
+// its meta date AND its dateline, both dates published.
+func sampleHousingPromotion() app.HousingPromotion {
+	return app.HousingPromotion{
+		ID:            "porton-entrega",
+		Source:        "SRC-PROMO",
+		SourceURL:     "https://www.alicante.es/es/noticias",
+		RetrievedAt:   "2026-12-14T12:00:00+01:00",
+		Name:          "El Portón (15 viviendas de alquiler joven)",
+		Neighbourhood: "Casco Antiguo",
+		Regime:        "alquiler_asequible",
+		Status:        "entregada",
+		StatusDate:    "2026-04-01",
+		Evidence: []app.HousingPromotionEvidence{
+			{
+				URL:      "https://www.alicante.es/es/noticias/alicante-termina-15-viviendas-alquiler-joven-del-porton-casco-antiguo",
+				Date:     "2025-12-15",
+				Dateline: "2025-12-13",
+				Kind:     "noticia",
+				Sentence: "Alicante termina las 15 viviendas del Portón en el Casco Antiguo e inicia el proceso de selección de inquilinos de hasta 35 años de la bolsa de vivienda con el objetivo de poder entregar las llaves en febrero",
+			},
+			{
+				URL:      "https://www.alicante.es/es/noticias/patronato-vivienda-da-10-primeras-llaves-viviendas-jovenes-porton",
+				Date:     "2026-04-01",
+				Dateline: "2026-03-31",
+				Kind:     "noticia",
+				Sentence: "El Patronato Municipal de la Vivienda ha entregado este martes las primeras 10 nuevas viviendas de alquiler asequible para jóvenes en la promoción de El Portón",
+			},
+		},
+	}
+}
+
+// sampleHousingCeuta is the calle Ceuta entry of the goldens: a state
+// whose two dates coincide, so the render shows one (the branches of the
+// render stay pinned: both dates only when they differ).
+func sampleHousingCeuta() app.HousingPromotion {
+	return app.HousingPromotion{
+		ID:            "ceuta",
+		Source:        "SRC-PROMO",
+		SourceURL:     "https://www.alicante.es/es/noticias",
+		RetrievedAt:   "2026-12-14T12:00:00+01:00",
+		Name:          "Calle Ceuta, 5 (32 viviendas sociales)",
+		Neighbourhood: "San Blas",
+		Regime:        "alquiler_social",
+		Status:        "licitacion",
+		StatusDate:    "2025-03-13",
+		Evidence: []app.HousingPromotionEvidence{
+			{
+				URL:      "https://www.alicante.es/es/noticias/alicante-construira-32-viviendas-sociales-calle-ceuta-35-millones",
+				Date:     "2025-03-13",
+				Dateline: "2025-03-13",
+				Kind:     "noticia",
+				Sentence: "El Ayuntamiento de Alicante saca a concurso la construcción de 32 nuevas viviendas en un solar de la calle Ceuta, 5",
+			},
+		},
+	}
+}
+
+// sampleHousingPromotionsResult builds the deterministic answer the
+// goldens pin, with a fixed clock (the review stamp of the list): the
+// unified El Portón and one single-evidence promotion with coinciding
+// dates, so both render branches stay pinned.
+func sampleHousingPromotionsResult(t *testing.T) app.HousingPromotionsResult {
+	t.Helper()
+	now := time.Date(2026, 12, 14, 12, 5, 0, 0, time.FixedZone("CET", 3600))
+	return app.HousingPromotionsResult{
+		Promotions: []app.HousingPromotion{sampleHousingPromotion(), sampleHousingCeuta()},
+		Meta: output.Meta{
+			Source:      "SRC-PROMO",
+			SourceURL:   "https://www.alicante.es/es/noticias",
+			RetrievedAt: "2026-12-14T12:00:00+01:00",
+			Attribution: "Ayuntamiento de Alicante",
+			Notice:      &app.HousingPromotionsNotice,
+		}.WithAge(now),
+	}
+}
+
+// TestGoldenHousingPromotionsText pins the readable listing: header with
+// the count, one block per promotion with its state, its status date and
+// its evidence link with the published sentence, and the footer with
+// source, freshness and notice.
+func TestGoldenHousingPromotionsText(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingPromotionsText(&buf, sampleHousingPromotionsResult(t)); err != nil {
+		t.Fatalf("renderHousingPromotionsText: %v", err)
+	}
+	checkGolden(t, "housing-promotions.txt", buf.String())
+}
+
+// TestGoldenHousingPromotionsJSON pins the §6.1 envelope of the listing.
+func TestGoldenHousingPromotionsJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingPromotionsEnvelope(&buf, sampleHousingPromotionsResult(t)); err != nil {
+		t.Fatalf("renderHousingPromotionsEnvelope: %v", err)
+	}
+	checkGolden(t, "housing-promotions.json", buf.String())
+}
+
+// TestGoldenHousingPromotionsJSONL pins the one-envelope-per-line render
+// (CORE-01).
+func TestGoldenHousingPromotionsJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingPromotionsJSONL(&buf, sampleHousingPromotionsResult(t)); err != nil {
+		t.Fatalf("renderHousingPromotionsJSONL: %v", err)
+	}
+	checkGolden(t, "housing-promotions.jsonl", buf.String())
+}
+
+// TestHousingPromotionsValidatesAgainstItsSchema: the served item of
+// `housing promotions` validates against
+// schemas/housing_promotion_item.json, its own file — the entity
+// contract schemas/housing_promotion.json of §4 was not touched by
+// VIV-03.
+func TestHousingPromotionsValidatesAgainstItsSchema(t *testing.T) {
+	file, err := os.ReadFile(filepath.Join("..", "..", "schemas", "housing_promotion_item.json"))
+	if err != nil {
+		t.Fatalf("reading schemas/housing_promotion_item.json: %v", err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(file))
+	if err != nil {
+		t.Fatalf("parsing schemas/housing_promotion_item.json: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	compiler.AddResource("schemas/housing_promotion_item.json", doc)
+	sch, err := compiler.Compile("schemas/housing_promotion_item.json")
+	if err != nil {
+		t.Fatalf("compiling schemas/housing_promotion_item.json: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := renderHousingPromotionsEnvelope(&buf, sampleHousingPromotionsResult(t)); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	var envelope struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v", err)
+	}
+	for i, raw := range envelope.Data {
+		item, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("parsing data item %d: %v", i, err)
+		}
+		if err := sch.Validate(item); err != nil {
+			t.Errorf("data item %d does not validate against its schema: %v", i, err)
+		}
+	}
+}
+
+// TestHousingPromotionsServesOnBothPaths pins the equivalence of the
+// English row and its Spanish alias, against the real curated list (no
+// source needed: the list is repository data).
+func TestHousingPromotionsServesOnBothPaths(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, args := range [][]string{{"housing", "promotions"}, {"vivienda", "promociones"}} {
+		stdout, stderr, code := runMain(args...)
+		if code != 0 {
+			t.Fatalf("alicante %v: exit %d, stderr %q", args, code, stderr)
+		}
+		for _, want := range []string{
+			"El Portón (15 viviendas de alquiler joven)",
+			"Calle Ceuta, 5 (32 viviendas sociales)",
+			"Estado: entregada · Fecha del estado: 2026-04-01",
+			"curada y versionada",
+		} {
+			if !strings.Contains(stdout, want) {
+				t.Errorf("alicante %v: stdout misses %q", args, want)
+			}
+		}
+		for _, banned := range []string{"cumples", "tienes derecho"} {
+			if strings.Contains(strings.ToLower(stdout), banned) {
+				t.Errorf("alicante %v: stdout says %q", args, banned)
+			}
+		}
+	}
+	rowOut, rowErr, _ := runMain("housing", "promotions", "--json")
+	aliasOut, aliasErr, code := runMain("vivienda", "promociones", "--json")
+	if rowOut != aliasOut || rowErr != aliasErr {
+		t.Errorf("the Spanish alias does not answer the same as the English row")
+	}
+	if code != 0 {
+		t.Fatalf("vivienda promociones --json: exit %d, stderr %q", code, aliasErr)
+	}
+}
+
+// TestHousingPromotionsJSONEnvelopeCarriesTheContract: with --json the
+// answer is the §6.1 envelope with the served items and their meta
+// (P-05), each item with its status_date and its evidence URL — the
+// hard rule of AGENTS §5.1, over the real binary path.
+func TestHousingPromotionsJSONEnvelopeCarriesTheContract(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	stdout, stderr, code := runMain("housing", "promotions", "--json")
+	if code != 0 {
+		t.Fatalf("housing promotions --json: exit %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			ID         string `json:"id"`
+			Status     string `json:"status"`
+			StatusDate string `json:"status_date"`
+			Evidence   []struct {
+				URL string `json:"url"`
+			} `json:"evidence"`
+		} `json:"data"`
+		Meta struct {
+			Source string `json:"source"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("--json stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if envelope.Meta.Source != "SRC-PROMO" {
+		t.Errorf("meta.source = %q, want SRC-PROMO", envelope.Meta.Source)
+	}
+	if len(envelope.Data) == 0 {
+		t.Fatal("--json carried no items")
+	}
+	for _, item := range envelope.Data {
+		if item.StatusDate == "" {
+			t.Errorf("the item %s carries no status_date (AGENTS §5.1)", item.ID)
+		}
+		if len(item.Evidence) == 0 || item.Evidence[0].URL == "" {
+			t.Errorf("the item %s carries no evidence URL (AGENTS §5.1)", item.ID)
+		}
+	}
+}
+
+// TestHousingPromotionsFiltersOnTheBinary drives the three filters and
+// the vocabulary refusal through the real command path.
+func TestHousingPromotionsFiltersOnTheBinary(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	statusOut, _, code := runMain("housing", "promotions", "--status", "entregada")
+	if code != 0 {
+		t.Fatalf("--status: exit %d", code)
+	}
+	if !strings.Contains(statusOut, "El Portón") || strings.Contains(statusOut, "Rabasa") {
+		t.Errorf("--status entregada served the wrong promotions")
+	}
+	if !strings.Contains(statusOut, "2026-04-01") || strings.Contains(statusOut, "2025-12-15 ·") {
+		t.Errorf("--status entregada served the wrong status date (the state served is the latest evidence, 2026-04-01): %s", statusOut)
+	}
+	nbOut, _, _ := runMain("housing", "promotions", "--neighbourhood", "san blas")
+	if !strings.Contains(nbOut, "Calle Ceuta") || strings.Contains(nbOut, "Plan Vive") {
+		t.Errorf("--neighbourhood served the wrong promotions: %s", nbOut)
+	}
+	regimeOut, _, _ := runMain("vivienda", "promociones", "--regime", "alquiler_social")
+	if !strings.Contains(regimeOut, "Calle Ceuta") || strings.Contains(regimeOut, "El Portón") {
+		t.Errorf("--regime served the wrong promotions: %s", regimeOut)
+	}
+	_, _, refuse := runMain("housing", "promotions", "--status", "derribada")
+	if refuse != 2 {
+		t.Errorf("--status derribada: exit %d, want 2 (a token no entry carries is refused, never an empty answer)", refuse)
+	}
+	_, hoyErr, hoyCode := runMain("housing", "promotions", "--status", "entregada hoy")
+	if hoyCode != 2 {
+		t.Errorf("--status %q: exit %d, want 2 (the gate must match the matcher: a status that is not a published one is refused, never an empty answer)", "entregada hoy", hoyCode)
+	}
+	if !strings.Contains(hoyErr, "entregada") || !strings.Contains(hoyErr, "licitacion") {
+		t.Errorf("--status 'entregada hoy' does not name the published vocabulary: %s", hoyErr)
+	}
+	_, refreshErr, refreshCode := runMain("housing", "promotions", "--refresh")
+	if refreshCode != 2 {
+		t.Errorf("--refresh: exit %d, want 2 (a no-op flag is refused, never silently ignored)", refreshCode)
+	}
+	if !strings.Contains(refreshErr, "--refresh") || !strings.Contains(refreshErr, "repositorio") {
+		t.Errorf("--refresh refusal does not say why: %s", refreshErr)
+	}
+	_, offlineErr, offlineCode := runMain("vivienda", "promociones", "--offline")
+	if offlineCode != 2 {
+		t.Errorf("--offline: exit %d, want 2 (a no-op flag is refused, never silently ignored)", offlineCode)
+	}
+	if !strings.Contains(offlineErr, "--offline") || !strings.Contains(offlineErr, "repositorio") {
+		t.Errorf("--offline refusal does not say why: %s", offlineErr)
+	}
+	emptyOut, _, emptyCode := runMain("housing", "promotions", "--neighbourhood", "playa san juan")
+	if emptyCode != 0 || !strings.Contains(emptyOut, "Sin promociones") {
+		t.Errorf("a literal filter with no match: exit %d, want an honest empty answer (exit 0)", emptyCode)
+	}
+}
+
+// TestHousingPromotionsRenderShowsBothDatesAndHistory pins the render of
+// JD-A-002 and JD-A-001: when the two dates of a piece differ, the render
+// shows both and says which is which (meta = article:published_time,
+// texto = the dateline inside the text); when they coincide, one; and
+// the earlier evidence of a multi-evidence entry is marked as history —
+// the state served is the one the latest evidence states.
+func TestHousingPromotionsRenderShowsBothDatesAndHistory(t *testing.T) {
+	var buf bytes.Buffer
+	if err := renderHousingPromotionsText(&buf, sampleHousingPromotionsResult(t)); err != nil {
+		t.Fatalf("renderHousingPromotionsText: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"Evidencia (noticia, meta 2025-12-15, texto 2025-12-13)",
+		"Evidencia (noticia, meta 2026-04-01, texto 2026-03-31)",
+		"evidencia anterior",
+		"el estado servido es el de la última evidencia",
+		"Evidencia (noticia, 2025-03-13):",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the render misses %q:\n%s", want, out)
+		}
 	}
 }

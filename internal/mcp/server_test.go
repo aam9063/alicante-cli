@@ -625,3 +625,135 @@ func TestHousingCallsAnswersTheFixture(t *testing.T) {
 		t.Fatalf("housing_calls with open carries %d items, want the one whose published window covers today\nTEXT:\n%s", len(opened.Data), textOf(t, res))
 	}
 }
+
+// TestHousingPromotionsAnswersTheFixture drives the housing_promotions
+// tool over stdio (VIV-03, the VIV-02/VIV-04 lesson: pinning a name in
+// the registry is not enough): the curated list is repository data, so
+// no fixture server is needed — the answer must carry the four entries
+// (one per physical promotion, El Portón unified with its two
+// evidences), each with its status_date and an evidence URL, and the
+// filters must reach the use case. The isolated XDG directories of the
+// run stay empty: the promotions row opens no store and writes nothing
+// (S3).
+func TestHousingPromotionsAnswersTheFixture(t *testing.T) {
+	dataDir, configDir := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataDir)
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	session := serverOverPipes(t, app.New("test"))
+
+	// Without filters: the five curated entries, each with its hard-rule
+	// fields.
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "housing_promotions"})
+	if err != nil {
+		t.Fatalf("tools/call housing_promotions: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("housing_promotions answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if len(env.Data) != 4 {
+		t.Fatalf("housing_promotions carries %d items, want the four curated promotions (El Portón unified)\nTEXT:\n%s", len(env.Data), text)
+	}
+	if env.Meta.Source != "SRC-PROMO" {
+		t.Errorf("meta.source = %q, want SRC-PROMO", env.Meta.Source)
+	}
+	var typedEnv struct {
+		Data []struct {
+			ID         string `json:"id"`
+			Status     string `json:"status"`
+			StatusDate string `json:"status_date"`
+			Evidence   []struct {
+				URL string `json:"url"`
+			} `json:"evidence"`
+		} `json:"data"`
+		Meta struct {
+			Notice string `json:"notice"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(text), &typedEnv); err != nil {
+		t.Fatalf("the tool answer is not an envelope with typed items: %v\n%s", err, text)
+	}
+	seen := 0
+	portonEvidences := 0
+	for _, item := range typedEnv.Data {
+		if item.StatusDate == "" {
+			t.Errorf("the tool served %s without its status_date (AGENTS §5.1)", item.ID)
+		}
+		if len(item.Evidence) == 0 || item.Evidence[0].URL == "" {
+			t.Errorf("the tool served %s without an evidence URL (AGENTS §5.1)", item.ID)
+		}
+		if item.ID == "porton-entrega" {
+			portonEvidences = len(item.Evidence)
+		}
+		if item.ID != "" {
+			seen++
+		}
+	}
+	if seen != 4 {
+		t.Errorf("the tool served %d identified items, want 4", seen)
+	}
+	if portonEvidences != 2 {
+		t.Errorf("the tool served %d evidences for El Portón, want 2 (works finished as history, keys handed over as the state served)", portonEvidences)
+	}
+	if !strings.Contains(typedEnv.Meta.Notice, "curada y versionada") {
+		t.Error("meta.notice does not say the list is curated and versioned")
+	}
+
+	// With a filter: only the promotions whose published state matches.
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "housing_promotions",
+		Arguments: map[string]any{
+			"status": "entregada",
+		},
+	})
+	if err != nil {
+		t.Fatalf("tools/call housing_promotions with status: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("housing_promotions with status answered a tool error: %s", res.Content)
+	}
+	filtered := decodeEnvelope(t, textOf(t, res))
+	if len(filtered.Data) != 1 {
+		t.Fatalf("housing_promotions with status=entregada carries %d items, want the one El Portón entry\nTEXT:\n%s", len(filtered.Data), textOf(t, res))
+	}
+
+	// An unknown token: the §6.3 usage error envelope, never an empty
+	// answer that looks like data.
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "housing_promotions",
+		Arguments: map[string]any{
+			"status": "derribada",
+		},
+	})
+	if err != nil {
+		t.Fatalf("tools/call housing_promotions with a bad token: %v", err)
+	}
+	if !res.IsError {
+		t.Fatal("an unknown --status must answer a tool error, not an empty answer")
+	}
+	eType, eCode := decodeErrorEnvelope(t, textOf(t, res))
+	if eType != "usage" {
+		t.Errorf("error type = %q, want usage", eType)
+	}
+	if eCode != 2 {
+		t.Errorf("exit_code = %d, want 2", eCode)
+	}
+
+	// Nothing was stored: the isolated XDG directories carry no file
+	// after the three calls (S3).
+	for _, dir := range []string{dataDir, configDir} {
+		err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() {
+				t.Errorf("the MCP run wrote a file where nothing may be stored: %s", path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walking %s: %v", dir, err)
+		}
+	}
+}

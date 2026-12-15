@@ -19,6 +19,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/bdns"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/pmva"
+	"github.com/aam9063/alicante-cli/internal/source/promociones"
 )
 
 // housingGoldenTime is the fetch moment the housing answers pin, so they
@@ -1603,5 +1604,29 @@ func TestHousingCallsOpenWindowBoundaries(t *testing.T) {
 	}
 	if !decidable && call.Open != nil {
 		t.Errorf("a call with no published window served open = %v, want null", *call.Open)
+	}
+}
+
+// TestHousingPromotionsCuratedDataCarriesDateAndEvidenceURL is the pin
+// of the housing hard rule of AGENTS §5.1 this file holds (AGENTS names
+// it): the curated promotions data (VIV-03) walks entry by entry and
+// evidence by evidence, and an entry without its status_date or its at
+// least one evidence URL fails here instead of being served. The fuller
+// pins over the served answer live in internal/app/
+// housing_promotions_test.go, and the list-vs-capture checks in
+// internal/source/promociones/list_test.go.
+func TestHousingPromotionsCuratedDataCarriesDateAndEvidenceURL(t *testing.T) {
+	for _, entry := range promociones.Curated {
+		if entry.StatusDate == "" {
+			t.Errorf("the curated promotion %s carries a state (%s) without status_date: the hard rule of AGENTS §5.1 forbids serving it", entry.Slug, entry.Status)
+		}
+		if len(entry.Evidence) == 0 {
+			t.Errorf("the curated promotion %s carries a state without evidence: the hard rule of AGENTS §5.1 forbids serving it", entry.Slug)
+		}
+		for i, ev := range entry.Evidence {
+			if ev.URL == "" {
+				t.Errorf("the evidence %d of the curated promotion %s carries no URL: the hard rule of AGENTS §5.1 forbids serving it", i, entry.Slug)
+			}
+		}
 	}
 }

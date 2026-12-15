@@ -666,3 +666,45 @@ func toolHousingCalls(a *app.App) Tool {
 		},
 	}
 }
+
+// toolHousingPromotions answers the `housing promotions` row (VIV-03):
+// the curated, repository-versioned list of promotions, each state with
+// its status_date and the captured news piece that states it — the
+// owner's decision (S8), because the portal publishes no per-promotion
+// page nor status field. The filters are literal over the published
+// texts.
+func toolHousingPromotions(a *app.App) Tool {
+	return Tool{
+		Name:        "housing_promotions",
+		Description: "Las promociones de vivienda pública y protegida de Alicante con su estado y la evidencia de cada estado (fuente y fecha): la lista es curada y versionada en el repositorio porque el portal no publica una ficha por promoción ni un campo de estado (SPIKE-14), así que cada estado se sostiene en la noticia capturada que lo dice, con su URL y su fecha (status_date). Los filtros status, neighbourhood y regime son literales: encajan, sin acentos ni mayúsculas, sobre lo que la evidencia publica; un estado o régimen que no es uno de los publicados se responde con un error de uso que los nombra. Este comando no decide si alguien cumple requisitos ni pide o guarda ingresos, unidad de convivencia o situación de la persona: la elegibilidad la decide el Patronato o la Generalitat, y meta.notice lo dice.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"status":        stringProp("filtra por el estado publicado: entregada, en_obras, licitacion... (encaje literal, sin acentos ni mayúsculas)"),
+			"neighbourhood": stringProp("filtra por el barrio publicado (encaje literal, sin acentos ni mayúsculas)"),
+			"regime":        stringProp("filtra por el régimen publicado: alquiler_social, alquiler_asequible... (encaje literal, sin acentos ni mayúsculas)"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("status", "neighbourhood", "regime"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.HousingPromotionsQuery{}
+			if q.Status, _, err = av.str("status"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Neighbourhood, _, err = av.str("neighbourhood"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Regime, _, err = av.str("regime"); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.HousingPromotions(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, entitiesOf(res.Promotions))
+		},
+	}
+}
