@@ -56,3 +56,21 @@ día descendente.
   comentario de `Engine`/`Quality` decía que eran «las marcas que lleva la
   respuesta» y la respuesta no las lleva. *Corregido:* el comentario dice lo que
   ocurre (el cliente las registra con la lectura y la respuesta no las sirve).
+
+## Ronda 2 · lo que cazó el CI de ubuntu (sin `pdftotext`)
+
+El PR falló en el runner de ubuntu y pasó en windows y en local. Causa: en local
+está `/mingw64/bin/pdftotext` y el motor del repo lo prefiere; el runner de ubuntu
+no lo tiene y cae al lector Go de `internal/pdftext`, que sirve el texto con un
+token por línea (`PROTOCOLO\n \nDE\n \nUSO…`) y con un espacio antes de los dos
+puntos de la tarifa (`Entrada 1 uso : 2,35€`). El parser buscaba las marcas
+literales sobre el texto sin colapsar los saltos de línea y respondía
+`source_changed`. Eso violaba la regla dura de que un test con PDF pase sin
+`pdftotext`.
+
+*Corregido:* el texto del protocolo se normaliza colapsando los espacios en
+blanco (`spaceRuns`), el título se lee como primera frase (vale para las dos
+maquetas) y las dos regex de tarifa toleran el espacio antes de los dos puntos.
+Se añadió `TestParseTrackProtocolIsLayoutIndependent`, que parsea la misma
+captura en las dos maquetas y exige los mismos hechos; la suite de `dep-web`,
+`app` y `mcp` se verificó con `PATH` sin `pdftotext` (motor Go) y con él.

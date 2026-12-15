@@ -279,3 +279,40 @@ func TestAvisoDateOfNeverInventsAYear(t *testing.T) {
 		t.Errorf("yearless notice = %q, want empty: no year is invented", yearless)
 	}
 }
+
+// TestParseTrackProtocolIsLayoutIndependent: the two engines of
+// internal/pdftext lay the text out differently (the external pdftotext
+// keeps the lines of the PDF, the Go reader puts one token per line, and
+// the Go reader also spaces the colon of the tariff). The parse must give
+// the same protocol from both shapes: a machine without pdftotext serves
+// the same answer, so no test of this package needs the binary (AGENTS.md
+// 5.1: un test con PDF debe pasar sin pdftotext).
+func TestParseTrackProtocolIsLayoutIndependent(t *testing.T) {
+	ex := extractTrackProtocol(t)
+	oneLine, err := parseTrackProtocol(ex.Text, ex.Engine, string(ex.Quality))
+	if err != nil {
+		t.Fatalf("parseTrackProtocol (engine layout): %v", err)
+	}
+	tokens := strings.ReplaceAll(ex.Text, " ", "\n ")
+	goShape, err := parseTrackProtocol(tokens, ex.Engine, string(ex.Quality))
+	if err != nil {
+		t.Fatalf("parseTrackProtocol (token-per-line layout): %v", err)
+	}
+	if goShape.Title != oneLine.Title || goShape.EffectiveDate != oneLine.EffectiveDate {
+		t.Errorf("title/date differ: %q %q vs %q %q", goShape.Title, goShape.EffectiveDate, oneLine.Title, oneLine.EffectiveDate)
+	}
+	if len(goShape.Uses) != len(oneLine.Uses) || len(goShape.Users) != len(oneLine.Users) ||
+		len(goShape.Access) != len(oneLine.Access) || len(goShape.SignupPoints) != len(oneLine.SignupPoints) ||
+		len(goShape.TrackRules) != len(oneLine.TrackRules) || len(goShape.GymRules) != len(oneLine.GymRules) {
+		t.Errorf("counts differ: uses %d/%d users %d/%d access %d/%d signup %d/%d track %d/%d gym %d/%d",
+			len(goShape.Uses), len(oneLine.Uses), len(goShape.Users), len(oneLine.Users),
+			len(goShape.Access), len(oneLine.Access), len(goShape.SignupPoints), len(oneLine.SignupPoints),
+			len(goShape.TrackRules), len(oneLine.TrackRules), len(goShape.GymRules), len(oneLine.GymRules))
+	}
+	if goShape.EntryPrice == nil || oneLine.EntryPrice == nil || *goShape.EntryPrice != *oneLine.EntryPrice {
+		t.Errorf("entry price differs: %v vs %v", goShape.EntryPrice, oneLine.EntryPrice)
+	}
+	if len(goShape.Abonos) != len(oneLine.Abonos) {
+		t.Errorf("abonos differ: %d vs %d", len(goShape.Abonos), len(oneLine.Abonos))
+	}
+}
