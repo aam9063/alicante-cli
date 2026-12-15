@@ -100,6 +100,8 @@ var (
 	pagoSpan           = regexp.MustCompile(`(?i)Pago\s*:\s*del\s+` + weekdays + `(\d{1,2})\s+de\s+([a-záéíóú]+)\s+al\s+` + weekdays + `(\d{1,2})\s+de\s+([a-záéíóú]+)`)
 	vacantesAdulto     = regexp.MustCompile(`(?i)Adulto\s*:\s*a partir del\s+` + weekdays + `(\d{1,2})\s+de\s+([a-záéíóú]+)\s+(\d{4})`)
 	vacantesMenores    = regexp.MustCompile(`(?i)Menores\s*:\s*a partir del\s+` + weekdays + `(\d{1,2})\s+de\s+([a-záéíóú]+)\s+(\d{4})`)
+	veranoYearHeading  = regexp.MustCompile(`(?i)CALENDARIO DE VERANO\s+(\d{4})`)
+	veranoMatricula    = regexp.MustCompile(`(?i)Matriculación online\s*:\s*desde el\s+` + weekdays + `(\d{1,2})\s+de\s+([a-záéíóú]+)`)
 )
 
 // monthsES are the Spanish month names the pages write, whole or short.
@@ -160,10 +162,10 @@ func parseActivitiesCalendar(body []byte) (ActivitiesCalendar, error) {
 	if m := activitiesSeason.FindStringSubmatch(text); m != nil {
 		cal.Season = m[1]
 	}
-	seasonYear := ""
-	if cal.Season != "" {
-		seasonYear = cal.Season[:4]
+	if cal.Season == "" {
+		return ActivitiesCalendar{}, changed("la página de actividades ya no nombra la temporada (Temporada de invierno AAAA-AAAA)")
 	}
+	seasonYear := cal.Season[:4]
 	add := func(kind, title string, forAudience []string, from, to, literal string) {
 		cal.Windows = append(cal.Windows, CalendarWindow{
 			Kind: kind, Title: title, For: forAudience,
@@ -171,16 +173,16 @@ func parseActivitiesCalendar(body []byte) (ActivitiesCalendar, error) {
 		})
 	}
 	if m := preinscripcionSpan.FindStringSubmatch(text); m != nil {
-		add("preinscripcion", "Preinscripción online", []string{"personas"},
+		add("preinscripcion", "Preinscripción online", nil,
 			dayOf(m[1], m[2], m[5]), dayOf(m[3], m[4], m[5]), collapse([]byte(m[0])))
 	}
 	if m := sorteoDay.FindStringSubmatch(text); m != nil {
 		day := dayOf(m[1], m[2], m[3])
-		add("sorteo", "Sorteo", []string{"personas"}, day, day, collapse([]byte(m[0])))
+		add("sorteo", "Sorteo", nil, day, day, collapse([]byte(m[0])))
 	}
 	if m := pagoSpan.FindStringSubmatch(text); m != nil {
 		year := seasonYear
-		add("pago", "Pago", []string{"personas"},
+		add("pago", "Pago", nil,
 			dayOf(m[1], m[2], year), dayOf(m[3], m[4], year), collapse([]byte(m[0])))
 	}
 	if m := vacantesAdulto.FindStringSubmatch(text); m != nil {
@@ -190,6 +192,15 @@ func parseActivitiesCalendar(body []byte) (ActivitiesCalendar, error) {
 	if m := vacantesMenores.FindStringSubmatch(text); m != nil {
 		add("vacantes", "Vacantes online: menores", []string{"menores"},
 			dayOf(m[1], m[2], m[3]), "", collapse([]byte(m[0])))
+	}
+	if m := veranoYearHeading.FindStringSubmatch(text); m != nil {
+		if mv := veranoMatricula.FindStringSubmatch(text); mv != nil {
+			cal.Windows = append(cal.Windows, CalendarWindow{
+				Kind: "matriculacion", Title: "Matriculación online (verano " + m[1] + ")",
+				For: nil, From: dayOf(mv[1], mv[2], m[1]), To: "",
+				Season: m[1], Text: collapse([]byte(mv[0])),
+			})
+		}
 	}
 	if len(cal.Windows) == 0 {
 		return ActivitiesCalendar{}, changed("la página de actividades ya no lleva ninguna ventana de la temporada en la forma de la captura")
@@ -208,7 +219,9 @@ var rowTitle = regexp.MustCompile(`(?s)views-field-title.*?<a href="([^"]+)"[^>]
 var rowPlazo = regexp.MustCompile(`(?s)views-field-field-tramite-plazo.*?<div class="field-content">(.*?)</div>`)
 
 // audienceOf classifies by the words the title writes: «entidades»,
-// «menores» (or «escolar»), and everyone when it names nobody. It never
+// «menores» (or «escolar»), and an empty list when it names nobody — which
+// means every audience (a title that names no public is not labelled
+// «personas»: that would assert what the source never wrote). It never
 // guesses from the trámite's topic.
 func audienceOf(title string) []string {
 	folded := strings.ToLower(title)
@@ -218,9 +231,6 @@ func audienceOf(title string) []string {
 	}
 	if strings.Contains(folded, "menor") || strings.Contains(folded, "escolar") {
 		out = append(out, "menores")
-	}
-	if len(out) == 0 {
-		out = append(out, "personas")
 	}
 	return out
 }

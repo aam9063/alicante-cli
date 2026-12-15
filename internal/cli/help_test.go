@@ -171,7 +171,7 @@ func groupRegistered(root *cobra.Command, id string) bool {
 }
 
 // TestFamilyRoutesRunTheRow: the nested paths that ARRANQUE §5.1 defines for
-// index rows (`deportes calendario`, `procedures do`, `jobs pools`) reach the
+// index rows (`procedures do`, `jobs pools`, …) reach the
 // body of their row, not the family root. The route re-dispatches its
 // arguments to the canonical command, so the command that runs is the row
 // itself and the diagnostic names the row command path.

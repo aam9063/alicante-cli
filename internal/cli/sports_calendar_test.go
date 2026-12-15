@@ -124,6 +124,9 @@ func TestSportsCalendarForMinorsFiltersTheAudience(t *testing.T) {
 		t.Fatal("--for menores answered nothing")
 	}
 	for _, e := range envelope.Data {
+		if len(e.For) == 0 {
+			continue // the source names no audience: the entry is for everyone
+		}
 		ok := false
 		for _, who := range e.For {
 			if who == "menores" {

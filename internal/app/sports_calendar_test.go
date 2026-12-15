@@ -83,6 +83,9 @@ func TestSportsCalendarAudienceAndSeasonFilters(t *testing.T) {
 		t.Fatal("--for menores answered nothing")
 	}
 	for _, e := range res.Entries {
+		if len(e.For) == 0 {
+			continue // the source names no audience: the entry is for everyone
+		}
 		found := false
 		for _, who := range e.For {
 			if who == "menores" {
@@ -100,5 +103,50 @@ func TestSportsCalendarAudienceAndSeasonFilters(t *testing.T) {
 		if !errors.As(err, &e) || e.Type != errs.TypeUsage {
 			t.Fatalf("error %v, want a usage error", err)
 		}
+	}
+}
+
+// TestSportsCalendarUnclassifiedEntriesAreForEveryone: an entry whose
+// source names no audience passes every --for and is not labelled
+// «personas»; a malformed --season is a usage error, not an empty answer.
+func TestSportsCalendarUnclassifiedEntriesAreForEveryone(t *testing.T) {
+	a := calendarTestApp(t)
+	res, err := a.SportsCalendar(context.Background(), SportsCalendarQuery{For: "entidades"})
+	if err != nil {
+		t.Fatalf("SportsCalendar(for entidades): %v", err)
+	}
+	foundCampus, foundNothing := false, false
+	for _, e := range res.Entries {
+		if len(e.For) == 0 {
+			foundNothing = true
+		}
+		if strings.Contains(e.Title, "campus deportivos") {
+			foundCampus = true
+		}
+	}
+	if !foundNothing || !foundCampus {
+		t.Errorf("--for entidades (%d entries): unclassified=%v campus=%v, want the entries the source does not classify to pass", len(res.Entries), foundNothing, foundCampus)
+	}
+	if _, err := a.SportsCalendar(context.Background(), SportsCalendarQuery{Season: "2027"}); err == nil {
+		t.Fatal("a malformed --season answered success")
+	} else {
+		var e *errs.Error
+		if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+			t.Fatalf("error %v, want a usage error", err)
+		}
+	}
+}
+
+// TestSportsCalendarUndatedEntriesGoLast: the sort key puts the entries the
+// source leaves without a date at the end.
+func TestSportsCalendarUndatedEntriesGoLast(t *testing.T) {
+	day := "2026-09-21"
+	entries := []SportsCalendarEntry{
+		{Title: "sin fecha", From: nil, To: nil},
+		{Title: "con fecha", From: &day, To: &day},
+	}
+	sportsCalendarOrder(entries)
+	if entries[0].Title != "con fecha" || entries[1].Title != "sin fecha" {
+		t.Errorf("order = %s, %s; want the dated one first", entries[0].Title, entries[1].Title)
 	}
 }

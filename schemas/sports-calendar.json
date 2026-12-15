@@ -22,16 +22,15 @@
     },
     "kind": {
       "description": "The window: the activities page publishes preinscripcion, sorteo, pago and vacantes; the trámites listing publishes tramite.",
-      "enum": ["preinscripcion", "sorteo", "pago", "vacantes", "tramite"]
+      "enum": ["preinscripcion", "sorteo", "pago", "vacantes", "matriculacion", "tramite"]
     },
     "title": {
       "type": "string",
       "minLength": 1
     },
     "for": {
-      "description": "The audience the source names: personas, menores, entidades. What the source does not name is personas.",
+      "description": "The audience the source names: personas, menores, entidades. An empty list means the source names nobody: the entry is for every audience and is not labelled an audience the source never wrote.",
       "type": "array",
-      "minItems": 1,
       "items": { "enum": ["personas", "menores", "entidades"] }
     },
     "season": {
