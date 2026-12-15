@@ -70,16 +70,14 @@ func TestKnownKindsComplete(t *testing.T) {
 // interval (TestMinIntervalTable) and name the task that brings the source.
 func TestPendingTasks(t *testing.T) {
 	pending := map[Kind]string{
-		"ecopoint":        "DIA-01",
-		"water":           "DIA-04",
-		"housing-promo":   "ola 5B (VIV-03)",
-		"housing-call":    "ola 5B (VIV-04)",
-		"sports-window":   "ola 5C (DEP-01)",
-		"sports-course":   "ola 5C (DEP-02)",
-		"sports-grant":    "ola 5C (DEP-06)",
-		"track":           "ola 5C (DEP-09)",
-		"sports-school":   "ola 5C (DEP-05)",
-		"housing-renewal": "ola 5B (VIV-02)",
+		"ecopoint":      "DIA-01",
+		"water":         "DIA-04",
+		"housing-promo": "ola 5B (VIV-03)",
+		"sports-window": "ola 5C (DEP-01)",
+		"sports-course": "ola 5C (DEP-02)",
+		"sports-grant":  "ola 5C (DEP-06)",
+		"track":         "ola 5C (DEP-09)",
+		"sports-school": "ola 5C (DEP-05)",
 	}
 	for kind, task := range pending {
 		got, ok := PendingTask(kind)
@@ -91,9 +89,9 @@ func TestPendingTasks(t *testing.T) {
 			t.Errorf("PendingTask(%s) = %s, want %s", kind, got, task)
 		}
 	}
-	// The served kinds are not pending (service-online probes today: the
-	// DIA-06 mark fell with its T8).
-	for _, kind := range []Kind{"appointment", "job", "jobs-new", "notice", "regs", "bulletin", "council", "contracts", "taxes", "service-online"} {
+	// The served kinds are not pending (service-online probes today, and
+	// housing-call and housing-renewal joined the served table with VIV-05).
+	for _, kind := range []Kind{"appointment", "job", "jobs-new", "notice", "regs", "bulletin", "council", "contracts", "taxes", "service-online", "housing-call", "housing-renewal"} {
 		if task, ok := PendingTask(kind); ok {
 			t.Errorf("PendingTask(%s) = %s, want not pending (the source is served)", kind, task)
 		}

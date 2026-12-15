@@ -106,13 +106,13 @@ var kinds = []kindRow{
 	{Kind: "taxes", Min: Every1Day, SubjectKind: SubjectNone},
 	{Kind: "service-online", Min: Every7Days, SubjectKind: SubjectGrep},
 	{Kind: "housing-promo", Min: Every1Day, Pending: "ola 5B (VIV-03)", SubjectKind: SubjectGrep},
-	{Kind: "housing-call", Min: Every1Day, Pending: "ola 5B (VIV-04)", SubjectKind: SubjectGrep},
+	{Kind: "housing-call", Min: Every1Day, SubjectKind: SubjectGrep},
 	{Kind: "sports-window", Min: Every1Day, Pending: "ola 5C (DEP-01)", SubjectKind: SubjectGrep},
 	{Kind: "sports-course", Min: Every1Day, Pending: "ola 5C (DEP-02)", SubjectKind: SubjectGrep},
 	{Kind: "sports-grant", Min: Every1Day, Pending: "ola 5C (DEP-06)", SubjectKind: SubjectGrep},
 	{Kind: "track", Min: Every6Hours, Pending: "ola 5C (DEP-09)", SubjectKind: SubjectGrep},
 	{Kind: "sports-school", Min: Every6Hours, Pending: "ola 5C (DEP-05)", SubjectKind: SubjectSportCategory},
-	{Kind: "housing-renewal", Min: Every1Day, Pending: "ola 5B (VIV-02)", SubjectKind: SubjectEnrolmentDate},
+	{Kind: "housing-renewal", Min: Every1Day, SubjectKind: SubjectEnrolmentDate},
 }
 
 // rowOf returns the table row of one kind.
