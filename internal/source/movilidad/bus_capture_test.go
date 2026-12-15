@@ -3,9 +3,12 @@ package movilidad
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/csv"
 	"io"
 	"os"
+	"strings"
 
+	"errors"
 	"testing"
 	"time"
 )
@@ -180,15 +183,27 @@ func TestBusCaptureReferentialIntegrityAndServiceDays(t *testing.T) {
 		if f.Name == "calendar.txt" {
 			t.Error("the capture carries calendar.txt; the ficha documents a calendar_dates.txt-only feed")
 		}
+		if !bytes.HasSuffix([]byte(f.Name), []byte(".txt")) {
+			continue
+		}
+		rc, _ := f.Open()
+		data, rerr := io.ReadAll(rc)
+		_ = rc.Close()
+		if rerr != nil {
+			t.Fatalf("reading %s: %v", f.Name, rerr)
+		}
+		if !bytes.HasPrefix(data, []byte("\xef\xbb\xbf")) {
+			t.Errorf("%s lost its UTF-8 BOM: the capture the parser handles carries BOM headers", f.Name)
+		}
 		if f.Name == fileRoutes {
-			rc, _ := f.Open()
-			data, rerr := io.ReadAll(rc)
-			_ = rc.Close()
-			if rerr != nil {
-				t.Fatalf("reading routes.txt: %v", rerr)
+			// The ficha says every route of this feed is route_type 3 (bus).
+			// The parser does not keep the column, so it is pinned here.
+			bad, rterr := busRouteTypeNot3(data)
+			if rterr != nil {
+				t.Fatalf("reading routes.txt route_type: %v", rterr)
 			}
-			if !bytes.HasPrefix(data, []byte("\xef\xbb\xbf")) {
-				t.Error("routes.txt lost its UTF-8 BOM: the capture the parser handles carries BOM headers")
+			if bad != 0 {
+				t.Errorf("routes.txt carries %d rows whose route_type is not 3", bad)
 			}
 		}
 	}
@@ -226,4 +241,41 @@ func TestBusCaptureReferentialIntegrityAndServiceDays(t *testing.T) {
 	if pastMidnight == 0 {
 		t.Error("no pass keeps a schedule hour of 24 or more, though the capture carries runs past midnight")
 	}
+}
+
+var (
+	errNoRouteRows       = errors.New("routes.txt has no route rows")
+	errNoRouteTypeColumn = errors.New("routes.txt has no route_type column")
+)
+
+// busRouteTypeNot3 counts the rows of routes.txt whose route_type column is
+// not 3 (bus), the only type this feed carries; it also fails when the
+// column or the rows are missing, so the count cannot be vacuously zero.
+func busRouteTypeNot3(data []byte) (int, error) {
+	trimmed := bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	r := csv.NewReader(bytes.NewReader(trimmed))
+	r.FieldsPerRecord = -1
+	rows, err := r.ReadAll()
+	if err != nil {
+		return 0, err
+	}
+	if len(rows) < 2 {
+		return 0, errNoRouteRows
+	}
+	col := -1
+	for i, name := range rows[0] {
+		if strings.TrimSpace(name) == "route_type" {
+			col = i
+		}
+	}
+	if col < 0 {
+		return 0, errNoRouteTypeColumn
+	}
+	bad := 0
+	for _, row := range rows[1:] {
+		if col >= len(row) || strings.TrimSpace(row[col]) != "3" {
+			bad++
+		}
+	}
+	return bad, nil
 }
