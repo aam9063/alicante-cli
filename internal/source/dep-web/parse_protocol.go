@@ -76,7 +76,8 @@ type TrackProtocol struct {
 	GymUsers []string
 	GymNotes []string
 	GymRules []string
-	// Engine and Quality are the extraction marks of the PDF text.
+	// Engine and Quality are the extraction marks of the PDF text the client
+	// records with the fetch (the answer does not serve them).
 	Engine  string
 	Quality string
 	// SHA256 is the identity of the PDF file the answer cites;

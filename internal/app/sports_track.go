@@ -104,14 +104,6 @@ type SportsTrackItem struct {
 	Tickets      *SportsTrackTickets `json:"tickets"`
 	SignupURL    *string             `json:"signup_url"`
 	PurchaseURL  *string             `json:"purchase_url"`
-	Links        []SportsTrackLink   `json:"links,omitempty"`
-}
-
-// SportsTrackLink is one named link of the contents page (the reglamento,
-// the ordenanza, the sign-up trámite).
-type SportsTrackLink struct {
-	Label string `json:"label"`
-	URL   string `json:"url"`
 }
 
 // SportsTrackResult is the answer of `sports track`: the single item and the

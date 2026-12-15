@@ -168,18 +168,6 @@
     },
     "purchase_url": {
       "type": ["string", "null"]
-    },
-    "links": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["label", "url"],
-        "properties": {
-          "label": { "type": "string" },
-          "url": { "type": "string" }
-        }
-      }
     }
   }
 }
