@@ -213,3 +213,61 @@ func TestSportsTrackAnswersTheFixture(t *testing.T) {
 		t.Errorf("the answer misses the 2.35 entry price:\n%.600s", text)
 	}
 }
+
+// calendarFixtureServer serves the two calendar captures (testdata/dep-web)
+// on loopback.
+func calendarFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(file string) []byte {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dep-web", file))
+		if err != nil {
+			t.Fatalf("reading the committed capture %s: %v", file, err)
+		}
+		return body
+	}
+	mux := http.NewServeMux()
+	serve := func(file string) http.HandlerFunc {
+		body := read(file)
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(body)
+		}
+	}
+	mux.HandleFunc("/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas", serve("actividades-deportivas.html"))
+	mux.HandleFunc("/es/tramites/deportes", serve("tramites-deportes.html"))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestSportsCalendarAnswersTheFixture drives the server over stdio and
+// calls sports_calendar: the answer is the §6.1 envelope with the timeline.
+func TestSportsCalendarAnswersTheFixture(t *testing.T) {
+	srv := calendarFixtureServer(t)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	session := serverOverPipes(t, app.New("test"))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "sports_calendar",
+		Arguments: map[string]any{"for": "entidades"},
+	})
+	if err != nil {
+		t.Fatalf("tools/call sports_calendar: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("sports_calendar answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if env.SchemaVersion != "1" {
+		t.Errorf("schema_version = %q, want 1", env.SchemaVersion)
+	}
+	if len(env.Data) == 0 {
+		t.Fatalf("the timeline came empty\nTEXT:\n%.600s", text)
+	}
+	if !strings.Contains(text, "entidades") {
+		t.Errorf("the answer for entidades carries no audience:\n%.600s", text)
+	}
+}
