@@ -124,7 +124,11 @@ func parseHoursNews(body []byte) (HoursNews, error) {
 	if content == nil {
 		return HoursNews{}, changed("la noticia de horarios ya no lleva su cuerpo (field-noticia-contenido)")
 	}
-	news.Entries = entriesOf(newsBlocks(content[1]), news.PublishedAt)
+	entries, ambiguous := entriesOf(newsBlocks(content[1]), news.PublishedAt)
+	if len(ambiguous) > 0 {
+		return HoursNews{}, changed("la fecha de entrada en vigor de «" + ambiguous[0] + "» aparece después de sus líneas de horario: no se puede saber a qué líneas aplica")
+	}
+	news.Entries = entries
 	if len(news.Entries) == 0 {
 		return HoursNews{}, changed("la noticia de horarios ya no lleva ningún horario por instalación")
 	}
@@ -195,8 +199,11 @@ func newsBlocks(block []byte) [][2]string {
 // opens a facility, an h3 opens a space, li and p close one entry each
 // with the days, ranges, state and raw line; a p that carries an effective
 // date updates the current facility's date.
-func entriesOf(blocks [][2]string, yearStamp string) []HoursEntry {
+func entriesOf(blocks [][2]string, yearStamp string) ([]HoursEntry, []string) {
 	entries := make([]HoursEntry, 0, 8)
+	ambiguous := make([]string, 0, 0)
+	flagged := map[string]bool{}
+	linesWithoutDate := map[string]bool{}
 	facility, space := "", ""
 	effective := ""
 	for _, b := range blocks {
@@ -211,6 +218,13 @@ func entriesOf(blocks [][2]string, yearStamp string) []HoursEntry {
 		case "p":
 			if m := effectiveDate.FindStringSubmatch(text); m != nil {
 				effective = resolveEffective(m[1], m[2], yearStamp)
+				// A date paragraph that comes after the lines of its facility
+				// leaves those lines without a date: the reader cannot tell
+				// which lines it applies to, so it is reported, not guessed.
+				if linesWithoutDate[facility] && !flagged[facility] {
+					flagged[facility] = true
+					ambiguous = append(ambiguous, facility)
+				}
 			}
 		case "li":
 			line := text
@@ -221,7 +235,7 @@ func entriesOf(blocks [][2]string, yearStamp string) []HoursEntry {
 				EffectiveDate: effective,
 			}
 			if m := daysSpan.FindString(line); m != "" {
-				entry.Days = titleCase(m)
+				entry.Days = m
 			}
 			for _, r := range timeRange.FindAllStringSubmatch(line, -1) {
 				entry.Ranges = append(entry.Ranges, r[1]+":"+r[2]+"-"+r[3]+":"+r[4])
@@ -230,11 +244,14 @@ func entriesOf(blocks [][2]string, yearStamp string) []HoursEntry {
 				entry.State = "cerrada"
 			}
 			if entry.Days != "" || len(entry.Ranges) > 0 || entry.State != "" {
+				if effective == "" {
+					linesWithoutDate[facility] = true
+				}
 				entries = append(entries, entry)
 			}
 		}
 	}
-	return entries
+	return entries, ambiguous
 }
 
 // resolveEffective builds the AAAA-MM-DD of «a partir del <d> de <mes>»:
@@ -262,10 +279,4 @@ func yearOf(stamp string) string {
 		return ""
 	}
 	return stamp[:4]
-}
-
-// titleCase keeps the first letter of the day span as the page wrote it:
-// «Lunes a viernes» and «Sábados y domingos» stay as published.
-func titleCase(s string) string {
-	return s
 }

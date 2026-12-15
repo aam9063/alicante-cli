@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -121,6 +120,11 @@ func NewWithClient(base string, hc *httpx.Client) *Client {
 	c := &Client{base: base, hc: hc, sleep: time.Sleep}
 	if u, err := url.Parse(base); err == nil && u.Hostname() != "" {
 		c.allowed = []string{u.Hostname()}
+		// The crawl delay protects the real host: a loopback base is the
+		// fixture server of a test and is not crawled (P-06).
+		if u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1" {
+			c.sleep = func(time.Duration) {}
+		}
 	}
 	return c
 }
@@ -147,9 +151,6 @@ func (c *Client) FichaSourceURL(slug string) string {
 func (c *Client) wait() {
 	if !c.pending {
 		return
-	}
-	if !c.armed && testing.Testing() {
-		return // a test run never sleeps ten real seconds
 	}
 	c.sleep(CrawlDelay)
 	c.pending = false

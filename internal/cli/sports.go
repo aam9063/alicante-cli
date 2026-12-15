@@ -59,6 +59,10 @@ entrada en vigor y sus estados («CERRADA al baño libre»).
               vivo, así que open_now sale null y la salida da el horario
               publicado con su enlace; nunca se adivina
 
+La primera consulta sin caché tarda unos minutos: se leen la guía, las 27
+fichas y la noticia de horarios, y entre una petición y la siguiente se
+espera el Crawl-delay de 10 s del portal (P-06).
+
 La reserva es el paso siguiente de la persona: las fichas que lo dicen
 envían la reserva a las oficinas de la Concejalía, no hay reserva en línea
 de instalaciones, y la entrada en la plataforma de gestiones es tuya.`

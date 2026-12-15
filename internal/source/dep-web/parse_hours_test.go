@@ -135,3 +135,22 @@ func dumpEntries(n HoursNews) string {
 	}
 	return b.String()
 }
+
+// TestHoursEffectiveDateAfterTheLinesStopsTheParse: the effective date of
+// the news is published before the lines of its pool; if the portal ever
+// moves that paragraph below them the dates would silently stop applying,
+// so the parser reports the ambiguity instead of losing the calendar.
+func TestHoursEffectiveDateAfterTheLinesStopsTheParse(t *testing.T) {
+	blocks := [][2]string{
+		{"h2", "PISCINA MUNICIPAL VÍA PARQUE:"},
+		{"li", "Lunes a viernes de 8:00h a 11:00h"},
+		{"p", "La instalación retomará el baño libre a partir del 28 de septiembre:"},
+	}
+	entries, ambiguous := entriesOf(blocks, "2026-09-01T10:00:00+02:00")
+	if len(entries) != 1 {
+		t.Fatalf("entries: got %d, want 1", len(entries))
+	}
+	if len(ambiguous) != 1 || ambiguous[0] != "PISCINA MUNICIPAL VÍA PARQUE" {
+		t.Fatalf("ambiguous: got %v, want the pool named once", ambiguous)
+	}
+}
