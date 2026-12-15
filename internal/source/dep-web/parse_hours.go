@@ -201,7 +201,7 @@ func newsBlocks(block []byte) [][2]string {
 // date updates the current facility's date.
 func entriesOf(blocks [][2]string, yearStamp string) ([]HoursEntry, []string) {
 	entries := make([]HoursEntry, 0, 8)
-	ambiguous := make([]string, 0, 0)
+	var ambiguous []string
 	flagged := map[string]bool{}
 	linesWithoutDate := map[string]bool{}
 	facility, space := "", ""
