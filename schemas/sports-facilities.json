@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-facilities.json",
+  "title": "SportsFacility",
+  "description": "One item of the `sports facilities` answer (DEP-03, SRC-DEP-WEB): one facility of the Guía de Instalaciones Deportivas with the address, the published horario and the reservation facts its ficha publishes, and the structured entries of the hours news when the ficha links it. The source publishes no live open state, so open_now is always null and never calculated (owner's scope, 2026-12-15). No field names a person: the owner asked for none (2026-12-15), and the capture keeps the institutional contact scrubbed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "source_url", "retrieved_at", "name", "kind", "kind_path", "address", "schedule", "hours", "reservable_online", "reservation_text", "open_now"],
+  "properties": {
+    "id": {
+      "description": "The /es/equipamientos/<slug> identifier of the ficha.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "const": "SRC-DEP-WEB"
+    },
+    "source_url": {
+      "description": "The canonical URL of the ficha the item was read from (P-05).",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "name": {
+      "description": "The h1 of the ficha, verbatim. The official name of a facility may carry the name it is dedicated to: it is the name of the facility, never a person field.",
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "description": "The most specific leaf of the published type («Piscinas», «Polideportivos», «Oficinas tramitadoras»); null when the ficha publishes none.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "kind_path": {
+      "description": "The full lineage of that leaf, joined the way the page orders it («Instalaciones deportivas › Piscinas»).",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "street_type": {
+      "description": "field-ubicacion-tipocalle, verbatim.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "street": {
+      "description": "field-ubicacion-calle, verbatim.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "number": {
+      "description": "field-ubicacion-numero, verbatim; empty when the address has none (s/n).",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "postal_code": {
+      "description": "field-ubicacion-codigo-postal, verbatim.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "address": {
+      "description": "The composed line «<street type> <street> <number>, <postal code>» of the parts the ficha publishes, and nothing else.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "guide_url": {
+      "description": "field-ubicacion-guia-urbana, the link as the ficha publishes it.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "latitude": {
+      "description": "The lat the Guía Urbana link carries in its query string; null when the link carries none.",
+      "type": ["number", "null"]
+    },
+    "longitude": {
+      "description": "The lon the Guía Urbana link carries in its query string; null when the link carries none.",
+      "type": ["number", "null"]
+    },
+    "schedule": {
+      "description": "The published horario text, one line per block element of the field, verbatim; empty when the ficha publishes no horario field.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "schedule_url": {
+      "description": "The link the horario field gives when the schedule lives elsewhere: the pools link the hours news.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "hours": {
+      "description": "The entries of the hours news whose facility heading names this installation, in page order: the days, the time ranges, the CERRADA states and the effective dates («a partir del …», resolved with the year the page stamps). Empty when the ficha links no news or the news names no heading of its own.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["facility", "space", "days", "ranges", "state", "raw", "effective_date"],
+        "properties": {
+          "facility": {
+            "description": "The h2 heading of the news, without the trailing colon, verbatim.",
+            "type": "string",
+            "minLength": 1
+          },
+          "space": {
+            "description": "The h3 subheading («PISCINA INTERIOR») or empty when the lines hang directly from the facility heading.",
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "days": {
+            "description": "The day span the line opens with («Lunes a viernes», «Sábados y domingos») or empty when the line closes a space without naming days.",
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "ranges": {
+            "description": "The time ranges of the line, normalized as HH:MM-HH:MM.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "state": {
+            "description": "cerrada when the line says CERRADA, null otherwise.",
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "raw": {
+            "description": "The line itself, exactly as the news writes it (P-04).",
+            "type": "string",
+            "minLength": 1
+          },
+          "effective_date": {
+            "description": "The AAAA-MM-DD day the «a partir del …» paragraph of this facility gives; null when the facility gives none.",
+            "type": ["string", "null"],
+            "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    },
+    "reservable_online": {
+      "description": "What the ficha says about reserving online: false when it sends the reservation to the offices («Lugar y forma de reserva: En las oficinas…»), true when it speaks of online reservation, null when it says nothing. Never invented from the kind of facility.",
+      "type": ["boolean", "null"]
+    },
+    "reservation_text": {
+      "description": "The «Lugar y forma de reserva: …» sentence the ficha publishes, verbatim; empty when the ficha publishes none.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "open_now": {
+      "description": "Always null: the source publishes no live open state of the facilities, and this program does not invent one (owner's scope, 2026-12-15). The published schedule and its link are beside it.",
+      "type": "null"
+    }
+  }
+}

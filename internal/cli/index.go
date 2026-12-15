@@ -80,6 +80,10 @@ var indexGroups = []group{
 			{number: 15, keys: []string{"reservar"}},
 			{number: 16, keys: []string{"escolar"}},
 			{number: 17, keys: []string{"entidades"}},
+			// The facilities and account rows (DEP-03): no TUI shortcut of
+			// their own, so the frozen shortcut numbers of the index never
+			// move.
+			{number: 0, keys: []string{"instalaciones", "cuenta"}},
 		},
 	},
 	{

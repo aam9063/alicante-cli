@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-account.json",
+  "title": "SportsAccount",
+  "description": "The item of the `sports account` answer (DEP-03, SRC-DEP-WEB): how a person signs up as a registered user of the Concejalía de Deportes, from the trámite sheet. The platform URL is a handoff: entering it is the person's step, never this program's — the identification domain of w2.alicante.es/ciudadano/ is dominio de identificación (AGENTS §5.1). Nothing here names a person or carries a credential (owner's decision 2026-12-15): the documentation lines name document types, never holders.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "source_url", "retrieved_at", "platform_url", "allows", "entities_excluded", "points_of_service", "documentation", "clubs_note"],
+  "properties": {
+    "id": {
+      "const": "tramite-alta-como-usuario-registrado-concejalia-deportes"
+    },
+    "source": {
+      "const": "SRC-DEP-WEB"
+    },
+    "source_url": {
+      "description": "The canonical URL of the trámite sheet the item was read from (P-05).",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "platform_url": {
+      "description": "The gestiones platform the trámite links (https://w2.alicante.es/ciudadano/), as a handoff: the person enters it and identifies herself, this program never does.",
+      "type": "string",
+      "minLength": 1
+    },
+    "allows": {
+      "description": "The gestiones the platform allows, item by item as the trámite lists them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "entities_excluded": {
+      "description": "The published sentence: the application is not enabled for sport entities.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "points_of_service": {
+      "description": "The in-person sign-up points, item by item in page order.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "documentation": {
+      "description": "The block «Documentación a presentar», line by line as the trámite writes it: document types for adults and minors, never holders.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "clubs_note": {
+      "description": "What the trámite tells clubs and entities: ask the central offices.",
+      "type": ["string", "null"],
+      "minLength": 1
+    }
+  }
+}

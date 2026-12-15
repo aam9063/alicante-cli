@@ -1,0 +1,152 @@
+package mcp
+
+// This file proves the two deportes tools answer with the JSON contract
+// over stdio, against the committed captures of testdata/dep-web served on
+// loopback (AGENTS.md §10: no network beyond 127.0.0.1 in tests).
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// depFixtureServer serves the dep-web captures by path, the way the portal
+// serves them: the guide, one ficha per slug, the hours news and the
+// sign-up trámite.
+func depFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(file string) []byte {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dep-web", file))
+		if err != nil {
+			t.Fatalf("reading the committed capture %s: %v", file, err)
+		}
+		return body
+	}
+	mux := http.NewServeMux()
+	serve := func(file string) http.HandlerFunc {
+		body := read(file)
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(body)
+		}
+	}
+	mux.HandleFunc("/es/equipamientos/deportes", serve("guia-deportes.html"))
+	mux.HandleFunc("/es/noticias/horario-bano-libre-piscinas-municipales-4", serve("horario-bano-libre.html"))
+	mux.HandleFunc("/es/tramites/tramite-alta-como-usuario-registrado-concejalia-deportes", serve("alta-usuario.html"))
+	mux.HandleFunc("/es/equipamientos/", func(w http.ResponseWriter, r *http.Request) {
+		serve(strings.TrimPrefix(r.URL.Path, "/es/equipamientos/")+".html")(w, r)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// testAppForDepFixtures builds an app whose dep-web source points at the
+// loopback captures, with the data directory in a temp dir so no test
+// touches the user's real database.
+func testAppForDepFixtures(t *testing.T) *app.App {
+	t.Helper()
+	srv := depFixtureServer(t)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	return app.New("test")
+}
+
+// TestSportsFacilitiesAnswersTheFixture drives the server over stdio and
+// calls sports_facilities: the answer is the §6.1 envelope with the 27
+// facilities of the capture, open_now null everywhere and the meta of the
+// source.
+func TestSportsFacilitiesAnswersTheFixture(t *testing.T) {
+	session := serverOverPipes(t, testAppForDepFixtures(t))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "sports_facilities",
+	})
+	if err != nil {
+		t.Fatalf("tools/call sports_facilities: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("sports_facilities answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if env.SchemaVersion != "1" {
+		t.Errorf("schema_version = %q, want 1", env.SchemaVersion)
+	}
+	if len(env.Data) != 27 {
+		t.Fatalf("the capture has 27 facilities, the answer carried %d\nTEXT:\n%.600s", len(env.Data), text)
+	}
+	if env.Meta.Source != "SRC-DEP-WEB" {
+		t.Errorf("meta.source = %q, want SRC-DEP-WEB", env.Meta.Source)
+	}
+	// open_now is null in every item: the source publishes no live state.
+	raw, err := json.Marshal(env.Data)
+	if err != nil {
+		t.Fatalf("marshalling the items: %v", err)
+	}
+	var items []struct {
+		OpenNow *bool `json:"open_now"`
+	}
+	if err := json.Unmarshal(raw, &items); err != nil {
+		t.Fatalf("the items are not facilities: %v", err)
+	}
+	for i, item := range items {
+		if item.OpenNow != nil {
+			t.Errorf("item %d answers open_now %v, want null", i, *item.OpenNow)
+		}
+	}
+}
+
+// TestSportsAccountAnswersTheFixture drives the server over stdio and
+// calls sports_account: the answer is the §6.1 envelope with the one
+// sign-up item, the platform handoff and the ten in-person points.
+func TestSportsAccountAnswersTheFixture(t *testing.T) {
+	session := serverOverPipes(t, testAppForDepFixtures(t))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "sports_account",
+	})
+	if err != nil {
+		t.Fatalf("tools/call sports_account: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("sports_account answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if len(env.Data) != 1 {
+		t.Fatalf("the answer carried %d items, want 1\nTEXT:\n%.600s", len(env.Data), text)
+	}
+	if env.Meta.Source != "SRC-DEP-WEB" {
+		t.Errorf("meta.source = %q, want SRC-DEP-WEB", env.Meta.Source)
+	}
+	raw, err := json.Marshal(env.Data[0])
+	if err != nil {
+		t.Fatalf("marshalling the item: %v", err)
+	}
+	var acc struct {
+		PlatformURL string   `json:"platform_url"`
+		Allows      []string `json:"allows"`
+		Points      []string `json:"points_of_service"`
+	}
+	if err := json.Unmarshal(raw, &acc); err != nil {
+		t.Fatalf("the item is not the account: %v", err)
+	}
+	if acc.PlatformURL != "https://w2.alicante.es/ciudadano/" {
+		t.Errorf("platform_url = %q, want the handoff the trámite publishes", acc.PlatformURL)
+	}
+	if len(acc.Allows) != 5 {
+		t.Errorf("allows = %d items, want 5", len(acc.Allows))
+	}
+	if len(acc.Points) != 10 {
+		t.Errorf("points_of_service = %d items, want 10", len(acc.Points))
+	}
+}

@@ -73,3 +73,23 @@ ficha (README) y los teléfonos y correos institucionales con los tokens de
 toca; `--open-now` no puede inventar estado: si la fuente no publica la apertura de
 ahora, el campo lo dice (`null`) y la salida da el horario publicado con su enlace;
 ningún nombre de persona entra en el esquema, ni de menores ni de adultos (S6 + S4).
+
+L4 (implementación de T1-T2 por el agente escritor, 2026-12-15): capturas ya
+versionadas (commit de captura); paquete `internal/source/dep-web/` (cliente
+con `internal/httpx`, Crawl-delay honrado entre peticiones de red, parsers de
+guía, ficha, noticia de horarios y alta, tests contra `testdata/dep-web/`);
+casos de uso `SportsFacilities` y `SportsAccount` en `internal/app/`; comandos
+`facilities` (alias `instalaciones`) y `account` (alias `cuenta`) con rutas
+`deportes instalaciones` y `deportes cuenta`, render legible, esquemas nuevos
+`schemas/sports-facilities.json` y `schemas/sports-account.json`, goldens de
+texto y JSON, filas del índice DEPORTES (sin atajo, para no mover los
+congelados), entrada en `docs/feature-map.md`, herramientas MCP de lectura
+`sports_facilities` y `sports_account` (readOnlyHint) con su test stdio de
+ejecución, y fila SRC-DEP-WEB con la celda «Paquete» a `internal/source/dep-web/`
+sin tocar la firma. `--open-now` no calcula nada: `open_now` es `null` y
+`meta.notice` lo dice con el horario y el enlace. Desviación única: la fuente
+de los casos de uso se compone con un hook (`newSportsSource` en
+`internal/app/sports_facilities.go`, con memo por versión+base) porque el
+struct `App` vive en `internal/app/notices.go`, fuera de las superficies de
+edición autorizadas de esta tarea; el hook sigue la pauta de composición de
+`cli.newApp` y queda señalado en el encabezado del fichero.

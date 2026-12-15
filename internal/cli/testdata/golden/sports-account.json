@@ -1,0 +1,42 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "tramite-alta-como-usuario-registrado-concejalia-deportes",
+      "source": "SRC-DEP-WEB",
+      "source_url": "https://www.alicante.es/es/tramites/tramite-alta-como-usuario-registrado-concejalia-deportes",
+      "retrieved_at": "2026-12-15T12:01:00+01:00",
+      "platform_url": "https://w2.alicante.es/ciudadano/",
+      "allows": [
+        "Reservas de pistas de pádel.",
+        "Reservas de pistas del Área Deportiva de la Playa de San Juan (próximamente)",
+        "Inscripción en actividades y cursillos.",
+        "Compra de abonos para el uso piscina, pista de atletismo, etc,.",
+        "Gestión de pagos y anulaciones de los servicios anteriores."
+      ],
+      "entities_excluded": "La aplicación no está habilitada para su utilización por parte de entidades deportivas.",
+      "points_of_service": [
+        "Estadio de Atletismo \"Joaquín Villar\"",
+        "Ciudad Deportiva \"Antonio Valls\"",
+        "Campo de Fútbol El Cabo"
+      ],
+      "documentation": [
+        "Usuario particular:",
+        "Si el usuario es mayor de edad, deberá aportar: DNI, NIE ó Pasaporte",
+        "Si el usuario es menor de edad, deberá aportar: DNI, NIE o Pasaporte (Si lo tuviera), y DNI, NIE o Pasaporte (del padre, madre o tutor), además de acreditar la filiación familiar."
+      ],
+      "clubs_note": "Consultar con las oficinas centrales de la Concejalía de Deportes"
+    }
+  ],
+  "meta": {
+    "source": "SRC-DEP-WEB",
+    "source_url": "https://www.alicante.es/es/tramites/tramite-alta-como-usuario-registrado-concejalia-deportes",
+    "retrieved_at": "2026-12-15T12:01:00+01:00",
+    "published_at": null,
+    "age_seconds": null,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

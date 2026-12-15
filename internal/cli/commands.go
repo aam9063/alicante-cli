@@ -75,6 +75,8 @@ var commandSpecs = []cmdSpec{
 	{name: "book", aliases: []string{"reservar"}, short: "Pistas, abonos e inscripciones (tu cuenta)", group: "deportes", family: "sports"},
 	{name: "school", aliases: []string{"deporte-escolar", "escolar"}, short: "Deporte Escolar: calendarios y clasificaciones", group: "deportes", family: "sports"},
 	{name: "entities", aliases: []string{"entidades"}, short: "Reservas de temporada, eventos, campus, subvenciones", group: "deportes", family: "sports"},
+	{name: "facilities", aliases: []string{"instalaciones"}, short: "Instalaciones deportivas: dirección, horario y reserva", group: "deportes", family: "sports"},
+	{name: "account", aliases: []string{"cuenta"}, short: "Cómo darte de alta como persona usuaria de deportes", group: "deportes", family: "sports"},
 
 	// AYUNTAMIENTO Y DINERO PÚBLICO
 	{name: "council", aliases: []string{"pleno"}, short: "Próximo pleno y órdenes del día", group: "dinero"},
@@ -154,6 +156,8 @@ var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"lost-found":   registerLostFoundBody,
 	"report-issue": registerReportIssueBody,
 	"housing":      registerHousingBody,
+	"facilities":   registerSportsFacilitiesBody,
+	"account":      registerSportsAccountBody,
 }
 
 // annotationRouteOf marks a route command and names the top-level command
