@@ -4,11 +4,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/csv"
+	"errors"
 	"io"
 	"os"
 	"strings"
-
-	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -36,14 +36,7 @@ var busCaptureMembers = []string{
 // calendar carried by calendar_dates.txt alone (the capture has no
 // calendar.txt).
 func TestBusCaptureParsesTheRealFeed(t *testing.T) {
-	body, err := os.ReadFile(busCapturePath)
-	if err != nil {
-		t.Fatalf("reading the committed capture: %v", err)
-	}
-	feed, err := parseGTFS(body, time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC), BusDatasetURL)
-	if err != nil {
-		t.Fatalf("the real bus feed trips the parser: %v", err)
-	}
+	_, feed := busCaptureParsed(t)
 	if got, want := len(feed.Routes), 29; got != want {
 		t.Errorf("routes: got %d, want %d", got, want)
 	}
@@ -129,14 +122,7 @@ func TestBusCaptureAgency(t *testing.T) {
 // stop 2501 (MAISONNAVE-PORTUGAL) with its 151 scheduled passes, and the
 // route 001 (short name 01, SAN GABRIEL - CIUDAD ELEGIDA) with its colors.
 func TestBusCaptureConcreteRows(t *testing.T) {
-	body, err := os.ReadFile(busCapturePath)
-	if err != nil {
-		t.Fatalf("reading the committed capture: %v", err)
-	}
-	feed, err := parseGTFS(body, time.Time{}, BusDatasetURL)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	_, feed := busCaptureParsed(t)
 	stop, ok := feed.Stop("2501")
 	if !ok {
 		t.Fatal("stop 2501 is not in the capture")
@@ -207,10 +193,7 @@ func TestBusCaptureReferentialIntegrityAndServiceDays(t *testing.T) {
 			}
 		}
 	}
-	feed, err := parseGTFS(body, time.Time{}, BusDatasetURL)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	_, feed := busCaptureParsed(t)
 	dangling := 0
 	for _, trip := range feed.Trips {
 		if _, ok := feed.Route(trip.RouteID); !ok {
@@ -278,4 +261,31 @@ func busRouteTypeNot3(data []byte) (int, error) {
 		}
 	}
 	return bad, nil
+}
+
+// busCaptureParsed reads and parses the committed capture once for the whole
+// package. Parsing 151k stop_times three times made this package heavy enough
+// to disturb the timing-sensitive suites that run beside it in `go test ./...`
+// (the search performance test of internal/store missed its 100 ms budget on
+// the CI runner), so the ZIP is read and parsed once and shared.
+var (
+	busCaptureOnce sync.Once
+	busCaptureBody []byte
+	busCaptureFeed Feed
+	busCaptureErr  error
+)
+
+func busCaptureParsed(t *testing.T) ([]byte, Feed) {
+	t.Helper()
+	busCaptureOnce.Do(func() {
+		busCaptureBody, busCaptureErr = os.ReadFile(busCapturePath)
+		if busCaptureErr != nil {
+			return
+		}
+		busCaptureFeed, busCaptureErr = parseGTFS(busCaptureBody, time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC), BusDatasetURL)
+	})
+	if busCaptureErr != nil {
+		t.Fatalf("parsing the committed capture: %v", busCaptureErr)
+	}
+	return busCaptureBody, busCaptureFeed
 }
