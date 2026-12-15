@@ -182,7 +182,6 @@ func TestFamilyRoutesRunTheRow(t *testing.T) {
 	}{
 		{[]string{"deportes", "calendario"}, "alicante calendar"},
 		{[]string{"deportes", "cursos"}, "alicante courses"},
-		{[]string{"deportes", "pista"}, "alicante track"},
 		{[]string{"deportes", "reservar"}, "alicante book"},
 		{[]string{"deportes", "escolar"}, "alicante school"},
 		{[]string{"deportes", "entidades"}, "alicante entities"},

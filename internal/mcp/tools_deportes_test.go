@@ -150,3 +150,66 @@ func TestSportsAccountAnswersTheFixture(t *testing.T) {
 		t.Errorf("points_of_service = %d items, want 10", len(acc.Points))
 	}
 }
+
+// trackFixtureServer serves the committed captures of the track
+// (testdata/dep-pista) on loopback, the way the portal serves them.
+func trackFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(file string) []byte {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dep-pista", file))
+		if err != nil {
+			t.Fatalf("reading the committed capture %s: %v", file, err)
+		}
+		return body
+	}
+	mux := http.NewServeMux()
+	serve := func(file, contentType string) http.HandlerFunc {
+		body := read(file)
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			_, _ = w.Write(body)
+		}
+	}
+	mux.HandleFunc("/es/equipamientos/estadio-atletismo-joaquin-villar", serve("ficha-estadio.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/es/contenidos/pista-atletismo", serve("pista-contenidos.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/sites/default/files/documentos/202601/protocolo_de_uso_del_estadio_de_atletismo_joaquin_villar_de_alicante.pdf", serve("protocolo-uso.pdf", "application/pdf"))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestSportsTrackAnswersTheFixture drives the server over stdio and calls
+// sports_track: the answer is the §6.1 envelope with the track item,
+// open_now null and the tickets of the protocol when asked.
+func TestSportsTrackAnswersTheFixture(t *testing.T) {
+	srv := trackFixtureServer(t)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	session := serverOverPipes(t, app.New("test"))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "sports_track",
+		Arguments: map[string]any{"section": "tickets"},
+	})
+	if err != nil {
+		t.Fatalf("tools/call sports_track: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("sports_track answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if env.SchemaVersion != "1" {
+		t.Errorf("schema_version = %q, want 1", env.SchemaVersion)
+	}
+	if len(env.Data) != 1 {
+		t.Fatalf("the answer carried %d items, want 1\nTEXT:\n%.600s", len(env.Data), text)
+	}
+	if !strings.Contains(text, "2026-04-01") {
+		t.Errorf("the answer misses the protocol date:\n%.600s", text)
+	}
+	if !strings.Contains(text, "2.35") {
+		t.Errorf("the answer misses the 2.35 entry price:\n%.600s", text)
+	}
+}

@@ -301,20 +301,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 5C · DEP-02). Ruta anidada de §5.1: `sports courses`.
 
 ## track (alias: pista, atletismo)
-- Qué es (para la persona): Pista de atletismo: abierta ahora, horario, abonos.
-- Subcomandos y flags: `track [status|hours|rules|tickets|closures]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante track status --json` (el cuerpo llega con la Ola 5C).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): la pista de atletismo del Estadio Joaquín Villar — horario con su periodo y aviso vigente, quién puede entrar y cómo, los precios y bonificaciones citados del protocolo, las normas de pista y gimnasio, y los cierres que la fuente publica (hoy ninguno, y se dice). No publica `open_now`: la fuente no da el estado en vivo.
+- Subcomandos y flags: `status|hours|rules|tickets|closures` (sección opcional; `status` por defecto) y comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--offline` sin caché en proceso responde `source_unavailable` con **código 6**; una sección desconocida es error de uso con **código 2** que nombra las cinco.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports track tickets --json` (httptest con `testdata/dep-pista/`); `bin/alicante pista` y `bin/alicante deportes pista` son la misma fila por sus alias y la ruta anidada de §5.1.
+- Herramienta MCP: `sports_track` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 14.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: sí (índice deportes: instalaciones y normas en caché).
-- Código: pendiente.
-- Fuente: SRC-DEP-PISTA · `www.alicante.es/es/equipamientos/estadio-atletismo-joaquin-villar` · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/track_status.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: el PDF del protocolo vigente no se pudo abrir en la exploración; se lee en SPIKE-15.
-- Estado: pendiente (Ola 5C · DEP-09). Ruta anidada de §5.1: `sports track`.
+- Código: internal/app/sports_track.go → internal/source/dep-web/ (parse_track.go, parse_protocol.go).
+- Fuente: SRC-DEP-PISTA · `https://www.alicante.es/es/equipamientos/estadio-atletismo-joaquin-villar`, `…/es/contenidos/pista-atletismo` y el protocolo PDF que la ficha enlaza · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-PISTA (firmada el 2026-12-11; lecturas en origen del 2026-12-15 anotadas).
+- Esquema: `schemas/sports-track.json` (`open_now` siempre `null`, `closures` vacío mientras la fuente no publique cierres).
+- Capturas: `testdata/dep-pista/` (ficha, protocolo de 7 páginas con capa de texto y página `contenidos`, del 2026-12-15; teléfonos y correos con los tokens de `scripts/scan_pii.sh`; ficha de captura en su README).
+- Trampas conocidas: el horario recurrente no lleva año (`1-oct → 15-jun` se sirve como `--10-01 → --06-15`, nunca un año inventado); no hay horario de verano publicado ni cierres por competición (se dicen, no se inventan); la URL del protocolo PDF y la de la noticia de horarios cambian de sufijo entre temporadas, así que la vigilancia `track` mira la ficha y la página `contenidos`; las bonificaciones se citan del protocolo sin concluir elegibilidad; el nombre del estadio lleva el nombre de la persona a quien está dedicado — es el topónimo oficial, nunca un campo de persona.
+- Estado: hecha (DEP-09 · T1-T3). Vigilancia `track` activa (6 h).
 
 ## book (alias: reservar)
 - Qué es (para la persona): Pistas, abonos e inscripciones (tu cuenta).

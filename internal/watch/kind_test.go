@@ -75,7 +75,6 @@ func TestPendingTasks(t *testing.T) {
 		"sports-window": "ola 5C (DEP-01)",
 		"sports-course": "ola 5C (DEP-02)",
 		"sports-grant":  "ola 5C (DEP-06)",
-		"track":         "ola 5C (DEP-09)",
 		"sports-school": "ola 5C (DEP-05)",
 	}
 	for kind, task := range pending {
