@@ -84,3 +84,38 @@ Los tests `TestPoolsRowAliasAndFamilyPathPrintTheSame` y
 `sameAnswerWithoutFreshness` quita la frescura del `meta` pero **no** el
 `retrieved_at` de cada ítem: si una de las tres invocaciones cruza el segundo,
 fallan. Es preexistente, no lo toca este diff, y merece su propia tarea.
+
+## Ronda 2 · la captura real del GTFS del bus (T7, 2026-12-15)
+
+Segunda pasada del mismo rol adversarial (`jd-judge-a`, contexto limpio, solo
+lectura) sobre el commit de la captura real: `testdata/bus/Vectalia_Alicante.zip`
+(1 908 265 B, 7 ficheros, feed del 2026-12-13, agencia UTE MIA), la ficha
+`testdata/bus/README.md`, `internal/source/movilidad/bus_capture_test.go`, el
+`live_test` del NAP y la fila SRC-MOV anotada.
+
+### Veredicto (ronda 2)
+
+**Aprobado.** El juez ejecutó lo que dice haber comprobado: sha256 recalculado y
+descomposición del ZIP fila a fila, los 4 tests de captura en verde, el test live
+en SKIP limpio sin `ALICANTE_NAP_TOKEN`, `scan_pii.sh` con su autoprueba,
+`lint_comments.sh`, `gofmt`/`go vet`/`go build ./...` y la suite del paquete.
+Confirmó que el parser GTFS del tram **no necesitó cambios** (cero referencias
+colgantes, `route_type` siempre 3, servicio solo por `calendar_dates.txt`) y que
+las cifras de la ficha son todas corroborables desde el ZIP: 29 líneas, 657
+paradas, 5 915 viajes, 151 624 pasos, 4 613 filas de calendario, 19 298 puntos de
+forma en 71 formas, y la parada `2501` MAISONNAVE-PORTUGAL y la línea `01` SAN
+GABRIEL - CIUDAD ELEGIDA entre las filas concretas. La firma de la fila SRC-MOV
+sigue idéntica a `dev` y ninguna credencial aparece en el diff (la URL prefirmada
+es credencial: se redacta a host y camino; el token solo por entorno).
+
+### Hallazgos (ronda 2)
+
+- **JD-A-006 · sugerencia · `docs/legal.md` (fila SRC-MOV).** La celda arrastraba
+  la estimación previa a la captura («~1,6 MB») junto al tamaño medido.
+  *Aplicado:* cita «1 908 265 B, medido el 2026-12-15 en la captura de
+  testdata/bus/». Firma y columnas intactas.
+- **JD-A-007 · sugerencia · `testdata/bus/README.md` y el test.** La ficha afirma
+  BOM en las siete cabeceras y `route_type` siempre 3, pero el test solo fijaba el
+  BOM de `routes.txt` y no miraba `route_type`. *Aplicado:* el test recorre ahora
+  todos los miembros `.txt` y comprueba su BOM, y fija la columna `route_type` (el
+  parser no la conserva, así que se comprueba sobre `routes.txt` del propio ZIP).
