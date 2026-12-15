@@ -103,6 +103,7 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"street":                true,
 		"sports_facilities":     true,
 		"sports_account":        true,
+		"sports_track":          true,
 		"housing_programs":      true,
 		"housing_requirements":  true,
 		"housing_census":        true,

@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-track.json",
+  "title": "SportsTrack",
+  "description": "The item of the `sports track` answer (DEP-09, SRC-DEP-WEB): the athletics track of the Estadio Joaquín Villar, out of the facility sheet, the contents page and the protocol PDF the sheet links. It answers five sections (status, hours, rules, tickets, closures) and never invents what the source does not publish: open_now is null because the portal publishes no live open state, closures is empty while the portal publishes none, and the bonifications are cited verbatim without concluding eligibility. Nothing here names a person (owner's decision 2026-12-15).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "source", "source_url", "retrieved_at", "view", "name",
+    "address", "open_now", "period", "schedule", "notice", "closures",
+    "protocol_url", "protocol_date", "signup_url", "purchase_url"
+  ],
+  "properties": {
+    "id": {
+      "const": "estadio-atletismo-joaquin-villar"
+    },
+    "source": {
+      "const": "SRC-DEP-WEB"
+    },
+    "source_url": {
+      "description": "The canonical URL of the facility sheet the item was read from (P-05).",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "view": {
+      "description": "The section answered.",
+      "enum": ["status", "hours", "rules", "tickets", "closures"]
+    },
+    "name": {
+      "description": "The official name of the facility as the sheet publishes it (a person's name is a toponym here, owner's decision 2026-12-15).",
+      "type": "string",
+      "minLength": 1
+    },
+    "address": {
+      "type": ["string", "null"]
+    },
+    "open_now": {
+      "description": "Never calculated: the portal publishes no live open state, so it is always null (S3).",
+      "type": ["boolean", "null"]
+    },
+    "period": {
+      "description": "The period the published schedule applies to; the recurring dates carry no year in the source, so from/to are the reduced month-day form.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "from", "to"],
+          "properties": {
+            "kind": { "type": "string", "minLength": 1 },
+            "from": { "type": "string", "minLength": 1 },
+            "to": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "schedule": {
+      "description": "The published schedule of the sheet, one line per block element, verbatim.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "notice": {
+      "description": "The users notice the sheet publishes with the schedule: its blocks verbatim and the day it names.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["date", "lines"],
+          "properties": {
+            "date": { "type": ["string", "null"] },
+            "lines": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      ]
+    },
+    "closures": {
+      "description": "The closures the source publishes: an empty list today (the portal publishes none), never an invented one.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "protocol_url": {
+      "type": ["string", "null"]
+    },
+    "protocol_date": {
+      "description": "The day the protocol title names (AAAA-MM-DD).",
+      "type": ["string", "null"]
+    },
+    "uses": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "users": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "access": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "signup_points": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "track_rules": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "gym_users": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "gym_rules": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "gym_notes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "tickets": {
+      "description": "The tariff of the protocol, cited verbatim: prices, abonos with their expiry, bonifications with their published conditions. No eligibility is ever concluded.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entry_eur", "abonos", "expiry_months", "bonuses", "entities_note"],
+          "properties": {
+            "entry_eur": { "type": ["number", "null"] },
+            "abonos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["uses", "price_eur"],
+                "properties": {
+                  "uses": { "type": "integer", "minimum": 1 },
+                  "price_eur": { "type": "number" }
+                }
+              }
+            },
+            "expiry_months": { "type": ["integer", "null"] },
+            "bonuses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["percent", "who", "conditions"],
+                "properties": {
+                  "percent": { "type": "integer" },
+                  "who": { "type": "string" },
+                  "conditions": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            },
+            "entities_note": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    },
+    "signup_url": {
+      "type": ["string", "null"]
+    },
+    "purchase_url": {
+      "type": ["string", "null"]
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "url"],
+        "properties": {
+          "label": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    }
+  }
+}

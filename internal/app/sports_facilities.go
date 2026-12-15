@@ -34,6 +34,11 @@ type SportsSource interface {
 	FetchFicha(ctx context.Context, q depweb.FichaQuery) (depweb.Ficha, error)
 	FetchHoursNews(ctx context.Context, q depweb.Query) (depweb.HoursNews, error)
 	FetchAccount(ctx context.Context, q depweb.Query) (depweb.Account, error)
+	// The athletics track (DEP-09): its sheet, the contents page and the
+	// protocol PDF the sheet links.
+	FetchTrackFicha(ctx context.Context, q depweb.Query) (depweb.TrackFicha, error)
+	FetchTrackContents(ctx context.Context, q depweb.Query) (depweb.TrackContents, error)
+	FetchTrackProtocol(ctx context.Context, q depweb.Query) (depweb.TrackProtocol, error)
 }
 
 // sportsBaseURLEnv is the environment variable the fetch harness uses to

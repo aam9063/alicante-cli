@@ -419,3 +419,245 @@ func renderSportsAccountJSONL(w io.Writer, res app.SportsAccountResult) error {
 	}
 	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
 }
+
+// registerSportsTrackBody attaches the real body of the `track` row
+// (DEP-09, aliases `pista` and `atletismo`).
+func registerSportsTrackBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsTrackLong
+	cmd.Args = cobra.MaximumNArgs(1)
+	cmd.RunE = b.runSportsTrack
+}
+
+// sportsTrackLong is the help text of the track row: what it answers, its
+// five sections and what it never invents.
+const sportsTrackLong = `La pista de atletismo del Estadio Joaquín Villar.
+
+  alicante sports track [status|hours|rules|tickets|closures] [--json] [--jsonl]
+  alicante pista [seccion]     atajo en español
+  alicante atletismo [seccion] atajo en español
+
+Sirve lo que publica la ficha del estadio y el protocolo de uso que la
+ficha enlaza: el horario con su periodo, el aviso de reajuste, quién puede
+entrar y cómo, los precios y bonificaciones citados del protocolo, y las
+normas de pista y gimnasio.
+
+  status    si está abierta ahora: la fuente no publica el estado en vivo,
+            así que open_now sale null y la salida da el horario publicado
+            con su periodo y su enlace; nunca se adivina
+  hours     el horario de la ficha con su periodo (general, 1-oct → 15-jun)
+            y el aviso vigente; no hay horario de verano publicado
+  rules     el protocolo de uso vigente: usos, personas usuarias, acceso,
+            los diez puntos de tramitación presenciales y las normas
+  tickets   la tarifa del protocolo: entrada, abonos y su caducidad, y las
+            bonificaciones tal cual se publican, sin concluir elegibilidad
+  closures  los cierres que la fuente publica: hoy ninguno, y se dice
+
+La entrada y los abonos se compran en la plataforma o en las oficinas: la
+persona usuaria es quien se identifica, este programa no se identifica en
+nombre de nadie. Primera consulta sin caché: unos segundos de espera entre
+peticiones (Crawl-delay de 10 s, P-06).`
+
+// runSportsTrack runs the track body: the section argument (status when
+// absent) and the cache flags in, the use case out, render to stdout.
+func (b *builder) runSportsTrack(c *cobra.Command, args []string) error {
+	mode := "status"
+	if len(args) == 1 {
+		mode = args[0]
+	}
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.SportsTrackQuery{Mode: mode}
+	var err error
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	res, err := a.SportsTrack(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsTrackJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsTrackEnvelope(w, res)
+	}
+	return renderSportsTrackText(w, res)
+}
+
+// renderSportsTrackText writes the readable output of the track row: a
+// header with the facility, its address and period, the block of the
+// section asked, and the footer with attribution, freshness and notice.
+func renderSportsTrackText(w io.Writer, res app.SportsTrackResult) error {
+	it := res.Track
+	if _, err := fmt.Fprintf(w, "%s · %s\n", oneLine(it.Name), it.View); err != nil {
+		return err
+	}
+	if it.Address != nil {
+		if _, err := fmt.Fprintf(w, "Dirección: %s\n", oneLine(*it.Address)); err != nil {
+			return err
+		}
+	}
+	if it.Period != nil {
+		if _, err := fmt.Fprintf(w, "Periodo del horario: %s (%s → %s)\n", it.Period.Kind, it.Period.From, it.Period.To); err != nil {
+			return err
+		}
+	}
+	switch it.View {
+	case "status", "hours":
+		if len(it.Schedule) > 0 {
+			if _, err := fmt.Fprintln(w, "\nHorario publicado:"); err != nil {
+				return err
+			}
+			for _, line := range it.Schedule {
+				if _, err := fmt.Fprintf(w, "  %s\n", oneLine(line)); err != nil {
+					return err
+				}
+			}
+		}
+		if it.Notice != nil {
+			if _, err := fmt.Fprintln(w, "\nAviso de la fuente:"); err != nil {
+				return err
+			}
+			if it.Notice.Date != nil {
+				if _, err := fmt.Fprintf(w, "  (a partir del %s)\n", *it.Notice.Date); err != nil {
+					return err
+				}
+			}
+			for _, line := range it.Notice.Lines {
+				if _, err := fmt.Fprintf(w, "  %s\n", oneLine(line)); err != nil {
+					return err
+				}
+			}
+		}
+		if it.ProtocolURL != nil {
+			if _, err := fmt.Fprintf(w, "\nProtocolo de uso: %s\n", *it.ProtocolURL); err != nil {
+				return err
+			}
+		}
+	case "rules":
+		renderSportsTrackSection(w, "Usos", it.Uses)
+		renderSportsTrackSection(w, "Personas usuarias", it.Users)
+		renderSportsTrackSection(w, "Acceso", it.Access)
+		renderSportsTrackSection(w, "Puntos de tramitación (el alta es presencial)", it.SignupPoints)
+		renderSportsTrackSection(w, "Normas de la pista", it.TrackRules)
+		renderSportsTrackSection(w, "Gimnasio: personas usuarias", it.GymUsers)
+		renderSportsTrackSection(w, "Gimnasio: normas", it.GymRules)
+		renderSportsTrackSection(w, "Gimnasio: notas", it.GymNotes)
+	case "tickets":
+		if tk := it.Tickets; tk != nil {
+			if tk.Entry != nil {
+				if _, err := fmt.Fprintf(w, "\nEntrada de un uso: %.2f €\n", *tk.Entry); err != nil {
+					return err
+				}
+			}
+			if len(tk.Abonos) > 0 {
+				if _, err := fmt.Fprintln(w, "\nAbonos:"); err != nil {
+					return err
+				}
+				for _, ab := range tk.Abonos {
+					if _, err := fmt.Fprintf(w, "  %d usos: %.2f €\n", ab.Uses, ab.Price); err != nil {
+						return err
+					}
+				}
+				if tk.ExpiryMonths != nil {
+					if _, err := fmt.Fprintf(w, "  Caducidad: %d meses\n", *tk.ExpiryMonths); err != nil {
+						return err
+					}
+				}
+			}
+			for _, b := range tk.Bonuses {
+				if _, err := fmt.Fprintf(w, "\nBonificación del %d %%: %s\n", b.Percent, oneLine(b.Who)); err != nil {
+					return err
+				}
+				for _, c := range b.Conditions {
+					if _, err := fmt.Fprintf(w, "  %s\n", oneLine(c)); err != nil {
+						return err
+					}
+				}
+			}
+			if tk.EntitiesNote != nil {
+				if _, err := fmt.Fprintf(w, "\n%s\n", oneLine(*tk.EntitiesNote)); err != nil {
+					return err
+				}
+			}
+		}
+		if it.SignupURL != nil {
+			if _, err := fmt.Fprintf(w, "\nAlta de persona usuaria: %s\n", *it.SignupURL); err != nil {
+				return err
+			}
+		}
+		if it.PurchaseURL != nil {
+			if _, err := fmt.Fprintf(w, "Compra de entradas y abonos (la entrada es tuya): %s\n", *it.PurchaseURL); err != nil {
+				return err
+			}
+		}
+	case "closures":
+		if len(it.Closures) == 0 {
+			if _, err := fmt.Fprintln(w, "\nLa fuente no publica cierres de la pista."); err != nil {
+				return err
+			}
+		}
+		for _, c := range it.Closures {
+			if _, err := fmt.Fprintf(w, "  Cierre: %s\n", oneLine(c)); err != nil {
+				return err
+			}
+		}
+	}
+	if it.ProtocolDate != nil {
+		if _, err := fmt.Fprintf(w, "\nProtocolo de uso vigente a partir del %s\n", *it.ProtocolDate); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "Fuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// renderSportsTrackSection writes one titled block of the rules section
+// when the protocol publishes it.
+func renderSportsTrackSection(w io.Writer, title string, lines []string) error {
+	if len(lines) == 0 {
+		return nil
+	}
+	if _, err := fmt.Fprintf(w, "\n%s:\n", title); err != nil {
+		return err
+	}
+	for _, line := range lines {
+		if _, err := fmt.Fprintf(w, "  %s\n", oneLine(line)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renderSportsTrackEnvelope writes the §6.1 response: one envelope with
+// the track item and the meta block.
+func renderSportsTrackEnvelope(w io.Writer, res app.SportsTrackResult) error {
+	raw, err := marshalSportsItem(res.Track)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// renderSportsTrackJSONL writes the one-envelope-per-line contract
+// (CORE-01).
+func renderSportsTrackJSONL(w io.Writer, res app.SportsTrackResult) error {
+	raw, err := marshalSportsItem(res.Track)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}

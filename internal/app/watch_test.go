@@ -1252,3 +1252,64 @@ func TestWatchHousingPromoProbePropagatesTheSourceFailure(t *testing.T) {
 		t.Errorf("error type = %s, want source_changed", e.Type)
 	}
 }
+
+// ---- track (DEP-09) ----
+
+// trackProbe returns the armed probe of the track kind.
+func trackProbe(t *testing.T, a *App) watch.Probe {
+	t.Helper()
+	probe, ok := a.watchProbes()["track"]
+	if !ok || probe == nil {
+		t.Fatal("the kind track has no probe wired in watchProbes")
+	}
+	return probe
+}
+
+// TestWatchTrackProbeAnswersTheTwoPages pins the probe (DEP-09): it reads
+// the facility sheet and the contents page that the portal serves (the
+// pages whose URL is stable; the protocol PDF and the hours news live
+// under URLs that change between seasons) and answers one entry per page,
+// newest first, with the day each page publishes.
+func TestWatchTrackProbeAnswersTheTwoPages(t *testing.T) {
+	a := trackTestApp(t)
+	spec := watch.Spec{ID: "vigilancia-track", Kind: "track", Subject: "atletismo", Every: 6 * time.Hour, Sinks: []string{"stdout"}}
+	entries, err := trackProbe(t, a)(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("track probe: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("entries = %d, want the two pages of the track", len(entries))
+	}
+	for _, e := range entries {
+		if e.ID == "" || e.Title == "" || e.URL == "" {
+			t.Errorf("entry without identity: %+v", e)
+		}
+		if e.Day.IsZero() {
+			t.Errorf("entry %s has no published day: the page stamps one", e.ID)
+		}
+	}
+	if entries[0].Day.Before(entries[1].Day) {
+		t.Errorf("entries not newest first: %v then %v", entries[0].Day, entries[1].Day)
+	}
+	urls := map[string]bool{}
+	for _, e := range entries {
+		urls[e.URL] = true
+	}
+	if !urls["https://www.alicante.es/es/equipamientos/estadio-atletismo-joaquin-villar"] || !urls["https://www.alicante.es/es/contenidos/pista-atletismo"] {
+		t.Errorf("the probe misses one of the two pages: %v", urls)
+	}
+}
+
+// TestWatchTrackProbeFiltersBySubject: an unrelated subject answers no
+// entry, never every entry.
+func TestWatchTrackProbeFiltersBySubject(t *testing.T) {
+	a := trackTestApp(t)
+	spec := watch.Spec{ID: "vigilancia-track", Kind: "track", Subject: "escalada", Every: 6 * time.Hour, Sinks: []string{"stdout"}}
+	entries, err := trackProbe(t, a)(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("track probe: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("entries = %d, want none for an unrelated subject", len(entries))
+	}
+}

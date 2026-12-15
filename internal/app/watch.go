@@ -14,6 +14,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/filter"
 	"github.com/aam9063/alicante-cli/internal/output"
+	depweb "github.com/aam9063/alicante-cli/internal/source/dep-web"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/perdidos"
@@ -890,7 +891,68 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 			housingCallNewestFirst(out)
 			return out, nil
 		},
+		// track: the athletics track of the Estadio Joaquín Villar (DEP-09).
+		// Two entries, one per page whose URL is stable: the facility sheet
+		// (period, notice and published update day) and the contents page
+		// (the short page that points at the sheet, the reglamento and the
+		// ordenanza). The protocol PDF and the hours news live under URLs
+		// that change between seasons, so the probe watches the pages that
+		// link them, never a PDF URL. Newest first: the engine anchors on
+		// entries[0]. Nothing here books, enrols or writes (P-11).
+		"track": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			src := newSportsSource(a.version)
+			ficha, err := src.FetchTrackFicha(ctx, depweb.Query{})
+			if err != nil {
+				return nil, err
+			}
+			contents, err := src.FetchTrackContents(ctx, depweb.Query{})
+			if err != nil {
+				return nil, err
+			}
+			subject := filter.Fold(spec.Subject)
+			out := make([]watch.Entry, 0, 2)
+			fichaEntry := watch.Entry{
+				ID:    "track-ficha-" + depweb.TrackFichaSlug,
+				State: trackFichaState(ficha),
+				Title: ficha.Title,
+				URL:   depweb.TrackFichaURL,
+			}
+			if day, derr := time.Parse(dateDayLayout, ficha.UpdatedAt); derr == nil {
+				fichaEntry.Day = day
+			}
+			contentsEntry := watch.Entry{
+				ID:    "track-contenidos",
+				State: "contenidos",
+				Title: contents.Title,
+				URL:   depweb.TrackContentsURL,
+			}
+			if day, derr := time.Parse(dateDayLayout, contents.UpdatedAt); derr == nil {
+				contentsEntry.Day = day
+			}
+			for _, entry := range []watch.Entry{fichaEntry, contentsEntry} {
+				if spec.Subject != "" && !strings.Contains(filter.Fold(entry.Title), subject) {
+					continue
+				}
+				out = append(out, entry)
+			}
+			housingCallNewestFirst(out)
+			return out, nil
+		},
 	}
+}
+
+// trackFichaState is the state field of the track sheet entry: the period
+// the schedule applies to and the day of the users notice, as the sheet
+// publishes them, or the words that say the sheet publishes none.
+func trackFichaState(ficha depweb.TrackFicha) string {
+	state := "sin periodo publicado"
+	if ficha.Period != nil {
+		state = "periodo " + ficha.Period.Kind + " " + ficha.Period.From + " → " + ficha.Period.To
+	}
+	if ficha.AvisoDate != "" {
+		state += "; aviso " + ficha.AvisoDate
+	}
+	return state
 }
 
 // housingCallNewestFirst sorts the entries of a listing probe newest first

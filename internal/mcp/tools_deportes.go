@@ -96,3 +96,44 @@ func toolSportsAccount(a *app.App) Tool {
 		},
 	}
 }
+
+// toolSportsTrack answers `sports track` (DEP-09): the athletics track of
+// the Estadio Joaquín Villar, section by section. Read-only like every
+// tool of the registry: the entry and the abonos are bought by the person
+// on the platform or at the offices, never from here, and open_now is
+// null because the portal publishes no live open state.
+func toolSportsTrack(a *app.App) Tool {
+	return Tool{
+		Name:        "sports_track",
+		Description: "La pista de atletismo del Estadio Joaquín Villar, desde la ficha del estadio y el protocolo de uso que la ficha enlaza: horario con su periodo, aviso vigente, quién puede entrar y cómo (federados, entidades, entrada, abono), los diez puntos de tramitación presenciales, la tarifa del protocolo (entrada, abonos y su caducidad, bonificaciones citadas sin concluir elegibilidad) y las normas de pista y gimnasio. open_now es null: la fuente no publica el estado de apertura en vivo. La entrada en la plataforma y la compra son el paso de la persona.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"section": enumProp("la sección a responder: status (por defecto), hours, rules, tickets o closures", "status", "hours", "rules", "tickets", "closures"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("section", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.SportsTrackQuery{Mode: "status"}
+			if q.Mode, _, err = av.str("section"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Mode == "" {
+				q.Mode = "status"
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.SportsTrack(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Track})
+		},
+	}
+}
