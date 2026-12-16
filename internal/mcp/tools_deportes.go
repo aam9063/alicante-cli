@@ -261,3 +261,76 @@ func toolSportsSwim(a *app.App) Tool {
 		},
 	}
 }
+
+// toolSportsPrices answers `sports prices` (DEP-04): the price ordinance of
+// the municipal sports facilities, cited article by article (bonifications
+// with their percentage and the empadronamiento requirement, tariff blocks
+// verbatim). Nothing is summarised and no eligibility is concluded.
+func toolSportsPrices(a *app.App) Tool {
+	return Tool{
+		Name:        "sports_prices",
+		Description: "El precio público de las instalaciones deportivas municipales de Alicante, citado de la ordenanza artículo por artículo: las bonificaciones (con su porcentaje y si exigen estar empadronado en Alicante) y los bloques de la tabla de tarifas (piscinas, pistas, tenis y pádel, campos…), verbatim, con la referencia de BOP de la ordenanza. No resume ni concluye elegibilidad; las bonificaciones exigen empadronamiento como el texto dice.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"activity": stringProp("texto sobre el título del bloque de tarifa y su texto (piscina, pádel, pista, tenis…)"),
+			"resident": boolProp("solo las bonificaciones que exigen empadronamiento en Alicante"),
+			"refresh":  boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline":  boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("activity", "resident", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.SportsPricesQuery{}
+			if q.Activity, _, err = av.str("activity"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Resident, _, err = av.boolean("resident"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.SportsPrices(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Item})
+		},
+	}
+}
+
+// toolSportsRefund answers `sports refund` (DEP-04): the rules of the
+// regulation and the ordinance about refund, cancellation and low, each
+// with its article, verbatim, and the refund trámite as a handoff.
+func toolSportsRefund(a *app.App) Tool {
+	return Tool{
+		Name:        "sports_refund",
+		Description: "Las reglas de baja, devolución de precios públicos y anulación de reservas de las instalaciones deportivas municipales de Alicante, citadas artículo por artículo del reglamento de uso y de la ordenanza del precio público, con su texto literal y su enlace, y el trámite de devolución de la sede como handoff: lo presenta la persona, este programa no lo presenta ni la identifica.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.SportsRefundQuery{}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.SportsRefund(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Item})
+		},
+	}
+}

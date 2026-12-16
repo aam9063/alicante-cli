@@ -43,6 +43,10 @@ type SportsSource interface {
 	FetchTramitesCalendar(ctx context.Context, q depweb.Query) (depweb.TramitesCalendar, error)
 	// The catalogue of activities (DEP-02): the description and price PDFs.
 	FetchCoursesCatalog(ctx context.Context, q depweb.Query) (depweb.CoursesCatalog, error)
+	// The norms of the sports facilities (DEP-04): the price ordinance and
+	// the use regulation, with its refund rules.
+	FetchPricesNorm(ctx context.Context, q depweb.Query) (depweb.PricesNorm, error)
+	FetchRefundNorm(ctx context.Context, q depweb.Query) (depweb.RefundNorm, error)
 }
 
 // sportsBaseURLEnv is the environment variable the fetch harness uses to

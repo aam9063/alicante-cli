@@ -343,3 +343,64 @@ func TestSportsCoursesAnswersTheFixture(t *testing.T) {
 		t.Errorf("sports_swim answered a physical activity:\n%.600s", swimText)
 	}
 }
+
+// normaFixtureServer serves the two norm PDFs (testdata/dep-norma) on loopback.
+func normaFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(file string) []byte {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dep-norma", file))
+		if err != nil {
+			t.Fatalf("reading the committed capture %s: %v", file, err)
+		}
+		return body
+	}
+	mux := http.NewServeMux()
+	serve := func(file string) http.HandlerFunc {
+		body := read(file)
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/pdf")
+			_, _ = w.Write(body)
+		}
+	}
+	mux.HandleFunc("/sites/default/files/documentos/normativa-municipal/precio-publico-utilizacion-instalaciones-deportivas-municipales/ppinstadep.pdf", serve("ordenanza-precios.pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202201/reglamento-instal-deport-municip.pdf", serve("reglamento-uso.pdf"))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestSportsPricesAndRefundAnswerTheFixture drives the server over stdio and
+// calls sports_prices and sports_refund.
+func TestSportsPricesAndRefundAnswerTheFixture(t *testing.T) {
+	srv := normaFixtureServer(t)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	session := serverOverPipes(t, app.New("test"))
+	prices, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "sports_prices"})
+	if err != nil {
+		t.Fatalf("tools/call sports_prices: %v", err)
+	}
+	if prices.IsError {
+		t.Fatalf("sports_prices answered a tool error: %s", prices.Content)
+	}
+	pTxt := textOf(t, prices)
+	if env := decodeEnvelope(t, pTxt); env.SchemaVersion != "1" || len(env.Data) != 1 {
+		t.Errorf("prices envelope shape: version %q, items %d", env.SchemaVersion, len(env.Data))
+	}
+	if !strings.Contains(pTxt, "BOP nº 243") {
+		t.Errorf("sports_prices misses the BOP reference:\n%.400s", pTxt)
+	}
+	refund, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "sports_refund"})
+	if err != nil {
+		t.Fatalf("tools/call sports_refund: %v", err)
+	}
+	if refund.IsError {
+		t.Fatalf("sports_refund answered a tool error: %s", refund.Content)
+	}
+	rTxt := textOf(t, refund)
+	if !strings.Contains(rTxt, "solicitud-devolucion-precios-publicos") {
+		t.Errorf("sports_refund misses the trámite handoff:\n%.400s", rTxt)
+	}
+}

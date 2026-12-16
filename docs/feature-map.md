@@ -316,6 +316,38 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Trampas conocidas: las de `courses`; la actividad adaptada sale del pie del calendario de precios (`Actividad acuática adaptada`) y no lleva tramo de edad porque la fuente no lo publica.
 - Estado: hecha (DEP-02 · T1-T3).
 
+## prices (alias: precios)
+- Qué es (para la persona): el precio público de las instalaciones deportivas, citado de la ordenanza artículo por artículo — las bonificaciones (con su porcentaje y si exigen empadronamiento en Alicante) y los bloques de la tabla de tarifas, verbatim, con la referencia de BOP de la ordenanza. No resume ni concluye elegibilidad.
+- Subcomandos y flags: sin subcomandos; `--activity TEXTO` (sobre el título del bloque y su texto), `--resident` (solo bonificaciones que exigen empadronamiento) y comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--offline` sin caché → **código 6**.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports prices --json` (httptest con `testdata/dep-norma/`); `bin/alicante deportes precios` es la misma fila por la ruta anidada de §5.1.
+- Herramienta MCP: `sports_prices` (readOnlyHint: true).
+- Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `instalaciones`, `cuenta`, `natacion` y `devoluciones`).
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: fechas y normas en caché).
+- Código: internal/app/sports_prices.go → internal/source/dep-web/ (norma.go).
+- Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales` y su PDF `…/ppinstadep.pdf` · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-WEB y #SRC-DEP-NORMA (firmadas el 2026-12-11; lecturas en origen del 2026-12-16 anotadas).
+- Esquema: `schemas/sports-prices.json`.
+- Capturas: `testdata/dep-norma/` (fichas, índice y los dos PDF del 2026-12-16, con textos extraídos anonimizados; ficha de captura en su README).
+- Trampas conocidas: el texto de los PDF se colapsa antes de parsear (el motor Go sin `pdftotext` da un token por línea); las secciones se anclan en `A.1.1.`, `A.1.2.`/`B) Cuadro de Tarifas`, `ARTÍCULO 6º` y los encabezados romanos; si la maqueta no es la de la captura, **degrada con aviso y enlace** (nunca inventa un precio); las bonificaciones del 50 % exigen empadronamiento en Alicante (o licencia federativa por club, donde el texto lo dice).
+- Estado: hecha (DEP-04 · T1-T3).
+
+## refund (alias: devoluciones)
+- Qué es (para la persona): las reglas de baja, devolución de precios públicos y anulación de reservas — citadas artículo por artículo del reglamento de uso y de la ordenanza, con su texto literal y su enlace — y el trámite de devolución de la sede como handoff (lo presenta la persona).
+- Subcomandos y flags: sin subcomandos; comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--offline` sin caché → **código 6**.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports refund --json`; `bin/alicante deportes devoluciones` es la misma fila.
+- Herramienta MCP: `sports_refund` (readOnlyHint: true).
+- Grupo del índice: DEPORTES · sin atajo de número (comparte la fila con `precios`).
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: normas en caché).
+- Código: internal/app/sports_prices.go (SportsRefund) → internal/source/dep-web/ (norma.go).
+- Fuente: SRC-DEP-WEB · `…/es/normativa/reglamento-uso-instalaciones-deportivas-municipales-del-ayuntamiento-alicante` + `…/202201/reglamento-instal-deport-municip.pdf`, y la ordenanza · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-NORMA y #SRC-DEP-WEB.
+- Esquema: `schemas/sports-refund.json`.
+- Capturas: `testdata/dep-norma/`.
+- Trampas conocidas: las reglas salen de partir el texto por los encabezados `Artículo N`/`ARTÍCULO Nº` y quedarse con las frases que nombran devolución, anulación, baja o reintegro; si el motor no lee la maqueta de alguna norma, se degrada con aviso y enlace; el trámite es handoff, nunca se presenta.
+- Estado: hecha (DEP-04 · T1-T3).
+
 ## track (alias: pista, atletismo)
 - Qué es (para la persona): la pista de atletismo del Estadio Joaquín Villar — horario con su periodo y aviso vigente, quién puede entrar y cómo, los precios y bonificaciones citados del protocolo, las normas de pista y gimnasio, y los cierres que la fuente publica (hoy ninguno, y se dice). No publica `open_now`: la fuente no da el estado en vivo.
 - Subcomandos y flags: `status|hours|rules|tickets|closures` (sección opcional; `status` por defecto) y comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--offline` sin caché en proceso responde `source_unavailable` con **código 6**; una sección desconocida es error de uso con **código 2** que nombra las cinco.
