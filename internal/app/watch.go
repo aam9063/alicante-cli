@@ -899,6 +899,81 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 		// that change between seasons, so the probe watches the pages that
 		// link them, never a PDF URL. Newest first: the engine anchors on
 		// entries[0]. Nothing here books, enrols or writes (P-11).
+		// sports-window: the windows of the season the activities page
+		// publishes (preinscripción, sorteo, pago, vacantes, matriculación
+		// de verano), one entry each with the day it opens (DEP-07). The
+		// trámite deadlines of the listing are not windows: they belong to
+		// sports-grant and to the calendar row. Newest first.
+		"sports-window": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.SportsCalendar(ctx, SportsCalendarQuery{})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Entries))
+			for _, e := range res.Entries {
+				if e.Kind == "tramite" {
+					continue
+				}
+				out = append(out, watch.Entry{
+					ID:    e.ID,
+					State: e.Kind,
+					Day:   sportsWindowDay(e.From),
+					Title: e.Title,
+					URL:   e.URL,
+				})
+			}
+			return sportsWatchEntries(out, spec.Subject), nil
+		},
+		// sports-course: one entry per activity of the catalogue (DEP-07).
+		// The source publishes no day for an activity, so the entries carry
+		// no Day and an activity that appears or disappears is a new or a
+		// gone id for the engine.
+		"sports-course": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.SportsCourses(ctx, SportsCoursesQuery{})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Catalog.Courses))
+			for _, c := range res.Catalog.Courses {
+				out = append(out, watch.Entry{
+					ID:    c.ID,
+					State: c.Family,
+					Title: c.Title,
+					URL:   c.SourceURL,
+				})
+			}
+			return sportsWatchEntries(out, spec.Subject), nil
+		},
+		// sports-grant: the subsidy lines of the hub and the subsidy trámite
+		// rows of the listing (DEP-07), with the deadline day when the row
+		// publishes one. Newest first.
+		"sports-grant": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.SportsEntities(ctx, SportsEntitiesQuery{Section: "grants"})
+			if err != nil {
+				return nil, err
+			}
+			out := make([]watch.Entry, 0, len(res.Item.Entries)+8)
+			for _, e := range res.Item.Entries {
+				out = append(out, watch.Entry{
+					ID:    e.ID,
+					State: "tramite",
+					Day:   sportsWindowDay(e.To),
+					Title: e.Title,
+					URL:   e.URL,
+				})
+			}
+			if res.Item.Hub != nil {
+				for _, g := range res.Item.Hub.Grants {
+					out = append(out, watch.Entry{
+						ID:    "hub-" + calendarSlug(g.Label),
+						State: "hub",
+						Title: g.Label,
+						URL:   g.URL,
+					})
+				}
+			}
+			return sportsWatchEntries(out, spec.Subject), nil
+		},
 		"track": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
 			src := newSportsSource(a.version)
 			ficha, err := src.FetchTrackFicha(ctx, depweb.Query{})
@@ -1161,4 +1236,32 @@ func (a *App) watchRunnerFor() (*watch.Runner, error) {
 		Now:   a.now,
 	}
 	return runner, nil
+}
+
+// sportsWatchEntries keeps the entries whose title carries the subject (a
+// plain text of the vigilancia, never a regex) and answers them newest
+// first: the engine anchors on entries[0].
+func sportsWatchEntries(all []watch.Entry, subject string) []watch.Entry {
+	wanted := filter.Fold(subject)
+	out := make([]watch.Entry, 0, len(all))
+	for _, e := range all {
+		if subject != "" && !strings.Contains(filter.Fold(e.Title), wanted) {
+			continue
+		}
+		out = append(out, e)
+	}
+	housingCallNewestFirst(out)
+	return out
+}
+
+// sportsWindowDay parses the published day of a window (AAAA-MM-DD).
+func sportsWindowDay(day *string) time.Time {
+	if day == nil {
+		return time.Time{}
+	}
+	parsed, err := time.Parse(dateDayLayout, *day)
+	if err != nil {
+		return time.Time{}
+	}
+	return parsed
 }

@@ -1313,3 +1313,145 @@ func TestWatchTrackProbeFiltersBySubject(t *testing.T) {
 		t.Errorf("entries = %d, want none for an unrelated subject", len(entries))
 	}
 }
+
+// ---- sports-window, sports-course, sports-grant (DEP-07) ----
+
+// sportsWatchApp serves the captures the three sports probes read: the
+// calendar pages (dep-web), the catalogue PDFs (dep-catalogo) and the
+// entities hub (dep-ent).
+func sportsWatchApp(t *testing.T) *App {
+	t.Helper()
+	mux := http.NewServeMux()
+	file := func(dir, name, ct string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			body, err := os.ReadFile(filepath.Join("..", "..", "testdata", dir, name))
+			if err != nil {
+				t.Fatalf("reading %s/%s: %v", dir, name, err)
+			}
+			w.Header().Set("Content-Type", ct)
+			_, _ = w.Write(body)
+		}
+	}
+	mux.HandleFunc("/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas", file("dep-web", "actividades-deportivas.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/es/tramites/deportes", file("dep-web", "tramites-deportes.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/es/contenidos/subvenciones-ambito-del-deporte", file("dep-ent", "subvenciones-hub.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf", file("dep-catalogo", "descripcion_actv._acuaticas.pdf", "application/pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf", file("dep-catalogo", "descripcion_actividades_fisicas.pdf", "application/pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf", file("dep-catalogo", "_calendario_precios_gradas_2026-2027.pdf", "application/pdf"))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	return New("test")
+}
+
+func sportsProbe(t *testing.T, a *App, kind watch.Kind) watch.Probe {
+	t.Helper()
+	probe, ok := a.watchProbes()[kind]
+	if !ok || probe == nil {
+		t.Fatalf("the kind %s has no probe wired in watchProbes", kind)
+	}
+	return probe
+}
+
+// TestWatchSportsWindowProbeAnswersTheSeasonWindows: the windows of the
+// activities page with their opening day, newest first, and the trámite
+// deadlines are not windows.
+func TestWatchSportsWindowProbeAnswersTheSeasonWindows(t *testing.T) {
+	a := sportsWatchApp(t)
+	spec := watch.Spec{ID: "v-sports-window", Kind: "sports-window", Subject: "preinscrip", Every: 24 * time.Hour, Sinks: []string{"stdout"}}
+	entries, err := sportsProbe(t, a, "sports-window")(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("sports-window probe: %v", err)
+	}
+	if len(entries) == 0 {
+		t.Fatal("the probe answered no window for «preinscrip»")
+	}
+	for _, e := range entries {
+		if e.ID == "" || e.Title == "" || e.URL == "" || e.Day.IsZero() {
+			t.Errorf("window entry without identity or day: %+v", e)
+		}
+		if e.State == "tramite" {
+			t.Errorf("the probe served a trámite deadline as a window: %+v", e)
+		}
+	}
+	all, err := sportsProbe(t, a, "sports-window")(context.Background(), watch.Spec{ID: "v-sports-window", Kind: "sports-window", Subject: "", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err != nil {
+		t.Fatalf("sports-window probe (all): %v", err)
+	}
+	if len(all) < 4 {
+		t.Errorf("windows = %d, want the season windows of the page", len(all))
+	}
+	for i := 1; i < len(all); i++ {
+		if all[i].Day.After(all[i-1].Day) {
+			t.Errorf("windows not newest first: %v before %v", all[i-1].Day, all[i].Day)
+		}
+	}
+}
+
+// TestWatchSportsCourseProbeAnswersTheCatalogue: one entry per activity of
+// the catalogue that the engine could read.
+func TestWatchSportsCourseProbeAnswersTheCatalogue(t *testing.T) {
+	a := sportsWatchApp(t)
+	spec := watch.Spec{ID: "v-sports-course", Kind: "sports-course", Subject: "yoga", Every: 24 * time.Hour, Sinks: []string{"stdout"}}
+	entries, err := sportsProbe(t, a, "sports-course")(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("sports-course probe: %v", err)
+	}
+	if len(entries) != 1 || !strings.Contains(strings.ToLower(entries[0].Title), "yoga") {
+		t.Errorf("entries for «yoga» = %+v, want the Yoga activity", entries)
+	}
+	all, err := sportsProbe(t, a, "sports-course")(context.Background(), watch.Spec{ID: "v-sports-course", Kind: "sports-course", Subject: "", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err != nil {
+		t.Fatalf("sports-course probe (all): %v", err)
+	}
+	if len(all) < 5 {
+		t.Errorf("activities = %d, want the catalogue", len(all))
+	}
+	for _, e := range all {
+		if e.ID == "" || e.Title == "" || e.URL == "" {
+			t.Errorf("activity entry without identity: %+v", e)
+		}
+	}
+}
+
+// TestWatchSportsGrantProbeAnswersTheHubAndTheRows: the nine subsidy lines
+// of the hub and the subsidy trámites, newest first by their deadline.
+func TestWatchSportsGrantProbeAnswersTheHubAndTheRows(t *testing.T) {
+	a := sportsWatchApp(t)
+	all, err := sportsProbe(t, a, "sports-grant")(context.Background(), watch.Spec{ID: "v-sports-grant", Kind: "sports-grant", Subject: "", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err != nil {
+		t.Fatalf("sports-grant probe: %v", err)
+	}
+	hub, rows := 0, 0
+	for _, e := range all {
+		switch e.State {
+		case "hub":
+			hub++
+		case "tramite":
+			rows++
+		}
+		if e.ID == "" || e.Title == "" || e.URL == "" {
+			t.Errorf("grant entry without identity: %+v", e)
+		}
+	}
+	if hub != 9 {
+		t.Errorf("hub lines = %d, want the nine of the hub", hub)
+	}
+	if rows == 0 {
+		t.Error("no subsidy trámite row in the probe")
+	}
+	for i := 1; i < len(all); i++ {
+		if all[i].Day.After(all[i-1].Day) {
+			t.Errorf("grants not newest first: %v before %v", all[i-1].Day, all[i].Day)
+		}
+	}
+	one, err := sportsProbe(t, a, "sports-grant")(context.Background(), watch.Spec{ID: "v-sports-grant", Kind: "sports-grant", Subject: "alto nivel", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err != nil {
+		t.Fatalf("sports-grant probe (subject): %v", err)
+	}
+	if len(one) == 0 {
+		t.Error("the subject «alto nivel» answered nothing")
+	}
+}
