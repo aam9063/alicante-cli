@@ -45,6 +45,7 @@ const (
 	RuleCLIMCPAndTUIUseAppAndContract = "cli-mcp-tui-app-and-contract"
 	RuleDeadlineAndModelArePure       = "deadline-model-pure"
 	RuleTramitarIsPure                = "tramitar-is-pure"
+	RuleOnlyBrowserImportsChromedp    = "only-browser-imports-chromedp"
 )
 
 // Violation is one detected breach of an import rule.
@@ -105,6 +106,7 @@ func Scan(root string) ([]Violation, error) {
 			checkLayerTalksToApp(own, relImport(modPath, imp), "", &violations)
 			checkPureImports(own, imp, &violations)
 			checkTramitarIsPure(own, relImport(modPath, imp), &violations)
+			checkOnlyBrowserImportsChromedp(own, imp, &violations)
 		}
 		for _, imp := range append(append([]string{}, p.TestImports...), p.XTestImports...) {
 			checkLayerTalksToApp(own, relImport(modPath, imp), " (test file)", &violations)
@@ -378,6 +380,24 @@ func checkTramitarIsPure(own, imp string, v *[]Violation) {
 			return
 		}
 	}
+}
+
+// checkOnlyBrowserImportsChromedp enforces AGENTS.md §5.1 (TRAMITA-02): only
+// internal/browser (and its subpackages) imports chromedp. chromedp is
+// matched as a substring because the driver's import path carries its module
+// and subpackage names, so a driver subpackage (github.com/chromedp/...) is
+// caught too. The rule applies to every package of the module as soon as it
+// appears in `go list ./...` output; a package outside internal/browser
+// importing any chromedp path is a violation.
+func checkOnlyBrowserImportsChromedp(own, imp string, v *[]Violation) {
+	if !strings.Contains(imp, "chromedp") {
+		return
+	}
+	if own == "internal/browser" || strings.HasPrefix(own, "internal/browser/") {
+		return
+	}
+	addViolation(v, own, RuleOnlyBrowserImportsChromedp,
+		"imports %s; only internal/browser may import chromedp", imp)
 }
 
 // checkPureImports enforces the import half of: internal/deadline and

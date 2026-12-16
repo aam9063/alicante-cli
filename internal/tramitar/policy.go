@@ -134,15 +134,17 @@ func Safeguards() []string { return append([]string(nil), safeguards...) }
 
 // IdentificationDomains returns a copy of the descriptive rules that make a
 // page an identification page: suffixes, markers, the citizen entry screen and
-// the loopback hosts of AutoFirma.
+// the loopback hosts when the path names AutoFirma (the local signing
+// service); a loopback that is not AutoFirma is the sede of the trámite if the
+// trámite declares it, outside otherwise.
 func IdentificationDomains() []string {
-	out := make([]string, 0, len(identificationSuffixes)+len(identificationMarkers)+len(loopbackHosts)+1)
+	out := make([]string, 0, len(identificationSuffixes)+len(identificationMarkers)+len(loopbackHosts)+2)
 	out = append(out, identificationSuffixes...)
 	for _, m := range identificationMarkers {
 		out = append(out, "*"+m+"*")
 	}
 	out = append(out, w2Host+w2IdentificationPath)
-	out = append(out, loopbackHosts...)
+	out = append(out, "loopback (localhost, 127.0.0.1, ::1) solo con una ruta que nombra AutoFirma (afirma)")
 	return out
 }
 
@@ -406,7 +408,9 @@ func normalizeHost(host string) string {
 // isIdentification reports whether a host (and path) is an identification
 // page. The rule is deliberately conservative: anything that names a signing
 // tool or an identity provider is identification even if it sits on a sede
-// domain.
+// domain. A loopback host is identification only when its path names AutoFirma
+// (the local signing service); a loopback that is not AutoFirma belongs to the
+// sede when the trámite declares it and is outside otherwise (TRAMITA-02, L3).
 func isIdentification(host, path string) bool {
 	if host == w2Host {
 		p := strings.TrimSuffix(strings.ToLower(path), "/")
@@ -425,7 +429,7 @@ func isIdentification(host, path string) bool {
 		}
 	}
 	for _, lb := range loopbackHosts {
-		if host == lb {
+		if host == lb && strings.Contains(strings.ToLower(path), "afirma") {
 			return true
 		}
 	}
