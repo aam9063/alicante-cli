@@ -65,14 +65,6 @@ func chromeExecutable(explicit string) (string, error) {
 		"No hay Chrome ni Chromium instalado (o no se encuentra): instala Chrome, o usa el proveedor cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.")
 }
 
-// chromeAvailable reports whether a Chrome or Chromium would be found. The
-// browser-tagged end-to-end test skips cleanly when it is false, instead of
-// failing on a machine without a browser.
-func chromeAvailable() bool {
-	_, err := chromeExecutable("")
-	return err == nil
-}
-
 func fileExists(p string) bool {
 	info, err := os.Stat(p)
 	return err == nil && !info.IsDir()

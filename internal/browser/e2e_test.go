@@ -58,7 +58,7 @@ func fakeSede(t *testing.T) *httptest.Server {
 // cleanly when no Chrome or Chromium is found on the machine.
 func openSession(t *testing.T) (*httptest.Server, *Session) {
 	t.Helper()
-	if !chromeAvailable() {
+	if _, err := chromeExecutable(""); err != nil {
 		t.Skip("no Chrome or Chromium found on this machine: make browser-e2e needs one installed (the fake sede itself is served by httptest, the skip is only about the browser)")
 	}
 	srv := fakeSede(t)
