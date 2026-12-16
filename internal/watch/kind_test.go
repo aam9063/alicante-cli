@@ -72,9 +72,6 @@ func TestPendingTasks(t *testing.T) {
 	pending := map[Kind]string{
 		"ecopoint":      "DIA-01",
 		"water":         "DIA-04",
-		"sports-window": "ola 5C (DEP-01)",
-		"sports-course": "ola 5C (DEP-02)",
-		"sports-grant":  "ola 5C (DEP-06)",
 		"sports-school": "ola 5C (DEP-05)",
 	}
 	for kind, task := range pending {
@@ -89,7 +86,7 @@ func TestPendingTasks(t *testing.T) {
 	}
 	// The served kinds are not pending (service-online probes today, and
 	// the three housing kinds joined the served table with VIV-05).
-	for _, kind := range []Kind{"appointment", "job", "jobs-new", "notice", "regs", "bulletin", "council", "contracts", "taxes", "service-online", "housing-promo", "housing-call", "housing-renewal"} {
+	for _, kind := range []Kind{"appointment", "job", "jobs-new", "notice", "regs", "bulletin", "council", "contracts", "taxes", "service-online", "housing-promo", "housing-call", "housing-renewal", "sports-window", "sports-course", "sports-grant"} {
 		if task, ok := PendingTask(kind); ok {
 			t.Errorf("PendingTask(%s) = %s, want not pending (the source is served)", kind, task)
 		}

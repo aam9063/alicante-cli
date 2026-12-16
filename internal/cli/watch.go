@@ -75,8 +75,12 @@ Los tipos y sus intervalos mínimos (la tabla de §5.3):
   housing-renewal 1 día   · renovación del censo de vivienda (asunto
                              fecha de alta AAAA-MM-DD; recordatorio
                              local, sin red)
-  sports-window / sports-course / sports-grant / track / sports-school
-                         1 día / 6 h · (ola 5C)
+  sports-window  1 día    · las ventanas de la temporada de deportes
+                             (asunto texto)
+  sports-course  1 día    · el catálogo de actividades (asunto texto)
+  sports-grant   1 día    · las subvenciones del hub y sus plazos (asunto texto)
+  track          6 h      · la pista de atletismo (asunto texto)
+  sports-school  6 h      · (fuente pendiente, DEP-05)
 
 Los tipos con fuente pendiente se guardan, pero ` + "`watch run`" + ` no los
 consulta: su tarea llega con la ola que trae la fuente.
