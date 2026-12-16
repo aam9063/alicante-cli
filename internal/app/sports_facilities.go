@@ -47,6 +47,12 @@ type SportsSource interface {
 	// the use regulation, with its refund rules.
 	FetchPricesNorm(ctx context.Context, q depweb.Query) (depweb.PricesNorm, error)
 	FetchRefundNorm(ctx context.Context, q depweb.Query) (depweb.RefundNorm, error)
+	// The bureaucracy of the entities (DEP-06): the bases of the season
+	// reservations and the hub of subsidies.
+	FetchBasesReservas(ctx context.Context, q depweb.Query) (depweb.BasesReservas, error)
+	FetchSubvencionesHub(ctx context.Context, q depweb.Query) (depweb.SubvencionesHub, error)
+	// Every row of the trámites listing, with or without a plazo (DEP-06).
+	FetchTramitesRows(ctx context.Context, q depweb.Query) ([]depweb.TramitePlazo, time.Time, bool, error)
 }
 
 // sportsBaseURLEnv is the environment variable the fetch harness uses to

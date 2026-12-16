@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-entities.json",
+  "title": "SportsEntities",
+  "description": "The item of the `sports entities` answer (DEP-06, SRC-DEP-WEB): the bureaucracy of the clubs, centres and associations — the trámite rows of the listing classified in reservations, events, campus and grants (each with its plazo, its dates and its link), the cover of the bases of the season reservations (title, season and its index of sections) and the hub of subsidies with its nine lines. Nothing is presented in anyone's name; the status of an application and the adjudications are not published and are not invented.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "entries", "bases", "hub"],
+  "properties": {
+    "id": { "const": "entidades-deportes" },
+    "source": { "const": "SRC-DEP-WEB" },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "section", "kind", "title", "url", "plazo", "from", "to", "for"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "section": { "enum": ["reservations", "events", "campus", "grants"] },
+          "kind": { "const": "tramite" },
+          "title": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "minLength": 1 },
+          "plazo": { "type": ["string", "null"] },
+          "from": { "type": ["string", "null"] },
+          "to": { "type": ["string", "null"] },
+          "for": { "type": "array", "items": { "enum": ["personas", "menores", "entidades"] } }
+        }
+      }
+    },
+    "bases": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "season", "sections", "pdf_url"],
+          "properties": {
+            "title": { "type": "string", "minLength": 1 },
+            "season": { "type": ["string", "null"] },
+            "sections": { "type": "array", "items": { "type": "string" } },
+            "pdf_url": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "hub": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "url", "grants"],
+          "properties": {
+            "title": { "type": "string" },
+            "url": { "type": "string", "minLength": 1 },
+            "grants": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label", "url"],
+                "properties": {
+                  "label": { "type": "string", "minLength": 1 },
+                  "url": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -182,7 +182,6 @@ func TestFamilyRoutesRunTheRow(t *testing.T) {
 	}{
 		{[]string{"deportes", "reservar"}, "alicante book"},
 		{[]string{"deportes", "escolar"}, "alicante school"},
-		{[]string{"deportes", "entidades"}, "alicante entities"},
 		{[]string{"procedures", "do"}, "alicante do"},
 	} {
 		_, stderr, code := runMain(tc.args...)

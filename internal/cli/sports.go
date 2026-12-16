@@ -1255,3 +1255,172 @@ func renderSportsRefundJSONL(w io.Writer, res app.SportsRefundResult) error {
 	}
 	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
 }
+
+// registerSportsEntitiesBody attaches the real body of the `entities` row
+// (DEP-06, alias `entidades`).
+func registerSportsEntitiesBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsEntitiesLong
+	cmd.Args = cobra.MaximumNArgs(1)
+	cmd.RunE = b.runSportsEntities
+}
+
+// sportsEntitiesLong is the help text of the entities row.
+const sportsEntitiesLong = `La parte burocrática de clubes, centros y asociaciones deportivas.
+
+  alicante sports entities [reservations|events|campus|grants] [--json] [--jsonl]
+  alicante deportes entidades [seccion]     (atajo en español)
+
+Una tabla de lo que la Concejalía de Deportes publica: las reservas de
+temporada (con las bases 2026/2027 y su índice de secciones), la organización
+de eventos, los campus y las subvenciones (las nueve líneas del hub de
+subvenciones), cada cosa con su plazo, sus fechas y el enlace al trámite.
+
+  reservations  reservas de temporada de las entidades (instalaciones,
+                piscinas, pistas de la playa, campus)
+  events        organización y celebración de eventos deportivos
+  campus        campus deportivos en instalaciones municipales
+  grants        subvenciones y ayudas (Élite, Alto Nivel, Federado, Escuelas,
+                Deportes Náuticos, Turismo Deportivo, Transporte, Cheste…)
+
+Sin sección salen las cuatro. Lo que la fuente no publica (estado de una
+solicitud, adjudicaciones, resoluciones) se dice en el aviso y no se inventa.
+La presentación de cada trámite la hace la entidad en la sede: handoff, este
+programa no presenta nada en nombre de nadie. Primera consulta sin caché:
+tres recursos con el Crawl-delay de 10 s (P-06).`
+
+// runSportsEntities runs the entities body.
+func (b *builder) runSportsEntities(c *cobra.Command, args []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.SportsEntitiesQuery{}
+	if len(args) == 1 {
+		q.Section = args[0]
+	}
+	var err error
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	res, err := a.SportsEntities(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsEntitiesJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsEntitiesEnvelope(w, res)
+	}
+	return renderSportsEntitiesText(w, res)
+}
+
+// renderSportsEntitiesText writes the readable table: the entries grouped
+// by section, the bases cover and the hub of subsidies, and the footer.
+func renderSportsEntitiesText(w io.Writer, res app.SportsEntitiesResult) error {
+	it := res.Item
+	if _, err := fmt.Fprintf(w, "Entidades deportivas · %d trámites\n\n", len(it.Entries)); err != nil {
+		return err
+	}
+	for _, sec := range []string{"reservations", "events", "campus", "grants"} {
+		n := 0
+		for _, e := range it.Entries {
+			if e.Section == sec {
+				n++
+			}
+		}
+		if n == 0 && sec != "reservations" && sec != "grants" {
+			continue
+		}
+		if n > 0 {
+			if _, err := fmt.Fprintf(w, "%s:\n", sportsEntitiesTitle(sec)); err != nil {
+				return err
+			}
+			for _, e := range it.Entries {
+				if e.Section != sec {
+					continue
+				}
+				if _, err := fmt.Fprintf(w, "  · %s\n", oneLine(e.Title)); err != nil {
+					return err
+				}
+				if e.Plazo != nil {
+					if _, err := fmt.Fprintf(w, "    Plazo: %s\n", oneLine(*e.Plazo)); err != nil {
+						return err
+					}
+				}
+				if _, err := fmt.Fprintf(w, "    %s\n", e.URL); err != nil {
+					return err
+				}
+			}
+		}
+		if sec == "reservations" && it.Bases != nil {
+			if _, err := fmt.Fprintf(w, "  Bases de la temporada %s: %s\n", textOf(it.Bases.Season), oneLine(it.Bases.Title)); err != nil {
+				return err
+			}
+			for _, s := range it.Bases.Sections {
+				if _, err := fmt.Fprintf(w, "    %s\n", oneLine(s)); err != nil {
+					return err
+				}
+			}
+			if _, err := fmt.Fprintf(w, "    %s\n", it.Bases.PDFURL); err != nil {
+				return err
+			}
+		}
+		if sec == "grants" && it.Hub != nil {
+			if _, err := fmt.Fprintf(w, "  Hub de subvenciones: %s\n", oneLine(it.Hub.Title)); err != nil {
+				return err
+			}
+			for _, g := range it.Hub.Grants {
+				if _, err := fmt.Fprintf(w, "    · %s\n      %s\n", oneLine(g.Label), g.URL); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// sportsEntitiesTitle is the readable name of a section.
+func sportsEntitiesTitle(section string) string {
+	switch section {
+	case "reservations":
+		return "Reservas de temporada"
+	case "events":
+		return "Eventos"
+	case "campus":
+		return "Campus"
+	case "grants":
+		return "Subvenciones y ayudas"
+	}
+	return section
+}
+
+// renderSportsEntitiesEnvelope writes the §6.1 response.
+func renderSportsEntitiesEnvelope(w io.Writer, res app.SportsEntitiesResult) error {
+	raw, err := marshalSportsItem(res.Item)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// renderSportsEntitiesJSONL writes the one-envelope-per-line contract.
+func renderSportsEntitiesJSONL(w io.Writer, res app.SportsEntitiesResult) error {
+	raw, err := marshalSportsItem(res.Item)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
