@@ -13,61 +13,61 @@ vulnerabilities in modules you require, but your code doesn't appear to call
 these vulnerabilities.
 Use '-show verbose' for more details.
 ==> go test ./...
-ok  	github.com/aam9063/alicante-cli/cmd/alicante	0.308s
-ok  	github.com/aam9063/alicante-cli/internal/agentdocs	0.357s
-ok  	github.com/aam9063/alicante-cli/internal/app	7.311s
-ok  	github.com/aam9063/alicante-cli/internal/archtest	17.472s
-ok  	github.com/aam9063/alicante-cli/internal/cli	43.044s
-ok  	github.com/aam9063/alicante-cli/internal/config	0.703s
-ok  	github.com/aam9063/alicante-cli/internal/deadline	0.354s
-ok  	github.com/aam9063/alicante-cli/internal/errs	0.379s
-ok  	github.com/aam9063/alicante-cli/internal/filter	0.351s
-ok  	github.com/aam9063/alicante-cli/internal/httpx	5.237s
-ok  	github.com/aam9063/alicante-cli/internal/mcp	5.522s
-ok  	github.com/aam9063/alicante-cli/internal/model	0.543s
-ok  	github.com/aam9063/alicante-cli/internal/output	0.475s
-ok  	github.com/aam9063/alicante-cli/internal/pdftext	7.754s
-ok  	github.com/aam9063/alicante-cli/internal/source/agua	0.766s
-ok  	github.com/aam9063/alicante-cli/internal/source/aire	0.817s
-ok  	github.com/aam9063/alicante-cli/internal/source/bdns	0.867s
-ok  	github.com/aam9063/alicante-cli/internal/source/boe	1.912s
-ok  	github.com/aam9063/alicante-cli/internal/source/bolsas	0.181s
-ok  	github.com/aam9063/alicante-cli/internal/source/cita	1.151s
-ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	2.973s
-ok  	github.com/aam9063/alicante-cli/internal/source/dogv	1.154s
-ok  	github.com/aam9063/alicante-cli/internal/source/eco	0.897s
-ok  	github.com/aam9063/alicante-cli/internal/source/edictos	0.992s
-ok  	github.com/aam9063/alicante-cli/internal/source/equip	0.760s
-ok  	github.com/aam9063/alicante-cli/internal/source/grua	1.142s
-ok  	github.com/aam9063/alicante-cli/internal/source/guia	1.097s
-ok  	github.com/aam9063/alicante-cli/internal/source/incidencias	0.800s
-ok  	github.com/aam9063/alicante-cli/internal/source/movilidad	5.979s
-ok  	github.com/aam9063/alicante-cli/internal/source/normativa	186.326s
-ok  	github.com/aam9063/alicante-cli/internal/source/oposiciones	0.553s
-ok  	github.com/aam9063/alicante-cli/internal/source/perdidos	0.774s
-ok  	github.com/aam9063/alicante-cli/internal/source/placsp	0.803s
-ok  	github.com/aam9063/alicante-cli/internal/source/playas	0.755s
-ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.518s
-ok  	github.com/aam9063/alicante-cli/internal/source/pmva	2.679s
-ok  	github.com/aam9063/alicante-cli/internal/source/promociones	0.928s
-ok  	github.com/aam9063/alicante-cli/internal/source/sede	1.101s
-ok  	github.com/aam9063/alicante-cli/internal/source/tramites	1.117s
-ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	4.218s
-ok  	github.com/aam9063/alicante-cli/internal/source/tributos	1.110s
-ok  	github.com/aam9063/alicante-cli/internal/source/web	4.628s
-ok  	github.com/aam9063/alicante-cli/internal/source/zbe	1.025s
-ok  	github.com/aam9063/alicante-cli/internal/store	5.123s
-ok  	github.com/aam9063/alicante-cli/internal/tramitar	(cached)
-ok  	github.com/aam9063/alicante-cli/internal/tui	0.776s
-ok  	github.com/aam9063/alicante-cli/internal/watch	5.948s
+ok  	github.com/aam9063/alicante-cli/cmd/alicante	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/agentdocs	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/app	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/archtest	10.439s
+ok  	github.com/aam9063/alicante-cli/internal/cli	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/config	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/deadline	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/errs	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/filter	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/httpx	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/mcp	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/model	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/output	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/pdftext	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/agua	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/aire	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/bdns	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/boe	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/bolsas	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/cita	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/dogv	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/eco	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/edictos	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/equip	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/grua	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/guia	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/incidencias	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/movilidad	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/normativa	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/oposiciones	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/perdidos	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/placsp	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/playas	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/pleno	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/pmva	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/promociones	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/sede	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/tramites	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/tributos	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/web	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/source/zbe	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/store	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/tramitar	0.225s
+ok  	github.com/aam9063/alicante-cli/internal/tui	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/watch	(cached)
 ?   	github.com/aam9063/alicante-cli/schemas	[no test files]
 ?   	github.com/aam9063/alicante-cli/scripts/cmdtree	[no test files]
 ?   	github.com/aam9063/alicante-cli/tools	[no test files]
-ok  	github.com/aam9063/alicante-cli/tools/drawbanner	0.343s
-ok  	github.com/aam9063/alicante-cli/tools/drawbanner/banner	0.400s
+ok  	github.com/aam9063/alicante-cli/tools/drawbanner	(cached)
+ok  	github.com/aam9063/alicante-cli/tools/drawbanner/banner	(cached)
 ?   	github.com/aam9063/alicante-cli/tools/tuipreview	[no test files]
 ==> tui-smoke
-ok  	github.com/aam9063/alicante-cli/internal/tui	0.522s
+ok  	github.com/aam9063/alicante-cli/internal/tui	(cached)
 ==> scripts/lint_comments.sh
 lint_comments: OK (sin comentarios narrativos, //nolint sin motivo ni TODO sin ID)
 ==> scripts/scan_pii.sh
@@ -110,10 +110,10 @@ check_legal: OK (cada fuente de internal/source/ tiene fila firmada en docs/lega
 check_feature_map: OK (cada fila del índice de alicante tiene entrada en docs/feature-map.md y se ejecuta, y cada comando del árbol tiene fila en el índice)
 ==> scripts/check_pdf_engine.sh
 check_pdf_engine: running without '/mingw64/bin' on PATH
-ok  	github.com/aam9063/alicante-cli/internal/pdftext	2.061s
-ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.181s
-ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	3.830s
-ok  	github.com/aam9063/alicante-cli/internal/source/pmva	1.020s
-ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	0.740s
+ok  	github.com/aam9063/alicante-cli/internal/pdftext	2.187s
+ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.205s
+ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	3.851s
+ok  	github.com/aam9063/alicante-cli/internal/source/pmva	1.151s
+ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	0.761s
 check_pdf_engine: OK (the PDF packages pass on a machine with no PDF tool)
 ==> check: OK
