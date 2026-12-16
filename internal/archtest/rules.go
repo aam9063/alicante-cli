@@ -11,7 +11,11 @@
 //   - internal/deadline and internal/model import no network and no os, and
 //     never read the global clock (time.Now, time.Since, time.Until);
 //     constructing and parsing dates (time.Date, time.Unix, time.Parse,
-//     time.LoadLocation) is pure arithmetic and stays allowed.
+//     time.LoadLocation) is pure arithmetic and stays allowed;
+//   - internal/tramitar is pure: no browser (internal/browser, chromedp), no
+//     data layer (internal/source, internal/httpx, internal/store,
+//     internal/app), no net/http and no os/exec. The policy of ARRANQUE §5.5
+//     is judged in tests, not driven by a browser.
 //
 // The rules are evaluated over the output of `go list -json ./...`, not over a
 // hardcoded file list: any package added later is scanned automatically. A rule
@@ -39,6 +43,7 @@ const (
 	RuleOnlySourceImportsHTTPX        = "only-source-imports-httpx"
 	RuleCLIMCPAndTUIUseAppAndContract = "cli-mcp-tui-app-and-contract"
 	RuleDeadlineAndModelArePure       = "deadline-model-pure"
+	RuleTramitarIsPure                = "tramitar-is-pure"
 )
 
 // Violation is one detected breach of an import rule.
@@ -98,6 +103,7 @@ func Scan(root string) ([]Violation, error) {
 			checkOnlySourceImportsHTTPX(modPath, own, imp, &violations)
 			checkLayerTalksToApp(own, relImport(modPath, imp), "", &violations)
 			checkPureImports(own, imp, &violations)
+			checkTramitarIsPure(own, relImport(modPath, imp), &violations)
 		}
 		for _, imp := range append(append([]string{}, p.TestImports...), p.XTestImports...) {
 			checkLayerTalksToApp(own, relImport(modPath, imp), " (test file)", &violations)
@@ -312,6 +318,45 @@ func checkLayerTalksToApp(own, rimp, origin string, v *[]Violation) {
 	}
 	addViolation(v, own, RuleCLIMCPAndTUIUseAppAndContract,
 		"test file imports %s; %s must import only internal/app plus the contract packages (internal/errs, internal/output, internal/config, internal/model, internal/filter, internal/deadline)%s", rimp, own, origin)
+}
+
+// RuleTramitarIsPure enforces AGENTS.md §5.1: internal/tramitar is pure (no
+// browser, no network). The policy package of ARRANQUE §5.5 is judged in
+// tests, never driven by a browser, and it must not reach the data layer nor
+// the browser layer. The rule applies to the non-test imports of internal/tramitar
+// and its subpackages (tests may use httptest or testing helpers); it starts
+// applying the moment the package exists.
+//
+// tramitarForbiddenImports lists the import roots that must never appear in the
+// package, and chromedp is matched as a substring because the browser driver's
+// import path carries its module and subpackage names.
+
+var tramitarForbiddenImports = []string{
+	"internal/browser",
+	"internal/source",
+	"internal/httpx",
+	"internal/store",
+	"internal/app",
+	"net/http",
+	"os/exec",
+}
+
+func checkTramitarIsPure(own, imp string, v *[]Violation) {
+	if own != "internal/tramitar" && !strings.HasPrefix(own, "internal/tramitar/") {
+		return
+	}
+	if strings.Contains(imp, "chromedp") {
+		addViolation(v, own, RuleTramitarIsPure,
+			"imports %s; internal/tramitar is pure and must not drive a browser (chromedp belongs to internal/browser)", imp)
+		return
+	}
+	for _, root := range tramitarForbiddenImports {
+		if imp == root || strings.HasPrefix(imp, root+"/") {
+			addViolation(v, own, RuleTramitarIsPure,
+				"imports %s; internal/tramitar is pure: no browser, no network, no data layer, no os/exec", imp)
+			return
+		}
+	}
 }
 
 // checkPureImports enforces the import half of: internal/deadline and

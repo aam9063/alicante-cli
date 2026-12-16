@@ -1,0 +1,579 @@
+// Package tramitar holds the safeguards and the phases of the tramitar mode
+// (ARRANQUE §5.5, P-13) as pure code: no browser, no network, no process
+// execution and no clock.
+//
+// Every list the safeguards depend on lives in this file: the forbidden field
+// terms, the signature and presenting buttons (Spanish and Valencian), the
+// identification domains and the phases of `status`. No flag, argument or
+// prompt can relax them: the guards here accept no confirmation for the
+// signature rule and no override for the forbidden fields; the only caller
+// input they take is the sede domains of the trámite, which can only widen the
+// set of pages considered inside the sede, never the identification rule.
+package tramitar
+
+import (
+	"net/url"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/aam9063/alicante-cli/internal/errs"
+)
+
+// URLVerdict is what the policy thinks of a page before anything touches it.
+type URLVerdict string
+
+// URL verdicts. The identification verdict is evaluated first, so a sede
+// domain that covers alicante.es still treats w2.alicante.es/ciudadano/ as
+// identification; anything that is neither is outside and stops the session.
+const (
+	URLIdentification URLVerdict = "identification"
+	URLSede           URLVerdict = "sede"
+	URLOutside        URLVerdict = "outside"
+)
+
+// ButtonKind classifies a button label before it can be pressed.
+type ButtonKind string
+
+// Button kinds. A signature button is never pressed, not even with --confirm;
+// a presenting button demands --confirm; the rest only navigates.
+const (
+	ButtonNavigation ButtonKind = "navigation"
+	ButtonPresenting ButtonKind = "presenting"
+	ButtonSignature  ButtonKind = "signature"
+)
+
+// Session lifetime: 20 minutes by default, accepted between 5 and 60
+// (ARRANQUE §5.5, safeguard 7).
+const (
+	DefaultSessionMinutes = 20
+	MinSessionMinutes     = 5
+	MaxSessionMinutes     = 60
+)
+
+// redactedMarker replaces a connection URL that cannot be reduced to its
+// scheme and host.
+const redactedMarker = "(oculta)"
+
+// The identification side of the policy: the entry screen of the citizen
+// platform, the Cl@ve and FNMT hosts, any host or path that names eIDAS or
+// AutoFirma, and the loopback hosts where AutoFirma signs locally.
+const (
+	w2Host               = "w2.alicante.es"
+	w2IdentificationPath = "/ciudadano"
+)
+
+var (
+	identificationSuffixes = []string{"clave.gob.es", "fnmt.gob.es", "fnmt.es"}
+	identificationMarkers  = []string{"eidas", "autofirma"}
+	loopbackHosts          = []string{"localhost", "127.0.0.1", "::1"}
+)
+
+// forbiddenFieldTerms are the P-13 rule 2 terms, Spanish and Valencian, one
+// source for both the matching (tokenized below) and the plan output.
+var forbiddenFieldTerms = []string{
+	"contraseña", "contrasenya", "password", "passwd",
+	"PIN", "PUK", "OTP",
+	"código de verificación", "codi de verificació",
+	"tarjeta", "targeta", "CVV", "CVC", "IBAN",
+}
+
+// signatureButtonTerms are the P-13 rule 3 labels: the ones the spec names
+// plus their Valencian and inflected forms.
+var signatureButtonTerms = []string{
+	"Firmar", "Signar", "Firma electrónica", "Signatura electrònica",
+	"AutoFirma", "Cl@ve Firma", "Sign",
+}
+
+// presentingButtonTerms are the P-13 rule 4 labels, Spanish and Valencian.
+var presentingButtonTerms = []string{
+	"enviar", "presentar", "registrar", "solicitar", "sol·licitar",
+	"confirmar", "finalizar", "finalitzar", "tramitar", "pagar",
+	"aceptar", "acceptar",
+}
+
+// Forbidden autocomplete values, by the HTML autofill vocabulary: passwords,
+// one-time codes and the whole card family (`cc-*`).
+var forbiddenAutocompletes = []string{"current-password", "new-password", "one-time-code"}
+
+const forbiddenAutocompletePrefix = "cc-"
+
+// safeguards are the ten rules of ARRANQUE §5.5, one sentence each, in the
+// order the spec lists them.
+var safeguards = []string{
+	"1. En dominios de identificación no se lee el DOM, no se escribe y no se hacen capturas.",
+	"2. Nunca se escribe en campos de contraseña, PIN, PUK, OTP, código de verificación, tarjeta, CVV o IBAN, aunque el agente lo pida (se detectan por tipo, nombre, etiqueta y autocomplete).",
+	"3. Nunca se pulsan botones de firma (Firmar, AutoFirma, Cl@ve Firma, Sign).",
+	"4. Los botones que presentan (enviar, presentar, registrar, solicitar, confirmar, finalizar, tramitar, pagar, aceptar) exigen --confirm. Sin él: código 2 confirmation_required y una captura de lo que se va a presentar para enseñarla.",
+	"5. Adjuntar archivos lo hace la persona en la ventana.",
+	"6. Fuera de los dominios de la sede del trámite, la sesión pasa a outside y no hace nada más.",
+	"7. La URL de conexión del navegador nunca sale en la salida: vive en un fichero 0600 que close borra con el perfil y las capturas. Una sesión caducada (20 minutos por defecto, de 5 a 60) se cierra sola.",
+	"8. Los campos del formulario se leen en vivo (etiqueta, tipo, opciones, obligatorio), nunca escritos a mano.",
+	"9. Una acción por comando, sin bucles ni reintentos de clic; si un clic no cambia la página, se dice y se para.",
+	"10. Sin navegador disponible: código 6 browser_unavailable y el handoff, que siempre funciona.",
+}
+
+// tokenized patterns, built once from the term lists so the displayed list
+// and the matcher can never drift apart.
+var (
+	forbiddenPatterns  = tokenizeAll(forbiddenFieldTerms)
+	signaturePatterns  = tokenizeAll(signatureButtonTerms)
+	presentingPatterns = tokenizeAll(presentingButtonTerms)
+)
+
+// Safeguards returns a copy of the ten safeguard sentences of ARRANQUE §5.5.
+func Safeguards() []string { return append([]string(nil), safeguards...) }
+
+// IdentificationDomains returns a copy of the descriptive rules that make a
+// page an identification page: suffixes, markers, the citizen entry screen and
+// the loopback hosts of AutoFirma.
+func IdentificationDomains() []string {
+	out := make([]string, 0, len(identificationSuffixes)+len(identificationMarkers)+len(loopbackHosts)+1)
+	out = append(out, identificationSuffixes...)
+	for _, m := range identificationMarkers {
+		out = append(out, "*"+m+"*")
+	}
+	out = append(out, w2Host+w2IdentificationPath)
+	out = append(out, loopbackHosts...)
+	return out
+}
+
+// SignatureButtons returns a copy of the signature button labels.
+func SignatureButtons() []string { return append([]string(nil), signatureButtonTerms...) }
+
+// PresentingButtons returns a copy of the presenting button labels.
+func PresentingButtons() []string { return append([]string(nil), presentingButtonTerms...) }
+
+// ForbiddenFieldTerms returns a copy of the forbidden field terms.
+func ForbiddenFieldTerms() []string { return append([]string(nil), forbiddenFieldTerms...) }
+
+// ClassifyURL decides what a page is for the policy. Anything that is not an
+// identification page or a page of the trámite's sede is outside.
+func ClassifyURL(rawURL string, sedeDomains []string) URLVerdict {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u == nil || u.Scheme == "" || u.Hostname() == "" {
+		return URLOutside
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+	default:
+		return URLOutside
+	}
+	host := normalizeHost(u.Hostname())
+	if host == "" {
+		return URLOutside
+	}
+	if isIdentification(host, u.Path) {
+		return URLIdentification
+	}
+	if matchesSede(host, sedeDomains) {
+		return URLSede
+	}
+	return URLOutside
+}
+
+// GuardRead rejects reading the DOM on identification and outside pages.
+func GuardRead(rawURL string, sedeDomains []string) error {
+	return guardURL(rawURL, sedeDomains)
+}
+
+// GuardShot rejects screenshots on identification and outside pages.
+func GuardShot(rawURL string, sedeDomains []string) error {
+	return guardURL(rawURL, sedeDomains)
+}
+
+// GuardWrite checks the page and then every field against rule 2 and rule 5
+// of the safeguards. There is no override: the forbidden fields are the
+// person's to fill in the window, never the agent's.
+func GuardWrite(rawURL string, sedeDomains []string, fields ...Field) error {
+	if err := guardURL(rawURL, sedeDomains); err != nil {
+		return err
+	}
+	for _, f := range fields {
+		if err := CheckField(f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// GuardClick checks the page and then the button against rule 3 and rule 4:
+// signature buttons are never pressed, presenting buttons demand confirm.
+func GuardClick(rawURL string, sedeDomains []string, label string, confirm bool) error {
+	if err := guardURL(rawURL, sedeDomains); err != nil {
+		return err
+	}
+	switch ClassifyButton(label) {
+	case ButtonSignature:
+		return errs.Newf(errs.TypeSignatureButton,
+			"El botón «%s» es de firma: no lo pulsa el CLI nunca; firma tú en la ventana.",
+			strings.TrimSpace(label))
+	case ButtonPresenting:
+		if !confirm {
+			return errs.Newf(errs.TypeConfirmationRequired,
+				"El botón «%s» presenta el trámite: sin --confirm no se pulsa. Revisa la captura de lo que se va a presentar y repite con --confirm.",
+				strings.TrimSpace(label))
+		}
+	}
+	return nil
+}
+
+// Field is what the live page says about an input (rule 8): the policy never
+// hardcodes form fields, it only judges the ones read from the DOM. Ref is an
+// opaque handle of the caller and is not inspected here.
+type Field struct {
+	Ref          string
+	Type         string
+	Name         string
+	Label        string
+	Autocomplete string
+}
+
+// CheckField rejects the forbidden fields of rule 2 (by type, name, label and
+// autocomplete) and the file inputs of rule 5. The message names the field
+// but never carries a value.
+func CheckField(f Field) error {
+	label := strings.TrimSpace(f.Label)
+	if label == "" {
+		label = strings.TrimSpace(f.Name)
+	}
+	if label == "" {
+		label = "(sin etiqueta)"
+	}
+	if fieldForbidden(f) {
+		return errs.Newf(errs.TypeForbiddenField,
+			"El campo «%s» no se puede rellenar: los campos de contraseña, PIN, PUK, OTP, código de verificación, tarjeta, CVV o IBAN los escribe la persona en la ventana.",
+			label)
+	}
+	if strings.EqualFold(strings.TrimSpace(f.Type), "file") {
+		return errs.Newf(errs.TypePersonActionRequired,
+			"El campo «%s» es de adjuntar archivos: los adjuntos los pone la persona en la ventana.",
+			label)
+	}
+	return nil
+}
+
+// ClassifyButton classifies a button label: signature first (a "Firmar y
+// presentar" button is a signature button), then presenting, else navigation.
+func ClassifyButton(label string) ButtonKind {
+	tokens := tokenize(label)
+	if matchesAny(tokens, signaturePatterns) {
+		return ButtonSignature
+	}
+	if matchesAny(tokens, presentingPatterns) {
+		return ButtonPresenting
+	}
+	return ButtonNavigation
+}
+
+// SessionTTL resolves the session lifetime: minutes == 0 means the default 20,
+// and anything outside 5..60 is a usage error.
+func SessionTTL(minutes int) (time.Duration, error) {
+	if minutes == 0 {
+		return DefaultSessionMinutes * time.Minute, nil
+	}
+	if minutes < MinSessionMinutes || minutes > MaxSessionMinutes {
+		return 0, errs.Newf(errs.TypeUsage,
+			"La caducidad de la sesión son %d minutos por defecto, entre %d y %d; %d no vale.",
+			DefaultSessionMinutes, MinSessionMinutes, MaxSessionMinutes, minutes)
+	}
+	return time.Duration(minutes) * time.Minute, nil
+}
+
+// RedactConnectionURL keeps the scheme and host of a browser connection URL
+// and drops userinfo, path, query and fragment: in Browserbase the query
+// carries the key, and the connection URL never goes out in the output
+// (safeguard 7). Anything that cannot be reduced to scheme and host becomes
+// the marker (oculta).
+func RedactConnectionURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u == nil || u.Scheme == "" || u.Host == "" {
+		return redactedMarker
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+// Phase is the phase `status` reports for a session (ARRANQUE §5.5).
+type Phase string
+
+// The six phases of `status`.
+const (
+	PhaseIdentification Phase = "identification"
+	PhaseForm           Phase = "form"
+	PhaseSignature      Phase = "signature"
+	PhaseReceipt        Phase = "receipt"
+	PhasePage           Phase = "page"
+	PhaseOutside        Phase = "outside"
+)
+
+// PhaseInfo is what a phase means for the person and for the CLI.
+type PhaseInfo struct {
+	Phase            Phase
+	Next             string
+	MessageForPerson string
+	MayReadDOM       bool
+	MayWrite         bool
+	MayShot          bool
+}
+
+var phaseInfos = map[Phase]PhaseInfo{
+	PhaseIdentification: {
+		Phase:            PhaseIdentification,
+		Next:             "La persona se identifica en la ventana (Cl@ve, certificado o AutoFirma); el CLI no lee, no escribe y no hace capturas.",
+		MessageForPerson: "Identifícate tú en la ventana con Cl@ve, certificado o AutoFirma. Mientras te identificas no miro ni escribo nada.",
+	},
+	PhaseForm: {
+		Phase:            PhaseForm,
+		Next:             "Rellena los campos del formulario, hacen una captura y revisan el botón que presenta antes de pulsarlo con --confirm.",
+		MessageForPerson: "Ya estás identificado. Dime qué datos pongo en cada campo o rellénalos tú; los campos se leen de la página y no se guardan.",
+		MayReadDOM:       true,
+		MayWrite:         true,
+		MayShot:          true,
+	},
+	PhaseSignature: {
+		Phase:            PhaseSignature,
+		Next:             "La persona firma en la ventana; el CLI nunca pulsa un botón de firma.",
+		MessageForPerson: "Te toca firmar a ti en la ventana. Yo no pulso botones de firma.",
+		MayReadDOM:       true,
+		MayShot:          true,
+	},
+	PhaseReceipt: {
+		Phase:            PhaseReceipt,
+		Next:             "El trámite está presentado; guarda el justificante que muestra la ventana.",
+		MessageForPerson: "Ya está presentado. Guárdate el justificante que muestra la ventana.",
+		MayReadDOM:       true,
+		MayShot:          true,
+	},
+	PhasePage: {
+		Phase:            PhasePage,
+		Next:             "Esta página de la sede no tiene formulario: se lee y se para aquí.",
+		MessageForPerson: "Esta página de la sede no tiene formulario; aquí solo se lee.",
+		MayReadDOM:       true,
+		MayShot:          true,
+	},
+	PhaseOutside: {
+		Phase:            PhaseOutside,
+		Next:             "La página está fuera de los dominios de la sede del trámite: la sesión pasa a outside y no se hace nada más.",
+		MessageForPerson: "El navegador se ha ido a otra web. Paro aquí y te pregunto antes de hacer nada más.",
+	},
+}
+
+// Phases returns the six phases of `status` in the order of ARRANQUE §5.5.
+func Phases() []Phase {
+	return []Phase{
+		PhaseIdentification, PhaseForm, PhaseSignature,
+		PhaseReceipt, PhasePage, PhaseOutside,
+	}
+}
+
+// Info returns the meaning of a phase; an unknown phase behaves like outside
+// (nothing allowed), never like a phase where the CLI could act.
+func Info(p Phase) PhaseInfo {
+	if info, ok := phaseInfos[p]; ok {
+		return info
+	}
+	return phaseInfos[PhaseOutside]
+}
+
+// guardURL applies the page verdict: identification is the person's, outside
+// stops the session.
+func guardURL(rawURL string, sedeDomains []string) error {
+	switch ClassifyURL(rawURL, sedeDomains) {
+	case URLIdentification:
+		return errs.New(errs.TypePersonActionRequired,
+			"La página es un dominio de identificación (Cl@ve, eIDAS, FNMT, AutoFirma): identifícate o firma tú en la ventana. Aquí no se lee, no se escribe y no se hacen capturas.")
+	case URLOutside:
+		return errs.New(errs.TypeOutsideSede,
+			"La página está fuera de los dominios de la sede de este trámite: la sesión pasa a outside y no se hace nada más.")
+	}
+	return nil
+}
+
+// normalizeHost lowercases a host and drops a trailing dot.
+func normalizeHost(host string) string {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return strings.TrimSuffix(h, ".")
+}
+
+// isIdentification reports whether a host (and path) is an identification
+// page. The rule is deliberately conservative: anything that names a signing
+// tool or an identity provider is identification even if it sits on a sede
+// domain.
+func isIdentification(host, path string) bool {
+	if host == w2Host {
+		p := strings.TrimSuffix(path, "/")
+		if p == w2IdentificationPath || strings.HasPrefix(p, w2IdentificationPath+"/") {
+			return true
+		}
+	}
+	for _, suffix := range identificationSuffixes {
+		if host == suffix || strings.HasSuffix(host, "."+suffix) {
+			return true
+		}
+	}
+	for _, marker := range identificationMarkers {
+		if strings.Contains(host, marker) {
+			return true
+		}
+	}
+	for _, lb := range loopbackHosts {
+		if host == lb {
+			return true
+		}
+	}
+	return false
+}
+
+// matchesSede reports whether the host belongs to one of the trámite's sede
+// domains. An entry may be a bare domain, a host with port, a URL or a
+// dot-prefixed domain; it matches exactly or as a subdomain, never as a
+// string prefix (bpm.alicante.es.evil.example is not bpm.alicante.es).
+func matchesSede(host string, sedeDomains []string) bool {
+	for _, raw := range sedeDomains {
+		d := strings.ToLower(strings.TrimSpace(raw))
+		if d == "" {
+			continue
+		}
+		if strings.Contains(d, "://") {
+			u, err := url.Parse(d)
+			if err != nil || u.Hostname() == "" {
+				continue
+			}
+			d = u.Hostname()
+		}
+		if i := strings.IndexAny(d, ":/"); i >= 0 {
+			d = d[:i]
+		}
+		d = strings.TrimSuffix(strings.TrimPrefix(d, "."), ".")
+		if d == "" {
+			continue
+		}
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+// fieldForbidden applies rule 2 to the four signals of a field: type, name,
+// label and autocomplete.
+func fieldForbidden(f Field) bool {
+	if strings.EqualFold(strings.TrimSpace(f.Type), "password") {
+		return true
+	}
+	ac := strings.ToLower(strings.TrimSpace(f.Autocomplete))
+	if ac != "" {
+		for _, bad := range forbiddenAutocompletes {
+			if ac == bad {
+				return true
+			}
+		}
+		if strings.HasPrefix(ac, forbiddenAutocompletePrefix) {
+			return true
+		}
+	}
+	if matchesAny(tokenize(f.Name), forbiddenPatterns) {
+		return true
+	}
+	if matchesAny(tokenize(f.Label), forbiddenPatterns) {
+		return true
+	}
+	return false
+}
+
+// tokenizeAll tokenizes every term of a list.
+func tokenizeAll(terms []string) [][]string {
+	out := make([][]string, 0, len(terms))
+	for _, term := range terms {
+		if tokens := tokenize(term); len(tokens) > 0 {
+			out = append(out, tokens)
+		}
+	}
+	return out
+}
+
+// matchesAny reports whether any pattern occurs in the token list.
+func matchesAny(tokens []string, patterns [][]string) bool {
+	for _, pattern := range patterns {
+		if containsPattern(tokens, pattern) {
+			return true
+		}
+	}
+	return false
+}
+
+// containsPattern reports whether pattern occurs as a contiguous subsequence
+// of tokens.
+func containsPattern(tokens, pattern []string) bool {
+	if len(pattern) == 0 || len(tokens) < len(pattern) {
+		return false
+	}
+	for i := 0; i+len(pattern) <= len(tokens); i++ {
+		if matchAt(tokens[i:], pattern) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchAt(tokens, pattern []string) bool {
+	for i, p := range pattern {
+		if tokens[i] != p {
+			return false
+		}
+	}
+	return true
+}
+
+// tokenize folds a label (lowercase, accents dropped, the Valencian middle
+// dot joined so "sol·licitar" reads "sollicitar") and splits it on anything
+// that is not a letter, so matching is by whole words and never by accident
+// inside another word.
+func tokenize(s string) []string {
+	var tokens []string
+	var b strings.Builder
+	flush := func() {
+		if b.Len() > 0 {
+			tokens = append(tokens, b.String())
+			b.Reset()
+		}
+	}
+	for _, r := range strings.ToLower(s) {
+		if r == '·' || r == '•' {
+			// The Valencian middle dot joins the word: sol·licitar.
+			continue
+		}
+		if folded, ok := foldAccent(r); ok {
+			r = folded
+		}
+		if unicode.IsLetter(r) {
+			b.WriteRune(r)
+			continue
+		}
+		flush()
+	}
+	flush()
+	return tokens
+}
+
+// foldAccent maps the accented letters of Spanish, Valencian and Catalan to
+// their plain forms; ok is false for any other rune.
+func foldAccent(r rune) (rune, bool) {
+	switch r {
+	case 'à', 'á', 'â', 'ä', 'ã', 'å':
+		return 'a', true
+	case 'è', 'é', 'ê', 'ë':
+		return 'e', true
+	case 'ì', 'í', 'î', 'ï':
+		return 'i', true
+	case 'ò', 'ó', 'ô', 'ö', 'õ':
+		return 'o', true
+	case 'ù', 'ú', 'û', 'ü':
+		return 'u', true
+	case 'ç':
+		return 'c', true
+	case 'ñ':
+		return 'n', true
+	}
+	return r, false
+}
