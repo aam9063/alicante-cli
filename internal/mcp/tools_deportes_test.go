@@ -272,3 +272,74 @@ func TestSportsCalendarAnswersTheFixture(t *testing.T) {
 		t.Errorf("the answer for entidades carries no audience:\n%.600s", text)
 	}
 }
+
+// coursesFixtureServer serves the three catalogue PDFs (testdata/dep-catalogo)
+// on loopback.
+func coursesFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(file string) []byte {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dep-catalogo", file))
+		if err != nil {
+			t.Fatalf("reading the committed capture %s: %v", file, err)
+		}
+		return body
+	}
+	mux := http.NewServeMux()
+	serve := func(file string) http.HandlerFunc {
+		body := read(file)
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/pdf")
+			_, _ = w.Write(body)
+		}
+	}
+	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf", serve("descripcion_actv._acuaticas.pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf", serve("descripcion_actividades_fisicas.pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf", serve("_calendario_precios_gradas_2026-2027.pdf"))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestSportsCoursesAnswersTheFixture drives the server over stdio and calls
+// sports_courses and sports_swim: the answers are the §6.1 envelope with
+// the catalogue item (the prices of the calendar are always there).
+func TestSportsCoursesAnswersTheFixture(t *testing.T) {
+	srv := coursesFixtureServer(t)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	session := serverOverPipes(t, app.New("test"))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "sports_courses",
+		Arguments: map[string]any{"age": 4},
+	})
+	if err != nil {
+		t.Fatalf("tools/call sports_courses: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("sports_courses answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if env.SchemaVersion != "1" || len(env.Data) != 1 {
+		t.Errorf("envelope shape: version %q, items %d", env.SchemaVersion, len(env.Data))
+	}
+	if !strings.Contains(text, "2026/2027") {
+		t.Errorf("the answer misses the season:\n%.600s", text)
+	}
+	if !strings.Contains(text, "price_eur") {
+		t.Errorf("the answer misses the price table:\n%.600s", text)
+	}
+	swim, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "sports_swim"})
+	if err != nil {
+		t.Fatalf("tools/call sports_swim: %v", err)
+	}
+	if swim.IsError {
+		t.Fatalf("sports_swim answered a tool error: %s", swim.Content)
+	}
+	swimText := textOf(t, swim)
+	if strings.Contains(swimText, "\"fisicas\"") {
+		t.Errorf("sports_swim answered a physical activity:\n%.600s", swimText)
+	}
+}

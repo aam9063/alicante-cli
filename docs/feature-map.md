@@ -285,20 +285,36 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: hecha (DEP-01 · T1-T3).
 
 ## courses (alias: cursos)
-- Qué es (para la persona): Natación y actividades por edad e instalación.
-- Subcomandos y flags: `courses [--age N] [--family] [--facility] [--level]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante courses --age 4 --json` (el cuerpo llega con la Ola 5C).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): el catálogo de actividades y cursos de la temporada — cada actividad (acuáticas y físicas) con el tramo de edad que su descripción publica, el nivel cuando la fuente lo nombra y la descripción literal, y la tabla de precios sin bonificar del calendario de gradas. La fuente no atribuye instalación a cada actividad y la salida lo dice.
+- Subcomandos y flags: sin subcomandos; `--age N`, `--family acuaticas|fisicas`, `--level TEXTO`, `--facility TEXTO` (aceptado: la fuente no atribuye instalación y la respuesta va vacía con el aviso) y comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--offline` sin caché en proceso responde `source_unavailable` con **código 6**; una edad negativa o una familia desconocida son error de uso con **código 2**.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports courses --age 4 --json` (httptest con `testdata/dep-catalogo/`); `bin/alicante deportes cursos` es la misma fila por la ruta anidada de §5.1.
+- Herramienta MCP: `sports_courses` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 13.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: sí (índice deportes: cursos de la temporada en caché).
-- Código: pendiente.
-- Fuente: SRC-DEP-WEB · `www.alicante.es` (área Deportes) · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: `schemas/sports_activity.json`.
-- Capturas: ninguna todavía.
-- Trampas conocidas: ninguna conocida.
-- Estado: pendiente (Ola 5C · DEP-02). Ruta anidada de §5.1: `sports courses`.
+- Código: internal/app/sports_courses.go → internal/source/dep-web/ (courses.go).
+- Fuente: SRC-DEP-WEB · los tres PDF que enlaza `https://www.alicante.es/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas` (descripción acuática, descripción física, calendario de precios de gradas) · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-WEB (firmada el 2026-12-11; lecturas en origen del 2026-12-15 anotadas).
+- Esquema: `schemas/sports-courses.json`.
+- Capturas: `testdata/dep-catalogo/` (los tres PDF del 2026-12-15 y sus textos extraídos en origen, pasados a UTF-8 y anonimizados con los tokens de `scripts/scan_pii.sh`; ficha de captura en su README).
+- Trampas conocidas: el lector Go de `internal/pdftext` (el de una máquina sin `pdftotext`, como el runner de ubuntu) extrae el PDF acuático con los encabezados detrás de sus descripciones y el físico en otro orden: el parser exige la maqueta de la captura (prefijo del documento y orden de los pares) y, si no la encuentra, **degrada con aviso y el enlace al PDF**, nunca sirve una descripción a la actividad equivocada; los precios son sin bonificar (las bonificaciones exigen empadronamiento); las filas de precio se agrupan por bloques que vuelven a empezar en `LUNES Y MIÉRCOLES` porque el lector Go mete las dos tablas seguidas; la temporada sale del encabezado `CUATRIMESTRE AAAA/AAAA` o, si el lector no lo trae, del rango de fechas del calendario.
+- Estado: hecha (DEP-02 · T1-T3).
+
+## swim (alias: natacion)
+- Qué es (para la persona): la natación y las actividades acuáticas municipales de la temporada — natación por niveles (preescolar, infantil, cadete, juvenil, adultos, mayores), aquagym, natación para embarazadas y la actividad acuática adaptada — con su tramo de edad publicado y el precio del calendario. Es el atajo de `courses` con la familia acuática fijada.
+- Subcomandos y flags: sin subcomandos; `--age N` y comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--offline` sin caché → **código 6**; edad negativa → **código 2**.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports swim --age 4 --json`; `bin/alicante deportes natacion` es la misma fila por la ruta anidada de §5.1.
+- Herramienta MCP: `sports_swim` (readOnlyHint: true).
+- Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `instalaciones`, `cuenta` y `natacion`).
+- Pantalla TUI: ninguna todavía.
+- Buscable con `search`: sí (índice deportes: cursos de la temporada en caché).
+- Código: internal/app/sports_courses.go (SportsSwim) → internal/source/dep-web/ (courses.go).
+- Fuente: SRC-DEP-WEB · los mismos tres PDF de `courses`.
+- Fila legal: docs/legal.md#SRC-DEP-WEB.
+- Esquema: `schemas/sports-courses.json` (el mismo ítem del catálogo).
+- Capturas: `testdata/dep-catalogo/`.
+- Trampas conocidas: las de `courses`; la actividad adaptada sale del pie del calendario de precios (`Actividad acuática adaptada`) y no lleva tramo de edad porque la fuente no lo publica.
+- Estado: hecha (DEP-02 · T1-T3).
 
 ## track (alias: pista, atletismo)
 - Qué es (para la persona): la pista de atletismo del Estadio Joaquín Villar — horario con su periodo y aviso vigente, quién puede entrar y cómo, los precios y bonificaciones citados del protocolo, las normas de pista y gimnasio, y los cierres que la fuente publica (hoy ninguno, y se dice). No publica `open_now`: la fuente no da el estado en vivo.

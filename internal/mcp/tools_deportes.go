@@ -177,3 +177,87 @@ func toolSportsCalendar(a *app.App) Tool {
 		},
 	}
 }
+
+// toolSportsCourses answers `sports courses` (DEP-02): the catalogue of
+// municipal sports activities of the season with the age range each one
+// publishes and the price table of the calendar. Read-only: nothing is
+// preinscribed, enrolled or booked.
+func toolSportsCourses(a *app.App) Tool {
+	return Tool{
+		Name:        "sports_courses",
+		Description: "El catálogo de actividades y cursos de la temporada de la Concejalía de Deportes de Alicante: cada actividad (acuáticas y físicas) con el tramo de edad que su descripción publica, el nivel cuando la fuente lo nombra y la descripción literal, más la tabla de precios sin bonificar del calendario de gradas. La fuente no atribuye instalación a cada actividad. Este programa no preinscribe, matricula ni reserva nada.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"age":      intProp("la edad en años de la persona a la que buscas actividad; cero no filtra"),
+			"family":   enumProp("la familia publicada", "acuaticas", "fisicas"),
+			"level":    stringProp("texto sobre el nivel publicado y el título"),
+			"facility": stringProp("aceptado: la fuente no atribuye instalación a cada actividad y la respuesta lo dice"),
+			"refresh":  boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline":  boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("age", "family", "level", "facility", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.SportsCoursesQuery{}
+			if q.Age, _, err = av.integer("age"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Family, _, err = av.str("family"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Level, _, err = av.str("level"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Facility, _, err = av.str("facility"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.SportsCourses(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Catalog})
+		},
+	}
+}
+
+// toolSportsSwim answers `sports swim` (DEP-02): the same catalogue with the
+// aquatic family fixed (the adapted activity and the pre-natal one included).
+func toolSportsSwim(a *app.App) Tool {
+	return Tool{
+		Name:        "sports_swim",
+		Description: "La natación y las actividades acuáticas municipales de Alicante: la natación por niveles (preescolar, infantil, cadete, juvenil, adultos, mayores), el aquagym, la natación para embarazadas y la actividad acuática adaptada, con su tramo de edad publicado y el precio del calendario de gradas sin bonificar. Atajo de sports_courses con la familia acuática fijada.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"age":     intProp("la edad en años de la persona a la que buscas actividad; cero no filtra"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("age", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.SportsCoursesQuery{}
+			if q.Age, _, err = av.integer("age"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.SportsSwim(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Catalog})
+		},
+	}
+}

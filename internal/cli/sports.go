@@ -816,3 +816,189 @@ func renderSportsCalendarJSONL(w io.Writer, res app.SportsCalendarResult) error 
 	}
 	return nil
 }
+
+// registerSportsCoursesBody attaches the real body of the `courses` row
+// (DEP-02, alias `cursos`).
+func registerSportsCoursesBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsCoursesLong
+	fs := cmd.Flags()
+	fs.Int("age", 0, "la edad en años de la persona a la que buscas actividad; cero no filtra")
+	fs.String("family", "", "la familia publicada: acuaticas o fisicas")
+	fs.String("level", "", "texto sobre el nivel publicado y el título (preescolar, infantil, cadete...)")
+	fs.String("facility", "", "aceptado: la fuente no atribuye instalación a cada actividad y la respuesta lo dice")
+	cmd.RunE = b.runSportsCourses
+}
+
+// registerSportsSwimBody attaches the real body of the `swim` row (DEP-02,
+// alias `natacion`): the same catalogue with the aquatic family fixed.
+func registerSportsSwimBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsSwimLong
+	cmd.Flags().Int("age", 0, "la edad en años de la persona a la que buscas actividad; cero no filtra")
+	cmd.RunE = b.runSportsSwim
+}
+
+// sportsCoursesLong is the help text of the courses row.
+const sportsCoursesLong = `El catálogo de actividades y cursos de la temporada.
+
+  alicante sports courses [--age N] [--family acuaticas|fisicas] [--level TEXTO] [--facility TEXTO] [--json] [--jsonl]
+  alicante deportes cursos ...      (atajo en español)
+
+Sirve lo que publican los PDF que enlaza la página de actividades deportivas
+municipales: la descripción de cada actividad (acuáticas y físicas) con el
+tramo de edad que el propio texto escribe, y el calendario de precios de
+gradas (precio sin bonificar por bloque de días y número de sesiones).
+
+  --age      la edad en años: --age 4 devuelve lo que puede hacer un niño de
+             cuatro años según los tramos publicados (sin tramo, no sale)
+  --family   acuaticas o fisicas
+  --level    texto sobre el nivel publicado y el título
+  --facility aceptado: la fuente no atribuye instalación a cada actividad y
+             la respuesta lo dice con el enlace a la página
+
+Los precios y bonificaciones se citan de la fuente: las bonificaciones solo
+se aplican a las personas empadronadas. Primera consulta sin caché: tres PDF
+con el Crawl-delay de 10 s entre petición y petición (P-06).`
+
+// sportsSwimLong is the help text of the swim row.
+const sportsSwimLong = `La natación y las actividades acuáticas municipales de la temporada.
+
+  alicante sports swim [--age N] [--json] [--jsonl]
+  alicante deportes natacion [--age N]     (atajo en español)
+
+Es el mismo catálogo que sports courses con la familia acuática fijada: la
+natación por niveles (preescolar, infantil, cadete, juvenil, adultos,
+mayores), el aquagym, la natación para embarazadas y la actividad acuática
+adaptada, con su tramo de edad publicado y el precio del calendario.`
+
+// runSportsCourses runs the courses body.
+func (b *builder) runSportsCourses(c *cobra.Command, _ []string) error {
+	return b.runSportsCatalogue(c, false)
+}
+
+// runSportsSwim runs the swim body: the aquatic family fixed.
+func (b *builder) runSportsSwim(c *cobra.Command, _ []string) error {
+	return b.runSportsCatalogue(c, true)
+}
+
+// runSportsCatalogue is the shared body of both rows.
+func (b *builder) runSportsCatalogue(c *cobra.Command, aquatic bool) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.SportsCoursesQuery{}
+	var err error
+	if q.Age, err = c.Flags().GetInt("age"); err != nil {
+		return usageFlag(err)
+	}
+	if !aquatic {
+		if q.Family, err = c.Flags().GetString("family"); err != nil {
+			return usageFlag(err)
+		}
+		if q.Level, err = c.Flags().GetString("level"); err != nil {
+			return usageFlag(err)
+		}
+		if q.Facility, err = c.Flags().GetString("facility"); err != nil {
+			return usageFlag(err)
+		}
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	var res app.SportsCoursesResult
+	if aquatic {
+		res, err = a.SportsSwim(context.Background(), q)
+	} else {
+		res, err = a.SportsCourses(context.Background(), q)
+	}
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsCoursesJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsCoursesEnvelope(w, res)
+	}
+	return renderSportsCoursesText(w, res)
+}
+
+// renderSportsCoursesText writes the readable catalogue: the activities
+// with their age phrase and description, the price table, and the footer.
+func renderSportsCoursesText(w io.Writer, res app.SportsCoursesResult) error {
+	cat := res.Catalog
+	if _, err := fmt.Fprintf(w, "Actividades deportivas municipales · %d actividades\n\n", len(cat.Courses)); err != nil {
+		return err
+	}
+	if len(cat.Courses) == 0 {
+		if _, err := fmt.Fprintln(w, "Sin actividades con los filtros indicados."); err != nil {
+			return err
+		}
+	}
+	for i, e := range cat.Courses {
+		if _, err := fmt.Fprintf(w, "%2d  %s\n", i+1, oneLine(e.Title)); err != nil {
+			return err
+		}
+		line := "    " + e.Family
+		if e.Level != nil {
+			line += " · nivel " + *e.Level
+		}
+		if e.AgesText != nil {
+			line += " · " + oneLine(*e.AgesText)
+		}
+		if _, err := fmt.Fprintln(w, line); err != nil {
+			return err
+		}
+		if e.Description != "" {
+			if _, err := fmt.Fprintf(w, "    %s\n", oneLine(e.Description)); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprintf(w, "    %s\n", e.SourceURL); err != nil {
+			return err
+		}
+	}
+	if len(cat.Prices) > 0 {
+		if _, err := fmt.Fprintln(w, "\nPrecios sin bonificar (calendario de gradas):"); err != nil {
+			return err
+		}
+		for _, p := range cat.Prices {
+			if _, err := fmt.Fprintf(w, "  %s · %s · %d sesiones: %.2f €\n", p.Kind, oneLine(p.Days), p.Sessions, p.PriceEur); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// renderSportsCoursesEnvelope writes the §6.1 response: one envelope with
+// the catalogue item and the meta block.
+func renderSportsCoursesEnvelope(w io.Writer, res app.SportsCoursesResult) error {
+	raw, err := marshalSportsItem(res.Catalog)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// renderSportsCoursesJSONL writes the one-envelope-per-line contract.
+func renderSportsCoursesJSONL(w io.Writer, res app.SportsCoursesResult) error {
+	raw, err := marshalSportsItem(res.Catalog)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
