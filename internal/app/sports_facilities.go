@@ -41,6 +41,8 @@ type SportsSource interface {
 	FetchTrackProtocol(ctx context.Context, q depweb.Query) (depweb.TrackProtocol, error) // The sports calendar (DEP-01): the activities page and the listing of trámites.
 	FetchActivitiesCalendar(ctx context.Context, q depweb.Query) (depweb.ActivitiesCalendar, error)
 	FetchTramitesCalendar(ctx context.Context, q depweb.Query) (depweb.TramitesCalendar, error)
+	// The catalogue of activities (DEP-02): the description and price PDFs.
+	FetchCoursesCatalog(ctx context.Context, q depweb.Query) (depweb.CoursesCatalog, error)
 }
 
 // sportsBaseURLEnv is the environment variable the fetch harness uses to

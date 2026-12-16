@@ -53,6 +53,8 @@ func readTools() []func(*app.App) Tool {
 		toolSportsAccount,
 		toolSportsTrack,
 		toolSportsCalendar,
+		toolSportsCourses,
+		toolSportsSwim,
 		toolHousingPrograms,
 		toolHousingRequirements,
 		toolHousingCensus,
