@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -901,9 +902,14 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 		// entries[0]. Nothing here books, enrols or writes (P-11).
 		// sports-window: the windows of the season the activities page
 		// publishes (preinscripción, sorteo, pago, vacantes, matriculación
-		// de verano), one entry each with the day it opens (DEP-07). The
-		// trámite deadlines of the listing are not windows: they belong to
-		// sports-grant and to the calendar row. Newest first.
+		// de verano), one entry each with the day it opens and the closing
+		// day inside its state (the engine hashes id+state+day+title, so a
+		// moved closing date changes the fingerprint). The trámite
+		// deadlines of the listing are not windows: they belong to
+		// sports-grant and to the calendar row. The first entry is the
+		// digest of the whole (filtered) set: the engine compares only the
+		// anchor (entries[0]), so a window that appears or moves in the
+		// middle of the list still delivers through the digest.
 		"sports-window": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
 			res, err := a.SportsCalendar(ctx, SportsCalendarQuery{})
 			if err != nil {
@@ -916,18 +922,21 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 				}
 				out = append(out, watch.Entry{
 					ID:    e.ID,
-					State: e.Kind,
-					Day:   sportsWindowDay(e.From),
+					State: sportsWindowState(e),
+					Day:   sportsDayOf(e.From),
 					Title: e.Title,
 					URL:   e.URL,
 				})
 			}
-			return sportsWatchEntries(out, spec.Subject), nil
+			kept := sportsWatchEntries(out, spec.Subject)
+			return sportsWithDigest("Ventanas de la temporada de deportes", depweb.ActivitiesURL, kept), nil
 		},
-		// sports-course: one entry per activity of the catalogue (DEP-07).
-		// The source publishes no day for an activity, so the entries carry
-		// no Day and an activity that appears or disappears is a new or a
-		// gone id for the engine.
+		// sports-course: one entry per activity of the catalogue. The
+		// source publishes no day for an activity, so the entries carry no
+		// Day; the first entry is the digest of the set (count and hash of
+		// the sorted id|state of the filtered activities): the engine
+		// compares only the anchor, so an activity added or removed in the
+		// middle of the table changes the digest and delivers.
 		"sports-course": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
 			res, err := a.SportsCourses(ctx, SportsCoursesQuery{})
 			if err != nil {
@@ -942,22 +951,24 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 					URL:   c.SourceURL,
 				})
 			}
-			return sportsWatchEntries(out, spec.Subject), nil
+			kept := sportsWatchEntries(out, spec.Subject)
+			return sportsWithDigest("Catálogo de actividades deportivas", depweb.ActivitiesURL, kept), nil
 		},
 		// sports-grant: the subsidy lines of the hub and the subsidy trámite
-		// rows of the listing (DEP-07), with the deadline day when the row
-		// publishes one. Newest first.
+		// rows of the listing, with the deadline day when the row publishes
+		// one (the digest at the head also covers the undated hub lines, so
+		// a new line delivers even when a dated row is newer).
 		"sports-grant": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
 			res, err := a.SportsEntities(ctx, SportsEntitiesQuery{Section: "grants"})
 			if err != nil {
 				return nil, err
 			}
-			out := make([]watch.Entry, 0, len(res.Item.Entries)+8)
+			out := make([]watch.Entry, 0, len(res.Item.Entries)+9)
 			for _, e := range res.Item.Entries {
 				out = append(out, watch.Entry{
 					ID:    e.ID,
 					State: "tramite",
-					Day:   sportsWindowDay(e.To),
+					Day:   sportsDayOf(e.To),
 					Title: e.Title,
 					URL:   e.URL,
 				})
@@ -972,7 +983,8 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 					})
 				}
 			}
-			return sportsWatchEntries(out, spec.Subject), nil
+			kept := sportsWatchEntries(out, spec.Subject)
+			return sportsWithDigest("Subvenciones y ayudas del deporte", depweb.SubvencionesHubURL, kept), nil
 		},
 		"track": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
 			src := newSportsSource(a.version)
@@ -1254,8 +1266,9 @@ func sportsWatchEntries(all []watch.Entry, subject string) []watch.Entry {
 	return out
 }
 
-// sportsWindowDay parses the published day of a window (AAAA-MM-DD).
-func sportsWindowDay(day *string) time.Time {
+// sportsDayOf parses a published day (AAAA-MM-DD) of a window or of a
+// deadline; an absent or malformed day is the zero day.
+func sportsDayOf(day *string) time.Time {
 	if day == nil {
 		return time.Time{}
 	}
@@ -1264,4 +1277,42 @@ func sportsWindowDay(day *string) time.Time {
 		return time.Time{}
 	}
 	return parsed
+}
+
+// sportsWindowState is the state field of a window entry: the kind of the
+// window and its span (from → to) so a moved closing date changes the
+// fingerprint the engine hashes.
+func sportsWindowState(e SportsCalendarEntry) string {
+	span := "sin fechas"
+	if e.From != nil && e.To != nil {
+		span = *e.From + " → " + *e.To
+	} else if e.From != nil {
+		span = "desde " + *e.From
+	} else if e.To != nil {
+		span = "hasta " + *e.To
+	}
+	return e.Kind + " " + span
+}
+
+// sportsWithDigest prepends the digest entry of a filtered set: the engine
+// compares only the anchor (entries[0]), so the head entry carries the size
+// and a hash of the sorted id|state pairs of the rest — any activity, window
+// or subsidy that appears, goes or changes delivers through the digest.
+func sportsWithDigest(label, url string, entries []watch.Entry) []watch.Entry {
+	ids := make([]string, 0, len(entries))
+	for _, e := range entries {
+		ids = append(ids, e.ID+"|"+e.State)
+	}
+	sort.Strings(ids)
+	sum := sha256.Sum256([]byte(strings.Join(ids, "\n")))
+	digest := watch.Entry{
+		ID:    "resumen",
+		State: fmt.Sprintf("%d|%x", len(entries), sum[:8]),
+		Title: fmt.Sprintf("%s · %d entradas", label, len(entries)),
+		URL:   url,
+	}
+	out := make([]watch.Entry, 0, len(entries)+1)
+	out = append(out, digest)
+	out = append(out, entries...)
+	return out
 }

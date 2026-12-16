@@ -1365,14 +1365,17 @@ func TestWatchSportsWindowProbeAnswersTheSeasonWindows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sports-window probe: %v", err)
 	}
-	if len(entries) == 0 {
-		t.Fatal("the probe answered no window for «preinscrip»")
+	if len(entries) < 2 {
+		t.Fatalf("the probe answered %d entries for «preinscrip», want the digest and the window", len(entries))
 	}
-	for _, e := range entries {
+	if entries[0].ID != "resumen" {
+		t.Errorf("entries[0] = %+v, want the digest anchor the engine compares", entries[0])
+	}
+	for _, e := range entries[1:] {
 		if e.ID == "" || e.Title == "" || e.URL == "" || e.Day.IsZero() {
 			t.Errorf("window entry without identity or day: %+v", e)
 		}
-		if e.State == "tramite" {
+		if e.State == "tramite" || strings.HasPrefix(e.State, "tramite ") {
 			t.Errorf("the probe served a trámite deadline as a window: %+v", e)
 		}
 	}
@@ -1380,13 +1383,24 @@ func TestWatchSportsWindowProbeAnswersTheSeasonWindows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sports-window probe (all): %v", err)
 	}
-	if len(all) < 4 {
-		t.Errorf("windows = %d, want the season windows of the page", len(all))
+	if len(all) < 5 {
+		t.Errorf("windows = %d, want the season windows of the page plus the digest", len(all))
 	}
-	for i := 1; i < len(all); i++ {
+	for i := 2; i < len(all); i++ {
 		if all[i].Day.After(all[i-1].Day) {
 			t.Errorf("windows not newest first: %v before %v", all[i-1].Day, all[i].Day)
 		}
+	}
+	// A moved closing date changes the state the engine hashes: the spans
+	// the page publishes travel in the state of the window.
+	withSpan := 0
+	for _, e := range all[1:] {
+		if strings.Contains(e.State, "→") {
+			withSpan++
+		}
+	}
+	if withSpan == 0 {
+		t.Error("no window state carries its span: a moved closing date would not deliver")
 	}
 }
 
@@ -1399,15 +1413,15 @@ func TestWatchSportsCourseProbeAnswersTheCatalogue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sports-course probe: %v", err)
 	}
-	if len(entries) != 1 || !strings.Contains(strings.ToLower(entries[0].Title), "yoga") {
-		t.Errorf("entries for «yoga» = %+v, want the Yoga activity", entries)
+	if len(entries) != 2 || entries[0].ID != "resumen" || !strings.Contains(strings.ToLower(entries[1].Title), "yoga") {
+		t.Errorf("entries for «yoga» = %+v, want the digest and the Yoga activity", entries)
 	}
 	all, err := sportsProbe(t, a, "sports-course")(context.Background(), watch.Spec{ID: "v-sports-course", Kind: "sports-course", Subject: "", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
 	if err != nil {
 		t.Fatalf("sports-course probe (all): %v", err)
 	}
-	if len(all) < 5 {
-		t.Errorf("activities = %d, want the catalogue", len(all))
+	if len(all) < 6 {
+		t.Errorf("activities = %d, want the catalogue plus the digest", len(all))
 	}
 	for _, e := range all {
 		if e.ID == "" || e.Title == "" || e.URL == "" {
@@ -1442,7 +1456,7 @@ func TestWatchSportsGrantProbeAnswersTheHubAndTheRows(t *testing.T) {
 	if rows == 0 {
 		t.Error("no subsidy trámite row in the probe")
 	}
-	for i := 1; i < len(all); i++ {
+	for i := 2; i < len(all); i++ {
 		if all[i].Day.After(all[i-1].Day) {
 			t.Errorf("grants not newest first: %v before %v", all[i-1].Day, all[i].Day)
 		}
@@ -1451,7 +1465,47 @@ func TestWatchSportsGrantProbeAnswersTheHubAndTheRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sports-grant probe (subject): %v", err)
 	}
-	if len(one) == 0 {
-		t.Error("the subject «alto nivel» answered nothing")
+	if len(one) < 2 {
+		t.Error("the subject «alto nivel» answered neither the digest nor its line")
+	}
+}
+
+// TestWatchRunSportsDigestDeliversAMidListChange pins the digest anchor with
+// the engine: a new activity added in the middle of the catalogue (the
+// normal case, appended by the page) changes entries[0] and delivers, while
+// the head-only contract of the engine would have missed it.
+func TestWatchRunSportsDigestDeliversAMidListChange(t *testing.T) {
+	a, _, events := newWatchApp(t)
+	list := []watch.Entry{
+		{ID: "a", State: "fisicas", Title: "Actividad A", URL: "https://example.invalid/a"},
+		{ID: "c", State: "fisicas", Title: "Actividad C", URL: "https://example.invalid/c"},
+	}
+	a.watchRunner.Probes["sports-course"] = func(context.Context, watch.Spec) ([]watch.Entry, error) {
+		return sportsWithDigest("Catálogo de actividades deportivas", "https://example.invalid/catalogo", list), nil
+	}
+	spec, err := a.WatchAdd(context.Background(), WatchAddQuery{
+		Kind: "sports-course", Subject: "actividad", Every: 24 * time.Hour, Sinks: []string{"stdout"},
+	})
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if _, err := a.WatchRun(context.Background(), WatchRunQuery{ID: spec.ID}); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+	if len(*events) != 0 {
+		t.Fatalf("first run delivered %d events, want none (baseline)", len(*events))
+	}
+	// A new activity in the middle of the table: the anchor is still the
+	// digest, and its fingerprint changes.
+	list = append(list[:1], append([]watch.Entry{{ID: "b", State: "fisicas", Title: "Actividad B", URL: "https://example.invalid/b"}}, list[1:]...)...)
+	results, err := a.WatchRun(context.Background(), WatchRunQuery{ID: spec.ID})
+	if err != nil {
+		t.Fatalf("second run: %v", err)
+	}
+	if len(results) != 1 || !results[0].Changed || len(*events) != 1 {
+		t.Fatalf("the mid-list activity delivered changed=%v events=%d, want the digest event", results[0].Changed, len(*events))
+	}
+	if e := (*events)[0]; !strings.Contains(e.Title, "entradas") {
+		t.Errorf("event title = %q, want the digest title with the count", e.Title)
 	}
 }
