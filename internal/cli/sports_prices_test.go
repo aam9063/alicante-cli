@@ -250,7 +250,7 @@ func sampleSportsPrices() app.SportsPricesResult {
 			{Heading: "I.- Piscinas Municipales cubiertas y descubiertas", Text: "Entrada libre Abono 10 usos 3,70 28,10"},
 		},
 	}
-	notice := "Los precios y las bonificaciones se citan de la ordenanza del precio público vigente, artículo por artículo, tal como el documento los publica: no se resume ni se concluye elegibilidad. Las bonificaciones del 50 % de la ordenanza exigen estar empadronado en Alicante (o licencia federativa por club de la ciudad, donde el texto lo dice)."
+	notice := "Los precios y las bonificaciones se citan de la ordenanza del precio público vigente, artículo por artículo, tal como el documento los publica: no se resume ni se concluye elegibilidad. Las bonificaciones de la ordenanza exigen estar empadronado en la ciudad de Alicante, como el propio texto dice."
 	meta := outputMeta("SRC-DEP-WEB", "https://www.alicante.es/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales", sportsGoldenTime, notice)
 	return app.SportsPricesResult{Item: it, Meta: meta}
 }

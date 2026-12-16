@@ -328,7 +328,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales` y su PDF `…/ppinstadep.pdf` · caché 24 h.
 - Fila legal: docs/legal.md#SRC-DEP-WEB y #SRC-DEP-NORMA (firmadas el 2026-12-11; lecturas en origen del 2026-12-16 anotadas).
 - Esquema: `schemas/sports-prices.json`.
-- Capturas: `testdata/dep-norma/` (fichas, índice y los dos PDF del 2026-12-16, con textos extraídos anonimizados; ficha de captura en su README).
+- Capturas: `testdata/dep-norma/` (fichas, índice y los dos PDF del 2026-12-16; los HTML anonimizados con los tokens de `scripts/scan_pii.sh`; ficha de captura en su README).
 - Trampas conocidas: el texto de los PDF se colapsa antes de parsear (el motor Go sin `pdftotext` da un token por línea); las secciones se anclan en `A.1.1.`, `A.1.2.`/`B) Cuadro de Tarifas`, `ARTÍCULO 6º` y los encabezados romanos; si la maqueta no es la de la captura, **degrada con aviso y enlace** (nunca inventa un precio); las bonificaciones del 50 % exigen empadronamiento en Alicante (o licencia federativa por club, donde el texto lo dice).
 - Estado: hecha (DEP-04 · T1-T3).
 

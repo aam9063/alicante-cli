@@ -7,12 +7,11 @@ import (
 	"github.com/aam9063/alicante-cli/internal/app"
 )
 
-// This file holds the read tools of the deportes rows (DEP-03):
-// sports_facilities serves the guide of sports facilities of the
-// Concejalía de Deportes with the address, the published horario and the
-// reservation facts of each ficha plus the structured entries of the hours
-// news, and sports_account serves the sign-up facts as a handoff. Both are
-// read-only like every tool of the registry: the reservation and the
+// This file holds the read tools of the deportes rows (DEP-01, DEP-02,
+// DEP-03, DEP-04 and DEP-09): sports_facilities, sports_account,
+// sports_track, sports_calendar, sports_courses, sports_swim,
+// sports_prices and sports_refund. All are read-only like every tool of
+// the registry: the reservation, the enrolment, the purchase and the
 // platform entry are the person's steps, never writes of this program
 // (P-03), and the identification domain of the platform is never opened
 // from here.
@@ -269,7 +268,7 @@ func toolSportsSwim(a *app.App) Tool {
 func toolSportsPrices(a *app.App) Tool {
 	return Tool{
 		Name:        "sports_prices",
-		Description: "El precio público de las instalaciones deportivas municipales de Alicante, citado de la ordenanza artículo por artículo: las bonificaciones (con su porcentaje y si exigen estar empadronado en Alicante) y los bloques de la tabla de tarifas (piscinas, pistas, tenis y pádel, campos…), verbatim, con la referencia de BOP de la ordenanza. No resume ni concluye elegibilidad; las bonificaciones exigen empadronamiento como el texto dice.",
+		Description: "El precio público de las instalaciones deportivas municipales de Alicante, citado de la ordenanza artículo por artículo: las bonificaciones (con su porcentaje y si exigen estar empadronado en Alicante) y los bloques de la tabla de tarifas (piscinas, pistas, tenis y pádel, campos…), verbatim, con la referencia de BOP de la ordenanza. No resume ni concluye elegibilidad; las bonificaciones exigen empadronamiento en la ciudad como el texto dice.",
 		InputSchema: objectSchema(nil, map[string]prop{
 			"activity": stringProp("texto sobre el título del bloque de tarifa y su texto (piscina, pádel, pista, tenis…)"),
 			"resident": boolProp("solo las bonificaciones que exigen empadronamiento en Alicante"),
