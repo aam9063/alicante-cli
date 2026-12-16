@@ -195,8 +195,23 @@ func TestCoursePDFsExtractOrDegrade(t *testing.T) {
 		text := extractCoursePDF(t, c.file)
 		list, err := c.parse(text)
 		if err == nil {
-			if len(list) == 0 {
-				t.Errorf("%s: parsed with no activities and no error", c.file)
+			// A parsed list must carry the same facts the text capture
+			// tests pin: a silence-only assertion would pass a misattributed
+			// age on an engine whose layout differs.
+			if c.file == aqCapture {
+				pre := activityByTitle(t, list, "Natación preescolar")
+				if pre.MinMonths == nil || *pre.MinMonths != 36 || pre.MaxMonths == nil || *pre.MaxMonths != 60 {
+					t.Errorf("%s: preescolar ages %v..%v, want 36..60", c.file, pre.MinMonths, pre.MaxMonths)
+				}
+			} else {
+				ritmos := activityByTitle(t, list, "Ritmos Energy")
+				if ritmos.MinMonths == nil || *ritmos.MinMonths != 192 {
+					t.Errorf("%s: Ritmos Energy min %v, want 192", c.file, ritmos.MinMonths)
+				}
+				mayores := activityByTitle(t, list, "Mayores en activo")
+				if mayores.MinMonths == nil || *mayores.MinMonths != 756 {
+					t.Errorf("%s: Mayores en activo min %v, want 756", c.file, mayores.MinMonths)
+				}
 			}
 			continue
 		}

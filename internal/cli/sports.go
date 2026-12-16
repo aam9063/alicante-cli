@@ -933,7 +933,15 @@ func (b *builder) runSportsCatalogue(c *cobra.Command, aquatic bool) error {
 // with their age phrase and description, the price table, and the footer.
 func renderSportsCoursesText(w io.Writer, res app.SportsCoursesResult) error {
 	cat := res.Catalog
-	if _, err := fmt.Fprintf(w, "Actividades deportivas municipales · %d actividades\n\n", len(cat.Courses)); err != nil {
+	header := "Actividades deportivas municipales"
+	if cat.Season != nil {
+		header += " · temporada " + *cat.Season
+	}
+	count := fmt.Sprintf("%d actividades", len(cat.Courses))
+	if len(cat.Courses) == 1 {
+		count = "1 actividad"
+	}
+	if _, err := fmt.Fprintf(w, "%s · %s\n\n", header, count); err != nil {
 		return err
 	}
 	if len(cat.Courses) == 0 {

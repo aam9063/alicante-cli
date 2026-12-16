@@ -236,6 +236,11 @@ func parseAquaticDescription(text string) ([]CourseActivity, error) {
 		if j := strings.Index(rest, "Actividades deportivas municipales:"); j >= 0 && j < end {
 			end = j
 		}
+		// The natación levels sentence belongs to the three natación
+		// entries, never to the activity before it.
+		if j := strings.Index(rest, "NATACIÓN:"); j >= 0 && j < end {
+			end = j
+		}
 		block := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest[:end]), "."))
 		agesText, min, max := courseAges(block)
 		out = append(out, CourseActivity{
@@ -246,7 +251,7 @@ func parseAquaticDescription(text string) ([]CourseActivity, error) {
 		})
 		_ = i
 	}
-	if len(out) < 8 {
+	if len(out) < 9 {
 		return nil, changed("el PDF de actividades acuáticas ya no lleva las actividades que la captura guarda")
 	}
 	return out, nil
@@ -369,7 +374,7 @@ func parsePhysicalDescription(text string) ([]CourseActivity, error) {
 			Description: desc, SourceURL: FisDescriptionURL,
 		})
 	}
-	if len(out) < 5 {
+	if len(out) < 8 {
 		return nil, changed("el PDF de actividades físicas ya no lleva las actividades que la captura guarda")
 	}
 	return out, nil
@@ -406,25 +411,40 @@ func parsePriceCalendar(text string) (season string, prices []CoursePrice, adapt
 		n, _ := strconv.Atoi(m[2])
 		sessions[m[1]] = n
 	}
-	var runs [][]CoursePrice
+	type runRow struct {
+		days  string
+		price float64
+	}
+	var runs [][]runRow
 	for _, m := range priceDaysRow.FindAllStringSubmatch(flow, -1) {
 		price, err := strconv.ParseFloat(strings.Replace(m[2], ",", ".", 1), 64)
 		if err != nil {
 			continue
 		}
-		row := CoursePrice{Days: m[1], Sessions: sessions[m[1]], PriceEur: price}
-		if row.Days == "LUNES Y MIÉRCOLES" || len(runs) == 0 {
+		if m[1] == "LUNES Y MIÉRCOLES" || len(runs) == 0 {
 			runs = append(runs, nil)
 		}
-		runs[len(runs)-1] = append(runs[len(runs)-1], row)
+		runs[len(runs)-1] = append(runs[len(runs)-1], runRow{days: m[1], price: price})
 	}
 	if len(runs) == len(coursePriceKinds) {
 		for i, run := range runs {
-			for _, row := range run {
-				row.Kind = coursePriceKinds[i]
-				prices = append(prices, row)
+			for _, r := range run {
+				prices = append(prices, CoursePrice{
+					Kind: coursePriceKinds[i], Days: r.days, Sessions: sessions[r.days], PriceEur: r.price,
+				})
 			}
 		}
+	}
+	ones := true
+	for _, p := range prices {
+		if p.Sessions == 0 {
+			ones = false
+		}
+	}
+	if len(runs) != len(coursePriceKinds) || !ones {
+		// A calendar whose text does not give the two price blocks and their
+		// sessions is not served half-read: the caller degrades with the link.
+		prices = nil
 	}
 	if idx := strings.Index(flow, "Actividad acuática adaptada"); idx >= 0 {
 		rest := flow[idx:]
@@ -433,6 +453,11 @@ func parsePriceCalendar(text string) (season string, prices []CoursePrice, adapt
 			end = j
 		}
 		desc := strings.TrimSpace(rest[:end])
+		// The footer gives a mailbox after the colon: the answer cites the
+		// activity, never the address (the capture card says so).
+		if k := strings.Index(desc, ":"); k >= 0 {
+			desc = strings.TrimSpace(desc[:k])
+		}
 		adapted = &CourseActivity{
 			ID: "acuaticas-actividad-acuatica-adaptada", Family: FamilyAquatic,
 			Title: "Actividad acuática adaptada", Description: desc,
@@ -447,6 +472,7 @@ func parsePriceCalendar(text string) (season string, prices []CoursePrice, adapt
 // calendar.
 func (c *Client) FetchCoursesCatalog(ctx context.Context, q Query) (CoursesCatalog, error) {
 	cat := CoursesCatalog{}
+	fetched := 0
 	fetchPDF := func(url, what string) (string, error) {
 		c.wait()
 		res, err := c.hc.Fetch(ctx, httpx.Request{
@@ -470,11 +496,16 @@ func (c *Client) FetchCoursesCatalog(ctx context.Context, q Query) (CoursesCatal
 		if ex.Quality == pdftext.QualityNone {
 			return "", changed("el PDF del catálogo de actividades no lleva capa de texto: el documento ya no se puede leer")
 		}
-		if cat.RetrievedAt.IsZero() || res.RetrievedAt.Before(cat.RetrievedAt) {
+		if fetched == 0 || res.RetrievedAt.Before(cat.RetrievedAt) {
 			cat.RetrievedAt = res.RetrievedAt.Truncate(time.Second)
 		}
+		if fetched == 0 {
+			cat.FromCache = res.FromCache
+		} else {
+			cat.FromCache = cat.FromCache && res.FromCache
+		}
+		fetched++
 		cat.Stale = cat.Stale || res.Stale
-		cat.FromCache = cat.FromCache && res.FromCache || cat.RetrievedAt.Equal(res.RetrievedAt.Truncate(time.Second)) && res.FromCache
 		return ex.Text, nil
 	}
 	aqText, err := fetchPDF(AqDescriptionURL, "el PDF de descripción de actividades acuáticas")
@@ -506,6 +537,9 @@ func (c *Client) FetchCoursesCatalog(ctx context.Context, q Query) (CoursesCatal
 	season, prices, adapted := parsePriceCalendar(prText)
 	cat.Season = season
 	cat.Prices = prices
+	if len(prices) == 0 {
+		cat.Degraded = append(cat.Degraded, PricesCalendarURL)
+	}
 	cat.Activities = append(cat.Activities, aquatic...)
 	cat.Activities = append(cat.Activities, physical...)
 	if adapted != nil {

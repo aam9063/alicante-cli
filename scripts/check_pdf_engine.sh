@@ -33,6 +33,7 @@ pdfPackages=(
   ./internal/source/pleno/
   ./internal/source/transparencia/
   ./internal/source/pmva/
+  ./internal/source/dep-web/
 )
 
 # The directory that carries pdftotext, if the machine has the tool at all.

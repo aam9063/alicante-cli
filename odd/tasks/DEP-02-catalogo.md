@@ -39,15 +39,15 @@ fuentes en `docs/spikes/SPIKE-15-deportes.md` §1.
 ## Tasks
 
 - T1 · S1–S6 · captura de los PDF del catálogo a `testdata/dep-catalogo/` con su README
-  · commit: (pendiente)
+  · commit: 36b8517
 - T2 · S1, S2, S5 · parser del catálogo (de la página y de los PDF que enlaza, con el
   motor `pdftext` del repo: el texto se colapsa antes de parsear para que sirvan las
   dos maquetas, pdftotext y el lector Go), caso de uso `SportsCourses` con `--age`,
   `--family`, `--facility`, `--level`, y `sports swim` como atajo; esquema, goldens,
-  tool MCP y Feature Map · commit: (pendiente)
+  tool MCP y Feature Map · commit: 36b8517
 - T3 · S1, S2 · verificación con el binario contra las capturas servidas en
-  `127.0.0.1`, tests con `PATH` sin `pdftotext` y
-  `bash scripts/check.sh > check.log 2>&1; echo EXIT=$?` · commit: (pendiente)
+  `127.0.0.1`, tests con `PATH` sin `pdftotext` (y `scripts/check_pdf_engine.sh`, que ya
+  incluye `internal/source/dep-web/`) y `bash scripts/check.sh > check.log 2>&1; echo EXIT=$?` · commit: 36b8517
 
 ## Log
 
@@ -67,5 +67,6 @@ publica**, y con la URL del PDF y la fecha de captura. Lo que la fuente no publi
 (plazas, cupos, grupos) no se sirve: la salida lo dice. `--age N` filtra por los
 tramos de edad que la fuente escribe; sin tramo publicado, no se adivina. `sports swim`
 es el atajo de `courses` con la familia de actividades acuáticas (incluida la adaptada
-y la de embarazadas). Ningún test depende de `pdftotext` (se verifica con el `PATH`
-sin él).
+y la de embarazadas). Ningún test depende de `pdftotext`: los del parser leen las capturas de texto y
+`scripts/check_pdf_engine.sh` incluye el paquete `internal/source/dep-web/` para
+probar el camino PDF en una máquina sin la herramienta.
