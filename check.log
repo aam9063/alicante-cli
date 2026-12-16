@@ -1,0 +1,118 @@
+==> gofmt
+==> go build ./...
+==> go vet ./...
+==> staticcheck ./...
+==> govulncheck ./...
+=== Symbol Results ===
+
+No vulnerabilities found.
+
+Your code is affected by 0 vulnerabilities.
+This scan also found 0 vulnerabilities in packages you import and 2
+vulnerabilities in modules you require, but your code doesn't appear to call
+these vulnerabilities.
+Use '-show verbose' for more details.
+==> go test ./...
+ok  	github.com/aam9063/alicante-cli/cmd/alicante	0.238s
+ok  	github.com/aam9063/alicante-cli/internal/agentdocs	0.312s
+ok  	github.com/aam9063/alicante-cli/internal/app	3.811s
+ok  	github.com/aam9063/alicante-cli/internal/archtest	14.240s
+ok  	github.com/aam9063/alicante-cli/internal/cli	36.105s
+ok  	github.com/aam9063/alicante-cli/internal/config	0.609s
+ok  	github.com/aam9063/alicante-cli/internal/deadline	0.328s
+ok  	github.com/aam9063/alicante-cli/internal/errs	0.347s
+ok  	github.com/aam9063/alicante-cli/internal/filter	0.322s
+ok  	github.com/aam9063/alicante-cli/internal/httpx	5.079s
+ok  	github.com/aam9063/alicante-cli/internal/mcp	1.630s
+ok  	github.com/aam9063/alicante-cli/internal/model	0.620s
+ok  	github.com/aam9063/alicante-cli/internal/output	0.378s
+ok  	github.com/aam9063/alicante-cli/internal/pdftext	7.038s
+ok  	github.com/aam9063/alicante-cli/internal/source/agua	1.061s
+ok  	github.com/aam9063/alicante-cli/internal/source/aire	1.061s
+ok  	github.com/aam9063/alicante-cli/internal/source/bdns	1.112s
+ok  	github.com/aam9063/alicante-cli/internal/source/boe	1.510s
+ok  	github.com/aam9063/alicante-cli/internal/source/bolsas	0.138s
+ok  	github.com/aam9063/alicante-cli/internal/source/cita	1.066s
+ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	1.436s
+ok  	github.com/aam9063/alicante-cli/internal/source/dogv	0.734s
+ok  	github.com/aam9063/alicante-cli/internal/source/eco	1.072s
+ok  	github.com/aam9063/alicante-cli/internal/source/edictos	0.751s
+ok  	github.com/aam9063/alicante-cli/internal/source/equip	1.067s
+ok  	github.com/aam9063/alicante-cli/internal/source/grua	1.023s
+ok  	github.com/aam9063/alicante-cli/internal/source/guia	1.012s
+ok  	github.com/aam9063/alicante-cli/internal/source/incidencias	1.061s
+ok  	github.com/aam9063/alicante-cli/internal/source/movilidad	5.890s
+ok  	github.com/aam9063/alicante-cli/internal/source/normativa	182.205s
+ok  	github.com/aam9063/alicante-cli/internal/source/oposiciones	0.345s
+ok  	github.com/aam9063/alicante-cli/internal/source/perdidos	1.086s
+ok  	github.com/aam9063/alicante-cli/internal/source/placsp	1.084s
+ok  	github.com/aam9063/alicante-cli/internal/source/playas	1.067s
+ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.486s
+ok  	github.com/aam9063/alicante-cli/internal/source/pmva	2.442s
+ok  	github.com/aam9063/alicante-cli/internal/source/promociones	1.081s
+ok  	github.com/aam9063/alicante-cli/internal/source/sede	1.025s
+ok  	github.com/aam9063/alicante-cli/internal/source/tramites	1.004s
+ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	4.214s
+ok  	github.com/aam9063/alicante-cli/internal/source/tributos	1.011s
+ok  	github.com/aam9063/alicante-cli/internal/source/web	4.508s
+ok  	github.com/aam9063/alicante-cli/internal/source/zbe	0.864s
+ok  	github.com/aam9063/alicante-cli/internal/store	4.729s
+ok  	github.com/aam9063/alicante-cli/internal/tui	0.716s
+ok  	github.com/aam9063/alicante-cli/internal/watch	5.867s
+?   	github.com/aam9063/alicante-cli/schemas	[no test files]
+?   	github.com/aam9063/alicante-cli/scripts/cmdtree	[no test files]
+?   	github.com/aam9063/alicante-cli/tools	[no test files]
+ok  	github.com/aam9063/alicante-cli/tools/drawbanner	0.352s
+ok  	github.com/aam9063/alicante-cli/tools/drawbanner/banner	0.345s
+?   	github.com/aam9063/alicante-cli/tools/tuipreview	[no test files]
+==> tui-smoke
+ok  	github.com/aam9063/alicante-cli/internal/tui	0.520s
+==> scripts/lint_comments.sh
+lint_comments: OK (sin comentarios narrativos, //nolint sin motivo ni TODO sin ID)
+==> scripts/scan_pii.sh
+scan_pii: OK (sin DNI, NIE, teléfonos ni correos en testdata/)
+==> scripts/scan_pii.sh --self-test
+scan_pii: self-test against testdata/pii fixtures
+OK: detecta testdata/pii/bad/dni.txt:
+    testdata/pii/bad/dni.txt:1: DNI: 87654321X
+    testdata/pii/bad/dni.txt:2: DNI: 87654321X
+OK: detecta testdata/pii/bad/dni-separators.txt:
+    testdata/pii/bad/dni-separators.txt:1: DNI: 87.654.321-X
+    testdata/pii/bad/dni-separators.txt:2: DNI: 87-654-321-X
+    testdata/pii/bad/dni-separators.txt:3: DNI: 87654321 X
+OK: detecta testdata/pii/bad/nie.txt:
+    testdata/pii/bad/nie.txt:1: NIE: Y1234567X
+    testdata/pii/bad/nie.txt:2: NIE: Y1234567X
+OK: detecta testdata/pii/bad/phone.txt:
+    testdata/pii/bad/phone.txt:1: TELEFONO: 612345678
+    testdata/pii/bad/phone.txt:2: TELEFONO: 612 345 678
+OK: detecta testdata/pii/bad/phone-groups.txt:
+    testdata/pii/bad/phone-groups.txt:1: TELEFONO: 612 34 56 78
+    testdata/pii/bad/phone-groups.txt:2: TELEFONO: 612 34 56 78
+    testdata/pii/bad/phone-groups.txt:3: TELEFONO: 965 12 34 56
+    testdata/pii/bad/phone-groups.txt:4: TELEFONO: 600 123 123
+OK: detecta testdata/pii/bad/email.txt:
+    testdata/pii/bad/email.txt:1: CORREO: persona@ejemplo.es
+    testdata/pii/bad/email.txt:2: CORREO: otra.persona@dominio.es
+OK: detecta testdata/pii/bad/latin1.txt:
+    testdata/pii/bad/latin1.txt:2: DNI: 12345678Z
+    testdata/pii/bad/latin1.txt:3: TELEFONO: 612 34 56 78
+OK: detecta testdata/pii/bad/utf8.txt:
+    testdata/pii/bad/utf8.txt:2: DNI: 12345678Z
+    testdata/pii/bad/utf8.txt:3: TELEFONO: 612 34 56 78
+OK: salta la captura binaria (NUL) testdata/pii/bad/binary-nul.txt
+OK: sin falsos positivos en testdata/pii/scrubbed
+OK: testdata/pii solo contiene los ficheros permitidos (bad/, scrubbed/, README.md)
+==> scripts/check_legal.sh
+check_legal: OK (cada fuente de internal/source/ tiene fila firmada en docs/legal.md)
+==> scripts/check_feature_map.sh
+check_feature_map: OK (cada fila del índice de alicante tiene entrada en docs/feature-map.md y se ejecuta, y cada comando del árbol tiene fila en el índice)
+==> scripts/check_pdf_engine.sh
+check_pdf_engine: running without '/mingw64/bin' on PATH
+ok  	github.com/aam9063/alicante-cli/internal/pdftext	2.455s
+ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.192s
+ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	3.845s
+ok  	github.com/aam9063/alicante-cli/internal/source/pmva	1.016s
+check_pdf_engine: OK (the PDF packages pass on a machine with no PDF tool)
+==> check: OK
+EXIT=0

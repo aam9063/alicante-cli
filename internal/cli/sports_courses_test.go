@@ -257,3 +257,17 @@ func TestSportsCoursesValidatesAgainstItsSchema(t *testing.T) {
 		return envelopeItems(buf.Bytes())
 	})
 }
+
+// TestSportsCoursesAliasEqualsRow: the Spanish route `deportes cursos`
+// runs the same row and prints the same catalogue as `sports courses`.
+func TestSportsCoursesAliasEqualsRow(t *testing.T) {
+	withCoursesFixtures(t)
+	rowOut, rowErr, rowCode := runMain("sports", "courses")
+	aliasOut, aliasErr, aliasCode := runMain("deportes", "cursos")
+	if rowCode != 0 || aliasCode != 0 {
+		t.Fatalf("codes %d/%d, stderr %q / %q", rowCode, aliasCode, rowErr, aliasErr)
+	}
+	if rowOut != aliasOut {
+		t.Errorf("the alias prints something else")
+	}
+}
