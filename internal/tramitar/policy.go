@@ -72,24 +72,32 @@ var (
 // forbiddenFieldTerms are the P-13 rule 2 terms, Spanish and Valencian, one
 // source for both the matching (tokenized below) and the plan output.
 var forbiddenFieldTerms = []string{
-	"contraseña", "contrasenya", "password", "passwd",
+	"contraseña", "contrasenya", "clau d'accés", "password", "passwd",
 	"PIN", "PUK", "OTP",
 	"código de verificación", "codi de verificació",
+	"código SMS", "codi SMS",
 	"tarjeta", "targeta", "CVV", "CVC", "IBAN",
+	"cuenta bancaria", "compte bancari",
 }
 
 // signatureButtonTerms are the P-13 rule 3 labels: the ones the spec names
 // plus their Valencian and inflected forms.
 var signatureButtonTerms = []string{
-	"Firmar", "Signar", "Firma electrónica", "Signatura electrònica",
-	"AutoFirma", "Cl@ve Firma", "Sign",
+	"Firmar", "Signar", "Firma", "Signatura", "Firma electrónica",
+	"Signatura electrònica", "AutoFirma", "Cl@ve Firma", "Signature", "Sign",
 }
 
-// presentingButtonTerms are the P-13 rule 4 labels, Spanish and Valencian.
+// presentingButtonTerms are the P-13 rule 4 labels, Spanish and Valencian,
+// with the noun and gerund forms of the same act so a "Realizar el pago" or an
+// "Enviando" button cannot slip past --confirm.
 var presentingButtonTerms = []string{
 	"enviar", "presentar", "registrar", "solicitar", "sol·licitar",
 	"confirmar", "finalizar", "finalitzar", "tramitar", "pagar",
 	"aceptar", "acceptar",
+	"pago", "pagament", "envío", "envio", "enviando", "enviament",
+	"presentación", "presentacio", "solicitud", "sollicitud",
+	"confirmación", "confirmacio", "finalización", "finalitzacio",
+	"tramitación", "tramitacio", "aceptación", "acceptacio",
 }
 
 // Forbidden autocomplete values, by the HTML autofill vocabulary: passwords,
@@ -107,9 +115,9 @@ var safeguards = []string{
 	"4. Los botones que presentan (enviar, presentar, registrar, solicitar, confirmar, finalizar, tramitar, pagar, aceptar) exigen --confirm. Sin él: código 2 confirmation_required y una captura de lo que se va a presentar para enseñarla.",
 	"5. Adjuntar archivos lo hace la persona en la ventana.",
 	"6. Fuera de los dominios de la sede del trámite, la sesión pasa a outside y no hace nada más.",
-	"7. La URL de conexión del navegador nunca sale en la salida: vive en un fichero 0600 que close borra con el perfil y las capturas. Una sesión caducada (20 minutos por defecto, de 5 a 60) se cierra sola.",
-	"8. Los campos del formulario se leen en vivo (etiqueta, tipo, opciones, obligatorio), nunca escritos a mano.",
-	"9. Una acción por comando, sin bucles ni reintentos de clic; si un clic no cambia la página, se dice y se para.",
+	"7. La URL de conexión del navegador (en Browserbase lleva una clave) nunca sale en la salida: vive en un fichero 0600 que close borra con el perfil y las capturas. Una sesión caducada (20 minutos por defecto, de 5 a 60) se cierra sola.",
+	"8. Los campos del formulario no están escritos a mano: se leen en vivo (etiqueta, tipo, opciones, obligatorio), porque detrás de Cl@ve no se puede mirar sin identificarse y las sedes cambian.",
+	"9. Una acción por comando, sin bucles ni reintentos de clic. Si un clic no cambia la página, se dice y se para.",
 	"10. Sin navegador disponible: código 6 browser_unavailable y el handoff, que siempre funciona.",
 }
 
@@ -324,7 +332,7 @@ var phaseInfos = map[Phase]PhaseInfo{
 	},
 	PhaseForm: {
 		Phase:            PhaseForm,
-		Next:             "Rellena los campos del formulario, hacen una captura y revisan el botón que presenta antes de pulsarlo con --confirm.",
+		Next:             "Rellena los campos del formulario y revisa, con una captura, el botón que presenta antes de pulsarlo con --confirm.",
 		MessageForPerson: "Ya estás identificado. Dime qué datos pongo en cada campo o rellénalos tú; los campos se leen de la página y no se guardan.",
 		MayReadDOM:       true,
 		MayWrite:         true,
@@ -401,7 +409,7 @@ func normalizeHost(host string) string {
 // domain.
 func isIdentification(host, path string) bool {
 	if host == w2Host {
-		p := strings.TrimSuffix(path, "/")
+		p := strings.TrimSuffix(strings.ToLower(path), "/")
 		if p == w2IdentificationPath || strings.HasPrefix(p, w2IdentificationPath+"/") {
 			return true
 		}
@@ -541,6 +549,12 @@ func tokenize(s string) []string {
 	for _, r := range strings.ToLower(s) {
 		if r == '·' || r == '•' {
 			// The Valencian middle dot joins the word: sol·licitar.
+			continue
+		}
+		if unicode.Is(unicode.Mn, r) {
+			// Combining marks (a decomposed ñ or ò) belong to the letter
+			// before them: dropping them keeps "Contra" + n + U+0303 + "a"
+			// as one token, contrasena.
 			continue
 		}
 		if folded, ok := foldAccent(r); ok {

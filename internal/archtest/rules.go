@@ -14,8 +14,9 @@
 //     time.LoadLocation) is pure arithmetic and stays allowed;
 //   - internal/tramitar is pure: no browser (internal/browser, chromedp), no
 //     data layer (internal/source, internal/httpx, internal/store,
-//     internal/app), no net/http and no os/exec. The policy of ARRANQUE §5.5
-//     is judged in tests, not driven by a browser.
+//     internal/app), no network stack (net except the pure net/url parsing
+//     that policy.go needs, net/http, crypto/tls), no syscall and no os/exec.
+//     The policy of ARRANQUE §5.5 is judged in tests, not driven by a browser.
 //
 // The rules are evaluated over the output of `go list -json ./...`, not over a
 // hardcoded file list: any package added later is scanned automatically. A rule
@@ -328,8 +329,12 @@ func checkLayerTalksToApp(own, rimp, origin string, v *[]Violation) {
 // applying the moment the package exists.
 //
 // tramitarForbiddenImports lists the import roots that must never appear in the
-// package, and chromedp is matched as a substring because the browser driver's
-// import path carries its module and subpackage names.
+// package (the browser layer, the data layer, net/http and os/exec), and
+// chromedp is matched as a substring because the browser driver's import path
+// carries its module and subpackage names. On top of that list,
+// checkTramitarIsPure forbids the rest of the network stack: every net root
+// except net/url (the pure URL parsing policy.go uses), plus crypto/tls and
+// syscall.
 
 var tramitarForbiddenImports = []string{
 	"internal/browser",
@@ -354,6 +359,22 @@ func checkTramitarIsPure(own, imp string, v *[]Violation) {
 		if imp == root || strings.HasPrefix(imp, root+"/") {
 			addViolation(v, own, RuleTramitarIsPure,
 				"imports %s; internal/tramitar is pure: no browser, no network, no data layer, no os/exec", imp)
+			return
+		}
+	}
+	// The rest of the network stack, beyond net/http: net/url stays allowed
+	// because it is pure parsing (policy.go classifies and redacts URLs with
+	// it), but the raw net package, any other net subpackage (dialing),
+	// crypto/tls and the syscall layer underneath are network.
+	if imp == "net" || (strings.HasPrefix(imp, "net/") && imp != "net/url") {
+		addViolation(v, own, RuleTramitarIsPure,
+			"imports %s; internal/tramitar is pure: no network, net/url is the only allowed net import (pure parsing)", imp)
+		return
+	}
+	for _, root := range []string{"crypto/tls", "syscall"} {
+		if imp == root || strings.HasPrefix(imp, root+"/") {
+			addViolation(v, own, RuleTramitarIsPure,
+				"imports %s; internal/tramitar is pure: no TLS, no syscall layer", imp)
 			return
 		}
 	}
