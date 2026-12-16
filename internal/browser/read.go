@@ -14,8 +14,13 @@ package browser
 //  2. On a sede page the DOM is read (GuardRead passes there by definition,
 //     and it is called anyway: the policy owns the decision), and the phase
 //     derives from the page, in this order:
-//     a. the URL path, lowercased, names the act: "firma" or "sign" →
-//     PhaseSignature; "justificante" or "receipt" → PhaseReceipt;
+//     a. the URL path, lowercased and stripped of query and fragment, names the act
+//     (JD-A-004): a whole token of the policy's tokenizer (tramitar.Tokenize)
+//     from {firma, firmar, signar, signatura, sign} → PhaseSignature; from
+//     {justificante, justificant, resguardo, receipt} → PhaseReceipt. Whole
+//     tokens, never substrings: "/confirmacion" and "/asignacion" contain
+//     neither a whole "firma" nor a whole "sign" token, so they are
+//     ordinary sede pages;
 //     b. otherwise, any button label that tramitar.ClassifyButton calls a
 //     signature button → PhaseSignature;
 //     c. otherwise, the page has editable fields (input, select or textarea
@@ -24,6 +29,7 @@ package browser
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/chromedp/chromedp"
@@ -54,17 +60,35 @@ type Button struct {
 	Ref   string `json:"ref"`
 }
 
-// phasePathMarkers maps a lowercased URL path substring to the phase it
-// names. The path is the act itself: the guard for the phase it carries is
-// the policy's.
-var phasePathMarkers = []struct {
-	marker string
+// phasePathTokens maps the tokens of the lowercased URL path (folded and
+// split by the policy's tokenizer, shared through tramitar.Tokenize) to the
+// phase they name. The path is the act itself: the guard for the phase it
+// carries is the policy's.
+var phasePathTokens = []struct {
+	tokens []string
 	phase  tramitar.Phase
 }{
-	{"firma", tramitar.PhaseSignature},
-	{"sign", tramitar.PhaseSignature},
-	{"justificante", tramitar.PhaseReceipt},
-	{"receipt", tramitar.PhaseReceipt},
+	{[]string{"firma", "firmar", "signar", "signatura", "sign"}, tramitar.PhaseSignature},
+	{[]string{"justificante", "justificant", "resguardo", "receipt"}, tramitar.PhaseReceipt},
+}
+
+// phaseFromPath applies the path rule of the phase: it strips the query and
+// the fragment of the URL, folds and splits the lowercased path with
+// tramitar.Tokenize, and reports the phase of the first whole token that
+// names an act. ok is false when no token names one: the caller goes on to
+// the buttons and the fields of the page.
+func phaseFromPath(raw string) (tramitar.Phase, bool) {
+	tokens := tramitar.Tokenize(pathOf(raw))
+	for _, m := range phasePathTokens {
+		for _, token := range tokens {
+			for _, want := range m.tokens {
+				if token == want {
+					return m.phase, true
+				}
+			}
+		}
+	}
+	return "", false
 }
 
 // Phase reports the phase of the current page. It reads the DOM only on a
@@ -89,11 +113,9 @@ func (s *Session) Phase() (tramitar.Phase, error) {
 	if err := tramitar.GuardRead(url, s.sede); err != nil {
 		return "", err
 	}
-	path := pathOf(url)
-	for _, m := range phasePathMarkers {
-		if strings.Contains(path, m.marker) {
-			return m.phase, nil
-		}
+	phase, ok := phaseFromPath(url)
+	if ok {
+		return phase, nil
 	}
 	buttons, err := s.Buttons()
 	if err != nil {
@@ -184,20 +206,44 @@ type domField struct {
 	Options      []string `json:"options"`
 }
 
-// fieldsJS collects the editable fields of the page: input (not hidden, not
-// submit-like), select and textarea, not disabled and laid out. The label is
-// the one the person reads: the bound label element, else aria-label, else
-// the placeholder, else the name.
+// fieldsJS collects the editable fields of the page with the shared
+// collection of editableJS: Fields and Fill must judge and write exactly the
+// same element list (JD-A-001).
 func fieldsJS() string {
 	return `(() => {
-  const els = [...document.querySelectorAll('input,select,textarea')]
+` + editableJS + `
+  return editable.map(el => {
+    const opts = el.tagName === 'SELECT'
+      ? [...el.querySelectorAll('option')].map(o => o.textContent.trim()).filter(t => t !== '')
+      : [];
+    return {
+      tag: el.tagName.toLowerCase(),
+      type: (el.getAttribute('type') || (el.tagName === 'INPUT' ? 'text' : '')).toLowerCase(),
+      name: el.name || '',
+      label: labelOf(el),
+      autocomplete: el.getAttribute('autocomplete') || '',
+      required: el.required === true,
+      options: opts
+    };
+  });
+})()`
+}
+
+// editableJS is the element collection and the label computation that Fields
+// and Fill share (JD-A-001): the same visibility check (offsetParent, so a
+// display:none input is invisible to both), the same type exclusions and the
+// same label fallbacks (bound label, aria-label, placeholder, name). It is
+// not a valid expression on its own: fieldsJS and fillJS splice it inside
+// their own IIFE.
+const editableJS = `
+  const editable = [...document.querySelectorAll('input,select,textarea')]
     .filter(el => {
       if (el.disabled) return false;
       const t = (el.getAttribute('type') || (el.tagName === 'INPUT' ? 'text' : '')).toLowerCase();
       if (['hidden', 'submit', 'button', 'image', 'reset'].includes(t)) return false;
       return el.offsetParent !== null || el.tagName === 'SELECT';
     });
-  return els.map(el => {
+  const labelOf = (el) => {
     let label = '';
     if (el.id) {
       const lab = document.querySelector('label[for="' + CSS.escape(el.id) + '"]');
@@ -206,21 +252,8 @@ func fieldsJS() string {
     if (!label) label = (el.getAttribute('aria-label') || '').trim();
     if (!label) label = (el.getAttribute('placeholder') || '').trim();
     if (!label) label = el.name || '';
-    const opts = el.tagName === 'SELECT'
-      ? [...el.querySelectorAll('option')].map(o => o.textContent.trim()).filter(t => t !== '')
-      : [];
-    return {
-      tag: el.tagName.toLowerCase(),
-      type: (el.getAttribute('type') || '').toLowerCase(),
-      name: el.name || '',
-      label: label,
-      autocomplete: el.getAttribute('autocomplete') || '',
-      required: el.required === true,
-      options: opts
-    };
-  });
-})()`
-}
+    return label;
+  };`
 
 // buttonsJS collects the visible buttons: button elements and submit inputs.
 func buttonsJS() string {
@@ -241,10 +274,13 @@ func runJS[T any](ctx context.Context, script string) (T, error) {
 	return chromedp.Run(ctx, chromedp.Evaluate[T](script))
 }
 
-// pathOf returns the lowercased path of a URL, for the phase markers; a URL
-// that does not parse has no path.
+// pathOf returns the lowercased path of a URL, with the query and the
+// fragment stripped, for the phase tokens (JD-A-004); a URL that does not
+// parse has no path.
 func pathOf(raw string) string {
-	// The policy already classified this URL once; the second parse is
-	// pure and keeps the marker rule honest for paths with %-escapes.
-	return strings.ToLower(strings.SplitN(raw, "?", 2)[0])
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u == nil {
+		return ""
+	}
+	return strings.ToLower(u.Path)
 }

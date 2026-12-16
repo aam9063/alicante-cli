@@ -22,12 +22,22 @@ import (
 // again; it never retries the click.
 const clickSettleTimeout = 5 * time.Second
 
+// settleJS is the settle probe: a body-existence check so the caller reads
+// the phase of the page the click navigated to. It runs only on a sede page
+// (JD-A-005): on an identification or outside page no script touches the
+// page at all.
+const settleJS = `(() => document.body !== null)()`
+
 // Fill writes value into the field with the given ref, after the policy
 // allows the page and the field (GuardWrite with the live Field: rule 2 and
 // rule 5 of the safeguards; the forbidden fields are the person's, and the
 // file inputs too). The ref is the opaque handle of the last live read: Fill
 // re-reads the fields first, so the write always lands on what the page says
-// now, and fails when the ref no longer exists.
+// now, and fails when the ref no longer exists. The fill re-verifies inside
+// the page that the element at the ref's index is still the judged field
+// (same tag, type, name, autocomplete and label, JD-A-001): if the page
+// changed between the read and the write, nothing is written and a typed
+// Spanish error says so.
 func (s *Session) Fill(ref string, value string) error {
 	if err := s.alive(); err != nil {
 		return err
@@ -64,28 +74,54 @@ func (s *Session) Fill(ref string, value string) error {
 	}); err != nil {
 		return err
 	}
-	if _, err := runJS[string](s.ctx, fillJS(index, value)); err != nil {
+	status, err := runJS[string](s.ctx, fillJS(index, live, value))
+	if err != nil {
 		return s.browserGone(err)
 	}
-	return nil
+	switch status {
+	case "ok":
+		return nil
+	case "missing":
+		return errs.New(errs.TypeNotFound,
+			"El campo ya no está en la página: la página cambió desde la lectura; lee los campos de nuevo y usa su ref. No se ha escrito nada.")
+	default:
+		return errs.New(errs.TypeNotFound,
+			"El campo cambió en la página desde la lectura: no se escribe sobre un campo distinto del que se leyó y se juzgó. Lee los campos de nuevo y usa su ref.")
+	}
 }
 
-// fillJS writes the value into the element at index of the editable list and
-// fires the input and change events, like a person's typing. The value
-// travels JSON-encoded, never by string concatenation.
-func fillJS(index int, value string) string {
+// fillJS writes the value into the element at index of the shared editable
+// list, but only after re-verifying inside the page that the element is
+// still the one Fields judged (tag, type, name, autocomplete and the label
+// computed with the shared labelOf, JD-A-001). If the element is gone it
+// returns "missing", if it no longer matches "mismatch": in both cases
+// nothing is written. The value and the judged attributes travel
+// JSON-encoded, never by string concatenation.
+func fillJS(index int, judged Field, value string) string {
 	encoded, _ := json.Marshal(value)
+	tag, _ := json.Marshal(judged.Tag)
+	typ, _ := json.Marshal(judged.Type)
+	name, _ := json.Marshal(judged.Name)
+	ac, _ := json.Marshal(judged.Autocomplete)
+	label, _ := json.Marshal(judged.Label)
 	return fmt.Sprintf(`(() => {
-  const els = [...document.querySelectorAll('input,select,textarea')]
-    .filter(el => !el.disabled && (el.getAttribute('type') || '').toLowerCase() !== 'hidden');
-  const el = els[%d];
-  if (!el) throw new Error('field gone');
+%s
+  const el = editable[%d];
+  if (!el) return 'missing';
+  const t = (el.getAttribute('type') || (el.tagName === 'INPUT' ? 'text' : '')).toLowerCase();
+  if (el.tagName.toLowerCase() !== %s
+      || t !== %s
+      || (el.name || '') !== %s
+      || (el.getAttribute('autocomplete') || '') !== %s
+      || labelOf(el) !== %s) {
+    return 'mismatch';
+  }
   el.focus();
   el.value = %s;
   el.dispatchEvent(new Event('input', {bubbles: true}));
   el.dispatchEvent(new Event('change', {bubbles: true}));
-  return String(el.value.length);
-})()`, index, string(encoded))
+  return 'ok';
+})()`, editableJS, index, string(tag), string(typ), string(name), string(ac), string(label), string(encoded))
 }
 
 // Click presses the button whose label matches, after the policy allows the
@@ -122,29 +158,56 @@ func (s *Session) Click(label string, confirm bool) error {
 		return errs.Newf(errs.TypeNotFound,
 			"No hay ningún botón «%s» visible en la página: lee los botones de nuevo con la sesión.", label)
 	}
-	if _, err := runJS[bool](s.ctx, clickJS(index)); err != nil {
+	status, err := runJS[string](s.ctx, clickJS(index, label))
+	if err != nil {
 		return s.browserGone(err)
+	}
+	switch status {
+	case "ok":
+	case "missing":
+		return errs.Newf(errs.TypeNotFound,
+			"No hay ningún botón «%s» visible en la página: la página cambió desde la lectura; lee los botones de nuevo con la sesión. No se ha pulsado nada.", label)
+	default:
+		return errs.New(errs.TypeNotFound,
+			"El botón cambió en la página desde la lectura: no se pulsa un botón distinto del que se leyó y se juzgó. Lee los botones de nuevo con la sesión.")
 	}
 	// One action per command (safeguard 9): the click is pressed once and
 	// the session waits, bounded, for the page to be ready again, so the
 	// caller reads the phase of the new page. A navigation that does not
-	// settle is not retried: the caller sees the old phase and stops.
+	// settle is not retried: the caller sees the old phase and stops. The
+	// wait itself touches the page, so it runs only when the landed page is
+	// a sede page (JD-A-005): on identification or outside, nothing more.
+	current, err := chromedp.Run(s.ctx, chromedp.Location())
+	if err != nil {
+		return s.browserGone(err)
+	}
+	if tramitar.ClassifyURL(current, s.sede) != tramitar.URLSede {
+		return nil
+	}
 	waitCtx, waitCancel := context.WithTimeout(s.ctx, clickSettleTimeout)
 	defer waitCancel()
-	_, _ = runJS[bool](waitCtx, `(() => document.body !== null)()`)
+	_, _ = runJS[bool](waitCtx, settleJS)
 	return nil
 }
 
-// clickJS presses the button at index of the visible button list.
-func clickJS(index int) string {
+// clickJS presses the button at index of the visible button list, but only
+// after verifying inside the page that the element's visible label is still
+// the judged one: trimmed, lowercased, accents folded (NFD, the same folds
+// the policy's tokenizer applies) and the Valencian middle dot joined. If it
+// no longer matches it returns "mismatch" and nothing is clicked (JD-A-007).
+func clickJS(index int, label string) string {
+	encoded, _ := json.Marshal(label)
 	return fmt.Sprintf(`(() => {
   const els = [...document.querySelectorAll('button,input[type="submit"]')]
     .filter(el => !el.disabled && el.offsetParent !== null);
   const el = els[%d];
-  if (!el) throw new Error('button gone');
+  if (!el) return 'missing';
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[·•]/g, '').trim();
+  const seen = el.tagName === 'BUTTON' ? el.textContent : (el.value || el.textContent || '');
+  if (norm(seen) !== norm(%s)) return 'mismatch';
   el.click();
-  return true;
-})()`, index)
+  return 'ok';
+})()`, index, string(encoded))
 }
 
 // Shot saves a PNG of the page at path, after the policy allows it

@@ -23,7 +23,10 @@
 //
 // The connection URL never comes out in a message, a log or an error: every
 // place a browser URL could reach the output passes through
-// tramitar.RedactConnectionURL, which keeps only scheme and host.
+// tramitar.RedactConnectionURL, which keeps only scheme and host, and every
+// diagnostic built from an external error goes through tramitar.RedactURLs,
+// which applies the same redaction to every ws/wss/http(s) URL embedded in
+// the text.
 package browser
 
 import (
@@ -158,37 +161,48 @@ func Open(opts Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	s := &Session{
-		provider: res.provider,
-		sede:     append([]string(nil), opts.SedeDomains...),
-		deadline: time.Now().Add(ttl),
-		wsURL:    res.wsURL,
-		liveURL:  os.Getenv(envLiveURL),
-	}
 	// The parent carries the TTL of the session (safeguard 7): when it
 	// expires, the browser stops. Its cancel travels with the Session, and
 	// Close calls it together with the browser context cancel.
 	parent, pcancel := context.WithTimeout(context.Background(), ttl)
-	s.parentCancel = pcancel
+	return openOn(parent, pcancel, res, ttl, opts)
+}
 
+// openOn starts the resolved provider on the given TTL parent. Every error
+// branch cancels the parent before returning (JD-A-006): a failed Open must
+// leave no TTL context ticking behind, on the start failure and on the
+// forced-allocation failure alike (there Close cancels it through
+// s.parentCancel, set before the browser context is created).
+func openOn(parent context.Context, pcancel context.CancelFunc, res resolvedProvider, ttl time.Duration, opts Options) (*Session, error) {
+	s := &Session{
+		provider:     res.provider,
+		sede:         append([]string(nil), opts.SedeDomains...),
+		deadline:     time.Now().Add(ttl),
+		parentCancel: pcancel,
+		wsURL:        res.wsURL,
+		liveURL:      os.Getenv(envLiveURL),
+	}
+	fail := func(err error) (*Session, error) {
+		pcancel()
+		return nil, err
+	}
 	switch res.provider {
 	case ProviderLocal:
 		if err := s.startLocal(parent, opts); err != nil {
-			return nil, err
+			return fail(err)
 		}
 	case ProviderCDP:
 		if err := s.startCDP(parent); err != nil {
-			return nil, err
+			return fail(err)
 		}
 	default:
-		return nil, errs.New(errs.TypeInternal, "Error inesperado: proveedor desconocido tras la resolución.")
+		return fail(errs.New(errs.TypeInternal, "Error inesperado: proveedor desconocido tras la resolución."))
 	}
 
 	// Force the allocation now, so a browser that cannot start fails here
 	// with browser_unavailable instead of failing later, mid-action.
 	if _, err := chromedp.Run(s.ctx, chromedp.Location()); err != nil {
-		s.Close()
+		_ = s.Close()
 		return nil, unavailable("El navegador no arranca", err, s.wsURL)
 	}
 	return s, nil
@@ -245,7 +259,9 @@ func (s *Session) startCDP(parent context.Context) error {
 
 // unavailable builds the browser_unavailable error of a browser that cannot
 // start or is gone. The connection URL, if any, only comes out redacted; the
-// detail is for stderr and never carries the endpoint.
+// detail is for stderr and never carries the endpoint: the cause is a
+// chromedp or dial error whose text can embed a ws:// or http(s):// URL, so
+// it goes through tramitar.RedactURLs (JD-A-002).
 func unavailable(what string, cause error, wsURL string) error {
 	message := what + "; sin navegador no hay sesión de tramitar: revisa la instalación o usa el handoff, que siempre funciona."
 	if wsURL != "" {
@@ -260,16 +276,18 @@ func unavailable(what string, cause error, wsURL string) error {
 }
 
 // detailOf keeps diagnostics on stderr only; the typed errors already carry a
-// safe Spanish message, so those are reused as detail.
+// safe Spanish message, so those are reused as detail. Any other cause is an
+// external error whose text can embed a browser URL: it is redacted before it
+// can reach the output.
 func detailOf(err error) string {
 	if err == nil {
 		return ""
 	}
 	var e *errs.Error
 	if errors.As(err, &e) {
-		return e.Message
+		return tramitar.RedactURLs(e.Message)
 	}
-	return err.Error()
+	return tramitar.RedactURLs(err.Error())
 }
 
 // Close ends the session: the browser stops and the temporary profile
@@ -315,7 +333,9 @@ func (s *Session) alive() error {
 // the policy: the session starts where the caller starts it, and a page
 // outside the sede simply turns the session outside (ClassifyURL decides),
 // where the guards stop every read, write, click and capture. One navigation
-// per call, no retries: the caller reads CurrentURL or Phase afterwards.
+// per call, no retries: the caller reads CurrentURL or Phase afterwards. The
+// settle probe runs only when the page is a sede page (JD-A-005): on an
+// identification or outside page no script touches the page at all.
 func (s *Session) Navigate(rawURL string) error {
 	if err := s.alive(); err != nil {
 		return err
@@ -323,9 +343,16 @@ func (s *Session) Navigate(rawURL string) error {
 	if _, err := chromedp.Run(s.ctx, chromedp.Navigate(rawURL)); err != nil {
 		return s.browserGone(err)
 	}
+	current, err := chromedp.Run(s.ctx, chromedp.Location())
+	if err != nil {
+		return s.browserGone(err)
+	}
+	if tramitar.ClassifyURL(current, s.sede) != tramitar.URLSede {
+		return nil
+	}
 	waitCtx, waitCancel := context.WithTimeout(s.ctx, clickSettleTimeout)
 	defer waitCancel()
-	_, _ = runJS[bool](waitCtx, `(() => document.body !== null)()`)
+	_, _ = runJS[bool](waitCtx, settleJS)
 	return nil
 }
 
@@ -375,5 +402,5 @@ func (s *Session) browserGone(err error) error {
 		return errs.New(errs.TypeBrowserUnavailable,
 			"La sesión de tramitar ha caducado o el navegador se ha cerrado: ábrela de nuevo o usa el handoff.")
 	}
-	return errs.Newf(errs.TypeInternal, "Error inesperado del navegador: %v.", err)
+	return errs.Newf(errs.TypeInternal, "Error inesperado del navegador: %v.", tramitar.RedactURLs(err.Error()))
 }

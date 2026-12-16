@@ -5,6 +5,11 @@
   <h1>Sede electrónica falsa · formulario</h1>
   <p>Página sintética de prueba; los datos que se rellenan no salen de aquí.</p>
   <form action="/justificante" method="post">
+    <!-- JD-A-001: input de contraseña invisible delante de todo el resto.
+         No debe salir en Fields (no es visible) y Fill no debe escribirlo
+         nunca, ni por índice ni por despiste. -->
+    <input name="clave_oculta" type="password" style="display:none">
+
     <label for="nombre">Nombre</label>
     <input id="nombre" name="nombre" type="text" autocomplete="name" required>
 
