@@ -100,7 +100,7 @@ type SportsRefundResult struct {
 
 // The notices of the two rows.
 const (
-	sportsPricesNotice   = "Los precios y las bonificaciones se citan de la ordenanza del precio público vigente, artículo por artículo, tal como el documento los publica: no se resume ni se concluye elegibilidad. Las bonificaciones del 50 % de la ordenanza exigen estar empadronado en Alicante (o licencia federativa por club de la ciudad, donde el texto lo dice)."
+	sportsPricesNotice   = "Los precios y las bonificaciones se citan de la ordenanza del precio público vigente, artículo por artículo, tal como el documento los publica: no se resume ni se concluye elegibilidad. Las bonificaciones de la ordenanza exigen estar empadronado en la ciudad de Alicante, como el propio texto dice."
 	sportsPricesDegraded = "El lector de PDF de este entorno no decodifica la maqueta de la ordenanza; se sirve su identidad y el enlace al PDF:"
 	sportsRefundNotice   = "Las reglas de baja, devolución y anulación se citan del reglamento de uso y de la ordenanza, con su artículo y su texto literal. El trámite de devolución lo presenta la persona en la sede (handoff): este programa no lo presenta ni la identifica."
 	sportsRefundDegraded = "El lector de PDF de este entorno no decodifica la maqueta de alguna de las normas; los avisos y enlaces son los del documento que no se pudo leer:"

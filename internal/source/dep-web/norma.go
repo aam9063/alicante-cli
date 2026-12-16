@@ -49,7 +49,6 @@ type NormaIdentity struct {
 	Published string // BOP reference as the document writes it
 	PageURL   string
 	PDFURL    string
-	UpdatedAt string
 	SHA256    string
 }
 
@@ -112,16 +111,16 @@ var (
 	bonifStart     = regexp.MustCompile(`A\.1\.1\.`)
 	bonifEnd       = regexp.MustCompile(`A\.1\.2\.|B\)\s*Cuadro de Tarifas`)
 	tariffStart    = regexp.MustCompile(`B\)\s*Cuadro de Tarifas`)
-	tariffEnd      = regexp.MustCompile(`ARTÍCULO 6º`)
+	tariffEnd      = regexp.MustCompile(`C\)\s*DEVOLUCIÓN DE PRECIOS PÚBLICOS`)
 	romanBlock     = regexp.MustCompile(`\b([IVX]{1,4})\.-\s`)
 	articleHead    = regexp.MustCompile(`(?i)(?:ARTÍCULO|Artículo)\s+(\d+)[º°.]?`)
 	sentenceEnd    = regexp.MustCompile(`\.\s`)
-	refundTopic    = regexp.MustCompile(`(?i)devoluci|anulaci|\bbaja\b|reintegro`)
+	refundTopic    = regexp.MustCompile(`(?i)devoluci|anulaci|reintegro|dados? de baja|baja voluntaria|solicitud de baja|baja de (?:la|el|un) (?:persona|usuario|instalaci)`)
 )
 
 // normaIdentity reads the identity of one norm out of its text flow.
-func normaIdentity(flow, pageURL, pdfURL, updated string) NormaIdentity {
-	id := NormaIdentity{PageURL: pageURL, PDFURL: pdfURL, UpdatedAt: updated}
+func normaIdentity(flow, pageURL, pdfURL string) NormaIdentity {
+	id := NormaIdentity{PageURL: pageURL, PDFURL: pdfURL}
 	if m := ordenanzaHead.FindString(flow); m != "" {
 		id.Title = m
 	} else if m := reglamentoHead.FindString(flow); m != "" {
@@ -138,8 +137,23 @@ func normaIdentity(flow, pageURL, pdfURL, updated string) NormaIdentity {
 
 // splitSentences splits a text flow into its sentences: the period that
 // closes one, trimmed, without empty pieces.
+// sentenceAbbrev are the abbreviations whose period never closes a
+// sentence in these documents.
+var sentenceAbbrev = []string{"Excmo. ", "nº ", "núm. ", "art. ", "Sr. ", "Sra. ", "D. ", "R.D.L. ", "pág. ", "etc. ", "Ilmo. "}
+
+// splitSentences splits a text flow into its sentences: the period that
+// closes one (never the period of a known abbreviation), trimmed.
 func splitSentences(flow string) []string {
-	parts := sentenceEnd.Split(flow, -1)
+	guarded := flow
+	for i, ab := range sentenceAbbrev {
+		guarded = strings.ReplaceAll(guarded, ab, "\x00"+strconv.Itoa(i)+"\x00 ")
+	}
+	parts := sentenceEnd.Split(guarded, -1)
+	for i := range parts {
+		for n, ab := range sentenceAbbrev {
+			parts[i] = strings.ReplaceAll(parts[i], "\x00"+strconv.Itoa(n)+"\x00 ", ab)
+		}
+	}
 	out := make([]string, 0, len(parts))
 	for _, p := range parts {
 		p = strings.TrimSpace(p)
@@ -158,13 +172,13 @@ func splitSentences(flow string) []string {
 // bonifications (each sentence with the percentage it names and whether it
 // requires empadronamiento in Alicante) and the tariff blocks of the B
 // table, verbatim.
-func parsePricesNorm(text, updated string) (PricesNorm, error) {
-	flow := collapsePDF(text)
+func parsePricesNorm(text string) (PricesNorm, error) {
+	flow := normaFlow(text)
 	if !ordenanzaHead.MatchString(flow) {
 		return PricesNorm{}, errNormaLayout
 	}
 	norm := PricesNorm{}
-	norm.Identity = normaIdentity(flow, OrdenanzaPageURL, OrdenanzaPDFURL, updated)
+	norm.Identity = normaIdentity(flow, OrdenanzaPageURL, OrdenanzaPDFURL)
 	// Bonifications: the A.1.1 block, sentence by sentence.
 	if loc := bonifStart.FindStringIndex(flow); loc != nil {
 		rest := flow[loc[1]:]
@@ -176,10 +190,14 @@ func parsePricesNorm(text, updated string) (PricesNorm, error) {
 			// case, or the reminders) only come when they name a percentage
 			// or empadronamiento.
 			pct := percentMark.FindStringSubmatch(s)
-			town := strings.Contains(strings.ToLower(s), "empadronad")
-			if pct == nil && !town {
+			if pct == nil && !strings.Contains(strings.ToLower(s), "empadronad") {
 				continue
 			}
+			// The preamble of A.1.1 grants the block to the people who,
+			// «estando empadronados en la ciudad de Alicante, acrediten
+			// alguna de las circunstancias siguientes»: every bonification
+			// of the block requires empadronamiento.
+			town := true
 			b := NormaBonification{Text: s, RequiresTown: town}
 			if pct != nil {
 				if n, err := strconv.Atoi(pct[1]); err == nil {
@@ -218,22 +236,44 @@ func parsePricesNorm(text, updated string) (PricesNorm, error) {
 	return norm, nil
 }
 
+// articleHeadingLocs finds the real headings of the articles of a norm: the
+// word Artículo with its number at the start of a sentence (or right after
+// a colon) and followed by a heading (a capitalised word after the number
+// and its ordinals). Inline cross-references («como establece el artículo
+// 46.3 del R.D.L. 2/2004») are not headings and never re-partition the
+// document.
+func articleHeadingLocs(flow string) [][]int {
+	matches := articleHead.FindAllStringSubmatchIndex(flow, -1)
+	out := make([][]int, 0, len(matches))
+	for _, m := range matches {
+		before := flow[:m[0]]
+		okBefore := m[0] == 0 || strings.HasSuffix(before, ". ") || strings.HasSuffix(before, ": ")
+		rest := flow[m[1]:]
+		rest = strings.TrimLeft(rest, "º°.-–— ")
+		okAfter := rest != "" && rest[0] >= 'A' && rest[0] <= 'Z'
+		if okBefore && okAfter {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // parseRefundNorm reads the refund regime: the rules of the two norms that
 // talk about devolución, anulación or baja, each with the article it sits
 // in, verbatim.
-func parseRefundNorm(ordenanzaText, reglamentoText, ordenanzaUpdated, reglamentoUpdated string) (RefundNorm, error) {
+func parseRefundNorm(ordenanzaText, reglamentoText string) (RefundNorm, error) {
 	out := RefundNorm{}
-	collect := func(document, text, pageURL, pdfURL, updated string) (NormaIdentity, []RefundRule, bool) {
-		flow := collapsePDF(text)
+	collect := func(document, text, pageURL, pdfURL string) (NormaIdentity, []RefundRule, bool) {
+		flow := normaFlow(text)
 		ok := ordenanzaHead.MatchString(flow) || reglamentoHead.MatchString(flow)
 		if !ok {
 			return NormaIdentity{}, nil, false
 		}
-		id := normaIdentity(flow, pageURL, pdfURL, updated)
+		id := normaIdentity(flow, pageURL, pdfURL)
 		var rules []RefundRule
 		// Split the flow at the article headings and keep the sentences of
 		// each article that name a refund, a cancellation or a low.
-		locs := articleHead.FindAllStringSubmatchIndex(flow, -1)
+		locs := articleHeadingLocs(flow)
 		for i, l := range locs {
 			article := flow[l[2]:l[3]]
 			next := len(flow)
@@ -252,8 +292,8 @@ func parseRefundNorm(ordenanzaText, reglamentoText, ordenanzaUpdated, reglamento
 		}
 		return id, rules, true
 	}
-	oID, oRules, oOK := collect("ordenanza", ordenanzaText, OrdenanzaPageURL, OrdenanzaPDFURL, ordenanzaUpdated)
-	rID, rRules, rOK := collect("reglamento", reglamentoText, ReglamentoPageURL, ReglamentoPDFURL, reglamentoUpdated)
+	oID, oRules, oOK := collect("ordenanza", ordenanzaText, OrdenanzaPageURL, OrdenanzaPDFURL)
+	rID, rRules, rOK := collect("reglamento", reglamentoText, ReglamentoPageURL, ReglamentoPDFURL)
 	out.Ordenanza, out.Reglamento = oID, rID
 	if !oOK && !rOK {
 		return RefundNorm{}, errNormaLayout
@@ -309,14 +349,13 @@ func (c *Client) FetchPricesNorm(ctx context.Context, q Query) (PricesNorm, erro
 	if err != nil {
 		return PricesNorm{}, err
 	}
-	norm, perr := parsePricesNorm(text, "")
+	norm, perr := parsePricesNorm(text)
 	if errors.Is(perr, errNormaLayout) {
 		// The engine cannot read the layout: the answer degrades with the
-		// link, and the identity still comes from what the text gave.
+		// link, and the identity comes from what the text gave.
 		norm = PricesNorm{Degraded: true}
-		norm.Identity = NormaIdentity{PageURL: OrdenanzaPageURL, PDFURL: OrdenanzaPDFURL, SHA256: sum}
-		flow := collapsePDF(text)
-		norm.Identity = normaIdentity(flow, OrdenanzaPageURL, OrdenanzaPDFURL, "")
+		flow := normaFlow(text)
+		norm.Identity = normaIdentity(flow, OrdenanzaPageURL, OrdenanzaPDFURL)
 		norm.Identity.SHA256 = sum
 	} else if perr != nil {
 		return PricesNorm{}, perr
@@ -337,7 +376,7 @@ func (c *Client) FetchRefundNorm(ctx context.Context, q Query) (RefundNorm, erro
 	if err != nil {
 		return RefundNorm{}, err
 	}
-	norm, perr := parseRefundNorm(oText, rText, "", "")
+	norm, perr := parseRefundNorm(oText, rText)
 	if errors.Is(perr, errNormaLayout) {
 		return RefundNorm{Degraded: []string{OrdenanzaPDFURL, ReglamentoPDFURL}, RetrievedAt: oRetrieved, Stale: oStale || rStale, FromCache: oCache && rCache}, nil
 	} else if perr != nil {
@@ -358,4 +397,18 @@ func (c *Client) FetchRefundNorm(ctx context.Context, q Query) (RefundNorm, erro
 func sha256Hex(body []byte) string {
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:])
+}
+
+// normaFlow is the flow of a norm: the whitespace collapsed and the
+// running margin stamps of the pages removed (they interleave the
+// sentences of the PDF: «Concejalía de Hacienda» and the «APROBACIÓN:» /
+// «PUBLICACIÓN:» labels), so the text the parser quotes is the text of the
+// document.
+func normaFlow(text string) string {
+	flow := collapsePDF(text)
+	flow = strings.ReplaceAll(flow, "Concejalía de Hacienda", " ")
+	flow = strings.ReplaceAll(flow, "Concejalía de hacienda", " ")
+	flow = strings.ReplaceAll(flow, "APROBACIÓN:", " ")
+	flow = strings.ReplaceAll(flow, "PUBLICACIÓN:", " ")
+	return collapsePDF(flow)
 }

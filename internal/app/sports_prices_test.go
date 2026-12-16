@@ -116,3 +116,34 @@ func TestSportsRefundCitesBothNorms(t *testing.T) {
 		t.Errorf("meta.notice = %v, want the handoff note", res.Meta.Notice)
 	}
 }
+
+// TestSportsPricesDegradesWithALink: a PDF that is not the ordinance (the
+// engine reads text but not the layout) degrades with the notice and the
+// link and serves no price, never a half-read answer.
+func TestSportsPricesDegradesWithALink(t *testing.T) {
+	mux := http.NewServeMux()
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dep-norma", "reglamento-uso.pdf"))
+	if err != nil {
+		t.Fatalf("reading the capture: %v", err)
+	}
+	mux.HandleFunc("/sites/default/files/documentos/normativa-municipal/precio-publico-utilizacion-instalaciones-deportivas-municipales/ppinstadep.pdf", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/pdf")
+		_, _ = w.Write(body)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a := New("test")
+	res, err := a.SportsPrices(context.Background(), SportsPricesQuery{})
+	if err != nil {
+		t.Fatalf("SportsPrices(degraded): %v", err)
+	}
+	if len(res.Item.Bonifications) != 0 || len(res.Item.Tariff) != 0 {
+		t.Errorf("degraded answer served %d bonifications and %d blocks, want none", len(res.Item.Bonifications), len(res.Item.Tariff))
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "no decodifica") || !strings.Contains(*res.Meta.Notice, "ppinstadep.pdf") {
+		t.Errorf("meta.notice = %v, want the degrade notice with the PDF link", res.Meta.Notice)
+	}
+}

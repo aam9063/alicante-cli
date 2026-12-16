@@ -1,7 +1,8 @@
 package cli
 
-// This file holds the bodies of the `sports facilities` and
-// `sports account` rows (DEP-03, aliases `instalaciones` and `cuenta`):
+// This file holds the bodies of the sports rows of the deportes family
+// (DEP-01, DEP-02, DEP-03, DEP-04 and DEP-09): the facilities and the
+// account (`instalaciones`, `cuenta`, DEP-03):
 // what the Concejalía de Deportes publishes in text about its facilities —
 // address, horario, reservation — and the facts of the sign-up as a
 // registered user, as a handoff to the gestiones platform. They read their
@@ -1044,8 +1045,8 @@ pistas polideportivas, tenis y pádel, campos, etc.), con su enlace y su fecha.
   --activity  texto sobre el título del bloque y su texto
   --resident  solo las bonificaciones que exigen empadronamiento en Alicante
 
-Las bonificaciones del 50 % de la ordenanza exigen estar empadronado en
-Alicante (o licencia federativa por club de la ciudad, donde el texto lo dice).
+Las bonificaciones de la ordenanza exigen estar empadronado en la ciudad de
+Alicante, como el propio texto dice.
 La salida cita la ordenanza con su referencia de BOP: no concluye elegibilidad
 ni tramita nada. Primera consulta sin caché: un PDF con el Crawl-delay de 10 s
 (P-06).`
@@ -1218,8 +1219,6 @@ func renderSportsRefundText(w io.Writer, res app.SportsRefundResult) error {
 	}
 	return nil
 }
-
-// textOf is in sports.go already: it turns an optional string into text.
 
 // renderSportsPricesEnvelope writes the §6.1 response of `sports prices`.
 func renderSportsPricesEnvelope(w io.Writer, res app.SportsPricesResult) error {
