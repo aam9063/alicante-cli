@@ -84,8 +84,9 @@ func TestPendingTasks(t *testing.T) {
 			t.Errorf("PendingTask(%s) = %s, want %s", kind, got, task)
 		}
 	}
-	// The served kinds are not pending (service-online probes today, and
-	// the three housing kinds joined the served table with VIV-05).
+	// The served kinds are not pending (service-online probes today; the
+	// three housing kinds joined with VIV-05, track with DEP-09 and the
+	// three sports kinds with DEP-07).
 	for _, kind := range []Kind{"appointment", "job", "jobs-new", "notice", "regs", "bulletin", "council", "contracts", "taxes", "service-online", "housing-promo", "housing-call", "housing-renewal", "sports-window", "sports-course", "sports-grant"} {
 		if task, ok := PendingTask(kind); ok {
 			t.Errorf("PendingTask(%s) = %s, want not pending (the source is served)", kind, task)

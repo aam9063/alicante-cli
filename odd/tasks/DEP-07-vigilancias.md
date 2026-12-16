@@ -46,13 +46,15 @@ L1 (petición del dueño, 2026-12-15, verbatim):
 
 L2 (decisiones de diseño del agente): las sondas leen por los casos de uso ya
 probados (no duplican parsers): `sports-window` llama a `SportsCalendar` y se queda
-con las ventanas de la página de actividades (las fechas de apertura como día de la
-entrada; los plazos de trámite no son ventanas); `sports-course` llama a
-`SportsCourses` y devuelve una entrada por actividad (sin día publicado: una
-actividad nueva o desaparecida es un id nuevo o ido para el motor); `sports-grant`
-llama a `SportsEntities` con la sección `grants` y sirve las nueve líneas del hub y
-las filas de subvención del listado con su fecha de cierre. Todas ordenan por día
-descendente (el motor ancla en `entries[0]`) y filtran por texto plano sobre el
-título. **`sports-school` sigue en `Pending`** porque su fuente (`deporte-escolar.alicante.es`)
+con las ventanas de la página de actividades (la fecha de apertura es el día de la
+entrada y el tramo va en el estado, para que mover el cierre cambie la huella); los
+plazos de trámite no son ventanas; `sports-course` llama a `SportsCourses` y
+devuelve una entrada por actividad (sin día publicado); `sports-grant` llama a
+`SportsEntities` con la sección `grants` y sirve las nueve líneas del hub y las
+filas de subvención del listado con su fecha de cierre. **El motor compara solo el
+ancla (`entries[0]`)**, así que cada sonda antepone una **entrada resumen** (tamaño
+y hash de los pares id|estado ordenados del conjunto filtrado): una actividad o una
+línea nueva o ida en medio de la lista cambia el resumen y entrega. El resto de las
+entradas va ordenado por día descendente y filtrado por texto plano del título. **`sports-school` sigue en `Pending`** porque su fuente (`deporte-escolar.alicante.es`)
 responde 429 y DEP-05 está bloqueada; activarla sobre datos capturados a medias
 sería inventar. Nada de las sondas preinscribe, matricula ni reserva (S3).
