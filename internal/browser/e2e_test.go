@@ -170,9 +170,26 @@ func TestE2EFormJourney(t *testing.T) {
 	}
 
 	// The live read feeds the write: fill by ref, with the policy judging
-	// the field.
+	// the field. The value must land in the field that was read and judged,
+	// never in another element of the page (JD-A-001): the invisible
+	// password input at the top of the form stays empty and the visible
+	// text input gets the value.
 	if err := s.Fill(refs["Nombre"], "Persona de prueba"); err != nil {
 		t.Fatalf("Fill Nombre: %v", err)
+	}
+	hidden, err := runJS[string](s.ctx, `document.querySelector('input[name="clave_oculta"]').value`)
+	if err != nil {
+		t.Fatalf("read of the hidden password input: %v", err)
+	}
+	if hidden != "" {
+		t.Fatalf("Fill wrote %q into the invisible password input: the write must land only on the judged field", hidden)
+	}
+	nombre, err := runJS[string](s.ctx, `document.getElementById('nombre').value`)
+	if err != nil {
+		t.Fatalf("read of the nombre input: %v", err)
+	}
+	if nombre != "Persona de prueba" {
+		t.Fatalf("the value of Nombre = %q, want the filled value", nombre)
 	}
 	if err := s.Fill(refs["Trámite"], "padron"); err != nil {
 		t.Fatalf("Fill Trámite: %v", err)
@@ -285,6 +302,86 @@ func TestE2EOutsideSedeStops(t *testing.T) {
 	wantType(t, err, errs.TypeOutsideSede, 2)
 	err = s.Fill("f0", "nunca")
 	wantType(t, err, errs.TypeOutsideSede, 2)
+}
+
+// TestE2EInPageVerification pins the re-verification that happens inside the
+// page, after the guard and before the action: Fill writes nothing when the
+// element at the ref's index is no longer the judged field (JD-A-001), and
+// Click presses nothing when the element at the button's index no longer
+// carries the judged label (JD-A-007).
+func TestE2EInPageVerification(t *testing.T) {
+	srv, s := openSession(t)
+	if err := s.Navigate(srv.URL + "/form"); err != nil {
+		t.Fatalf("Navigate /form: %v", err)
+	}
+
+	// A judged field that does not match the element at the index:
+	// "missing" (no element) and "mismatch" (another field), and in both
+	// cases the visible field stays untouched.
+	status, err := runJS[string](s.ctx, fillJS(99, Field{Tag: "input", Type: "text", Name: "fantasma"}, "valor"))
+	if err != nil {
+		t.Fatalf("fillJS beyond the list: %v", err)
+	}
+	if status != "missing" {
+		t.Fatalf("fillJS beyond the list = %q, want missing", status)
+	}
+	status, err = runJS[string](s.ctx, fillJS(0, Field{Tag: "input", Type: "text", Name: "otro", Label: "Otro"}, "valor"))
+	if err != nil {
+		t.Fatalf("fillJS of a mismatched judged field: %v", err)
+	}
+	if status != "mismatch" {
+		t.Fatalf("fillJS of a mismatched judged field = %q, want mismatch", status)
+	}
+	nombre, err := runJS[string](s.ctx, `document.getElementById('nombre').value`)
+	if err != nil {
+		t.Fatalf("read of the nombre input: %v", err)
+	}
+	if nombre != "" {
+		t.Fatalf("a mismatched judged field wrote %q into the nombre input: nothing must be written", nombre)
+	}
+
+	// A judged label that does not match the element at the index: the
+	// press does not happen, the page does not change.
+	status, err = runJS[string](s.ctx, clickJS(0, "Otro botón"))
+	if err != nil {
+		t.Fatalf("clickJS with a mismatched judged label: %v", err)
+	}
+	if status != "mismatch" {
+		t.Fatalf("clickJS with a mismatched judged label = %q, want mismatch", status)
+	}
+	url, err := s.CurrentURL()
+	if err != nil {
+		t.Fatalf("CurrentURL after the refused click: %v", err)
+	}
+	if !strings.HasSuffix(url, "/form") {
+		t.Fatalf("a mismatched judged label clicked anyway: the page moved to %s", url)
+	}
+
+	// The accents of the judged label fold like the policy's tokenizer:
+	// «Módulo» matches an element whose visible text is "Módulo".
+	if _, err := runJS[bool](s.ctx, `(() => { const b = document.createElement('button'); b.textContent = 'Módulo'; document.body.append(b); return true; })()`); err != nil {
+		t.Fatalf("append of the accented button: %v", err)
+	}
+	buttons, err := s.Buttons()
+	if err != nil {
+		t.Fatalf("Buttons: %v", err)
+	}
+	moduloIndex := -1
+	for i, b := range buttons {
+		if b.Label == "Módulo" {
+			moduloIndex = i
+		}
+	}
+	if moduloIndex < 0 {
+		t.Fatalf("the accented button is not in the visible list: %v", buttons)
+	}
+	status, err = runJS[string](s.ctx, clickJS(moduloIndex, "Modulo"))
+	if err != nil {
+		t.Fatalf("clickJS with the folded judged label: %v", err)
+	}
+	if status != "ok" {
+		t.Fatalf("clickJS with the folded judged label = %q, want ok (the accents fold like the tokenizer)", status)
+	}
 }
 
 // TestE2ESignaturePageIsPhaseSignature pins the phase rule on a sede page

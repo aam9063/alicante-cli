@@ -106,10 +106,14 @@ func Scan(root string) ([]Violation, error) {
 			checkLayerTalksToApp(own, relImport(modPath, imp), "", &violations)
 			checkPureImports(own, imp, &violations)
 			checkTramitarIsPure(own, relImport(modPath, imp), &violations)
-			checkOnlyBrowserImportsChromedp(own, imp, &violations)
+			checkOnlyBrowserImportsChromedp(own, imp, "", &violations)
 		}
 		for _, imp := range append(append([]string{}, p.TestImports...), p.XTestImports...) {
 			checkLayerTalksToApp(own, relImport(modPath, imp), " (test file)", &violations)
+			// The browser-driver rule covers the test files too (JD-A-011):
+			// a chromedp import in another package's test file is the same
+			// breach, because that test still reaches the browser layer.
+			checkOnlyBrowserImportsChromedp(own, imp, " (test file)", &violations)
 		}
 		if own == "internal/deadline" || own == "internal/model" ||
 			strings.HasPrefix(own, "internal/deadline/") ||
@@ -383,13 +387,15 @@ func checkTramitarIsPure(own, imp string, v *[]Violation) {
 }
 
 // checkOnlyBrowserImportsChromedp enforces AGENTS.md §5.1 (TRAMITA-02): only
-// internal/browser (and its subpackages) imports chromedp. chromedp is
-// matched as a substring because the driver's import path carries its module
-// and subpackage names, so a driver subpackage (github.com/chromedp/...) is
+// internal/browser (and its subpackages) imports chromedp, in the package's
+// non-test files and in its test files (TestImports and XTestImports):
+// internal/browser's own tests stay allowed, and a chromedp import in any
+// other package's test file is a violation. chromedp is matched as a
+// substring because the driver's import path carries its module and
+// subpackage names, so a driver subpackage (github.com/chromedp/...) is
 // caught too. The rule applies to every package of the module as soon as it
-// appears in `go list ./...` output; a package outside internal/browser
-// importing any chromedp path is a violation.
-func checkOnlyBrowserImportsChromedp(own, imp string, v *[]Violation) {
+// appears in `go list ./...` output.
+func checkOnlyBrowserImportsChromedp(own, imp, origin string, v *[]Violation) {
 	if !strings.Contains(imp, "chromedp") {
 		return
 	}
@@ -397,7 +403,7 @@ func checkOnlyBrowserImportsChromedp(own, imp string, v *[]Violation) {
 		return
 	}
 	addViolation(v, own, RuleOnlyBrowserImportsChromedp,
-		"imports %s; only internal/browser may import chromedp", imp)
+		"imports %s%s; only internal/browser may import chromedp", imp, origin)
 }
 
 // checkPureImports enforces the import half of: internal/deadline and

@@ -1,11 +1,14 @@
 package browser
 
 import (
+	"context"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/tramitar"
 )
 
 // errType asserts that err is the typed error the caller expects and that it
@@ -104,7 +107,8 @@ func TestResolveProviderUnknown(t *testing.T) {
 
 // TestCDPDialFailureRedacted pins safeguard 7: when the cdp endpoint cannot
 // be reached, the error names the endpoint only redacted (scheme and host,
-// never path, query or token).
+// never path, query or token), in the Message and also in the Detail that
+// goes to stderr (JD-A-002).
 func TestCDPDialFailureRedacted(t *testing.T) {
 	t.Setenv(envProvider, "cdp")
 	secret := "clave-secreta-1234"
@@ -115,21 +119,54 @@ func TestCDPDialFailureRedacted(t *testing.T) {
 		t.Fatal("an unreachable cdp endpoint must fail, got a session")
 	}
 	errType(t, err, errs.TypeBrowserUnavailable, 6)
-	message := err.(*errs.Error).Message
-	if strings.Contains(message, secret) {
-		t.Fatalf("the connection URL leaked the token: %q", message)
+	e := err.(*errs.Error)
+	for _, label := range []string{"Message", "Detail"} {
+		out := e.Message
+		if label == "Detail" {
+			out = e.Detail
+		}
+		if strings.Contains(out, secret) {
+			t.Fatalf("the %s leaked the token: %q", label, out)
+		}
+		if strings.Contains(out, "devtools/browser") {
+			t.Fatalf("the %s leaked the path: %q", label, out)
+		}
+		if strings.Contains(out, "127.0.0.1:1/") {
+			t.Fatalf("the %s leaked the path after the host: %q", label, out)
+		}
+		if strings.Contains(out, "?") {
+			t.Fatalf("the %s should carry no query: %q", label, out)
+		}
 	}
-	if strings.Contains(message, "devtools/browser") {
-		t.Fatalf("the connection URL leaked the path: %q", message)
-	}
-	if !strings.Contains(message, "ws://127.0.0.1:1") {
-		t.Fatalf("the message should keep the redacted scheme and host: %q", message)
-	}
-	if strings.Contains(message, "?") {
-		t.Fatalf("the message should carry no query: %q", message)
+	if !strings.Contains(e.Message, "ws://127.0.0.1:1") {
+		t.Fatalf("the message should keep the redacted scheme and host: %q", e.Message)
 	}
 	if s != nil {
 		t.Fatalf("a failed Open must return no session, got %v", s)
+	}
+}
+
+// TestOpenFailureCancelsTTLParent pins JD-A-006 at the code level, without
+// a browser: every error branch of openOn (the provider start failure and the
+// unknown-provider branch) cancels the TTL parent before returning, so a
+// failed Open leaves no context ticking behind. The parent is created by the
+// test, so its cancellation is observable and deterministic.
+func TestOpenFailureCancelsTTLParent(t *testing.T) {
+	parent, pcancel := context.WithCancel(context.Background())
+	defer pcancel()
+	_, err := openOn(parent, pcancel, resolvedProvider{provider: ProviderLocal}, 5*time.Minute,
+		Options{ChromePath: `C:\definitely\not\here\chrome.exe`})
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	if e := parent.Err(); e != context.Canceled {
+		t.Fatalf("after a failed Open the TTL parent must be cancelled, got %v", e)
+	}
+
+	parent2, pcancel2 := context.WithCancel(context.Background())
+	defer pcancel2()
+	_, err = openOn(parent2, pcancel2, resolvedProvider{provider: Provider("no-existe")}, 5*time.Minute, Options{})
+	errType(t, err, errs.TypeInternal, 1)
+	if e := parent2.Err(); e != context.Canceled {
+		t.Fatalf("after a failed Open the TTL parent must be cancelled, got %v", e)
 	}
 }
 
@@ -144,6 +181,41 @@ func TestSessionTTLRespectedByOptions(t *testing.T) {
 		t.Fatal("an out-of-range TTL must fail before anything else")
 	}
 	errType(t, err, errs.TypeUsage, 2)
+}
+
+// TestPhaseFromPathTokens pins the whole-token phase rule of the URL path
+// (JD-A-004): the markers match whole words of the lowercased path with the
+// policy's tokenizer, never substrings ("/confirmacion" is not a signature
+// page because it contains "firma"), and the query and the fragment of the
+// URL are stripped before matching ("/formulario#firma" is not signature).
+func TestPhaseFromPathTokens(t *testing.T) {
+	cases := []struct {
+		raw    string
+		want   tramitar.Phase
+		wantOK bool
+	}{
+		{"https://sede.example/firma", tramitar.PhaseSignature, true},
+		{"https://sede.example/FIRMA", tramitar.PhaseSignature, true},
+		{"https://sede.example/firmar?page=2", tramitar.PhaseSignature, true},
+		{"https://sede.example/signar", tramitar.PhaseSignature, true},
+		{"https://sede.example/signatura", tramitar.PhaseSignature, true},
+		{"https://sede.example/sign", tramitar.PhaseSignature, true},
+		{"https://sede.example/confirmacion", "", false},
+		{"https://sede.example/asignacion-cita", "", false},
+		{"https://sede.example/designacion", "", false},
+		{"https://sede.example/formulario#firma", "", false},
+		{"https://sede.example/justificante", tramitar.PhaseReceipt, true},
+		{"https://sede.example/justificant", tramitar.PhaseReceipt, true},
+		{"https://sede.example/resguardo", tramitar.PhaseReceipt, true},
+		{"https://sede.example/receipt", tramitar.PhaseReceipt, true},
+		{"https://sede.example/tramites?info=firma", "", false},
+	}
+	for _, tc := range cases {
+		phase, ok := phaseFromPath(tc.raw)
+		if ok != tc.wantOK || (ok && phase != tc.want) {
+			t.Fatalf("phaseFromPath(%q) = (%q, %v), want (%q, %v)", tc.raw, phase, ok, tc.want, tc.wantOK)
+		}
+	}
 }
 
 // TestChromeDetectionExplicitPathMissing pins the browser_unavailable of a

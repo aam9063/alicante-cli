@@ -728,4 +728,29 @@ func more() error { return chromedp.Run() }
 	for _, v := range violationsOfRule(vs2, RuleOnlyBrowserImportsChromedp) {
 		t.Errorf("a subpackage of internal/browser must keep the allowance, got %s", v)
 	}
+
+	// The rule sees the test files too (JD-A-011): a _test.go in another
+	// package importing chromedp is a violation, while the tests of
+	// internal/browser itself stay allowed. The non-test files are clean
+	// at this point, so the only import of chromedp outside
+	// internal/browser is the one in internal/cli's test file.
+	writeScratch(t, dir, "internal/cli/bad_test.go", `package cli
+
+import _ "github.com/chromedp/chromedp"
+`)
+	writeScratch(t, dir, "internal/browser/ok_test.go", `package browser
+
+import _ "github.com/chromedp/chromedp"
+`)
+	vs3 := scratchScan(t, dir)
+	got3 := violationsOfRule(vs3, RuleOnlyBrowserImportsChromedp)
+	for _, v := range got3 {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got3) != 1 {
+		t.Fatalf("want exactly 1 violation (the chromedp import in internal/cli's test file), got %d: %v", len(got3), vs3)
+	}
+	if !strings.Contains(got3[0].Package, "internal/cli") {
+		t.Errorf("violation should name internal/cli, got %q", got3[0].Package)
+	}
 }

@@ -62,6 +62,12 @@ func TestClassifyURLCases(t *testing.T) {
 		{"fnmt domain", "https://cert.fnmt.es/", sedeBPM, URLIdentification},
 		{"eidas node", "https://eidas.ec.europa.eu/pid/wallet", sedeBPM, URLIdentification},
 		{"autofirma in host", "https://autofirma.local/protocol", sedeBPM, URLIdentification},
+		// Los marcadores de identificación (eidas, autofirma) se aplican
+		// también al camino, para todo host (JD-A-003): «afirma» no es
+		// subcadena de «autofirma», así que un loopback o una sede que sirve
+		// /autofirma/... se clasificaba sede en vez de identificación.
+		{"loopback con autofirma en el camino", "http://127.0.0.1:8080/autofirma/x", []string{"127.0.0.1"}, URLIdentification},
+		{"sede con autofirma en el camino", "https://bpm.alicante.es/autofirma", sedeBPM, URLIdentification},
 		{"loopback ipv4", "https://127.0.0.1:8093/afirma", sedeBPM, URLIdentification},
 		{"localhost", "https://localhost:8093/afirma", sedeBPM, URLIdentification},
 		{"loopback sin afirma es sede cuando el trámite la declara", "http://127.0.0.1:8080/form", []string{"127.0.0.1"}, URLSede},
@@ -389,6 +395,51 @@ func TestRedactConnectionURL(t *testing.T) {
 			}
 			if strings.Contains(got, "pass@") {
 				t.Fatalf("redacted output keeps userinfo: %q", got)
+			}
+		})
+	}
+}
+
+// TestRedactURLs pins the redaction of arbitrary text (JD-A-002): every
+// ws://, wss://, http:// or https:// URL embedded in a message or a cause is
+// reduced to scheme and host, exactly like RedactConnectionURL, so a dial
+// failure whose text carries the connection URL can reach stderr without it.
+func TestRedactURLs(t *testing.T) {
+	const secret = "SECRET-TOKEN-5678"
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			"cdp dial failure text",
+			`could not dial "ws://127.0.0.1:1/devtools/browser/xyz?token=` + secret + `": dial tcp 127.0.0.1:1: refused`,
+			`could not dial "ws://127.0.0.1:1": dial tcp 127.0.0.1:1: refused`,
+		},
+		{
+			"local start failure text",
+			`Get "https://user:pass@sede.example/json/list?k=` + secret + `": connection refused`,
+			`Get "https://sede.example": connection refused`,
+		},
+		{
+			"several urls in one text",
+			"wss://a.example/p?q=1 y luego http://b.example/r#f",
+			"wss://a.example y luego http://b.example",
+		},
+		{"no url in text", "sin url ninguna: dial tcp 127.0.0.1:1: refused", "sin url ninguna: dial tcp 127.0.0.1:1: refused"},
+		{"malformed url becomes the marker", "ws:///?token=" + secret, "(oculta)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := RedactURLs(tc.in)
+			if got != tc.want {
+				t.Fatalf("RedactURLs(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+			if strings.Contains(got, secret) {
+				t.Fatalf("redacted text leaks the secret: %q", got)
+			}
+			if strings.Contains(got, "pass@") {
+				t.Fatalf("redacted text keeps userinfo: %q", got)
 			}
 		})
 	}

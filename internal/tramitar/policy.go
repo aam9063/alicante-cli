@@ -13,6 +13,7 @@ package tramitar
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -303,6 +304,33 @@ func RedactConnectionURL(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
+// Tokenize folds and splits a label or a URL path the way every matcher of
+// the policy does: lowercase, accents folded to their plain forms, the
+// Valencian middle dot joined ("sol·licitar" reads "sollicitar"), combining
+// marks dropped, and split on anything that is not a letter. Matching is by
+// whole words, never by accident inside another word. It is exported so the
+// phase rule of internal/browser shares the exact same tokenizer instead of
+// re-implementing it (and drifting away from it).
+func Tokenize(s string) []string { return tokenize(s) }
+
+// urlPattern matches a ws://, wss://, http:// or https:// URL inside
+// arbitrary text: from the scheme up to the first character that prose or an
+// error message typically puts after a URL (whitespace, quotes, brackets or
+// punctuation). Cutting early is the conservative side: everything from the
+// scheme to the cut (path and query, where the token lives) is replaced.
+var urlPattern = regexp.MustCompile(`(?i)\b(?:wss?|https?)://[^\s"'<>\[\](){},;]+`)
+
+// RedactURLs replaces every ws://, wss://, http:// or https:// URL found
+// inside arbitrary text with the same scheme and host redaction as
+// RedactConnectionURL: userinfo, path, query and fragment are dropped, and a
+// URL that cannot be reduced to scheme and host becomes (oculta). It is for
+// diagnostics built from an error (a cdp dial failure, a browser start
+// failure): the text may reach stderr, the connection URL never does
+// (safeguard 7).
+func RedactURLs(text string) string {
+	return urlPattern.ReplaceAllStringFunc(text, RedactConnectionURL)
+}
+
 // Phase is the phase `status` reports for a session (ARRANQUE §5.5).
 type Phase string
 
@@ -408,12 +436,17 @@ func normalizeHost(host string) string {
 // isIdentification reports whether a host (and path) is an identification
 // page. The rule is deliberately conservative: anything that names a signing
 // tool or an identity provider is identification even if it sits on a sede
-// domain. A loopback host is identification only when its path names AutoFirma
-// (the local signing service); a loopback that is not AutoFirma belongs to the
-// sede when the trámite declares it and is outside otherwise (TRAMITA-02, L3).
+// domain. The identification markers (eidas, autofirma) apply to the host
+// and to the lowercased path, for every host: "autofirma" in a path is the
+// local signing service even on a loopback or a sede domain that serves it.
+// A loopback host is identification also when its path names AutoFirma (the
+// local signing service, substring "afirma"); a loopback that is not
+// AutoFirma belongs to the sede when the trámite declares it and is outside
+// otherwise (TRAMITA-02, L3).
 func isIdentification(host, path string) bool {
+	lp := strings.ToLower(path)
 	if host == w2Host {
-		p := strings.TrimSuffix(strings.ToLower(path), "/")
+		p := strings.TrimSuffix(lp, "/")
 		if p == w2IdentificationPath || strings.HasPrefix(p, w2IdentificationPath+"/") {
 			return true
 		}
@@ -424,12 +457,12 @@ func isIdentification(host, path string) bool {
 		}
 	}
 	for _, marker := range identificationMarkers {
-		if strings.Contains(host, marker) {
+		if strings.Contains(host, marker) || strings.Contains(lp, marker) {
 			return true
 		}
 	}
 	for _, lb := range loopbackHosts {
-		if host == lb && strings.Contains(strings.ToLower(path), "afirma") {
+		if host == lb && strings.Contains(lp, "afirma") {
 			return true
 		}
 	}
