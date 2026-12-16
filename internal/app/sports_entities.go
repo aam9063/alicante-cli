@@ -11,6 +11,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -134,9 +135,11 @@ func (a *App) SportsEntities(ctx context.Context, q SportsEntitiesQuery) (Sports
 		Entries: []SportsEntityEntry{},
 	}
 	notices := []string{sportsEntitiesNotice}
+	otherCount := 0
 	for _, row := range rows {
 		section := classifySportsEntity(row.Title)
 		if section == "" {
+			otherCount++
 			continue
 		}
 		if q.Section != "" && section != q.Section {
@@ -154,16 +157,21 @@ func (a *App) SportsEntities(ctx context.Context, q SportsEntitiesQuery) (Sports
 			For:     nonNilAudience(row.For),
 		})
 	}
+	if otherCount > 0 {
+		notices = append(notices, fmt.Sprintf("El listado publica además %d trámites que no son de estas cuatro secciones (inscripción escolar, gestiones online, bonificaciones, devolución, facturas, alta de usuario): no se sirven aquí.", otherCount))
+	}
 	// The bases of the season reservations and the hub of subsidies are read
 	// when their section is asked (or when the whole row is asked).
 	if q.Section == "" || q.Section == "reservations" {
 		bases, berr := src.FetchBasesReservas(ctx, query)
-		if berr != nil {
-			return SportsEntitiesResult{}, berr
-		}
-		if bases.Degraded {
+		switch {
+		case berr != nil:
+			// The listing already came: a document that fails is reported
+			// with its link, never by throwing away the rows read (P-04).
+			notices = append(notices, sportsEntitiesDegraded+" "+depweb.BasesReservasURL)
+		case bases.Degraded:
 			notices = append(notices, sportsEntitiesDegraded+" "+bases.PDFURL)
-		} else {
+		default:
 			item.Bases = &SportsEntityBases{
 				Title:    bases.Title,
 				Season:   optionalOf(bases.Season),
@@ -174,12 +182,10 @@ func (a *App) SportsEntities(ctx context.Context, q SportsEntitiesQuery) (Sports
 	}
 	if q.Section == "" || q.Section == "grants" {
 		hub, herr := src.FetchSubvencionesHub(ctx, query)
-		if herr != nil {
-			return SportsEntitiesResult{}, herr
-		}
-		if hub.Degraded {
+		switch {
+		case herr != nil, hub.Degraded:
 			notices = append(notices, sportsEntitiesDegraded+" "+depweb.SubvencionesHubURL)
-		} else {
+		default:
 			grants := make([]SportsEntityGrant, 0, len(hub.Grants))
 			for _, g := range hub.Grants {
 				grants = append(grants, SportsEntityGrant{Label: g.Label, URL: g.URL})

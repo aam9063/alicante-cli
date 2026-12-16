@@ -10,7 +10,7 @@ import (
 // This file holds the read tools of the deportes rows (DEP-01, DEP-02,
 // DEP-03, DEP-04 and DEP-09): sports_facilities, sports_account,
 // sports_track, sports_calendar, sports_courses, sports_swim,
-// sports_prices and sports_refund. All are read-only like every tool of
+// sports_prices, sports_refund and sports_entities. All are read-only like every tool of
 // the registry: the reservation, the enrolment, the purchase and the
 // platform entry are the person's steps, never writes of this program
 // (P-03), and the identification domain of the platform is never opened

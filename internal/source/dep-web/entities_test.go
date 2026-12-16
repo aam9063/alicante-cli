@@ -30,31 +30,38 @@ func basesText(t *testing.T) string {
 // TestParseBasesReservasServesTheCover: the title, the season and the index
 // of sections of the cover, on both engines.
 func TestParseBasesReservasServesTheCover(t *testing.T) {
-	bases, err := parseBasesReservas(basesText(t), "sha")
+	bases, err := parseBasesReservas(basesText(t))
 	if err != nil {
 		t.Fatalf("parseBasesReservas: %v", err)
 	}
-	if !strings.Contains(bases.Title, "RESERVAS DE TEMPORADA") || !strings.Contains(bases.Title, "2026/2027") {
-		t.Errorf("title = %q", bases.Title)
+	for _, want := range []string{"RESERVAS DE TEMPORADA", "ENTIDADES EN INSTALACIONES DEPORTIVAS", "DE ALICANTE", "TEMPORADA 2026/2027"} {
+		if !strings.Contains(bases.Title, want) {
+			t.Errorf("title = %q, misses %q (the cover prints it whole)", bases.Title, want)
+		}
 	}
 	if bases.Season != "2026/2027" {
 		t.Errorf("season = %q, want 2026/2027", bases.Season)
 	}
-	if len(bases.Sections) < 8 {
-		t.Fatalf("sections = %d, want the index of the cover", len(bases.Sections))
-	}
 	joined := strings.Join(bases.Sections, " | ")
-	for _, want := range []string{"OBJETIVO DEL TRÁMITE", "PLAZO DE SOLICITUD", "REQUISITOS", "ANULACIONES"} {
+	for _, want := range []string{
+		"1. OBJETIVO DEL TRÁMITE", "2. ESPACIOS RESERVABLES", "3. CALENDARIO Y HORARIO RESERVABLE",
+		"4. ENTIDADES BENEFICIARIAS", "5. PLAZO DE SOLICITUD", "6. PROCEDIMIENTO DE SOLICITUD",
+		"7. REQUISITOS", "8. CRITERIOS DE ADJUDICACIÓN", "10. ANULACIONES", "11. NORMATIVA APLICABLE",
+		"12. GUÍA RÁPIDA",
+	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("index misses %q: %v", want, bases.Sections)
 		}
+	}
+	if len(bases.Sections) < 12 {
+		t.Errorf("sections = %d, want the twelve of the cover index: %v", len(bases.Sections), bases.Sections)
 	}
 }
 
 // TestParseBasesReservasDegradesOnForeignText: text without the anchors is
 // the layout sentinel, never half-read data.
 func TestParseBasesReservasDegradesOnForeignText(t *testing.T) {
-	if _, err := parseBasesReservas("texto sin bases", ""); err != errEntitiesLayout {
+	if _, err := parseBasesReservas("texto sin bases"); err != errEntitiesLayout {
 		t.Errorf("parseBasesReservas(foreign) = %v, want errEntitiesLayout", err)
 	}
 	if _, err := parseSubvencionesHub([]byte("<html>sin nada</html>")); err != errEntitiesLayout {

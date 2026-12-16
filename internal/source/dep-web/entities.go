@@ -25,7 +25,6 @@ import (
 const (
 	BasesReservasURL   = "https://www.alicante.es/sites/default/files/documentos/202603/bases-reservas-instalaciones-deportivas-municipales-temporada-2026-2027.pdf"
 	SubvencionesHubURL = "https://www.alicante.es/es/contenidos/subvenciones-ambito-del-deporte"
-	ReservasFichaURL   = "https://www.alicante.es/es/tramites/solicitud-reservas-temporada-2026-2027-instalaciones-deportivas-municipales-pabellones"
 )
 
 // errEntitiesLayout is the sentinel of a document whose text does not have
@@ -73,9 +72,10 @@ var (
 	grantAnchor    = regexp.MustCompile(`(?s)<a[^>]+href="([^"]+)"[^>]*>([^<]{4,90})</a>`)
 	grantLabel     = regexp.MustCompile(`(?i)^(subvenciones|ayudas)\b`)
 	hubHeading     = regexp.MustCompile(`<h2[^>]*>([^<]+)</h2>`)
-	coverNumbers   = regexp.MustCompile(`\b(\d) (\d)\b`)
+	coverNumbers   = regexp.MustCompile(`(\d) (\d)\.`)
 	coverSpacedDot = regexp.MustCompile(`\s+\.\s*`)
-	coverSection   = regexp.MustCompile(`(\d{1,2}(?:\.\d)?)\.\s*([A-ZÁÉÍÓÚ][A-ZÁÉÍÓÚ0-9 /-]{4,45})`)
+	coverSection   = regexp.MustCompile(`(?:^|\s)(\d{1,2}(?:\.\d)?)\.\s*`)
+	coverSubNumber = regexp.MustCompile(`(\d)\. (\d)`)
 )
 
 // parseBasesReservas reads the cover of the bases PDF: the title it prints,
@@ -83,32 +83,42 @@ var (
 // with the letters broken by the layout (the two engines disagree on where
 // the spaces fall inside the words), so the body is not quoted here: the
 // index and the deadlines of the trámite row are what the answer cites.
-func parseBasesReservas(text, sha string) (BasesReservas, error) {
+func parseBasesReservas(text string) (BasesReservas, error) {
 	flow := collapsePDF(text)
 	if !basesHead.MatchString(flow) {
 		return BasesReservas{}, errEntitiesLayout
 	}
-	bases := BasesReservas{PDFURL: BasesReservasURL, SHA256: sha}
-	if m := basesSeason.FindStringSubmatch(flow); m != nil {
-		bases.Season = m[1]
+	bases := BasesReservas{PDFURL: BasesReservasURL}
+	seasonLoc := basesSeason.FindStringSubmatchIndex(flow)
+	if seasonLoc == nil {
+		return BasesReservas{}, errEntitiesLayout
 	}
-	if idx := strings.Index(flow, "TEMPORADA"); idx > 0 {
-		bases.Title = strings.TrimSpace(flow[:idx+len("TEMPORADA")+len(" 2026/2027")])
-		if bases.Season != "" {
-			bases.Title = strings.TrimSpace(flow[:idx] + "TEMPORADA " + bases.Season)
-		}
+	bases.Season = flow[seasonLoc[2]:seasonLoc[3]]
+	// The title is everything the cover prints up to the season it ends
+	// with («… DE ALICANTE TEMPORADA 2026/2027»), verbatim.
+	bases.Title = strings.TrimSpace(flow[:seasonLoc[1]])
+	// The index lives in the cover, after the season the title ends with,
+	// up to the last section (GUÍA RÁPIDA).
+	cover := flow[seasonLoc[1]:]
+	if end := strings.Index(cover, "GUÍA RÁPIDA"); end > 0 {
+		cover = cover[:end+len("GUÍA RÁPIDA")]
 	}
-	// The index lives in the cover: from the title to the last section
-	// (GUÍA RÁPIDA).
-	cover := flow
-	if end := strings.Index(flow, "GUÍA RÁPIDA"); end > 0 {
-		cover = flow[:end+len("GUÍA RÁPIDA")]
-	}
-	cover = coverNumbers.ReplaceAllString(cover, "$1$2")
+	cover = strings.TrimSpace(cover)
+	cover = coverNumbers.ReplaceAllString(cover, "$1$2.")
 	cover = coverSpacedDot.ReplaceAllString(cover, ". ")
-	for _, m := range coverSection.FindAllStringSubmatch(cover, -1) {
-		line := m[1] + ". " + strings.TrimSpace(m[2])
-		bases.Sections = append(bases.Sections, line)
+	cover = coverSubNumber.ReplaceAllString(cover, "$1.$2")
+	locs := coverSection.FindAllStringSubmatchIndex(cover, -1)
+	for i, loc := range locs {
+		end := len(cover)
+		if i+1 < len(locs) {
+			end = locs[i+1][0]
+		}
+		number := cover[loc[2]:loc[3]]
+		name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(cover[loc[1]:end]), "."))
+		if name == "" {
+			continue
+		}
+		bases.Sections = append(bases.Sections, number+". "+name)
 	}
 	if len(bases.Sections) < 8 {
 		return BasesReservas{}, errEntitiesLayout
@@ -168,16 +178,12 @@ func (c *Client) FetchBasesReservas(ctx context.Context, q Query) (BasesReservas
 	if ex.Quality == pdftext.QualityNone {
 		return BasesReservas{}, changed("las bases de reservas no llevan capa de texto: el PDF ya no se puede leer")
 	}
-	sum := sha256Hex(res.Body)
-	bases, perr := parseBasesReservas(ex.Text, sum)
+	bases, perr := parseBasesReservas(ex.Text)
 	if errors.Is(perr, errEntitiesLayout) {
-		bases = BasesReservas{PDFURL: BasesReservasURL, SHA256: sum, Degraded: true}
+		bases = BasesReservas{PDFURL: BasesReservasURL, Degraded: true}
 	} else if perr != nil {
 		return BasesReservas{}, perr
 	}
-	bases.RetrievedAt = res.RetrievedAt.Truncate(time.Second)
-	bases.Stale = res.Stale
-	bases.FromCache = res.FromCache
 	return bases, nil
 }
 
@@ -187,7 +193,7 @@ func (c *Client) FetchBasesReservas(ctx context.Context, q Query) (BasesReservas
 func (c *Client) FetchSubvencionesHub(ctx context.Context, q Query) (SubvencionesHub, error) {
 	var parsed SubvencionesHub
 	degraded := false
-	f, err := c.fetch(ctx, "/es/contenidos/subvenciones-ambito-del-deporte", q, "el hub de subvenciones del deporte", func(body []byte) error {
+	_, err := c.fetch(ctx, "/es/contenidos/subvenciones-ambito-del-deporte", q, "el hub de subvenciones del deporte", func(body []byte) error {
 		p, perr := parseSubvencionesHub(body)
 		if errors.Is(perr, errEntitiesLayout) {
 			degraded = true
@@ -205,8 +211,5 @@ func (c *Client) FetchSubvencionesHub(ctx context.Context, q Query) (Subvencione
 	if degraded {
 		parsed = SubvencionesHub{PageURL: SubvencionesHubURL, Degraded: true}
 	}
-	parsed.RetrievedAt = f.RetrievedAt.Truncate(time.Second)
-	parsed.Stale = f.Stale
-	parsed.FromCache = f.FromCache
 	return parsed, nil
 }
