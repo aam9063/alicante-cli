@@ -1,0 +1,45 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "devolucion-precios-publicos-deportes",
+      "source": "SRC-DEP-WEB",
+      "ordenanza": {
+        "title": "ORDENANZA REGULADORA DEL PRECIO PÚBLICO POR UTILIZACIÓN DE INSTALACIONES DEPORTIVAS MUNICIPALES",
+        "approved": null,
+        "published": null,
+        "page_url": "https://www.alicante.es/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales",
+        "pdf_url": "https://www.alicante.es/sites/default/files/documentos/normativa-municipal/precio-publico-utilizacion-instalaciones-deportivas-municipales/ppinstadep.pdf",
+        "sha256": null
+      },
+      "reglamento": {
+        "title": "REGLAMENTO DE USO DE LAS INSTALACIONES DEPORTIVAS MUNICIPALES",
+        "approved": null,
+        "published": null,
+        "page_url": "https://www.alicante.es/es/normativa/reglamento-uso-instalaciones-deportivas-municipales-del-ayuntamiento-alicante",
+        "pdf_url": "https://www.alicante.es/sites/default/files/documentos/202201/reglamento-instal-deport-municip.pdf",
+        "sha256": null
+      },
+      "rules": [
+        {
+          "document": "reglamento",
+          "article": "27",
+          "text": "Cuando la anulación de la reserva se efectúe con una antelación inferior a la prevista, no procederá la devolución del importe abonado.",
+          "url": "https://www.alicante.es/sites/default/files/documentos/202201/reglamento-instal-deport-municip.pdf"
+        }
+      ],
+      "tramite": "https://www.alicante.es/es/tramites/solicitud-devolucion-precios-publicos-baja-cursillos-o-actividades-concejalia-deportes"
+    }
+  ],
+  "meta": {
+    "source": "SRC-DEP-WEB",
+    "source_url": "https://www.alicante.es/es/normativa/reglamento-uso-instalaciones-deportivas-municipales-del-ayuntamiento-alicante",
+    "retrieved_at": "2026-12-15T12:01:00+01:00",
+    "published_at": null,
+    "age_seconds": null,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "Las reglas de baja, devolución y anulación se citan del reglamento de uso y de la ordenanza, con su artículo y su texto literal. El trámite de devolución lo presenta la persona en la sede (handoff): este programa no lo presenta ni la identifica."
+  }
+}

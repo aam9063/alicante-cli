@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-refund.json",
+  "title": "SportsRefund",
+  "description": "The item of the `sports refund` answer (DEP-04, SRC-DEP-WEB): the rules of the use regulation and the price ordinance that talk about devolución, anulación or baja, each with its document, its article and its verbatim text, plus the refund trámite of the sede as a handoff: the person files it, never this program.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "ordenanza", "reglamento", "rules", "tramite"],
+  "properties": {
+    "id": { "const": "devolucion-precios-publicos-deportes" },
+    "source": { "const": "SRC-DEP-WEB" },
+    "ordenanza": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "approved", "published", "page_url", "pdf_url", "sha256"],
+      "properties": {
+        "title": { "type": "string" },
+        "approved": { "type": ["string", "null"] },
+        "published": { "type": ["string", "null"] },
+        "page_url": { "type": "string", "minLength": 1 },
+        "pdf_url": { "type": "string", "minLength": 1 },
+        "sha256": { "type": ["string", "null"] }
+      }
+    },
+    "reglamento": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "approved", "published", "page_url", "pdf_url", "sha256"],
+      "properties": {
+        "title": { "type": "string" },
+        "approved": { "type": ["string", "null"] },
+        "published": { "type": ["string", "null"] },
+        "page_url": { "type": "string", "minLength": 1 },
+        "pdf_url": { "type": "string", "minLength": 1 },
+        "sha256": { "type": ["string", "null"] }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["document", "article", "text", "url"],
+        "properties": {
+          "document": { "enum": ["ordenanza", "reglamento"] },
+          "article": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "tramite": { "type": "string", "minLength": 1 }
+  }
+}

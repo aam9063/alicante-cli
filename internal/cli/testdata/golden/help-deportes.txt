@@ -5,4 +5,4 @@
    15  reservar    Pistas, abonos e inscripciones (tu cuenta)
    16  escolar     Deporte Escolar: calendarios y clasificaciones
    17  entidades   Reservas de temporada, eventos, campus, subvenciones
-       instalaciones · cuenta · natacion
+       instalaciones · cuenta · natacion · precios · devoluciones

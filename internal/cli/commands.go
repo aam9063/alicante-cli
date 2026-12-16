@@ -72,6 +72,8 @@ var commandSpecs = []cmdSpec{
 	{name: "calendar", aliases: []string{"calendario"}, short: "Fechas de preinscripción, sorteo y matrícula", group: "deportes", family: "sports"},
 	{name: "courses", aliases: []string{"cursos"}, short: "Natación y actividades por edad e instalación", group: "deportes", family: "sports"},
 	{name: "swim", aliases: []string{"natacion"}, short: "Natación y actividades acuáticas por edad", group: "deportes", family: "sports"},
+	{name: "prices", aliases: []string{"precios"}, short: "Precio público y bonificaciones de la ordenanza", group: "deportes", family: "sports"},
+	{name: "refund", aliases: []string{"devoluciones"}, short: "Reglas de baja, devolución y anulación de reservas", group: "deportes", family: "sports"},
 	{name: "track", aliases: []string{"pista", "atletismo"}, short: "Pista de atletismo: abierta ahora, horario, abonos", group: "deportes", family: "sports"},
 	{name: "book", aliases: []string{"reservar"}, short: "Pistas, abonos e inscripciones (tu cuenta)", group: "deportes", family: "sports"},
 	{name: "school", aliases: []string{"deporte-escolar", "escolar"}, short: "Deporte Escolar: calendarios y clasificaciones", group: "deportes", family: "sports"},
@@ -163,6 +165,8 @@ var bodies = map[string]func(*builder, cmdSpec, *cobra.Command){
 	"calendar":     registerSportsCalendarBody,
 	"courses":      registerSportsCoursesBody,
 	"swim":         registerSportsSwimBody,
+	"prices":       registerSportsPricesBody,
+	"refund":       registerSportsRefundBody,
 }
 
 // annotationRouteOf marks a route command and names the top-level command

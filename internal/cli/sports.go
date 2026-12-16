@@ -1010,3 +1010,249 @@ func renderSportsCoursesJSONL(w io.Writer, res app.SportsCoursesResult) error {
 	}
 	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
 }
+
+// registerSportsPricesBody attaches the real body of the `prices` row
+// (DEP-04, alias `precios`).
+func registerSportsPricesBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsPricesLong
+	fs := cmd.Flags()
+	fs.String("activity", "", "texto sobre el título del bloque de tarifa y su texto (piscina, pádel, pista, tenis…)")
+	fs.Bool("resident", false, "solo las bonificaciones que exigen empadronamiento en Alicante")
+	cmd.RunE = b.runSportsPrices
+}
+
+// registerSportsRefundBody attaches the real body of the `refund` row
+// (DEP-04, alias `devoluciones`).
+func registerSportsRefundBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
+	delete(cmd.Annotations, annotationNotImplemented)
+	cmd.Long = sportsRefundLong
+	cmd.RunE = b.runSportsRefund
+}
+
+// sportsPricesLong is the help text of the prices row.
+const sportsPricesLong = `El precio público de las instalaciones deportivas, de la ordenanza.
+
+  alicante sports prices [--activity TEXTO] [--resident] [--json] [--jsonl]
+  alicante deportes precios ...      (atajo en español)
+
+Sirve lo que la ordenanza reguladora del precio público publica, artículo por
+artículo y sin resumir: las bonificaciones (con su porcentaje y si exigen
+estar empadronado en Alicante) y los bloques de la tabla de tarifas (piscinas,
+pistas polideportivas, tenis y pádel, campos, etc.), con su enlace y su fecha.
+
+  --activity  texto sobre el título del bloque y su texto
+  --resident  solo las bonificaciones que exigen empadronamiento en Alicante
+
+Las bonificaciones del 50 % de la ordenanza exigen estar empadronado en
+Alicante (o licencia federativa por club de la ciudad, donde el texto lo dice).
+La salida cita la ordenanza con su referencia de BOP: no concluye elegibilidad
+ni tramita nada. Primera consulta sin caché: un PDF con el Crawl-delay de 10 s
+(P-06).`
+
+// sportsRefundLong is the help text of the refund row.
+const sportsRefundLong = `Las reglas de baja, devolución de precios públicos y anulación de reservas.
+
+  alicante sports refund [--json] [--jsonl]
+  alicante deportes devoluciones     (atajo en español)
+
+Cita, artículo por artículo, las reglas del reglamento de uso de las
+instalaciones deportivas municipales y de la ordenanza del precio público que
+hablan de devolución, anulación o baja, con su texto literal y su enlace, y da
+el trámite de devolución de la sede como handoff: lo presenta la persona.
+
+Primera consulta sin caché: dos PDF con el Crawl-delay de 10 s entre
+petición y petición (P-06).`
+
+// runSportsPrices runs the prices body.
+func (b *builder) runSportsPrices(c *cobra.Command, _ []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.SportsPricesQuery{}
+	var err error
+	if q.Activity, err = c.Flags().GetString("activity"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Resident, err = c.Flags().GetBool("resident"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	res, err := a.SportsPrices(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsPricesJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsPricesEnvelope(w, res)
+	}
+	return renderSportsPricesText(w, res)
+}
+
+// runSportsRefund runs the refund body.
+func (b *builder) runSportsRefund(c *cobra.Command, _ []string) error {
+	if jsonRequested(c.Root()) && jsonlRequested(c.Root()) {
+		return errs.New(errs.TypeUsage, "Las opciones --json y --jsonl son excluyentes: elige una de las dos.")
+	}
+	q := app.SportsRefundQuery{}
+	var err error
+	if q.Refresh, err = c.Flags().GetBool("refresh"); err != nil {
+		return usageFlag(err)
+	}
+	if q.Offline, err = c.Flags().GetBool("offline"); err != nil {
+		return usageFlag(err)
+	}
+	a := newApp(b.version)
+	res, err := a.SportsRefund(context.Background(), q)
+	if err != nil {
+		return err
+	}
+	w := c.OutOrStdout()
+	if jsonlRequested(c.Root()) {
+		return renderSportsRefundJSONL(w, res)
+	}
+	if jsonRequested(c.Root()) {
+		return renderSportsRefundEnvelope(w, res)
+	}
+	return renderSportsRefundText(w, res)
+}
+
+// renderSportsPricesText writes the ordinance cited block by block.
+func renderSportsPricesText(w io.Writer, res app.SportsPricesResult) error {
+	it := res.Item
+	if _, err := fmt.Fprintf(w, "%s\n", oneLine(it.Norm.Title)); err != nil {
+		return err
+	}
+	if it.Norm.Published != nil {
+		if _, err := fmt.Fprintf(w, "Referencia: %s\n", *it.Norm.Published); err != nil {
+			return err
+		}
+	}
+	if it.Norm.Approved != nil {
+		if _, err := fmt.Fprintf(w, "Aprobación: %s\n", *it.Norm.Approved); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "%s\n", it.Norm.PageURL); err != nil {
+		return err
+	}
+	if len(it.Bonifications) > 0 {
+		if _, err := fmt.Fprintln(w, "\nBonificaciones:"); err != nil {
+			return err
+		}
+		for _, b := range it.Bonifications {
+			pct := ""
+			if b.Percent != nil {
+				pct = fmt.Sprintf("%d %% · ", *b.Percent)
+			}
+			tag := ""
+			if b.RequiresTown {
+				tag = " (exige empadronamiento)"
+			}
+			if _, err := fmt.Fprintf(w, "  %s%s%s\n", pct, oneLine(b.Text), tag); err != nil {
+				return err
+			}
+		}
+	}
+	if len(it.Tariff) > 0 {
+		if _, err := fmt.Fprintln(w, "\nTarifas:"); err != nil {
+			return err
+		}
+		for _, b := range it.Tariff {
+			if _, err := fmt.Fprintf(w, "  %s\n    %s\n", oneLine(b.Heading), oneLine(b.Text)); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// renderSportsRefundText writes the refund rules with their citation.
+func renderSportsRefundText(w io.Writer, res app.SportsRefundResult) error {
+	it := res.Item
+	if _, err := fmt.Fprintln(w, "Devoluciones, bajas y anulación de reservas"); err != nil {
+		return err
+	}
+	if it.Reglamento.Title != "" {
+		if _, err := fmt.Fprintf(w, "Reglamento: %s (%s)\n", oneLine(it.Reglamento.Title), textOf(it.Reglamento.Published)); err != nil {
+			return err
+		}
+	}
+	if it.Ordenanza.Title != "" {
+		if _, err := fmt.Fprintf(w, "Ordenanza: %s (%s)\n", oneLine(it.Ordenanza.Title), textOf(it.Ordenanza.Published)); err != nil {
+			return err
+		}
+	}
+	for _, r := range it.Rules {
+		if _, err := fmt.Fprintf(w, "\n%s · artículo %s\n  %s\n  %s\n", r.Document, r.Article, oneLine(r.Text), r.URL); err != nil {
+			return err
+		}
+	}
+	if it.Tramite != "" {
+		if _, err := fmt.Fprintf(w, "\nTrámite de devolución (handoff, lo presenta la persona): %s\n", it.Tramite); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(w, "\nFuente: %s · %s\n", res.Meta.Attribution, freshness(res.Meta)); err != nil {
+		return err
+	}
+	if res.Meta.Notice != nil {
+		_, err := fmt.Fprintf(w, "%s\n", *res.Meta.Notice)
+		return err
+	}
+	return nil
+}
+
+// textOf is in sports.go already: it turns an optional string into text.
+
+// renderSportsPricesEnvelope writes the §6.1 response of `sports prices`.
+func renderSportsPricesEnvelope(w io.Writer, res app.SportsPricesResult) error {
+	raw, err := marshalSportsItem(res.Item)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// renderSportsPricesJSONL writes the one-envelope-per-line contract.
+func renderSportsPricesJSONL(w io.Writer, res app.SportsPricesResult) error {
+	raw, err := marshalSportsItem(res.Item)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// renderSportsRefundEnvelope writes the §6.1 response of `sports refund`.
+func renderSportsRefundEnvelope(w io.Writer, res app.SportsRefundResult) error {
+	raw, err := marshalSportsItem(res.Item)
+	if err != nil {
+		return err
+	}
+	return output.JSON(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}
+
+// renderSportsRefundJSONL writes the one-envelope-per-line contract.
+func renderSportsRefundJSONL(w io.Writer, res app.SportsRefundResult) error {
+	raw, err := marshalSportsItem(res.Item)
+	if err != nil {
+		return err
+	}
+	return output.JSONL(w, output.Envelope{Data: []json.RawMessage{raw}, Meta: res.Meta})
+}

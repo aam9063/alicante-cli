@@ -1,0 +1,41 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "ordenanza-precio-publico-instalaciones-deportivas",
+      "source": "SRC-DEP-WEB",
+      "norm": {
+        "title": "ORDENANZA REGULADORA DEL PRECIO PÚBLICO POR UTILIZACIÓN DE INSTALACIONES DEPORTIVAS MUNICIPALES",
+        "approved": "29 de octubre de 2015",
+        "published": "BOP nº 243, de 21 de diciembre de 2015",
+        "page_url": "https://www.alicante.es/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales",
+        "pdf_url": "https://www.alicante.es/sites/default/files/documentos/normativa-municipal/precio-publico-utilizacion-instalaciones-deportivas-municipales/ppinstadep.pdf",
+        "sha256": "abc123"
+      },
+      "bonifications": [
+        {
+          "text": "Tendrán una bonificación del 50 por 100 los usuarios, a título individual, de las instalaciones deportivas municipales en general, que estando empadronados en la ciudad de Alicante, acrediten alguna de las circunstancias siguientes: - Los menores de 26 años de edad.",
+          "percent": 50,
+          "requires_empadronamiento": true
+        }
+      ],
+      "tariff": [
+        {
+          "heading": "I.- Piscinas Municipales cubiertas y descubiertas",
+          "text": "Entrada libre Abono 10 usos 3,70 28,10"
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "source": "SRC-DEP-WEB",
+    "source_url": "https://www.alicante.es/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales",
+    "retrieved_at": "2026-12-15T12:01:00+01:00",
+    "published_at": null,
+    "age_seconds": null,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "Los precios y las bonificaciones se citan de la ordenanza del precio público vigente, artículo por artículo, tal como el documento los publica: no se resume ni se concluye elegibilidad. Las bonificaciones del 50 % de la ordenanza exigen estar empadronado en Alicante (o licencia federativa por club de la ciudad, donde el texto lo dice)."
+  }
+}
