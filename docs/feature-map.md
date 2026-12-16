@@ -397,20 +397,20 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Estado: pendiente (Ola 5C · DEP-05). Ruta anidada de §5.1: `sports school`.
 
 ## entities (alias: entidades)
-- Qué es (para la persona): Reservas de temporada, eventos, campus, subvenciones.
-- Subcomandos y flags: `entities [reservations|events|campus|grants]`.
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante entities reservations --json` (el cuerpo llega con la Ola 5C).
-- Herramienta MCP: ninguna.
+- Qué es (para la persona): la parte burocrática de clubes, centros y asociaciones — reservas de temporada de las entidades (con las bases 2026/2027 y su índice de secciones), organización de eventos, campus y subvenciones (las nueve líneas del hub) — cada cosa con su plazo, sus fechas y el enlace al trámite. Lo que la fuente no publica (estado de una solicitud, adjudicaciones, resoluciones) se dice en el aviso.
+- Subcomandos y flags: `reservations|events|campus|grants` (sección opcional; sin ella salen las cuatro) y comunes de §5.2 (`--json`, `--jsonl`, `--refresh`, `--offline`). `--json` y `--jsonl` son excluyentes; `--offline` sin caché → **código 6**; sección desconocida → **código 2** nombrando las cuatro.
+- Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports entities grants --json` (httptest con `testdata/dep-web/tramites-deportes.html` y `testdata/dep-ent/`); `bin/alicante deportes entidades` es la misma fila por la ruta anidada de §5.1.
+- Herramienta MCP: `sports_entities` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 17.
 - Pantalla TUI: ninguna todavía.
 - Buscable con `search`: sí (índice deportes: fechas y normas en caché).
-- Código: pendiente.
-- Fuente: SRC-DEP-ENT y SRC-DEP-SUBV · sede electrónica y fichas de trámite · TTL sin fijar en §7.2.
-- Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente.
-- Capturas: ninguna todavía.
-- Trampas conocidas: la presentación es en la sede con firma: handoff, sin escritura desde aquí.
-- Estado: pendiente (Ola 5C · DEP-06). Ruta anidada de §5.1: `sports entities`.
+- Código: internal/app/sports_entities.go → internal/source/dep-web/ (entities.go y calendar.go).
+- Fuente: SRC-DEP-ENT y SRC-DEP-SUBV · `https://www.alicante.es/es/tramites/deportes`, `…/es/contenidos/subvenciones-ambito-del-deporte` y las bases `…/202603/bases-reservas-instalaciones-deportivas-municipales-temporada-2026-2027.pdf` · caché 24 h.
+- Fila legal: docs/legal.md#SRC-DEP-ENT y #SRC-DEP-SUBV (firmadas el 2026-12-11; lecturas en origen del 2026-12-16 anotadas).
+- Esquema: `schemas/sports-entities.json`.
+- Capturas: `testdata/dep-ent/` (hub, bases PDF y ficha de reservas del 2026-12-16, con README) y `testdata/dep-web/tramites-deportes.html`.
+- Trampas conocidas: el listado de trámites publica también filas sin plazo (el evento, resoluciones): para entidades se sirven todas y el plazo sale `null`; la fila del campus también dice «reservas», así que la clasificación prioriza `campus`; las bases llegan con las letras partidas en el cuerpo (solo se cita la portada y su índice); el hub mezcla enlaces `http` y `https` (se sirven como los publica); la presentación es en la sede con firma: handoff, sin escritura desde aquí.
+- Estado: hecha (DEP-06 · T1-T3).
 
 ## AYUNTAMIENTO Y DINERO PÚBLICO
 

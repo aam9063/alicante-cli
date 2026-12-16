@@ -404,3 +404,61 @@ func TestSportsPricesAndRefundAnswerTheFixture(t *testing.T) {
 		t.Errorf("sports_refund misses the trámite handoff:\n%.400s", rTxt)
 	}
 }
+
+// entitiesFixtureServer serves the trámites listing, the bases PDF and the
+// hub of subsidies on loopback.
+func entitiesFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(dir, file string) []byte {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", dir, file))
+		if err != nil {
+			t.Fatalf("reading the committed capture %s/%s: %v", dir, file, err)
+		}
+		return body
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/es/tramites/deportes", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(read("dep-web", "tramites-deportes.html"))
+	})
+	mux.HandleFunc("/es/contenidos/subvenciones-ambito-del-deporte", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(read("dep-ent", "subvenciones-hub.html"))
+	})
+	mux.HandleFunc("/sites/default/files/documentos/202603/bases-reservas-instalaciones-deportivas-municipales-temporada-2026-2027.pdf", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/pdf")
+		_, _ = w.Write(read("dep-ent", "bases-reservas-2026-2027.pdf"))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestSportsEntitiesAnswersTheFixture drives the server over stdio and calls
+// sports_entities.
+func TestSportsEntitiesAnswersTheFixture(t *testing.T) {
+	srv := entitiesFixtureServer(t)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	session := serverOverPipes(t, app.New("test"))
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "sports_entities",
+		Arguments: map[string]any{"section": "grants"},
+	})
+	if err != nil {
+		t.Fatalf("tools/call sports_entities: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("sports_entities answered a tool error: %s", res.Content)
+	}
+	text := textOf(t, res)
+	env := decodeEnvelope(t, text)
+	if env.SchemaVersion != "1" || len(env.Data) != 1 {
+		t.Errorf("envelope shape: version %q, items %d", env.SchemaVersion, len(env.Data))
+	}
+	if !strings.Contains(text, "Alto Nivel") && !strings.Contains(text, "Subvenciones") {
+		t.Errorf("sports_entities misses the subsidy lines:\n%.400s", text)
+	}
+}

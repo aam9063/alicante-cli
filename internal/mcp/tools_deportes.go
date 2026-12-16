@@ -333,3 +333,41 @@ func toolSportsRefund(a *app.App) Tool {
 		},
 	}
 }
+
+// toolSportsEntities answers `sports entities` (DEP-06): the bureaucracy of
+// the clubs, centres and associations — the season reservations (with the
+// bases 2026/2027), the events, the campus and the subsidies — each with its
+// plazo, its dates and the link to its trámite. Read-only: presenting a
+// trámite is the entity's step in the sede, never this program's.
+func toolSportsEntities(a *app.App) Tool {
+	return Tool{
+		Name:        "sports_entities",
+		Description: "La parte burocrática de los clubes, centros y asociaciones deportivas de Alicante: las reservas de temporada de las entidades (con las bases 2026/2027 y su índice de secciones), la organización de eventos, los campus y las subvenciones (las nueve líneas del hub de subvenciones), cada cosa con su plazo, sus fechas y el enlace a su trámite. La fuente no publica el estado de una solicitud, las adjudicaciones ni resoluciones. La presentación de cada trámite es un handoff: la hace la entidad en la sede.",
+		InputSchema: objectSchema(nil, map[string]prop{
+			"section": enumProp("la sección a responder: reservations, events, campus o grants; sin ella salen las cuatro", "reservations", "events", "campus", "grants"),
+			"refresh": boolProp("ignora la caché del proceso y vuelve a consultar la fuente"),
+			"offline": boolProp("usa solo la caché del proceso, sin red"),
+		}),
+		Handler: func(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
+			av, err := decodeArgs(raw)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			if err := av.check("section", "refresh", "offline"); err != nil {
+				return errorResult(err), nil
+			}
+			q := app.SportsEntitiesQuery{}
+			if q.Section, _, err = av.str("section"); err != nil {
+				return errorResult(err), nil
+			}
+			if q.Refresh, q.Offline, err = av.cacheFlags(); err != nil {
+				return errorResult(err), nil
+			}
+			res, err := a.SportsEntities(ctx, q)
+			if err != nil {
+				return errorResult(err), nil
+			}
+			return successResult(res.Meta, []any{res.Item})
+		},
+	}
+}

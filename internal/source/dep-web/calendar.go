@@ -238,27 +238,12 @@ func audienceOf(title string) []string {
 // parseTramitesCalendar reads the rows of the listing of the Concejalía
 // that publish a plazo, with their título and the dates the plazo means.
 func parseTramitesCalendar(body []byte) (TramitesCalendar, error) {
-	cal := TramitesCalendar{}
-	parts := strings.Split(string(body), "views-row-inner")
-	if len(parts) < 2 {
-		return TramitesCalendar{}, changed("el listado de trámites de deportes ya no es una vista con filas (views-row-inner)")
+	rows, err := parseTramitesList(body)
+	if err != nil {
+		return TramitesCalendar{}, err
 	}
-	for _, seg := range parts[1:] {
-		row := []byte(seg)
-		tm := rowTitle.FindSubmatch(row)
-		if tm == nil {
-			continue
-		}
-		url := absoluteURL(string(tm[1]))
-		title := collapse(tm[2])
-		rowData := TramitePlazo{Title: title, URL: url, For: audienceOf(title)}
-		if pm := rowPlazo.FindSubmatch(row); pm != nil {
-			rowData.Plazo = collapse(pm[1])
-			if dm := plazoRange.FindStringSubmatch(rowData.Plazo); dm != nil {
-				rowData.From = dayOf(dm[1], dm[2], dm[3])
-				rowData.To = dayOf(dm[4], dm[5], dm[6])
-			}
-		}
+	cal := TramitesCalendar{}
+	for _, rowData := range rows {
 		if rowData.Plazo == "" {
 			continue
 		}
@@ -274,6 +259,58 @@ func parseTramitesCalendar(body []byte) (TramitesCalendar, error) {
 		return cal.Rows[i].Title < cal.Rows[j].Title
 	})
 	return cal, nil
+}
+
+// parseTramitesList reads every row of the listing of the Concejalía —
+// with or without a plazo — the shape the entities hub needs (DEP-06).
+func parseTramitesList(body []byte) ([]TramitePlazo, error) {
+	parts := strings.Split(string(body), "views-row-inner")
+	if len(parts) < 2 {
+		return nil, changed("el listado de trámites de deportes ya no es una vista con filas (views-row-inner)")
+	}
+	out := make([]TramitePlazo, 0, len(parts)-1)
+	for _, seg := range parts[1:] {
+		row := []byte(seg)
+		tm := rowTitle.FindSubmatch(row)
+		if tm == nil {
+			continue
+		}
+		rowData := TramitePlazo{
+			Title: collapse(tm[2]),
+			URL:   absoluteURL(string(tm[1])),
+		}
+		rowData.For = audienceOf(rowData.Title)
+		if pm := rowPlazo.FindSubmatch(row); pm != nil {
+			rowData.Plazo = collapse(pm[1])
+			if dm := plazoRange.FindStringSubmatch(rowData.Plazo); dm != nil {
+				rowData.From = dayOf(dm[1], dm[2], dm[3])
+				rowData.To = dayOf(dm[4], dm[5], dm[6])
+			}
+		}
+		out = append(out, rowData)
+	}
+	if len(out) == 0 {
+		return nil, changed("el listado de trámites de deportes ya no lleva filas con título")
+	}
+	return out, nil
+}
+
+// FetchTramitesRows performs the polite fetch of the listing and returns
+// every row, with or without a plazo (DEP-06).
+func (c *Client) FetchTramitesRows(ctx context.Context, q Query) ([]TramitePlazo, time.Time, bool, error) {
+	var rows []TramitePlazo
+	f, err := c.fetch(ctx, TramitesPath, q, "el listado de trámites de deportes", func(body []byte) error {
+		parsed, perr := parseTramitesList(body)
+		if perr != nil {
+			return perr
+		}
+		rows = parsed
+		return nil
+	})
+	if err != nil {
+		return nil, time.Time{}, false, err
+	}
+	return rows, f.RetrievedAt.Truncate(time.Second), f.Stale, nil
 }
 
 // FetchActivitiesCalendar performs one polite fetch of the activities page
