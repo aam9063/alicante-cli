@@ -566,3 +566,88 @@ import "scratch.invalid/qa01/internal/httpx"
 		t.Errorf("internal/cli and internal/tui importing internal/httpx must stay violations of only-source-imports-httpx, got %v", violationsOfRule(vs3, RuleOnlySourceImportsHTTPX))
 	}
 }
+
+// TestTramitarIsPure proves rule tramitar-is-pure (AGENTS.md §5.1): the policy
+// package of ARRANQUE §5.5 may import the error contract (internal/errs) and
+// net/url, but never the browser layer, chromedp, the data layer, net/http or
+// os/exec; and the rule says nothing about packages outside internal/tramitar.
+func TestTramitarIsPure(t *testing.T) {
+	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleTramitarIsPure); len(vs) != 0 {
+		for _, v := range vs {
+			t.Errorf("good tree: unexpected violation: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "internal/errs/errs.go", "package errs\n\ntype Type string\n")
+	writeScratch(t, dir, "internal/browser/browser.go", "package browser\n\nfunc Open() {}\n")
+	writeScratch(t, dir, "internal/source/fake/fake.go", "package fake\n")
+	writeScratch(t, dir, "internal/tramitar/good.go", `package tramitar
+
+import (
+	"net/url"
+	"scratch.invalid/qa01/internal/errs"
+)
+
+var _ = url.Parse
+var _ errs.Type
+`)
+	writeScratch(t, dir, "internal/tramitar/bad/browser.go", `package bad
+
+import "scratch.invalid/qa01/internal/browser"
+
+func use() { browser.Open() }
+`)
+	writeScratch(t, dir, "internal/tramitar/bad/source.go", `package bad
+
+import _ "scratch.invalid/qa01/internal/source/fake"
+`)
+	writeScratch(t, dir, "internal/tramitar/bad/exec.go", `package bad
+
+import "os/exec"
+
+var _ = exec.Command
+`)
+	writeScratch(t, dir, "internal/app/app.go", `package app
+
+import "scratch.invalid/qa01/internal/browser"
+
+var _ = browser.Open
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleTramitarIsPure)
+	if len(got) != 3 {
+		t.Fatalf("want exactly 3 violations (browser, source, os/exec), got %d: %v", len(got), got)
+	}
+	for _, v := range got {
+		if strings.Contains(v.Package, "internal/tramitar/good") {
+			t.Errorf("the clean tramitar package must not be flagged: %s", v)
+		}
+		if strings.Contains(v.Package, "internal/app") {
+			t.Errorf("a package outside internal/tramitar must not be flagged by this rule: %s", v)
+		}
+	}
+
+	dir2 := newScratchModule(t)
+	writeScratch(t, dir2, "go.mod", `module scratch.invalid/qa01
+
+go 1.26.0
+
+require github.com/chromedp/chromedp v0.0.0
+
+replace github.com/chromedp/chromedp => ./fake-chromedp
+`)
+	writeScratch(t, dir2, "fake-chromedp/go.mod", "module github.com/chromedp/chromedp\n\ngo 1.26.0\n")
+	writeScratch(t, dir2, "fake-chromedp/chromedp.go", "package chromedp\n")
+	writeScratch(t, dir2, "internal/tramitar/driver.go", `package tramitar
+
+import _ "github.com/chromedp/chromedp"
+`)
+	got2 := violationsOfRule(scratchScan(t, dir2), RuleTramitarIsPure)
+	if len(got2) != 1 {
+		t.Fatalf("want exactly 1 chromedp violation, got %d: %v", len(got2), got2)
+	}
+	if !strings.Contains(got2[0].Detail, "chromedp") {
+		t.Errorf("violation detail should name chromedp, got %q", got2[0].Detail)
+	}
+}

@@ -13,60 +13,61 @@ vulnerabilities in modules you require, but your code doesn't appear to call
 these vulnerabilities.
 Use '-show verbose' for more details.
 ==> go test ./...
-ok  	github.com/aam9063/alicante-cli/cmd/alicante	0.238s
-ok  	github.com/aam9063/alicante-cli/internal/agentdocs	0.312s
-ok  	github.com/aam9063/alicante-cli/internal/app	3.811s
-ok  	github.com/aam9063/alicante-cli/internal/archtest	14.240s
-ok  	github.com/aam9063/alicante-cli/internal/cli	36.105s
-ok  	github.com/aam9063/alicante-cli/internal/config	0.609s
-ok  	github.com/aam9063/alicante-cli/internal/deadline	0.328s
-ok  	github.com/aam9063/alicante-cli/internal/errs	0.347s
-ok  	github.com/aam9063/alicante-cli/internal/filter	0.322s
-ok  	github.com/aam9063/alicante-cli/internal/httpx	5.079s
-ok  	github.com/aam9063/alicante-cli/internal/mcp	1.630s
-ok  	github.com/aam9063/alicante-cli/internal/model	0.620s
-ok  	github.com/aam9063/alicante-cli/internal/output	0.378s
-ok  	github.com/aam9063/alicante-cli/internal/pdftext	7.038s
-ok  	github.com/aam9063/alicante-cli/internal/source/agua	1.061s
-ok  	github.com/aam9063/alicante-cli/internal/source/aire	1.061s
-ok  	github.com/aam9063/alicante-cli/internal/source/bdns	1.112s
-ok  	github.com/aam9063/alicante-cli/internal/source/boe	1.510s
-ok  	github.com/aam9063/alicante-cli/internal/source/bolsas	0.138s
-ok  	github.com/aam9063/alicante-cli/internal/source/cita	1.066s
-ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	1.436s
-ok  	github.com/aam9063/alicante-cli/internal/source/dogv	0.734s
-ok  	github.com/aam9063/alicante-cli/internal/source/eco	1.072s
-ok  	github.com/aam9063/alicante-cli/internal/source/edictos	0.751s
-ok  	github.com/aam9063/alicante-cli/internal/source/equip	1.067s
-ok  	github.com/aam9063/alicante-cli/internal/source/grua	1.023s
-ok  	github.com/aam9063/alicante-cli/internal/source/guia	1.012s
-ok  	github.com/aam9063/alicante-cli/internal/source/incidencias	1.061s
-ok  	github.com/aam9063/alicante-cli/internal/source/movilidad	5.890s
-ok  	github.com/aam9063/alicante-cli/internal/source/normativa	182.205s
-ok  	github.com/aam9063/alicante-cli/internal/source/oposiciones	0.345s
-ok  	github.com/aam9063/alicante-cli/internal/source/perdidos	1.086s
-ok  	github.com/aam9063/alicante-cli/internal/source/placsp	1.084s
-ok  	github.com/aam9063/alicante-cli/internal/source/playas	1.067s
-ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.486s
-ok  	github.com/aam9063/alicante-cli/internal/source/pmva	2.442s
-ok  	github.com/aam9063/alicante-cli/internal/source/promociones	1.081s
-ok  	github.com/aam9063/alicante-cli/internal/source/sede	1.025s
-ok  	github.com/aam9063/alicante-cli/internal/source/tramites	1.004s
-ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	4.214s
-ok  	github.com/aam9063/alicante-cli/internal/source/tributos	1.011s
-ok  	github.com/aam9063/alicante-cli/internal/source/web	4.508s
-ok  	github.com/aam9063/alicante-cli/internal/source/zbe	0.864s
-ok  	github.com/aam9063/alicante-cli/internal/store	4.729s
-ok  	github.com/aam9063/alicante-cli/internal/tui	0.716s
-ok  	github.com/aam9063/alicante-cli/internal/watch	5.867s
+ok  	github.com/aam9063/alicante-cli/cmd/alicante	0.308s
+ok  	github.com/aam9063/alicante-cli/internal/agentdocs	0.357s
+ok  	github.com/aam9063/alicante-cli/internal/app	7.311s
+ok  	github.com/aam9063/alicante-cli/internal/archtest	17.472s
+ok  	github.com/aam9063/alicante-cli/internal/cli	43.044s
+ok  	github.com/aam9063/alicante-cli/internal/config	0.703s
+ok  	github.com/aam9063/alicante-cli/internal/deadline	0.354s
+ok  	github.com/aam9063/alicante-cli/internal/errs	0.379s
+ok  	github.com/aam9063/alicante-cli/internal/filter	0.351s
+ok  	github.com/aam9063/alicante-cli/internal/httpx	5.237s
+ok  	github.com/aam9063/alicante-cli/internal/mcp	5.522s
+ok  	github.com/aam9063/alicante-cli/internal/model	0.543s
+ok  	github.com/aam9063/alicante-cli/internal/output	0.475s
+ok  	github.com/aam9063/alicante-cli/internal/pdftext	7.754s
+ok  	github.com/aam9063/alicante-cli/internal/source/agua	0.766s
+ok  	github.com/aam9063/alicante-cli/internal/source/aire	0.817s
+ok  	github.com/aam9063/alicante-cli/internal/source/bdns	0.867s
+ok  	github.com/aam9063/alicante-cli/internal/source/boe	1.912s
+ok  	github.com/aam9063/alicante-cli/internal/source/bolsas	0.181s
+ok  	github.com/aam9063/alicante-cli/internal/source/cita	1.151s
+ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	2.973s
+ok  	github.com/aam9063/alicante-cli/internal/source/dogv	1.154s
+ok  	github.com/aam9063/alicante-cli/internal/source/eco	0.897s
+ok  	github.com/aam9063/alicante-cli/internal/source/edictos	0.992s
+ok  	github.com/aam9063/alicante-cli/internal/source/equip	0.760s
+ok  	github.com/aam9063/alicante-cli/internal/source/grua	1.142s
+ok  	github.com/aam9063/alicante-cli/internal/source/guia	1.097s
+ok  	github.com/aam9063/alicante-cli/internal/source/incidencias	0.800s
+ok  	github.com/aam9063/alicante-cli/internal/source/movilidad	5.979s
+ok  	github.com/aam9063/alicante-cli/internal/source/normativa	186.326s
+ok  	github.com/aam9063/alicante-cli/internal/source/oposiciones	0.553s
+ok  	github.com/aam9063/alicante-cli/internal/source/perdidos	0.774s
+ok  	github.com/aam9063/alicante-cli/internal/source/placsp	0.803s
+ok  	github.com/aam9063/alicante-cli/internal/source/playas	0.755s
+ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.518s
+ok  	github.com/aam9063/alicante-cli/internal/source/pmva	2.679s
+ok  	github.com/aam9063/alicante-cli/internal/source/promociones	0.928s
+ok  	github.com/aam9063/alicante-cli/internal/source/sede	1.101s
+ok  	github.com/aam9063/alicante-cli/internal/source/tramites	1.117s
+ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	4.218s
+ok  	github.com/aam9063/alicante-cli/internal/source/tributos	1.110s
+ok  	github.com/aam9063/alicante-cli/internal/source/web	4.628s
+ok  	github.com/aam9063/alicante-cli/internal/source/zbe	1.025s
+ok  	github.com/aam9063/alicante-cli/internal/store	5.123s
+ok  	github.com/aam9063/alicante-cli/internal/tramitar	(cached)
+ok  	github.com/aam9063/alicante-cli/internal/tui	0.776s
+ok  	github.com/aam9063/alicante-cli/internal/watch	5.948s
 ?   	github.com/aam9063/alicante-cli/schemas	[no test files]
 ?   	github.com/aam9063/alicante-cli/scripts/cmdtree	[no test files]
 ?   	github.com/aam9063/alicante-cli/tools	[no test files]
-ok  	github.com/aam9063/alicante-cli/tools/drawbanner	0.352s
-ok  	github.com/aam9063/alicante-cli/tools/drawbanner/banner	0.345s
+ok  	github.com/aam9063/alicante-cli/tools/drawbanner	0.343s
+ok  	github.com/aam9063/alicante-cli/tools/drawbanner/banner	0.400s
 ?   	github.com/aam9063/alicante-cli/tools/tuipreview	[no test files]
 ==> tui-smoke
-ok  	github.com/aam9063/alicante-cli/internal/tui	0.520s
+ok  	github.com/aam9063/alicante-cli/internal/tui	0.522s
 ==> scripts/lint_comments.sh
 lint_comments: OK (sin comentarios narrativos, //nolint sin motivo ni TODO sin ID)
 ==> scripts/scan_pii.sh
@@ -109,10 +110,10 @@ check_legal: OK (cada fuente de internal/source/ tiene fila firmada en docs/lega
 check_feature_map: OK (cada fila del índice de alicante tiene entrada en docs/feature-map.md y se ejecuta, y cada comando del árbol tiene fila en el índice)
 ==> scripts/check_pdf_engine.sh
 check_pdf_engine: running without '/mingw64/bin' on PATH
-ok  	github.com/aam9063/alicante-cli/internal/pdftext	2.455s
-ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.192s
-ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	3.845s
-ok  	github.com/aam9063/alicante-cli/internal/source/pmva	1.016s
+ok  	github.com/aam9063/alicante-cli/internal/pdftext	2.061s
+ok  	github.com/aam9063/alicante-cli/internal/source/pleno	0.181s
+ok  	github.com/aam9063/alicante-cli/internal/source/transparencia	3.830s
+ok  	github.com/aam9063/alicante-cli/internal/source/pmva	1.020s
+ok  	github.com/aam9063/alicante-cli/internal/source/dep-web	0.740s
 check_pdf_engine: OK (the PDF packages pass on a machine with no PDF tool)
 ==> check: OK
-EXIT=0
