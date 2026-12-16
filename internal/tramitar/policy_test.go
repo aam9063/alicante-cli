@@ -2,6 +2,7 @@ package tramitar
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,7 @@ func TestClassifyURLCases(t *testing.T) {
 		{"sede subdomain", "https://tramits.bpm.alicante.es/form", sedeBPM, URLSede},
 		{"sede suffix boundary", "https://bpm.alicante.es.evil.example/", sedeBPM, URLOutside},
 		{"sede uppercase host", "https://BPM.ALICANTE.ES/OAC/", sedeBPM, URLSede},
+		{"w2 ciudadano all uppercase", "HTTPS://W2.ALICANTE.ES/CIUDADANO/", sedeRoot, URLIdentification},
 		{"unrelated host", "https://example.org/", sedeBPM, URLOutside},
 		{"malformed url", "not a url", sedeBPM, URLOutside},
 		{"javascript scheme", "javascript:void(0)", sedeBPM, URLOutside},
@@ -177,6 +179,11 @@ func TestForbiddenFieldCases(t *testing.T) {
 		{"label contrasenya va", Field{Type: "text", Name: "camp1", Label: "Contrasenya d'accés"}, errs.TypeForbiddenField, true},
 		{"label codi de verificacio va", Field{Type: "text", Name: "camp2", Label: "Codi de verificació"}, errs.TypeForbiddenField, true},
 		{"label numero de targeta va", Field{Type: "text", Name: "camp3", Label: "Número de targeta"}, errs.TypeForbiddenField, true},
+		{"label codigo sms", Field{Type: "text", Name: "campo9", Label: "Código SMS"}, errs.TypeForbiddenField, true},
+		{"label codi sms va", Field{Type: "text", Name: "camp4", Label: "Codi SMS"}, errs.TypeForbiddenField, true},
+		{"label clau de acces va", Field{Type: "text", Name: "camp5", Label: "Clau d'accés"}, errs.TypeForbiddenField, true},
+		{"label cuenta bancaria", Field{Type: "text", Name: "campo10", Label: "Cuenta bancaria"}, errs.TypeForbiddenField, true},
+		{"label compte bancari va", Field{Type: "text", Name: "camp6", Label: "Compte bancari"}, errs.TypeForbiddenField, true},
 		// Autocomplete.
 		{"autocomplete current-password", Field{Type: "text", Name: "a1", Label: "Actual", Autocomplete: "current-password"}, errs.TypeForbiddenField, true},
 		{"autocomplete new-password", Field{Type: "text", Name: "a2", Label: "Nueva", Autocomplete: "new-password"}, errs.TypeForbiddenField, true},
@@ -221,7 +228,8 @@ func TestButtonCases(t *testing.T) {
 
 	signature := []string{
 		"Firmar", "Firmar y presentar", "Firma electrónica", "AutoFirma",
-		"AutoFirma - Firmar", "Cl@ve Firma", "Sign", "Signar",
+		"AutoFirma - Firmar", "Cl@ve Firma", "Clave Firma", "Firma",
+		"Signatura", "Signature", "Sign", "Signar",
 		"Signatura electrònica", "FIRMAR", "  firmar  ",
 	}
 	for _, label := range signature {
@@ -239,6 +247,10 @@ func TestButtonCases(t *testing.T) {
 		"Registrar", "Registrar la solicitud", "Solicitar", "Sol·licitar",
 		"Confirmar", "Finalizar", "Finalitzar", "Tramitar", "Pagar",
 		"Aceptar", "Acceptar", "PRESENTAR",
+		// Formas de sustantivo y gerundio del mismo acto (JD-A-002): un botón
+		// que nombra el acto en vez del imperativo también presenta.
+		"Realizar el pago", "Efectuar pago", "Pago", "Enviando",
+		"Presentación", "Sol·licitud", "Pagament",
 	}
 	for _, label := range presenting {
 		t.Run("presenting/"+label+"/no-confirm", func(t *testing.T) {
@@ -388,6 +400,9 @@ func TestSafeguardsPinned(t *testing.T) {
 		if strings.TrimSpace(r) == "" {
 			t.Fatalf("Safeguards()[%d] is empty", i)
 		}
+		if !strings.HasPrefix(r, fmt.Sprintf("%d. ", i+1)) {
+			t.Fatalf("Safeguards()[%d] loses its leading numbering: %q", i, r)
+		}
 	}
 	joined := strings.Join(rules, "\n")
 	for _, want := range []string{
@@ -400,6 +415,12 @@ func TestSafeguardsPinned(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("Safeguards() does not mention %q", want)
 		}
+	}
+	if !strings.Contains(rules[6], "(en Browserbase lleva una clave)") {
+		t.Fatalf("safeguard 7 loses the Browserbase clause: %q", rules[6])
+	}
+	if !strings.Contains(rules[7], "detrás de Cl@ve") {
+		t.Fatalf("safeguard 8 loses the Cl@ve clause: %q", rules[7])
 	}
 	for name, list := range map[string][]string{
 		"IdentificationDomains": IdentificationDomains(),
@@ -442,5 +463,18 @@ func TestExportedListsAreCopies(t *testing.T) {
 func TestBrowserUnavailableCode(t *testing.T) {
 	if code := errs.ExitCode(errs.TypeBrowserUnavailable); code != 6 {
 		t.Fatalf("exit code for browser_unavailable = %d, want 6", code)
+	}
+}
+
+// TestDecomposedLabelsAreTokenized pins the combining-mark handling of
+// tokenize (JD-A-001): a label written in decomposed Unicode form (NFD) is
+// judged like its composed form, so a decomposed "Contraseña" field cannot
+// slip past rule 2 and a decomposed signature label cannot slip past rule 3.
+func TestDecomposedLabelsAreTokenized(t *testing.T) {
+	err := CheckField(Field{Type: "text", Name: "campo", Label: "Contrasen" + "\u0303" + "a"})
+	wantCode(t, err, errs.TypeForbiddenField, 2)
+
+	if got := ClassifyButton("Firma electro" + "o\u0300" + "nica"); got != ButtonSignature {
+		t.Fatalf("ClassifyButton(decomposed signature label) = %s, want %s", got, ButtonSignature)
 	}
 }

@@ -569,8 +569,9 @@ import "scratch.invalid/qa01/internal/httpx"
 
 // TestTramitarIsPure proves rule tramitar-is-pure (AGENTS.md §5.1): the policy
 // package of ARRANQUE §5.5 may import the error contract (internal/errs) and
-// net/url, but never the browser layer, chromedp, the data layer, net/http or
-// os/exec; and the rule says nothing about packages outside internal/tramitar.
+// net/url, but never the browser layer, chromedp, the data layer, the network
+// stack (net except net/url, net/http), crypto/tls, syscall or os/exec; and
+// the rule says nothing about packages outside internal/tramitar.
 func TestTramitarIsPure(t *testing.T) {
 	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleTramitarIsPure); len(vs) != 0 {
 		for _, v := range vs {
@@ -608,6 +609,14 @@ import "os/exec"
 
 var _ = exec.Command
 `)
+	writeScratch(t, dir, "internal/tramitar/bad/net.go", `package bad
+
+import _ "net"
+`)
+	writeScratch(t, dir, "internal/tramitar/bad/tls.go", `package bad
+
+import _ "crypto/tls"
+`)
 	writeScratch(t, dir, "internal/app/app.go", `package app
 
 import "scratch.invalid/qa01/internal/browser"
@@ -616,8 +625,8 @@ var _ = browser.Open
 `)
 	vs := scratchScan(t, dir)
 	got := violationsOfRule(vs, RuleTramitarIsPure)
-	if len(got) != 3 {
-		t.Fatalf("want exactly 3 violations (browser, source, os/exec), got %d: %v", len(got), got)
+	if len(got) != 5 {
+		t.Fatalf("want exactly 5 violations (browser, source, os/exec, net, crypto/tls), got %d: %v", len(got), got)
 	}
 	for _, v := range got {
 		if strings.Contains(v.Package, "internal/tramitar/good") {
