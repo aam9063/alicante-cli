@@ -4,7 +4,7 @@
 
 BIN_DIR := bin
 
-.PHONY: help build test check golden bench fmt tidy tui-smoke
+.PHONY: help build test check golden bench fmt tidy tui-smoke browser-e2e
 
 ## help: list available targets (default)
 help:
@@ -17,6 +17,7 @@ help:
 	@echo "  fmt            format all Go sources"
 	@echo "  tidy           run go mod tidy"
 	@echo "  tui-smoke      golden screens of the TUI home with teatest (80x24, 120x40)"
+	@echo "  browser-e2e    the tramitar browser end to end against the fake sede (Chrome headless)"
 	@echo "  preview        render the TUI frames to stdout, without a terminal"
 	@echo "  preview-color  write preview/tui.html (exact colour) and preview/banner.png"
 
@@ -43,6 +44,10 @@ bench:
 ## tui-smoke: golden screens of the TUI home with teatest (80x24 and 120x40)
 tui-smoke:
 	go test ./internal/tui/ -run TestSmoke
+
+## browser-e2e: the tramitar browser against the fake sede (needs Chrome)
+browser-e2e:
+	go test -tags browser ./internal/browser/ -count=1
 
 ## preview: render the TUI frames to stdout, without a terminal
 preview:

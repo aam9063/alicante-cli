@@ -1,0 +1,379 @@
+// Package browser drives the tramitar session over chromedp (ARRANQUE §5.5,
+// §8): it opens a session with the providers `local` (Chrome or Chromium
+// installed on this machine) and `cdp` (an already running browser reached
+// over the DevTools protocol), reads the page live and acts on it.
+//
+// The package owns no policy of its own. Every list (forbidden fields,
+// signature buttons, presenting buttons, identification domains) lives in
+// internal/tramitar, and every read, write, click and screenshot goes through
+// tramitar.GuardRead / GuardWrite / GuardClick / GuardShot before it touches
+// the DOM. On an identification page those guards return
+// errs.TypePersonActionRequired (exit code 3); outside the sede they return
+// errs.TypeOutsideSede (exit code 2), and the session does nothing more.
+//
+// Providers:
+//
+//   - `local` (default): starts Chrome or Chromium on this machine; the
+//     window is visible or headless according to Options.Headless.
+//   - `cdp`: connects to ALICANTE_BROWSER_CDP=ws://...; the live view URL is
+//     only surfaced through Session.LiveURL when the person gave it in
+//     ALICANTE_BROWSER_LIVE_URL.
+//   - `browserbase` (and any other name) is not implemented here (it is
+//     TRAMITA-06): it is rejected with a clear Spanish error, never faked.
+//
+// The connection URL never comes out in a message, a log or an error: every
+// place a browser URL could reach the output passes through
+// tramitar.RedactConnectionURL, which keeps only scheme and host.
+package browser
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/remote"
+
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/tramitar"
+)
+
+// Provider is the browser backend of a session.
+type Provider string
+
+// The providers of ARRANQUE §5.5 that this package implements. `browserbase`
+// is a known name but not implemented (TRAMITA-06): it is rejected, not faked.
+const (
+	ProviderLocal Provider = "local"
+	ProviderCDP   Provider = "cdp"
+)
+
+// providerBrowserbase is the name TRAMITA-06 will implement.
+const providerBrowserbase = "browserbase"
+
+// Environment variables. ALICANTE_BROWSER chooses the provider when the
+// caller gives none; ALICANTE_BROWSER_CDP carries the ws:// endpoint of the
+// `cdp` provider; ALICANTE_BROWSER_LIVE_URL is the live view URL that the
+// person gives and that is only surfaced when it is set.
+const (
+	envProvider = "ALICANTE_BROWSER"
+	envCDP      = "ALICANTE_BROWSER_CDP"
+	envLiveURL  = "ALICANTE_BROWSER_LIVE_URL"
+)
+
+// Options opens a session.
+type Options struct {
+	// Provider is `local`, `cdp` or ""; "" reads ALICANTE_BROWSER and falls
+	// back to `local`.
+	Provider Provider
+	// SedeDomains are the domains of the trámite's sede, passed to the
+	// policy unchanged.
+	SedeDomains []string
+	// SessionMinutes is the session lifetime; 0 means the default 20, and
+	// tramitar.SessionTTL accepts only 5..60.
+	SessionMinutes int
+	// Headless runs the local browser without a window; when Headless is
+	// false the window of the local browser is visible.
+	Headless bool
+	// ChromePath is the Chrome or Chromium executable for `local`; empty
+	// means the well-known installation paths and PATH.
+	ChromePath string
+	// WorkDir is the browser profile directory for `local`; empty means a
+	// temporary directory that Close removes.
+	WorkDir string
+}
+
+// Session is one tramitar browser session. One command runs one action
+// (safeguard 9 of ARRANQUE §5.5): the methods here are for sequential use.
+type Session struct {
+	provider Provider
+	sede     []string
+	deadline time.Time
+
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	parentCancel context.CancelFunc // cancels the TTL parent of the session
+
+	wsURL      string // `cdp` connection URL; never printed, only redacted
+	chromePath string // `local` executable; not a secret
+	profileDir string // profile directory; the temp one is removed by Close
+	tmpProfile bool   // true when Open created the temp profile dir
+	liveURL    string // surfaced only when the person set it
+	closed     bool
+}
+
+// resolvedProvider is the outcome of reading the options and the environment.
+type resolvedProvider struct {
+	provider Provider
+	wsURL    string
+}
+
+// resolveProvider applies the golden rule of provider resolution: Options
+// first, then ALICANTE_BROWSER, then `local`. `browserbase` is known but not
+// implemented (TRAMITA-06): browser_unavailable (exit code 6), so the caller
+// falls back to the handoff. Any other name is a usage error.
+func resolveProvider(opts Options) (resolvedProvider, error) {
+	p := opts.Provider
+	if p == "" {
+		p = Provider(strings.TrimSpace(os.Getenv(envProvider)))
+	}
+	if p == "" {
+		p = ProviderLocal
+	}
+	switch p {
+	case ProviderLocal:
+		return resolvedProvider{provider: ProviderLocal}, nil
+	case ProviderCDP:
+		ws := strings.TrimSpace(os.Getenv(envCDP))
+		if ws == "" {
+			return resolvedProvider{}, errs.Newf(errs.TypeUsage,
+				"El proveedor cdp necesita el punto de conexión en la variable ALICANTE_BROWSER_CDP (ws://…); sin él no hay sesión.")
+		}
+		return resolvedProvider{provider: ProviderCDP, wsURL: ws}, nil
+	case providerBrowserbase:
+		return resolvedProvider{}, errs.Newf(errs.TypeBrowserUnavailable,
+			"El proveedor browserbase no está disponible todavía (es la tarea TRAMITA-06): usa local, o cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.")
+	default:
+		return resolvedProvider{}, errs.Newf(errs.TypeUsage,
+			"El proveedor %q no existe: los proveedores son local y cdp (browserbase llega con TRAMITA-06).",
+			string(p))
+	}
+}
+
+// Open starts a browser session. It never returns the connection URL: a cdp
+// failure names the endpoint redacted with tramitar.RedactConnectionURL, and
+// nothing here logs. Without Chrome or Chromium (`local`) or without a
+// reachable `cdp` endpoint the error is errs.TypeBrowserUnavailable (exit
+// code 6): the caller falls back to the handoff.
+func Open(opts Options) (*Session, error) {
+	res, err := resolveProvider(opts)
+	if err != nil {
+		return nil, err
+	}
+	ttl, err := tramitar.SessionTTL(opts.SessionMinutes)
+	if err != nil {
+		return nil, err
+	}
+
+	s := &Session{
+		provider: res.provider,
+		sede:     append([]string(nil), opts.SedeDomains...),
+		deadline: time.Now().Add(ttl),
+		wsURL:    res.wsURL,
+		liveURL:  os.Getenv(envLiveURL),
+	}
+	// The parent carries the TTL of the session (safeguard 7): when it
+	// expires, the browser stops. Its cancel travels with the Session, and
+	// Close calls it together with the browser context cancel.
+	parent, pcancel := context.WithTimeout(context.Background(), ttl)
+	s.parentCancel = pcancel
+
+	switch res.provider {
+	case ProviderLocal:
+		if err := s.startLocal(parent, opts); err != nil {
+			return nil, err
+		}
+	case ProviderCDP:
+		if err := s.startCDP(parent); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, errs.New(errs.TypeInternal, "Error inesperado: proveedor desconocido tras la resolución.")
+	}
+
+	// Force the allocation now, so a browser that cannot start fails here
+	// with browser_unavailable instead of failing later, mid-action.
+	if _, err := chromedp.Run(s.ctx, chromedp.Location()); err != nil {
+		s.Close()
+		return nil, unavailable("El navegador no arranca", err, s.wsURL)
+	}
+	return s, nil
+}
+
+// startLocal finds and starts Chrome or Chromium.
+func (s *Session) startLocal(parent context.Context, opts Options) error {
+	chrome, err := chromeExecutable(opts.ChromePath)
+	if err != nil {
+		return err
+	}
+	profile := opts.WorkDir
+	if profile == "" {
+		profile, err = os.MkdirTemp("", "alicante-browser-")
+		if err != nil {
+			return errs.Newf(errs.TypeBrowserUnavailable,
+				"No se puede crear el perfil temporal del navegador: %v.", err)
+		}
+		s.tmpProfile = true
+	}
+	s.chromePath = chrome
+	s.profileDir = profile
+
+	// The default exec options already run headless; a visible window is
+	// requested with VisibleWindow and the headless flag set back to false
+	// (a bool flag set to false is dropped from the command line).
+	base := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+	base = append(base,
+		chromedp.ExecPath(chrome),
+		chromedp.UserDataDir(profile),
+	)
+	if opts.Headless {
+		base = append(base, chromedp.Flag("disable-gpu", true))
+	} else {
+		base = append(base, chromedp.VisibleWindow, chromedp.Flag("headless", false))
+	}
+	allocCtx, acancel := chromedp.NewExecAllocator(parent, base...)
+	_ = acancel // the browser context cancel below stops the process too
+	ctx, cancel := chromedp.NewContext(allocCtx)
+	s.ctx, s.cancel = ctx, cancel
+	return nil
+}
+
+// startCDP connects to an already running browser through its DevTools
+// websocket endpoint. The endpoint itself never comes out: errors carry it
+// only redacted.
+func (s *Session) startCDP(parent context.Context) error {
+	allocCtx, acancel := remote.NewAllocator(parent, s.wsURL)
+	_ = acancel
+	ctx, cancel := chromedp.NewContext(allocCtx)
+	s.ctx, s.cancel = ctx, cancel
+	return nil
+}
+
+// unavailable builds the browser_unavailable error of a browser that cannot
+// start or is gone. The connection URL, if any, only comes out redacted; the
+// detail is for stderr and never carries the endpoint.
+func unavailable(what string, cause error, wsURL string) error {
+	message := what + "; sin navegador no hay sesión de tramitar: revisa la instalación o usa el handoff, que siempre funciona."
+	if wsURL != "" {
+		message = fmt.Sprintf("%s (%s): revisa ALICANTE_BROWSER_CDP o usa el handoff, que siempre funciona.",
+			what, tramitar.RedactConnectionURL(wsURL))
+	}
+	return &errs.Error{
+		Type:    errs.TypeBrowserUnavailable,
+		Message: message,
+		Detail:  strings.TrimSpace(strings.Join([]string{what, detailOf(cause)}, ": ")),
+	}
+}
+
+// detailOf keeps diagnostics on stderr only; the typed errors already carry a
+// safe Spanish message, so those are reused as detail.
+func detailOf(err error) string {
+	if err == nil {
+		return ""
+	}
+	var e *errs.Error
+	if errors.As(err, &e) {
+		return e.Message
+	}
+	return err.Error()
+}
+
+// Close ends the session: the browser stops and the temporary profile
+// directory (when Open created one) is removed. Close is idempotent.
+func (s *Session) Close() error {
+	if s.closed {
+		return nil
+	}
+	s.closed = true
+	if s.cancel != nil {
+		s.cancel()
+	}
+	if s.parentCancel != nil {
+		s.parentCancel()
+	}
+	if s.tmpProfile && s.profileDir != "" {
+		dir := s.profileDir
+		s.profileDir = ""
+		if err := os.RemoveAll(dir); err != nil {
+			return errs.Newf(errs.TypeInternal,
+				"No se ha podido borrar el perfil temporal del navegador en %s.", dir)
+		}
+	}
+	return nil
+}
+
+// alive fails when the session is closed or past its deadline. The session
+// closes itself at the end of its TTL (safeguard 7): an action after the
+// deadline is browser_unavailable, and the caller falls back to the handoff.
+func (s *Session) alive() error {
+	if s == nil || s.closed || s.ctx == nil {
+		return errs.New(errs.TypeBrowserUnavailable,
+			"La sesión de tramitar ya está cerrada: ábrela de nuevo o usa el handoff.")
+	}
+	if time.Now().After(s.deadline) || s.ctx.Err() != nil {
+		return errs.New(errs.TypeBrowserUnavailable,
+			"La sesión de tramitar ha caducado: ábrela de nuevo o usa el handoff.")
+	}
+	return nil
+}
+
+// Navigate takes the session to a URL. Navigation itself is not guarded by
+// the policy: the session starts where the caller starts it, and a page
+// outside the sede simply turns the session outside (ClassifyURL decides),
+// where the guards stop every read, write, click and capture. One navigation
+// per call, no retries: the caller reads CurrentURL or Phase afterwards.
+func (s *Session) Navigate(rawURL string) error {
+	if err := s.alive(); err != nil {
+		return err
+	}
+	if _, err := chromedp.Run(s.ctx, chromedp.Navigate(rawURL)); err != nil {
+		return s.browserGone(err)
+	}
+	waitCtx, waitCancel := context.WithTimeout(s.ctx, clickSettleTimeout)
+	defer waitCancel()
+	_, _ = runJS[bool](waitCtx, `(() => document.body !== null)()`)
+	return nil
+}
+
+// CurrentURL returns the URL of the page the session is on. Reading the URL
+// itself is not a DOM read: what the policy does with it (Phase, Fields,
+// Buttons, Shot, Fill, Click) is what goes through the guards.
+func (s *Session) CurrentURL() (string, error) {
+	if err := s.alive(); err != nil {
+		return "", err
+	}
+	url, err := chromedp.Run(s.ctx, chromedp.Location())
+	if err != nil {
+		return "", s.browserGone(err)
+	}
+	return url, nil
+}
+
+// LiveURL surfaces ALICANTE_BROWSER_LIVE_URL, and only when the person set
+// it: it is the live view URL, given by the person, not a secret of the
+// session.
+func (s *Session) LiveURL() (string, bool) {
+	if strings.TrimSpace(s.liveURL) == "" {
+		return "", false
+	}
+	return s.liveURL, true
+}
+
+// SedeDomains returns the sede domains of the trámite, for the caller's
+// reporting; the policy owns their meaning.
+func (s *Session) SedeDomains() []string { return append([]string(nil), s.sede...) }
+
+// Provider returns the provider of the session.
+func (s *Session) Provider() Provider { return s.provider }
+
+// Deadline returns the time the session closes itself.
+func (s *Session) Deadline() time.Time { return s.deadline }
+
+// browserGone maps a chromedp failure after the session was healthy: a
+// deadline, a cancelled context or a dead browser process is
+// browser_unavailable (exit code 6); anything else is unexpected and stays
+// internal.
+func (s *Session) browserGone(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.DeadlineExceeded) || s.ctx.Err() != nil {
+		return errs.New(errs.TypeBrowserUnavailable,
+			"La sesión de tramitar ha caducado o el navegador se ha cerrado: ábrela de nuevo o usa el handoff.")
+	}
+	return errs.Newf(errs.TypeInternal, "Error inesperado del navegador: %v.", err)
+}

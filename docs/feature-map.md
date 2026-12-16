@@ -77,7 +77,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 ## do (alias: tramitar)
 - Qué es (para la persona): Hacer un trámite con navegador (tú te identificas y firmas).
 - Subcomandos y flags: `list`, `plan ID [--browser none|agent|cli]`, `start ID [--provider local|cdp|browserbase]`, `status SESSION`, `fill SESSION --data JSON`, `click SESSION TEXT [--confirm]`, `shot SESSION`, `close SESSION`.
-- Cómo reproducir: sin implementar todavía; cuando llegue, `make browser-e2e` (sede falsa de `testdata/tramitar/`) y `go test ./internal/tramitar/...` para la política sin navegador.
+- Cómo reproducir: la política sin navegador con `go test ./internal/tramitar/...`; el navegador con `make browser-e2e` (test con build tag `browser` en `internal/browser/` contra la sede falsa de `testdata/tramitar/`, que ya existe; los comandos `procedures do …` no están implementados todavía).
 - Herramienta MCP: solo con `--allow-tramitar` (D-16): `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura); `tramitar_start`, `tramitar_fill`, `tramitar_click` (`destructiveHint: true`; el click que presenta exige elicitation).
 - Grupo del índice: CITAS Y TRÁMITES · atajo 3.
 - Pantalla TUI: ninguna todavía (la vista de sesión llega con TRAMITA-07).

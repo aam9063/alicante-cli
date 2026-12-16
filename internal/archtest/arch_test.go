@@ -660,3 +660,72 @@ import _ "github.com/chromedp/chromedp"
 		t.Errorf("violation detail should name chromedp, got %q", got2[0].Detail)
 	}
 }
+
+// TestOnlyBrowserImportsChromedp proves rule only-browser-imports-chromedp
+// (AGENTS.md §5.1, TRAMITA-02): the browser driver is imported exactly once in
+// the module, from internal/browser (and its subpackages); any other package
+// importing chromedp is a violation. The scratch module pins the fake chromedp
+// module with a replace, the same pattern TestTramitarIsPure uses, so the
+// import is real and resolved: internal/browser stays clean, internal/cli
+// importing chromedp is caught.
+func TestOnlyBrowserImportsChromedp(t *testing.T) {
+	if vs := violationsOfRule(scratchScan(t, repoRoot(t)), RuleOnlyBrowserImportsChromedp); len(vs) != 0 {
+		for _, v := range vs {
+			t.Errorf("good tree: unexpected violation: %s", v)
+		}
+	}
+
+	dir := newScratchModule(t)
+	writeScratch(t, dir, "go.mod", `module scratch.invalid/qa01
+
+go 1.26.0
+
+require github.com/chromedp/chromedp v0.0.0
+
+replace github.com/chromedp/chromedp => ./fake-chromedp
+`)
+	writeScratch(t, dir, "fake-chromedp/go.mod", "module github.com/chromedp/chromedp\n\ngo 1.26.0\n")
+	writeScratch(t, dir, "fake-chromedp/chromedp.go", "package chromedp\n\nvar Run = func() error { return nil }\n")
+	writeScratch(t, dir, "internal/browser/browser.go", `package browser
+
+import "github.com/chromedp/chromedp"
+
+func drive() error { return chromedp.Run() }
+`)
+	writeScratch(t, dir, "internal/cli/bad.go", `package cli
+
+import "github.com/chromedp/chromedp"
+
+func bad() error { return chromedp.Run() }
+`)
+	vs := scratchScan(t, dir)
+	got := violationsOfRule(vs, RuleOnlyBrowserImportsChromedp)
+	for _, v := range got {
+		t.Logf("deliberate bad case caught: %s", v)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want exactly 1 violation (internal/cli importing chromedp), got %d: %v", len(got), vs)
+	}
+	if !strings.Contains(got[0].Package, "internal/cli") {
+		t.Errorf("violation should name internal/cli, got %q", got[0].Package)
+	}
+	if !strings.Contains(got[0].Detail, "chromedp") {
+		t.Errorf("violation detail should name chromedp, got %q", got[0].Detail)
+	}
+
+	// A subpackage of internal/browser keeps the allowance; the violating
+	// cli package is removed first so the second scan judges only the
+	// subpackage.
+	writeScratch(t, dir, "internal/cli/bad.go", `package cli
+`)
+	writeScratch(t, dir, "internal/browser/session/extra.go", `package session
+
+import "github.com/chromedp/chromedp"
+
+func more() error { return chromedp.Run() }
+`)
+	vs2 := scratchScan(t, dir)
+	for _, v := range violationsOfRule(vs2, RuleOnlyBrowserImportsChromedp) {
+		t.Errorf("a subpackage of internal/browser must keep the allowance, got %s", v)
+	}
+}

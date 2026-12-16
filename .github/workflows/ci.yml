@@ -38,6 +38,21 @@ jobs:
         if: runner.os == 'Windows'
         run: bash scripts/check.sh
 
+  # The tramitar browser end to end (ARRANQUE §8, row «Navegador»): only on
+  # ubuntu, where the runners bring Chrome; not on macOS, not on Windows.
+  browser-e2e:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+      - name: Browser e2e (make)
+        run: make browser-e2e
+
   # The free macOS runners queue for many minutes, which left every pull request
   # waiting on a check that told the reviewer nothing new. macOS runs on every
   # push to dev and main instead: the code that actually lands is verified on
