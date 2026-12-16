@@ -109,3 +109,51 @@ func TestSportsEntitiesSectionKeepsItsDocument(t *testing.T) {
 		}
 	}
 }
+
+// TestSportsEntitiesDegradesADocumentWithItsLink: a bases PDF that is not
+// the bases and a hub page with no lines degrade with the notice and the
+// link — the rows of the listing are still served.
+func TestSportsEntitiesDegradesADocumentWithItsLink(t *testing.T) {
+	mux := http.NewServeMux()
+	read := func(dir, name string) []byte {
+		body, err := os.ReadFile(filepath.Join("..", "..", "testdata", dir, name))
+		if err != nil {
+			t.Fatalf("reading %s/%s: %v", dir, name, err)
+		}
+		return body
+	}
+	mux.HandleFunc("/es/tramites/deportes", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(read("dep-web", "tramites-deportes.html"))
+	})
+	mux.HandleFunc("/es/contenidos/subvenciones-ambito-del-deporte", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("<html><body>vacío</body></html>"))
+	})
+	mux.HandleFunc("/sites/default/files/documentos/202603/bases-reservas-instalaciones-deportivas-municipales-temporada-2026-2027.pdf", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/pdf")
+		_, _ = w.Write(read("dep-norma", "reglamento-uso.pdf"))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a := New("test")
+	res, err := a.SportsEntities(context.Background(), SportsEntitiesQuery{})
+	if err != nil {
+		t.Fatalf("SportsEntities(degraded): %v", err)
+	}
+	if res.Item.Bases != nil || res.Item.Hub != nil {
+		t.Errorf("degraded answer served bases=%v hub=%v, want both null", res.Item.Bases != nil, res.Item.Hub != nil)
+	}
+	if len(res.Item.Entries) == 0 {
+		t.Error("the listing rows were lost with the degraded documents")
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "no ha podido leer") ||
+		!strings.Contains(*res.Meta.Notice, "bases-reservas") || !strings.Contains(*res.Meta.Notice, "subvenciones-ambito-del-deporte") {
+		t.Errorf("meta.notice = %v, want the degrade notice with both links", res.Meta.Notice)
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "no son de estas cuatro secciones") {
+		t.Errorf("meta.notice = %v, want the count of the rows outside the four sections", res.Meta.Notice)
+	}
+}

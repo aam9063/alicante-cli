@@ -1,7 +1,7 @@
 package mcp
 
-// This file proves the deportes tools (facilities, account, track and
-// calendar) answer with the JSON contract
+// This file proves the deportes tools (facilities, account, track,
+// calendar, courses, swim, prices, refund and entities) answer with the JSON contract
 // over stdio, against the committed captures of testdata/dep-web served on
 // loopback (AGENTS.md §10: no network beyond 127.0.0.1 in tests).
 
@@ -458,7 +458,21 @@ func TestSportsEntitiesAnswersTheFixture(t *testing.T) {
 	if env.SchemaVersion != "1" || len(env.Data) != 1 {
 		t.Errorf("envelope shape: version %q, items %d", env.SchemaVersion, len(env.Data))
 	}
-	if !strings.Contains(text, "Alto Nivel") && !strings.Contains(text, "Subvenciones") {
-		t.Errorf("sports_entities misses the subsidy lines:\n%.400s", text)
+	raw, err := json.Marshal(env.Data[0])
+	if err != nil {
+		t.Fatalf("marshalling the item: %v", err)
+	}
+	var item struct {
+		Hub *struct {
+			Grants []struct {
+				Label string `json:"label"`
+			} `json:"grants"`
+		} `json:"hub"`
+	}
+	if err := json.Unmarshal(raw, &item); err != nil {
+		t.Fatalf("the item is not the entities hub: %v", err)
+	}
+	if item.Hub == nil || len(item.Hub.Grants) != 9 {
+		t.Errorf("hub grants = %v, want the nine lines of the hub", item.Hub)
 	}
 }
