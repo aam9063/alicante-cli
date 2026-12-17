@@ -45,7 +45,7 @@ func main() {
 	cli.RunMCP = func(version string, commands []app.SearchCommand, opts cli.MCPOptions, stdin io.Reader, stdout, stderr io.Writer) error {
 		a := app.New(version, app.WithCommandIndex(commands))
 		defer func() { _ = a.Close() }()
-		r, err := mcp.NewRegistry(a)
+		r, err := mcp.NewRegistry(a, mcp.WithAllowTramitar(opts.AllowTramitar))
 		if err != nil {
 			return err
 		}

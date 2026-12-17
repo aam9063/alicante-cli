@@ -12,15 +12,15 @@ import (
 
 // This file holds the body of the `mcp` row (HERRAMIENTAS, MCP-01/MCP-03):
 // the MCP server of ARRANQUE §9 — its tools (MCP-01), since MCP-02 its
-// resources of normativa and its three prompts, and since MCP-03 the choice
-// between the stdio default and the streamable-HTTP transport. The body
-// refuses --allow-tramitar until MCP-04 and hands the transport choice to
-// the hook the composition root installs: stdout is the protocol channel in
-// stdio and stays free in HTTP, so this command prints no index, no banner
-// and no diagnostic of its own — everything it says goes to stderr (S8).
-// internal/cli cannot import internal/mcp (AGENTS.md §5.1, the same reason
-// the TUI crosses a RunTUI hook), so the server crosses this hook from
-// cmd/alicante.
+// resources of normativa and its three prompts, since MCP-03 the choice
+// between the stdio default and the streamable-HTTP transport, and since
+// MCP-04 the --allow-tramitar that registers the six tramitar tools (D-16).
+// The body hands the transport choice to the hook the composition root
+// installs: stdout is the protocol channel in stdio and stays free in HTTP,
+// so this command prints no index, no banner and no diagnostic of its own —
+// everything it says goes to stderr (S8). internal/cli cannot import
+// internal/mcp (AGENTS.md §5.1, the same reason the TUI crosses a RunTUI
+// hook), so the server crosses this hook from cmd/alicante.
 
 // RunMCP serves the MCP server (MCP-01 stdio, MCP-03 HTTP). The composition
 // root (cmd/alicante) installs it; internal/cli and internal/mcp cannot
@@ -51,6 +51,10 @@ type MCPOptions struct {
 	// here and the server compares it in constant time; no output of the
 	// command ever prints it.
 	Token string
+	// AllowTramitar registers the tramitar tools in the server registry
+	// (MCP-04, D-16). It crosses here and the composition root opens the
+	// registry with it; without it the server keeps being read-only.
+	AllowTramitar bool
 }
 
 // mcpStdinReader reads the protocol input of the server. Production reads
@@ -64,20 +68,31 @@ var mcpStdinReader = func() io.Reader { return os.Stdin }
 const tokenEnvVar = "ALICANTE_MCP_TOKEN"
 
 // mcpLong is the help text of the row: what the server serves, how an agent
-// connects to it, and what it refuses until MCP-04.
+// connects to it, and what --allow-tramitar opens (MCP-04).
 const mcpLong = `Servidor MCP para agentes, sobre la entrada y la salida estándar o por HTTP.
 
   alicante mcp                       (un agente conecta por stdio)
   alicante mcp --http                (el mismo servidor en http://127.0.0.1:7861/mcp)
   alicante mcp --http --http-addr 0.0.0.0:9000 --token <secreto>
 
-Las herramientas son solo de lectura y cada una declara readOnlyHint: true;
-la lista completa sale de tools/list. Los resources alicante://regs/<id> y
+Las herramientas de lectura declaran readOnlyHint: true; la lista completa
+sale de tools/list. Los resources alicante://regs/<id> y
 alicante://regs/<id>/articles/<n> sirven el texto indexado de la normativa,
 sin reescribir, y los prompts (normativa_pregunta, oposicion_estado,
 cita_preparar) arman el mensaje del agente sin ejecutar nada. Cada
 respuesta es el JSON del contrato: el sobre de §6.1 en éxito y el sobre de
 §6.3 en error, con sus códigos de salida.
+
+Con --allow-tramitar el registro añade las herramientas de tramitar
+(D-16): tramitar_plan, tramitar_status y tramitar_shot (de lectura) y
+tramitar_start, tramitar_fill y tramitar_click (destructiveHint: true).
+El clic sobre un botón que presenta no acepta un confirm del agente: se le
+pregunta a la persona por la elicitation de MCP con la captura de lo que se
+va a presentar; si el cliente no la soporta, la herramienta responde
+confirmation_required y el agente le pide a la persona que ejecute el
+click --confirm en la CLI. Con --http, --allow-tramitar exige además el
+token (--token o ALICANTE_MCP_TOKEN): sin él el comando responde un error
+de uso sin abrir el socket.
 
 Sin --http el transporte es stdio: la salida estándar es el canal del
 protocolo, este comando no imprime el índice ni el banner, y el diagnóstico
@@ -88,34 +103,28 @@ es obligatorio y sin él el comando responde un error de uso sin abrir el
 socket. El token se compara en tiempo constante y nunca se imprime ni se
 registra; el anuncio del puerto va a la salida de error.
 
-Las herramientas de tramitar llegan con MCP-04 y piden --allow-tramitar;
-hasta entonces la opción se rechaza. ` + "`cita reservar`" + ` y ` + "`cita anular`" + `
-no existen en MCP (D-05): el agente le da a la persona el comando de CLI.`
+` + "`cita reservar`" + ` y ` + "`cita anular`" + ` no existen en MCP (D-05): el agente le da a la
+persona el comando de CLI.`
 
 // registerMCPBody attaches the real body of the `mcp` row.
 func registerMCPBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 	delete(cmd.Annotations, annotationNotImplemented)
 	cmd.Long = mcpLong
-	cmd.Flags().Bool("allow-tramitar", false, "registra las herramientas de tramitar (llega con MCP-04)")
+	cmd.Flags().Bool("allow-tramitar", false, "registra las herramientas de tramitar (con --http exige también el token)")
 	cmd.Flags().Bool("http", false, "sirve el protocolo MCP por HTTP en vez de stdio (loopback por defecto)")
 	cmd.Flags().String("http-addr", "", "dirección host:puerto para --http (vacío: 127.0.0.1:7861, loopback; fuera de loopback exige --token)")
 	cmd.Flags().String("token", "", "token que todo cliente remoto debe presentar como Authorization: Bearer (solo con --http; si falta, ALICANTE_MCP_TOKEN)")
 	cmd.RunE = b.runMCP
 }
 
-// runMCP runs the body: refuse the flag of MCP-04, refuse the flags that
-// only make sense with --http, and hand the transport choice to the
-// composition-root hook, which serves the stdio default (S7) or HTTP (S4).
+// runMCP runs the body: read the transport flags, demand the token that
+// --allow-tramitar requires with --http, and hand the transport choice to
+// the composition-root hook, which serves the stdio default (S7) or HTTP
+// (S4) over the registry the flag opens (D-16).
 func (b *builder) runMCP(c *cobra.Command, _ []string) error {
-	// The tramitar tools are MCP-04: the flag exists so agents get a clear
-	// refusal with the task named, and not a silent ignore (§5.2). When
-	// MCP-04 lands, this check becomes the --allow-tramitar wiring of D-16.
-	if allowed, err := c.Flags().GetBool("allow-tramitar"); err != nil {
+	allowTramitar, err := c.Flags().GetBool("allow-tramitar")
+	if err != nil {
 		return usageFlag(err)
-	} else if allowed {
-		e := errs.New(errs.TypeUsage, "La opción --allow-tramitar todavía no registra nada: las herramientas de tramitar llegan con MCP-04. Mientras tanto este servidor solo sirve herramientas de lectura, y `cita reservar` y `cita anular` no existen en MCP.")
-		e.Detail = "El flag pertenece a MCP-04 (D-16): sin él, ninguna herramienta mutante se registra."
-		return e
 	}
 	httpMode, err := c.Flags().GetBool("http")
 	if err != nil {
@@ -150,6 +159,15 @@ func (b *builder) runMCP(c *cobra.Command, _ []string) error {
 	if token == "" {
 		token = os.Getenv(tokenEnvVar)
 	}
+	// S3: with --http, --allow-tramitar demands a token: a server that
+	// registers the tramitar writes must not listen without authentication,
+	// not even on loopback. The token is the same of the row: --token or
+	// ALICANTE_MCP_TOKEN.
+	if httpMode && allowTramitar && strings.TrimSpace(token) == "" {
+		e := errs.New(errs.TypeUsage, "Con --http, --allow-tramitar exige un token: sin él el servidor registraría las herramientas de tramitar y quedaría expuesto sin autenticación. Pasa --token, exporta ALICANTE_MCP_TOKEN o quita --allow-tramitar.")
+		e.Detail = "Con --allow-tramitar el registro añade tramitar_start, tramitar_fill y tramitar_click, que escriben (D-16): el socket no se abre sin token."
+		return e
+	}
 	if RunMCP == nil {
 		// The composition root installs the hook; a binary built without it
 		// answers an internal failure instead of panicking.
@@ -158,8 +176,9 @@ func (b *builder) runMCP(c *cobra.Command, _ []string) error {
 		return e
 	}
 	return RunMCP(b.version, commandIndex(b), MCPOptions{
-		HTTP:     httpMode,
-		HTTPAddr: httpAddr,
-		Token:    token,
+		HTTP:          httpMode,
+		HTTPAddr:      httpAddr,
+		Token:         token,
+		AllowTramitar: allowTramitar,
 	}, mcpStdinReader(), c.OutOrStdout(), c.ErrOrStderr())
 }

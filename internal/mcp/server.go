@@ -78,14 +78,20 @@ func runError(err error) error {
 }
 
 // sdkTool converts one registry tool into the SDK tool: the same name, the
-// same description, the same input schema, and the annotation the contract
-// of §9 demands — every read-only tool declares readOnlyHint: true.
+// same description, the same input schema, and the annotations the contract
+// of §9 demands — every read-only tool declares readOnlyHint: true, and a
+// mutating one (only with --allow-tramitar) declares destructiveHint: true.
 func sdkTool(t Tool) *mcp.Tool {
+	ann := &mcp.ToolAnnotations{ReadOnlyHint: !t.Mutating}
+	if t.Mutating {
+		destructive := true
+		ann.DestructiveHint = &destructive
+	}
 	return &mcp.Tool{
 		Name:        t.Name,
 		Description: t.Description,
 		InputSchema: json.RawMessage(t.InputSchema),
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !t.Mutating},
+		Annotations: ann,
 	}
 }
 
@@ -182,18 +188,57 @@ func promptHandler(p Prompt) mcp.PromptHandler {
 
 // callHandler adapts a registry handler to the SDK handler: the tool answer
 // (the JSON contract of the CLI command) becomes one text content, and a
-// tool error is reported with IsError instead of a protocol error.
+// tool error is reported with IsError instead of a protocol error. A
+// session tool receives the client session of the call, so it can elicit
+// the person (MCP-04).
 func callHandler(t Tool) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		res, err := t.Handler(ctx, req.Params.Arguments)
+		var res ToolResult
+		var err error
+		if t.SessionHandler != nil {
+			res, err = t.SessionHandler(ctx, req.Params.Arguments, CallSession{
+				Session:        sdkToolSession{req: req},
+				InputResponses: req.Params.InputResponses,
+				RequestState:   req.Params.RequestState,
+			})
+		} else {
+			res, err = t.Handler(ctx, req.Params.Arguments)
+		}
 		if err != nil {
 			return nil, err
+		}
+		// An input-required answer (SEP-2322) carries the requests and the
+		// state and no content: the protocol forbids both at once.
+		if res.InputRequests != nil || res.RequestState != "" {
+			return &mcp.CallToolResult{
+				InputRequests: res.InputRequests,
+				RequestState:  res.RequestState,
+			}, nil
 		}
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: res.Text}},
 			IsError: res.IsError,
 		}, nil
 	}
+}
+
+// sdkToolSession adapts an SDK tool request to the ToolSession a session
+// handler receives: the support check reads the capabilities the client
+// declared at initialize. The elicitation itself does not go through here:
+// at protocol 2026-07-28 the server cannot start a request while serving
+// one (SEP-2322), so the input-required answer of the handler and the
+// middlewares the SDK installs for both peers carry it.
+type sdkToolSession struct {
+	req *mcp.CallToolRequest
+}
+
+// SupportsElicitation reports whether the client declared the elicitation
+// capability at initialize (S2): without it the tool answers
+// confirmation_required instead of asking for an elicitation the client
+// could never fulfil.
+func (s sdkToolSession) SupportsElicitation() bool {
+	caps := s.req.ClientCapabilities()
+	return caps != nil && caps.Elicitation != nil
 }
 
 // nopReader and nopWriter add the Close method the transport needs to a
