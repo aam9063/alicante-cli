@@ -483,11 +483,29 @@ func TestE2EReconnectLandsOnTheStoredTargetAndTerminateStopsIt(t *testing.T) {
 		t.Skip("no Chrome or Chromium found on this machine: make browser-e2e needs one installed")
 	}
 	srv := fakeSede(t)
+	work := t.TempDir()
+	// Chrome keeps flushing its profile for a moment after Terminate, so the
+	// RemoveAll of the test temp dir can race the browser and fail with
+	// "directory not empty" (seen on CI). Registered after t.TempDir and
+	// therefore run before its cleanup (t.Cleanup is LIFO): retry the
+	// removal until the profile is really gone.
+	t.Cleanup(func() {
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			if err := os.RemoveAll(work); err == nil {
+				return
+			}
+			if time.Now().After(deadline) {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
 	s, err := Open(Options{
 		Provider:    ProviderLocal,
 		Headless:    true,
 		SedeDomains: []string{"127.0.0.1"},
-		WorkDir:     t.TempDir(),
+		WorkDir:     work,
 	})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
