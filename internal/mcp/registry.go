@@ -17,20 +17,66 @@ import (
 	"errors"
 
 	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // ToolResult is what a tool handler answers: Text carries the JSON contract
 // (the §6.1 envelope, or the §6.3 envelope on a typed error) and IsError
-// marks it as a tool error for the MCP client.
+// marks it as a tool error for the MCP client. InputRequests and
+// RequestState, when set, turn the answer into an input-required result of
+// the multi round-trip protocol (SEP-2322, MCP-04): the client fulfils the
+// requests — its elicitation handler asks the person — and retries the call
+// echoing the ids, and the retry carries the answers in InputResponses. An
+// input-required answer carries no content, as the protocol demands.
 type ToolResult struct {
 	Text    string
 	IsError bool
+	// InputRequests maps server-assigned ids to the input requests the
+	// client has to fulfil before retrying the call.
+	InputRequests mcp.InputRequestMap
+	// RequestState is the opaque state the retry echoes back: the context
+	// of the pending elicitation, informational only.
+	RequestState string
 }
 
 // Handler answers one tools/call for a tool. args is the raw JSON object
 // the client sent (possibly empty); a returned error is a protocol error,
 // so handlers convert their failures into IsError results instead.
 type Handler func(ctx context.Context, args json.RawMessage) (ToolResult, error)
+
+// ToolSession is the client session of one tools/call, as a session
+// handler sees it: the part a tool may use — knowing whether the client
+// declared the elicitation capability (MCP-04). The SDK session adapts to
+// it in server.go; the tests answer it with an in-memory client.
+type ToolSession interface {
+	// SupportsElicitation reports whether the client declared the elicitation
+	// capability when it initialized. Without it, the elicitation of the
+	// person is impossible: the tool answers confirmation_required instead,
+	// pointing at the CLI.
+	SupportsElicitation() bool
+}
+
+// CallSession is what a session handler gets beyond the arguments: the
+// client session of the call and the multi-round-trip pieces of a retry
+// (SEP-2322: the client fulfils the input requests of an input-required
+// answer and retries the call with them).
+type CallSession struct {
+	// Session is the client session of the call; a handler that elicits
+	// checks its support before asking anything.
+	Session ToolSession
+	// InputResponses carries the fulfilled input requests of a retry, keyed
+	// by the ids of the input-required answer.
+	InputResponses mcp.InputResponseMap
+	// RequestState is the state the input-required answer handed to the
+	// client for the retry.
+	RequestState string
+}
+
+// SessionHandler answers one tools/call for a tool that needs the client
+// session: only the tramitar tools need it, to elicit the person's
+// confirmation before a button that presents (MCP-04). args is the same raw
+// JSON object a Handler receives.
+type SessionHandler func(ctx context.Context, args json.RawMessage, call CallSession) (ToolResult, error)
 
 // Tool is one registered tool: its name, its Spanish description, its input
 // schema and its mutating state. Mutating stays false for every read-only
@@ -45,6 +91,10 @@ type Tool struct {
 	// registered with --allow-tramitar.
 	Mutating bool
 	Handler  Handler
+	// SessionHandler, when set, answers the call instead of Handler and
+	// receives the client session of the call (MCP-04): only the tramitar
+	// tools set it, for the elicitation of the person.
+	SessionHandler SessionHandler
 }
 
 // Option configures the registry in tests and the server builder.
@@ -86,6 +136,16 @@ func NewRegistry(a *app.App, opts ...Option) (*Registry, error) {
 			return nil, err
 		}
 	}
+	// The tramitar tools of MCP-04 exist only with --allow-tramitar (D-16):
+	// without the flag not even their names exist, and every tool of the
+	// registry stays read-only.
+	if o.allowTramitar {
+		for _, build := range tramitarTools() {
+			if err := r.add(build(a)); err != nil {
+				return nil, err
+			}
+		}
+	}
 	for _, build := range readResources() {
 		if err := r.addResource(build(a)); err != nil {
 			return nil, err
@@ -111,7 +171,7 @@ func (r *Registry) add(t Tool) error {
 	if t.Name == "" {
 		return errors.New("mcp: tool with no name")
 	}
-	if t.Handler == nil {
+	if t.Handler == nil && t.SessionHandler == nil {
 		return errors.New("mcp: tool " + t.Name + " with no handler")
 	}
 	if len(t.InputSchema) == 0 {

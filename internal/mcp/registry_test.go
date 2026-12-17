@@ -164,11 +164,59 @@ func TestTheRegistryRefusesAMutatingToolWithoutAllowTramitar(t *testing.T) {
 }
 
 // TestWithAllowTramitarAcceptsAMutatingTool: the flag opens the only door a
-// mutating tool may go through; MCP-04 fills it with the tramitar tools.
+// mutating tool may go through; the real tramitar tools of MCP-04 walk
+// through it, and this one pins the gate itself with a synthetic tool.
 func TestWithAllowTramitarAcceptsAMutatingTool(t *testing.T) {
 	r := testRegistry(t, WithAllowTramitar(true))
-	if err := r.add(Tool{Name: "tramitar_click", Description: "test", Mutating: true, InputSchema: objectSchema(nil, nil), Handler: noopHandler()}); err != nil {
+	if err := r.add(Tool{Name: "test_mutant", Description: "test", Mutating: true, InputSchema: objectSchema(nil, nil), Handler: noopHandler()}); err != nil {
 		t.Fatalf("the registry refused a mutating tool with --allow-tramitar: %v", err)
+	}
+}
+
+// TestWithAllowTramitarAddsExactlyTheTramitarTools: with the flag the only
+// additions over the plain registry are the six tramitar tools of MCP-04
+// (S2, S4) — three of them read-only and three mutating — and no cita write
+// ever appears (D-05).
+func TestWithAllowTramitarAddsExactlyTheTramitarTools(t *testing.T) {
+	plain := testRegistry(t)
+	flagged := testRegistry(t, WithAllowTramitar(true))
+	plainNames := map[string]bool{}
+	for _, tool := range plain.Tools() {
+		plainNames[tool.Name] = true
+	}
+	want := map[string]bool{
+		"tramitar_plan":   false,
+		"tramitar_status": false,
+		"tramitar_shot":   false,
+		"tramitar_start":  true,
+		"tramitar_fill":   true,
+		"tramitar_click":  true,
+	}
+	got := map[string]bool{}
+	for _, tool := range flagged.Tools() {
+		if !plainNames[tool.Name] {
+			got[tool.Name] = tool.Mutating
+		}
+	}
+	for name, mutating := range want {
+		g, ok := got[name]
+		if !ok {
+			t.Errorf("tool %s does not appear with --allow-tramitar", name)
+			continue
+		}
+		if g != mutating {
+			t.Errorf("tool %s mutating = %v, want %v", name, g, mutating)
+		}
+		delete(got, name)
+		delete(plainNames, name)
+	}
+	if len(got) > 0 {
+		t.Errorf("with --allow-tramitar unexpected tools appeared: %v", keysOf(got))
+	}
+	for _, name := range []string{"appointments_book", "appointments_cancel"} {
+		if plainNames[name] {
+			t.Errorf("%s is registered in the plain registry (D-05 forbids it)", name)
+		}
 	}
 }
 
@@ -201,17 +249,35 @@ func TestTheRegistryRefusesADuplicateName(t *testing.T) {
 }
 
 // TestWithAllowTramitarLeavesTheReadToolsUntouched: the flag adds the
-// tramitar tools (MCP-04), it never demotes the read ones.
+// tramitar tools (MCP-04), it never demotes the read ones: every read-only
+// tool of the plain registry keeps its name, description and schema, and
+// the additions are exactly the six tramitar tools.
 func TestWithAllowTramitarLeavesTheReadToolsUntouched(t *testing.T) {
 	plain := testRegistry(t)
 	flagged := testRegistry(t, WithAllowTramitar(true))
-	plainNames := map[string]bool{}
-	for _, tool := range plain.Tools() {
-		plainNames[tool.Name] = true
-	}
+	flaggedNames := map[string]Tool{}
 	for _, tool := range flagged.Tools() {
-		if !plainNames[tool.Name] {
-			t.Errorf("tool %s appears only with --allow-tramitar; today it should not exist at all", tool.Name)
+		flaggedNames[tool.Name] = tool
+	}
+	tramitar := map[string]bool{
+		"tramitar_plan": true, "tramitar_status": true, "tramitar_shot": true,
+		"tramitar_start": true, "tramitar_fill": true, "tramitar_click": true,
+	}
+	for _, tool := range plain.Tools() {
+		if tramitar[tool.Name] {
+			t.Errorf("tool %s was read-only without the flag and tramitar with it", tool.Name)
+			continue
+		}
+		withFlag, ok := flaggedNames[tool.Name]
+		if !ok {
+			t.Errorf("read tool %s disappeared with --allow-tramitar", tool.Name)
+			continue
+		}
+		if tool.Mutating || withFlag.Mutating {
+			t.Errorf("read tool %s became mutating with --allow-tramitar", tool.Name)
+		}
+		if string(tool.InputSchema) != string(withFlag.InputSchema) || tool.Description != withFlag.Description {
+			t.Errorf("read tool %s changed with --allow-tramitar", tool.Name)
 		}
 	}
 }
