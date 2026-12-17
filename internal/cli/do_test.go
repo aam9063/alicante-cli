@@ -24,10 +24,12 @@ func tramitarNotice() string {
 	return "Ningún trámite está en el catálogo todavía: cada uno entra solo después de recorrerlo de verdad con el propietario identificado."
 }
 
-// tramitarSampleRules are the ten safeguards of ARRANQUE §5.5, the values
-// app.TramitarPlan.Rules carries at runtime (the CLI cannot import
-// internal/tramitar, AGENTS §5.1, so the sample pins them here; any drift
-// shows up as a schema or golden failure).
+// tramitarSampleRules are the ten safeguards of ARRANQUE §5.5, copied only
+// for the schema-validation test (the layer rule forbids internal/cli from
+// importing internal/tramitar, AGENTS §5.1). The verbatim pin against the
+// runtime values lives in internal/app/tramitar_test.go
+// (TestTramitarPlanRulesAreTheSafeguardsVerbatim); any drift shows up there,
+// not here.
 var tramitarSampleRules = []string{
 	"1. En dominios de identificación no se lee el DOM, no se escribe y no se hacen capturas.",
 	"2. Nunca se escribe en campos de contraseña, PIN, PUK, OTP, código de verificación, tarjeta, CVV o IBAN, aunque el agente lo pida (se detectan por tipo, nombre, etiqueta y autocomplete).",

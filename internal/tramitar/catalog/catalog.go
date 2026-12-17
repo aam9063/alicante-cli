@@ -55,6 +55,39 @@ type Entry struct {
 	// are stable enough to expect; the live page always wins over this
 	// list (safeguard 8). Optional.
 	ExpectedButtons []string
+	// Methods are the identification methods this trámite accepts, as the
+	// walkthrough saw them (ARRANQUE §6.4): only «clave» and
+	// «certificate». When empty, the handoff answers the two methods of
+	// the sede. Optional.
+	Methods []string
+	// Alternatives are other ways to complete the identification, with
+	// their method and, when there is one, the https URL that opens it.
+	// Optional.
+	Alternatives []Alternative
+}
+
+// Alternative is one other way to complete the identification of a trámite:
+// the method it uses and, when there is one, the https URL that opens it.
+type Alternative struct {
+	// Method is the identification method of the alternative: only
+	// «clave» and «certificate».
+	Method string
+	// URL is the https address that opens the alternative, when there is
+	// one. Optional.
+	URL string
+}
+
+// The identification methods a trámite may declare (ARRANQUE §6.4): the
+// handoff methods and the alternative methods may only name these two.
+const (
+	MethodClave       = "clave"
+	MethodCertificate = "certificate"
+)
+
+// allowedMethods is the closed set the declared methods may name.
+var allowedMethods = map[string]bool{
+	MethodClave:       true,
+	MethodCertificate: true,
 }
 
 // registry is the whole catalog. It stays empty until a trámite is walked
@@ -74,7 +107,11 @@ func All() []Entry {
 // Lookup returns the entry whose ID is exactly the given id. Matching is by
 // the whole id: never a prefix and never case-folded.
 func Lookup(id string) (Entry, bool) {
-	for _, e := range registry {
+	return lookupIn(All(), id)
+}
+
+func lookupIn(entries []Entry, id string) (Entry, bool) {
+	for _, e := range entries {
 		if e.ID == id {
 			return e, true
 		}
@@ -118,6 +155,28 @@ func (e Entry) Validate() error {
 			return errs.Newf(errs.TypeInternal,
 				"La entrada «%s» lleva un dominio de sede en blanco.",
 				e.ID)
+		}
+	}
+	for _, m := range e.Methods {
+		if !allowedMethods[m] {
+			return errs.Newf(errs.TypeInternal,
+				"La entrada «%s» lleva un método de identificación que no vale: %q (usa clave o certificate).",
+				e.ID, m)
+		}
+	}
+	for _, a := range e.Alternatives {
+		if !allowedMethods[a.Method] {
+			return errs.Newf(errs.TypeInternal,
+				"La entrada «%s» lleva una alternativa con un método que no vale: %q (usa clave o certificate).",
+				e.ID, a.Method)
+		}
+		if strings.TrimSpace(a.URL) != "" {
+			u, err := url.Parse(strings.TrimSpace(a.URL))
+			if err != nil || u == nil || u.Scheme != "https" || u.Hostname() == "" {
+				return errs.Newf(errs.TypeInternal,
+					"La URL de la alternativa de «%s» no vale: tiene que ser una URL https con host, y es «%s».",
+					e.ID, a.URL)
+			}
 		}
 	}
 	return nil

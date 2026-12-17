@@ -83,7 +83,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Pantalla TUI: ninguna todavía (la vista de sesión llega con TRAMITA-07).
 - Buscable con `search`: no todavía.
 - Código: hecho → `internal/tramitar/catalog/` (tipo `Entry`, registro `All()`, `Lookup`, `Validate`), `internal/app/tramitar.go` (casos de uso `TramitarList` y `TramitarPlan` con catálogo inyectable) y `internal/cli/do.go` (comandos, renderers); pendiente → `internal/browser/` (chromedp, §8.2/§8.3) y las sesiones de TRAMITA-04.
-- Fuente: SRC-BPM · `bpm.alicante.es/OAC/TramitadorExt.jsp` · sesiones en vivo, sin caché.
+- Fuente: SRC-BPM · `bpm.alicante.es/OAC/TramitadorExt.jsp` · sesiones en vivo, sin caché. Hoy el catálogo es local: `do list` y `do plan` se sirven del catálogo local (`internal/tramitar/catalog/`, sin caché y sin red) y **no tocan `bpm.alicante.es`**; el primer contacto con el tramitador llega con las sesiones de TRAMITA-04 (`start`/`status`/...), y la fila legal de SRC-BPM sigue pendiente de firma hasta entonces.
 - Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
 - Esquema: `schemas/tramitar_list.json` y `schemas/tramitar_plan.json` (el `handoff` de §6.4 va inline en el plan y coincide con `schemas/handoff.json`); los justificantes de las sesiones aún sin esquema.
 - Capturas: ninguna todavía.
