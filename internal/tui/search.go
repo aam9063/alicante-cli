@@ -65,15 +65,18 @@ func defaultSearcher(sections []Section) (Searcher, func()) {
 }
 
 // commandIndexOf projects the grouped index the home screen shows into the
-// entries the universal search matches over, the same projection the CLI
-// builds for the same use case: one entry per display key of a row, keyed
-// by that key, with the description the index prints for the row (a row
-// that lists several commands shows no description in the index, and its
-// entries carry none either) and every key of the row as aliases, so a
-// query that matches the description in Spanish or any display key of the
-// row finds it (JD-A-007). It carries no English command names because the
-// index of the interface never shows them (D-01): a person in the TUI
-// searches the words the index prints.
+// entries the universal search matches over, in the shape the CLI builds for
+// the same use case: one entry per display key of a row, keyed by that key,
+// with the description the index prints for the row (a row that lists
+// several commands shows no description in the index, and its entries carry
+// none either) and every key of the row as aliases, so a query that matches
+// the description in Spanish or any display key of the row finds it
+// (JD-A-007). Two differences from the CLI projection: the CLI carries each
+// command's own cobra aliases, so a multi-key row yields ONE hit there while
+// here it yields one hit per display key of the row (the same row repeated,
+// each labelled with its own key and opening that key's usage); and it
+// carries no English command names because the index of the interface never
+// shows them (D-01): a person in the TUI searches the words the index prints.
 func commandIndexOf(sections []Section) []app.SearchCommand {
 	out := make([]app.SearchCommand, 0, 64)
 	for _, s := range sections {
@@ -97,10 +100,10 @@ func commandIndexOf(sections []Section) []app.SearchCommand {
 	return out
 }
 
-// openSearch opens the search box over the home screen: an empty box,
-// never the answer of the last submission — the previous query stays in the
-// box to edit, but its results, its searching state and its error do not
-// survive the closing (JD-A-002).
+// openSearch opens the search box over the home screen with no answer from
+// the last submission: the previous query text stays in the box to edit,
+// but its results, its searching state and its error do not survive the
+// closing (JD-A-002).
 func (m *homeModel) openSearch() {
 	m.push()
 	m.submitted = false
