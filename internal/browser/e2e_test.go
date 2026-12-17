@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/tramitar"
@@ -48,6 +49,17 @@ func fakeSede(t *testing.T) *httptest.Server {
 			_, _ = w.Write([]byte(html))
 		})
 	}
+	// The same-URL POST page (JD-A-003): the form posts to its own URL and
+	// the server answers with a different body — the shape the Tramitador
+	// uses: the URL does not change, the page does.
+	mux.HandleFunc("/confirmar", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.Method == http.MethodPost {
+			_, _ = w.Write([]byte(`<html><body><h1>Trámite registrado</h1><p>El justificante llega despues.</p></body></html>`))
+			return
+		}
+		_, _ = w.Write([]byte(`<html><body><form method="post" action="/confirmar"><label for="n">Nombre</label><input id="n" name="nombre"><button type="submit">Presentar</button></form><p>Revise el formulario antes de presentarlo.</p></body></html>`))
+	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
@@ -202,8 +214,11 @@ func TestE2EFormJourney(t *testing.T) {
 
 	// Rule 4: the presenting button demands --confirm. Without it, nothing
 	// is pressed: confirmation_required (exit code 2) and the page stays.
-	err = s.Click("Presentar", false)
+	changed, err := s.Click("Presentar", false)
 	wantType(t, err, errs.TypeConfirmationRequired, 2)
+	if changed {
+		t.Fatal("a refused click reported a page change")
+	}
 	url, err := s.CurrentURL()
 	if err != nil {
 		t.Fatalf("CurrentURL after the refused click: %v", err)
@@ -213,9 +228,13 @@ func TestE2EFormJourney(t *testing.T) {
 	}
 
 	// With --confirm the presenting button goes through once, and the fake
-	// sede lands on the justificante.
-	if err := s.Click("Presentar", true); err != nil {
+	// sede lands on the justificante: the page changed (URL and signature).
+	changed, err = s.Click("Presentar", true)
+	if err != nil {
 		t.Fatalf("Click Presentar with --confirm: %v", err)
+	}
+	if !changed {
+		t.Fatal("the presenting click reported no change on a page that moved")
 	}
 	url, err = s.CurrentURL()
 	if err != nil {
@@ -260,7 +279,7 @@ func TestE2EIdentificationStopsEverything(t *testing.T) {
 	wantType(t, err, errs.TypePersonActionRequired, 3)
 	err = s.Shot(filepath.Join(t.TempDir(), "ident.png"))
 	wantType(t, err, errs.TypePersonActionRequired, 3)
-	err = s.Click("Firmar", true)
+	_, err = s.Click("Firmar", true)
 	wantType(t, err, errs.TypePersonActionRequired, 3)
 	err = s.Fill("f0", "nunca")
 	wantType(t, err, errs.TypePersonActionRequired, 3)
@@ -298,7 +317,7 @@ func TestE2EOutsideSedeStops(t *testing.T) {
 	wantType(t, err, errs.TypeOutsideSede, 2)
 	err = s.Shot(filepath.Join(t.TempDir(), "outside.png"))
 	wantType(t, err, errs.TypeOutsideSede, 2)
-	err = s.Click("Presentar", true)
+	_, err = s.Click("Presentar", true)
 	wantType(t, err, errs.TypeOutsideSede, 2)
 	err = s.Fill("f0", "nunca")
 	wantType(t, err, errs.TypeOutsideSede, 2)
@@ -399,7 +418,7 @@ func TestE2ESignaturePageIsPhaseSignature(t *testing.T) {
 	if phase != tramitar.PhaseSignature {
 		t.Fatalf("phase of /firma = %s, want signature", phase)
 	}
-	err = s.Click("Firmar", true)
+	_, err = s.Click("Firmar", true)
 	wantType(t, err, errs.TypeSignatureButton, 2)
 }
 
@@ -412,9 +431,125 @@ func TestE2ESedePageWithoutFormIsPhasePage(t *testing.T) {
 	}
 	phase, err := s.Phase()
 	if err != nil {
-		t.Fatalf("Phase: %v", err)
+		t.Fatalf("phase of the bare sede page = %v", err)
 	}
 	if phase != tramitar.PhasePage {
 		t.Fatalf("phase of the bare sede page = %s, want page", phase)
 	}
+}
+
+// TestE2ESameURLPostChangesThePage pins JD-A-003 end to end: a POST that
+// comes back to the same URL (the usual TramitadorExt.jsp) is a page change,
+// although the URL is identical. The refused click (no --confirm) sends
+// nothing and stays.
+func TestE2ESameURLPostChangesThePage(t *testing.T) {
+	srv, s := openSession(t)
+	if err := s.Navigate(srv.URL + "/confirmar"); err != nil {
+		t.Fatalf("Navigate /confirmar: %v", err)
+	}
+	// The presenting button demands --confirm: refused, nothing is sent.
+	changed, err := s.Click("Presentar", false)
+	wantType(t, err, errs.TypeConfirmationRequired, 2)
+	if changed {
+		t.Fatal("a refused click reported a page change")
+	}
+	// With --confirm the POST lands on the same URL with a different body:
+	// the page changed, and the verdict must say so.
+	changed, err = s.Click("Presentar", true)
+	if err != nil {
+		t.Fatalf("Click Presentar with --confirm: %v", err)
+	}
+	if !changed {
+		t.Fatal("a same-URL POST that changed the page was reported as no change (JD-A-003)")
+	}
+	phase, err := s.Phase()
+	if err != nil {
+		t.Fatalf("Phase after the same-URL POST: %v", err)
+	}
+	if phase != tramitar.PhasePage {
+		t.Fatalf("phase after the same-URL POST = %s, want page", phase)
+	}
+}
+
+// TestE2EReconnectLandsOnTheStoredTargetAndTerminateStopsIt drives the
+// reconnect of TRAMITA-04 end to end (JD-A-009): a local session publishes
+// its DevTools endpoint and the id of its tab, a second session reconnects
+// through Options{WSURL} and Options{TargetID} with the same provider rules,
+// lands on the same page and tab, and Terminate stops the browser. Best
+// effort with a short timeout: without Chrome the test skips cleanly, and
+// every session it opens is closed.
+func TestE2EReconnectLandsOnTheStoredTargetAndTerminateStopsIt(t *testing.T) {
+	if _, err := chromeExecutable(""); err != nil {
+		t.Skip("no Chrome or Chromium found on this machine: make browser-e2e needs one installed")
+	}
+	srv := fakeSede(t)
+	s, err := Open(Options{
+		Provider:    ProviderLocal,
+		Headless:    true,
+		SedeDomains: []string{"127.0.0.1"},
+		WorkDir:     t.TempDir(),
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	if err := s.Navigate(srv.URL + "/form"); err != nil {
+		t.Fatalf("Navigate /form: %v", err)
+	}
+	conn, ok := s.ConnectionURL()
+	if !ok {
+		t.Fatal("the local session published no DevTools endpoint")
+	}
+	tab, ok := s.TargetID()
+	if !ok || tab == "" {
+		t.Fatal("the local session exposed no target id (JD-A-002)")
+	}
+	// The reconnect: the stored endpoint of a local session (JD-A-006
+	// validation) and the exact tab of the record (JD-A-002).
+	s2, err := Open(Options{
+		Provider:    ProviderLocal,
+		WSURL:       conn,
+		TargetID:    tab,
+		SedeDomains: []string{"127.0.0.1"},
+	})
+	if err != nil {
+		t.Fatalf("reconnect: %v", err)
+	}
+	t.Cleanup(func() { _ = s2.Close() })
+	url, err := s2.CurrentURL()
+	if err != nil {
+		t.Fatalf("CurrentURL after the reconnect: %v", err)
+	}
+	if !strings.HasSuffix(url, "/form") {
+		t.Fatalf("the reconnect landed on %s, want the same page the session was driving", url)
+	}
+	if tab2, ok := s2.TargetID(); !ok || tab2 != tab {
+		t.Fatalf("the reconnect target = %q (ok=%v), want the stored tab %q", tab2, ok, tab)
+	}
+	// Terminate stops the browser the reconnect attached to, even though
+	// the session that attached was `local`.
+	if err := s2.Terminate(); err != nil {
+		t.Fatalf("Terminate: %v", err)
+	}
+	// Best effort with a short timeout: the endpoint must stop answering,
+	// so a third reconnect cannot attach any more (the browser is gone).
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		s3, err := Open(Options{
+			Provider:    ProviderLocal,
+			WSURL:       conn,
+			TargetID:    tab,
+			SedeDomains: []string{"127.0.0.1"},
+		})
+		if err != nil {
+			wantType(t, err, errs.TypeBrowserUnavailable, 6)
+			break
+		}
+		_ = s3.Close()
+		if time.Now().After(deadline) {
+			t.Fatal("the browser is still reachable 10 s after Terminate")
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	_ = s.Close()
 }

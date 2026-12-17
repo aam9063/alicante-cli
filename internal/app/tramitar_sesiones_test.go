@@ -38,9 +38,14 @@ type fakeTramitarBrowser struct {
 
 	connURL string
 	liveURL string
+	// targetID is the CDP target id the fake exposes (JD-A-002).
+	targetID string
 	// nextURL is where the next click navigates; empty means the click does
-	// not change the page (safeguard 9).
-	nextURL string
+	// not change the page (safeguard 9). mutateSameURL models a POST that
+	// comes back to the same URL with a different page (the usual
+	// TramitadorExt.jsp, JD-A-003): the URL stays, the page does not.
+	nextURL       string
+	mutateSameURL bool
 
 	closed       bool
 	disconnected bool
@@ -163,12 +168,12 @@ func (d *fakeTramitarBrowser) Fill(ref string, value string) error {
 	return nil
 }
 
-func (d *fakeTramitarBrowser) Click(label string, confirm bool) error {
+func (d *fakeTramitarBrowser) Click(label string, confirm bool) (bool, error) {
 	if err := d.alive(); err != nil {
-		return err
+		return false, err
 	}
 	if err := tramitar.GuardClick(d.url, d.sede, label, confirm); err != nil {
-		return err
+		return false, err
 	}
 	found := false
 	for _, b := range d.buttons {
@@ -178,13 +183,17 @@ func (d *fakeTramitarBrowser) Click(label string, confirm bool) error {
 		}
 	}
 	if !found {
-		return errs.Newf(errs.TypeNotFound,
+		return false, errs.Newf(errs.TypeNotFound,
 			"No hay ningún botón «%s» visible en la página: lee los botones de nuevo con la sesión.", strings.TrimSpace(label))
 	}
 	if d.nextURL != "" {
 		d.url = d.nextURL
+		return true, nil
 	}
-	return nil
+	// The change verdict of the fake: a navigation is a change; a POST that
+	// comes back to the same URL with a different page is also a change
+	// (JD-A-003); an identical page is not.
+	return d.mutateSameURL, nil
 }
 
 func (d *fakeTramitarBrowser) Shot(path string) error {
@@ -209,6 +218,15 @@ func (d *fakeTramitarBrowser) ConnectionURL() (string, bool) {
 		return "", false
 	}
 	return d.connURL, true
+}
+
+// TargetID answers the fake tab id the record stores at start; the empty
+// fake behaves like a driver with no target yet.
+func (d *fakeTramitarBrowser) TargetID() (string, bool) {
+	if d.targetID == "" {
+		return "", false
+	}
+	return d.targetID, true
 }
 
 func (d *fakeTramitarBrowser) Disconnect() error {
@@ -246,6 +264,10 @@ type tramitarSessionsFixture struct {
 	driver *fakeTramitarBrowser
 	app    *App
 	opens  int
+	// lastOpts is the options of the last driver open, so a test can pin
+	// what the reconnect asked for (the stored endpoint and target, JD-A-002
+	// and JD-A-006).
+	lastOpts TramitarDriverOptions
 }
 
 // tramitarSessionEntry is the openly fictional entry the session tests use:
@@ -267,8 +289,9 @@ func newTramitarSessionsFixture(t *testing.T, startURL string) *tramitarSessions
 		dir:   t.TempDir(),
 		clock: tramitarFixedClock,
 		driver: &fakeTramitarBrowser{
-			sede:    []string{"sede.ejemplo.es"},
-			connURL: "ws://127.0.0.1:9222/devtools/browser/fake-id-12345",
+			sede:     []string{"sede.ejemplo.es"},
+			connURL:  "ws://127.0.0.1:9222/devtools/browser/fake-id-12345",
+			targetID: tramitarFakeTargetID,
 		},
 	}
 	a := New("0.1.0-test",
@@ -278,6 +301,7 @@ func newTramitarSessionsFixture(t *testing.T, startURL string) *tramitarSessions
 		WithTramitarSessionsDir(f.dir),
 		WithTramitarBrowserFactory(func(opts TramitarDriverOptions) (TramitarDriver, error) {
 			f.opens++
+			f.lastOpts = opts
 			return f.driver, nil
 		}))
 	f.app = a
@@ -286,6 +310,9 @@ func newTramitarSessionsFixture(t *testing.T, startURL string) *tramitarSessions
 
 // advance moves the fixture clock forward.
 func (f *tramitarSessionsFixture) advance(d time.Duration) { f.clock = f.clock.Add(d) }
+
+// tramitarFakeTargetID is the CDP target id the fake driver exposes.
+const tramitarFakeTargetID = "tar-0123456789abcdef"
 
 // sessionDirOf is the directory of one session inside the fixture: the
 // injected sessions dir is the root itself, so a session is a child of it.
@@ -616,12 +643,142 @@ func TestTramitarExpiredSessionCleansItselfUp(t *testing.T) {
 	if _, err := os.Stat(sessionDir); !os.IsNotExist(err) {
 		t.Errorf("the expired session dir is still there: %v", err)
 	}
+	// Safeguard 7 covers the browser too (JD-A-001): the local Chrome the
+	// CLI launched must be stopped in the same cleanup, because its 0600
+	// connection file goes away with the directory and nothing could stop
+	// it afterwards.
+	if !f.driver.terminated {
+		t.Error("the expiry cleanup did not stop the local browser the session left running (JD-A-001)")
+	}
+	// The cleanup only needs the browser, not the tab of the record: it
+	// reconnects without a target id, so the tab being gone cannot stop it.
+	if f.lastOpts.TargetID != "" {
+		t.Errorf("the expiry cleanup asked for target %q, want none", f.lastOpts.TargetID)
+	}
+	if f.lastOpts.Provider != "local" {
+		t.Errorf("the expiry cleanup reconnect provider = %q, want the one of the session", f.lastOpts.Provider)
+	}
 	// Inside the TTL the session is alive.
 	f2 := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
 	res2 := f2.start(t)
 	f2.advance(19 * time.Minute)
 	if _, err := f2.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: res2.Session.ID}); err != nil {
 		t.Fatalf("status inside the TTL: %v", err)
+	}
+}
+
+// TestTramitarCorruptRecordCleansItselfUp: a ficha that cannot be parsed is
+// not a session the caller can resume (JD-A-005): it answers
+// browser_unavailable (6) with the Spanish message, and it is cleaned like a
+// caducada, stopping the browser a readable connection file still names.
+func TestTramitarCorruptRecordCleansItselfUp(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	id := strings.Repeat("b", 32)
+	sessionDir := f.sessionDirOf(id)
+	if err := os.MkdirAll(filepath.Join(sessionDir, "perfil"), 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, tramitarRecordFile), []byte("{no soy json"), 0o600); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, tramitarConnectionFile), []byte(f.driver.connURL+"\n"), 0o600); err != nil {
+		t.Fatalf("conexion: %v", err)
+	}
+	_, err := f.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: id})
+	e := typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if !strings.Contains(e.Message, "no se puede leer") {
+		t.Errorf("the message does not say the record is unreadable: %q", e.Message)
+	}
+	if !strings.Contains(e.Message, "se ha cerrado") {
+		t.Errorf("the message does not say the session was closed: %q", e.Message)
+	}
+	if _, err := os.Stat(sessionDir); !os.IsNotExist(err) {
+		t.Errorf("the unreadable session dir is still there: %v", err)
+	}
+	if !f.driver.terminated {
+		t.Error("the cleanup of an unreadable record did not stop the local browser (JD-A-005)")
+	}
+	if f.opens != 1 {
+		t.Errorf("the cleanup opened the browser factory %d times, want 1", f.opens)
+	}
+}
+
+// TestTramitarCorruptRecordRemoteConnectionDetachesOnly: a connection URL
+// that is not a loopback DevTools endpoint of this machine was attached from
+// outside; the cleanup of an unreadable record only detaches it, it never
+// stops a browser that was not this CLI's to stop.
+func TestTramitarCorruptRecordRemoteConnectionDetachesOnly(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	id := strings.Repeat("c", 32)
+	sessionDir := f.sessionDirOf(id)
+	if err := os.MkdirAll(filepath.Join(sessionDir, "perfil"), 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, tramitarRecordFile), []byte("no soy json"), 0o600); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, tramitarConnectionFile), []byte("ws://sede-remota.ejemplo.es:9222/devtools/browser/x\n"), 0o600); err != nil {
+		t.Fatalf("conexion: %v", err)
+	}
+	_, err := f.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: id})
+	typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if _, err := os.Stat(sessionDir); !os.IsNotExist(err) {
+		t.Errorf("the unreadable session dir is still there: %v", err)
+	}
+	if f.driver.terminated {
+		t.Error("the cleanup stopped a browser that was not launched by the CLI")
+	}
+}
+
+// TestTramitarCorruptRecordWithoutConnectionCleansUp: with no readable
+// connection file there is no browser to stop; the unreadable session is
+// still cleaned up and answered with browser_unavailable (6), without ever
+// opening the browser factory.
+func TestTramitarCorruptRecordWithoutConnectionCleansUp(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	id := strings.Repeat("d", 32)
+	sessionDir := f.sessionDirOf(id)
+	if err := os.MkdirAll(filepath.Join(sessionDir, "perfil"), 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, tramitarRecordFile), []byte("{no soy json"), 0o600); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	_, err := f.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: id})
+	typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if _, err := os.Stat(sessionDir); !os.IsNotExist(err) {
+		t.Errorf("the unreadable session dir is still there: %v", err)
+	}
+	if f.opens != 0 {
+		t.Errorf("the cleanup opened the browser factory %d times, want 0", f.opens)
+	}
+}
+
+// TestTramitarReconnectLandsOnTheStoredTarget: start stores the CDP target
+// id of the tab it opened (JD-A-002), and every later command reconnects to
+// that exact tab, with the endpoint of the 0600 file and the provider of the
+// original session (JD-A-006).
+func TestTramitarReconnectLandsOnTheStoredTarget(t *testing.T) {
+	f := newFormFixture(t)
+	res := f.start(t)
+	rec, state, err := tramitarLoadRecord(tramitarSessionPathsOf(f.dir, res.Session.ID))
+	if err != nil || state != recordOK {
+		t.Fatalf("reading the record: %v (state=%v)", err, state)
+	}
+	if rec.TargetID != tramitarFakeTargetID {
+		t.Errorf("the record stores target id %q, want %q", rec.TargetID, tramitarFakeTargetID)
+	}
+	if _, err := f.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: res.Session.ID}); err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	if f.lastOpts.WSURL != f.driver.connURL {
+		t.Errorf("the reconnect used endpoint %q, want the stored one", f.lastOpts.WSURL)
+	}
+	if f.lastOpts.TargetID != rec.TargetID {
+		t.Errorf("the reconnect asked for target %q, want the stored one", f.lastOpts.TargetID)
+	}
+	if f.lastOpts.Provider != "local" {
+		t.Errorf("the reconnect provider = %q, want the one of the session", f.lastOpts.Provider)
 	}
 }
 
@@ -763,9 +920,9 @@ func TestTramitarStatusOnAFormPage(t *testing.T) {
 		t.Errorf("the buttons are not the live ones: %+v", status.Buttons)
 	}
 	// The phase lives in the record for the next command.
-	rec, ok, err := tramitarLoadRecord(tramitarSessionPathsOf(f.dir, res.Session.ID))
-	if err != nil || !ok {
-		t.Fatalf("reading the record: %v (ok=%v)", err, ok)
+	rec, state, err := tramitarLoadRecord(tramitarSessionPathsOf(f.dir, res.Session.ID))
+	if err != nil || state != recordOK {
+		t.Fatalf("reading the record: %v (state=%v)", err, state)
 	}
 	if rec.Phase != tramitar.PhaseForm {
 		t.Errorf("the record keeps phase %s, want form", rec.Phase)
@@ -948,6 +1105,85 @@ func TestTramitarClickThatDoesNotChangeThePage(t *testing.T) {
 	}
 	if !strings.Contains(out.Action.Notice, "no ha cambiado la página") {
 		t.Errorf("the notice does not say the click was sterile: %q", out.Action.Notice)
+	}
+}
+
+// TestTramitarClickSameURLStillCountsAsChange: a click that comes back to
+// the same URL with a different page is a change (JD-A-003): the verdict is
+// the URL and the guarded text signature of the page, never the URL alone,
+// because a POST to the same URL (the usual TramitadorExt.jsp) may have
+// presented the trámite.
+func TestTramitarClickSameURLStillCountsAsChange(t *testing.T) {
+	f := newFormFixture(t)
+	f.driver.mutateSameURL = true
+	res := f.start(t)
+	out, err := f.app.TramitarClick(context.Background(), TramitarClickQuery{
+		Session: res.Session.ID, Text: "Atrás", Confirm: true,
+	})
+	if err != nil {
+		t.Fatalf("TramitarClick: %v", err)
+	}
+	if !out.Action.Changed {
+		t.Error("a same-URL click that changed the page was reported as no change (JD-A-003)")
+	}
+	if out.Action.Notice != "" {
+		t.Errorf("the answer says the click was sterile anyway: %q", out.Action.Notice)
+	}
+}
+
+// TestTramitarActionChangedIsAlwaysSaid: changed is said explicitly, also
+// false, in the actions that do not click (JD-A-008).
+func TestTramitarActionChangedIsAlwaysSaid(t *testing.T) {
+	f := newFormFixture(t)
+	res := f.start(t)
+	out, err := f.app.TramitarShot(context.Background(), TramitarSessionQuery{Session: res.Session.ID})
+	if err != nil {
+		t.Fatalf("TramitarShot: %v", err)
+	}
+	raw, err := json.Marshal(out.Action)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if !strings.Contains(string(raw), `"changed":false`) {
+		t.Errorf("the action answer does not say changed explicitly: %s", raw)
+	}
+}
+
+// TestTramitarSessionErrorsCarryTheHandoff: the errors of type
+// person_action_required (3) and browser_unavailable (6) of a session
+// command carry the §6.4 handoff of the session's trámite (§6.3, JD-A-007);
+// a trámite that is no longer in the catalog carries none.
+func TestTramitarSessionErrorsCarryTheHandoff(t *testing.T) {
+	f := newFormFixture(t)
+	res := f.start(t)
+	// person_action_required (3): the identification screen of the sede.
+	f.driver.url = "https://w2.alicante.es/ciudadano/"
+	_, err := f.app.TramitarFill(context.Background(), TramitarFillQuery{Session: res.Session.ID, Data: `{"Nombre":"Ana"}`})
+	e := typedOf(t, err, errs.TypePersonActionRequired, 3)
+	if e.Handoff == nil {
+		t.Fatal("the person_action_required error carries no handoff (JD-A-007)")
+	}
+	if e.Handoff.URL != "https://sede.ejemplo.es/tramite/formulario" {
+		t.Errorf("the handoff URL = %q, want the start URL of the trámite", e.Handoff.URL)
+	}
+	// browser_unavailable (6): a session past its TTL, trámite known.
+	f2 := newFormFixture(t)
+	res2 := f2.start(t)
+	f2.advance(20*time.Minute + time.Second)
+	_, err = f2.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: res2.Session.ID})
+	e = typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if e.Handoff == nil {
+		t.Fatal("the expired-session error carries no handoff (JD-A-007)")
+	}
+	// With the real (empty) catalog the trámite is not known: no handoff.
+	f3 := newFormFixture(t)
+	res3 := f3.start(t)
+	f3.app.tramitarCatalog = fakeTramitarCatalog{}
+	f3.advance(20*time.Minute + time.Second)
+	_, err = f3.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: res3.Session.ID})
+	e = typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if e.Handoff != nil {
+		t.Errorf("an unknown trámite got a handoff anyway: %+v", e.Handoff)
 	}
 }
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/tramitar_session_action.json",
   "title": "Tramitar session action",
-  "description": "The outcome of one tramitar session action: `procedures do fill SESSION --data JSON` (filled carries the fields written, in the order of --data, ref and label; the first policy rejection stops the rest), `procedures do click SESSION TEXT [--confirm]` (clicked and changed; a presenting button without --confirm is a confirmation_required error envelope, exit 2, a signature button a signature_button one, also exit 2), `procedures do shot SESSION` (shot is the path of the PNG inside the session directory) and `procedures do close SESSION` (closed is true and the whole session directory is deleted, profile, captures and 0600 connection file). next is what touches now in the phase the session is in; notice carries the honest note when the action did not do what its name says (for example a click that did not change the page, which is never retried, safeguard 9). The connection URL of the browser never appears in any field (safeguard 7).",
+  "description": "The outcome of one tramitar session action: `procedures do fill SESSION --data JSON` (filled carries the fields written, in the order of --data, ref and label; the first policy rejection stops the rest), `procedures do click SESSION TEXT [--confirm]` (clicked and changed; a presenting button without --confirm is a confirmation_required error envelope, exit 2, a signature button a signature_button one, also exit 2), `procedures do shot SESSION` (shot is the path of the PNG inside the session directory) and `procedures do close SESSION` (closed is true and the whole session directory is deleted, profile, captures and 0600 connection file). next is what touches now in the phase the session is in; notice carries the honest note when the action did not do what its name says (for example a click whose page stayed identical, which is never retried, safeguard 9). changed is always present, false included (JD-A-008). The connection URL of the browser never appears in any field (safeguard 7).",
   "type": "object",
   "additionalProperties": false,
   "required": ["session_id","tramite_id","phase","next"],
@@ -47,7 +47,7 @@
       "minLength": 1
     },
     "changed": {
-      "description": "click only: whether the click changed the page; false is said with a notice and the command stops",
+      "description": "click: whether the click changed the page — the URL and the text signature of the sede page are compared before and after, so a POST that comes back to the same URL counts as a change (JD-A-003); a page that stayed identical is said with a notice and the command stops; fill, shot and close always answer false",
       "type": "boolean"
     },
     "shot": {

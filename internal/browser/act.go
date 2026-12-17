@@ -131,25 +131,28 @@ func fillJS(index int, judged Field, value string) string {
 // Click presses the button whose label matches, after the policy allows the
 // page and the button (GuardClick: signature buttons are never pressed,
 // presenting buttons demand --confirm). Without a matching visible button it
-// is not_found.
-func (s *Session) Click(label string, confirm bool) error {
+// is not_found. It answers whether the page changed, decided with the URL
+// and the guarded text signature of the sede page (JD-A-003), never with the
+// URL alone: a POST that comes back to the same URL (the usual
+// TramitadorExt.jsp) changes the page without changing the URL.
+func (s *Session) Click(label string, confirm bool) (bool, error) {
 	if err := s.alive(); err != nil {
-		return err
+		return false, err
 	}
 	label = strings.TrimSpace(label)
 	if label == "" {
-		return errs.New(errs.TypeUsage, "Falta el botón que hay que pulsar: lee los botones de la página y usa su texto.")
+		return false, errs.New(errs.TypeUsage, "Falta el botón que hay que pulsar: lee los botones de la página y usa su texto.")
 	}
 	url, err := s.CurrentURL()
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := tramitar.GuardClick(url, s.sede, label, confirm); err != nil {
-		return err
+		return false, err
 	}
 	buttons, err := s.Buttons()
 	if err != nil {
-		return err
+		return false, err
 	}
 	index := -1
 	for i, b := range buttons {
@@ -159,20 +162,27 @@ func (s *Session) Click(label string, confirm bool) error {
 		}
 	}
 	if index < 0 {
-		return errs.Newf(errs.TypeNotFound,
+		return false, errs.Newf(errs.TypeNotFound,
 			"No hay ningún botón «%s» visible en la página: lee los botones de nuevo con la sesión.", label)
+	}
+	// The identity of the page before the click: the page is a sede page
+	// here (GuardClick refused anything else), so this DOM read is the
+	// policy's to allow. The URL alone is not a verdict (JD-A-003).
+	before, err := runJS[*pageSignature](s.ctx, signatureJS)
+	if err != nil {
+		return false, s.browserGone(err)
 	}
 	status, err := runJS[string](s.ctx, clickJS(index, label))
 	if err != nil {
-		return s.browserGone(err)
+		return false, s.browserGone(err)
 	}
 	switch status {
 	case "ok":
 	case "missing":
-		return errs.Newf(errs.TypeNotFound,
+		return false, errs.Newf(errs.TypeNotFound,
 			"No hay ningún botón «%s» visible en la página: la página cambió desde la lectura; lee los botones de nuevo con la sesión. No se ha pulsado nada.", label)
 	default:
-		return errs.New(errs.TypeNotFound,
+		return false, errs.New(errs.TypeNotFound,
 			"El botón cambió en la página desde la lectura: no se pulsa un botón distinto del que se leyó y se juzgó. Lee los botones de nuevo con la sesión.")
 	}
 	// One action per command (safeguard 9): the click is pressed once and
@@ -183,16 +193,55 @@ func (s *Session) Click(label string, confirm bool) error {
 	// a sede page (JD-A-005): on identification or outside, nothing more.
 	current, err := chromedp.Run(s.ctx, chromedp.Location())
 	if err != nil {
-		return s.browserGone(err)
+		return false, s.browserGone(err)
 	}
 	if tramitar.ClassifyURL(current, s.sede) != tramitar.URLSede {
-		return nil
+		// The click landed on an identification or outside page: the DOM is
+		// not ours to read (safeguards 1 and 6), so the identity of the page
+		// cannot be compared; a click that leaves the sede is a change.
+		return true, nil
 	}
 	waitCtx, waitCancel := context.WithTimeout(s.ctx, clickSettleTimeout)
 	defer waitCancel()
 	_, _ = runJS[bool](waitCtx, settleJS)
-	return nil
+	// The identity of the page after the click, read on the sede page it
+	// landed on: URL and text signature together (JD-A-003).
+	after, err := runJS[*pageSignature](s.ctx, signatureJS)
+	if err != nil {
+		return false, s.browserGone(err)
+	}
+	if before == nil || after == nil {
+		// A page without body cannot be proven identical to another one:
+		// the honest verdict is a change.
+		return true, nil
+	}
+	before.URL, after.URL = url, current
+	return *before != *after, nil
 }
+
+// pageSignature is the identity of a sede page: its URL and the length and
+// rolling hash of document.body.innerText, read before and after a click on
+// the sede page only (JD-A-003). Comparable with ==.
+type pageSignature struct {
+	URL    string `json:"url"`
+	Length int    `json:"length"`
+	Hash   int    `json:"hash"`
+}
+
+// signatureJS reads the identity of the page: the length and a rolling hash
+// of document.body.innerText. It runs on a sede page only: on an
+// identification or outside page no script touches the page (safeguards 1
+// and 6). It returns null on a page without body.
+const signatureJS = `(() => {
+  const body = document.body;
+  if (body === null) return null;
+  const text = body.innerText || '';
+  let h = 7;
+  for (let i = 0; i < text.length; i++) {
+    h = (h * 31 + text.charCodeAt(i)) | 0;
+  }
+  return {length: text.length, hash: h};
+})()`
 
 // clickJS presses the button at index of the visible button list, but only
 // after verifying inside the page that the element's visible label is still

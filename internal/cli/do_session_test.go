@@ -95,17 +95,18 @@ func (d *fakeCLIDriver) Fill(ref string, value string) error {
 	return nil
 }
 
-func (d *fakeCLIDriver) Click(label string, confirm bool) error {
+func (d *fakeCLIDriver) Click(label string, confirm bool) (bool, error) {
 	if d.closed {
-		return errs.New(errs.TypeBrowserUnavailable, "La sesión de tramitar ya está cerrada.")
+		return false, errs.New(errs.TypeBrowserUnavailable, "La sesión de tramitar ya está cerrada.")
 	}
 	if d.clickError != nil {
-		return d.clickError
+		return false, d.clickError
 	}
 	if d.nextURL != "" {
 		d.url = d.nextURL
+		return true, nil
 	}
-	return nil
+	return false, nil
 }
 
 func (d *fakeCLIDriver) Shot(path string) error {
@@ -117,6 +118,7 @@ func (d *fakeCLIDriver) Shot(path string) error {
 
 func (d *fakeCLIDriver) LiveURL() (string, bool)       { return "", false }
 func (d *fakeCLIDriver) ConnectionURL() (string, bool) { return "", false }
+func (d *fakeCLIDriver) TargetID() (string, bool)      { return "", false }
 func (d *fakeCLIDriver) Disconnect() error             { return nil }
 func (d *fakeCLIDriver) Terminate() error              { d.terminated = true; d.closed = true; return nil }
 

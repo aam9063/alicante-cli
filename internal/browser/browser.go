@@ -33,6 +33,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,6 +41,7 @@ import (
 
 	cdbrowser "github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/remote"
 
@@ -90,12 +92,23 @@ type Options struct {
 	// WorkDir is the browser profile directory for `local`; empty means a
 	// temporary directory that Close removes.
 	WorkDir string
-	// WSURL is the DevTools endpoint of the `cdp` provider, given directly
-	// by the caller. It is how a later command reconnects to the browser a
-	// previous command started (TRAMITA-04): the endpoint travels in the
-	// 0600 connection-URL file of the session, never in any output. When it
-	// is empty the endpoint comes from ALICANTE_BROWSER_CDP, as before.
+	// WSURL is the DevTools endpoint of a reconnect, read back from the
+	// 0600 connection file of a session record (TRAMITA-04): the later
+	// command attaches to the browser a previous one started, and the
+	// endpoint never reaches any output. A stored endpoint is validated
+	// before it is trusted (JD-A-006): for a session that was `local`, it
+	// must be a ws/wss URL on the loopback of this machine; for a session
+	// that was `cdp`, it must still be the endpoint of
+	// ALICANTE_BROWSER_CDP. When it is empty the endpoint comes from
+	// ALICANTE_BROWSER_CDP, as before (a fresh attach, not a reconnect).
 	WSURL string
+	// TargetID is the CDP target id of the tab a reconnect must land on
+	// (TRAMITA-04, JD-A-002): start stores the id of the tab it opened in
+	// the session record, and every later command reconnects to that exact
+	// tab, even when the person opened Cl@ve popups or extra tabs in the
+	// same browser. Empty means the allocator picks or creates a target,
+	// as before.
+	TargetID string
 }
 
 // Session is one tramitar browser session. One command runs one action
@@ -110,24 +123,35 @@ type Session struct {
 
 	parentCancel context.CancelFunc // cancels the TTL parent of the session
 
-	wsURL      string // `cdp` connection URL; never printed, only redacted
+	wsURL      string // DevTools connection URL; never printed, only redacted
 	chromePath string // `local` executable; not a secret
 	profileDir string // profile directory; the temp one is removed by Close
 	tmpProfile bool   // true when Open created the temp profile dir
 	liveURL    string // surfaced only when the person set it
-	closed     bool
+	// attached says the session connected over DevTools to a browser it did
+	// not start as a child process (the `cdp` provider, and every reconnect
+	// to the browser a previous command started, TRAMITA-04): stopping such
+	// a session asks the browser to close itself.
+	attached bool
+	closed   bool
 }
 
 // resolvedProvider is the outcome of reading the options and the environment.
 type resolvedProvider struct {
 	provider Provider
 	wsURL    string
+	// reconnect says the endpoint came stored (the 0600 connection file of
+	// a session record, TRAMITA-04): the open attaches to the browser a
+	// previous command started, it never starts a new one.
+	reconnect bool
 }
 
 // resolveProvider applies the golden rule of provider resolution: Options
 // first, then ALICANTE_BROWSER, then `local`. `browserbase` is known but not
 // implemented (TRAMITA-06): browser_unavailable (exit code 6), so the caller
-// falls back to the handoff. Any other name is a usage error.
+// falls back to the handoff. Any other name is a usage error. An explicit
+// endpoint (Options.WSURL) is always a stored reconnect of TRAMITA-04, and
+// it is validated before it is trusted (JD-A-006).
 func resolveProvider(opts Options) (resolvedProvider, error) {
 	p := opts.Provider
 	if p == "" {
@@ -138,20 +162,46 @@ func resolveProvider(opts Options) (resolvedProvider, error) {
 	}
 	switch p {
 	case ProviderLocal:
+		// An explicit endpoint is a reconnect to the browser this CLI
+		// launched before (TRAMITA-04): it attaches over DevTools to that
+		// browser, it never starts a new one. The stored endpoint is only
+		// trusted when it is a ws/wss DevTools URL on the loopback of this
+		// machine, the only shape a local browser publishes in its
+		// DevToolsActivePort file (JD-A-006).
+		if ws := strings.TrimSpace(opts.WSURL); ws != "" {
+			if !wsLoopbackEndpoint(ws) {
+				return resolvedProvider{}, errs.Newf(errs.TypeBrowserUnavailable,
+					"El punto de conexión guardado de la sesión (%s) no es un endpoint DevTools local de este equipo (ws://… en 127.0.0.1): la sesión no se puede recuperar; ábrela de nuevo con start o usa el handoff, que siempre funciona.",
+					tramitar.RedactConnectionURL(ws))
+			}
+			return resolvedProvider{provider: ProviderLocal, wsURL: ws, reconnect: true}, nil
+		}
 		return resolvedProvider{provider: ProviderLocal}, nil
 	case ProviderCDP:
-		// An explicit endpoint (the 0600 connection file of a session
-		// record, TRAMITA-04) wins over the environment: the reconnect is
-		// not a new configuration read.
+		env := strings.TrimSpace(os.Getenv(envCDP))
 		ws := strings.TrimSpace(opts.WSURL)
-		if ws == "" {
-			ws = strings.TrimSpace(os.Getenv(envCDP))
+		if ws != "" {
+			// A stored endpoint (the 0600 connection file of a session
+			// record, TRAMITA-04) is only trusted when it is still the one
+			// the person configured: a cdp browser was already running and
+			// is not this CLI's, so the reconnect must land exactly where
+			// ALICANTE_BROWSER_CDP points now, or nowhere (JD-A-006).
+			if env == "" {
+				return resolvedProvider{}, errs.Newf(errs.TypeBrowserUnavailable,
+					"La sesión guardó un punto de conexión de cdp, pero ALICANTE_BROWSER_CDP no está configurada ahora: sin ella no hay navegador al que volver; ábrela de nuevo con start o usa el handoff, que siempre funciona.")
+			}
+			if env != ws {
+				return resolvedProvider{}, errs.Newf(errs.TypeBrowserUnavailable,
+					"El punto de conexión guardado de la sesión (%s) no coincide con ALICANTE_BROWSER_CDP: la sesión se abrió con otro navegador; ábrela de nuevo con start o usa el handoff, que siempre funciona.",
+					tramitar.RedactConnectionURL(ws))
+			}
+			return resolvedProvider{provider: ProviderCDP, wsURL: ws, reconnect: true}, nil
 		}
-		if ws == "" {
+		if env == "" {
 			return resolvedProvider{}, errs.Newf(errs.TypeUsage,
 				"El proveedor cdp necesita el punto de conexión en la variable ALICANTE_BROWSER_CDP (ws://…); sin él no hay sesión.")
 		}
-		return resolvedProvider{provider: ProviderCDP, wsURL: ws}, nil
+		return resolvedProvider{provider: ProviderCDP, wsURL: env}, nil
 	case providerBrowserbase:
 		return resolvedProvider{}, errs.Newf(errs.TypeBrowserUnavailable,
 			"El proveedor browserbase no está disponible todavía (es la tarea TRAMITA-06): usa local, o cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.")
@@ -160,6 +210,21 @@ func resolveProvider(opts Options) (resolvedProvider, error) {
 			"El proveedor %q no existe: los proveedores son local y cdp (browserbase llega con TRAMITA-06).",
 			string(p))
 	}
+}
+
+// wsLoopbackEndpoint reports whether raw is a ws:// or wss:// URL whose host
+// is loopback: the only shape of the DevTools endpoint a local browser
+// publishes in its DevToolsActivePort file (TRAMITA-04, JD-A-006).
+func wsLoopbackEndpoint(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u == nil {
+		return false
+	}
+	if u.Scheme != "ws" && u.Scheme != "wss" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "localhost" || host == "::1" || strings.HasPrefix(host, "127.")
 }
 
 // ValidateProvider checks a provider name the caller resolves before it
@@ -222,11 +287,18 @@ func openOn(parent context.Context, pcancel context.CancelFunc, res resolvedProv
 	}
 	switch res.provider {
 	case ProviderLocal:
-		if err := s.startLocal(parent, opts); err != nil {
+		if res.reconnect {
+			// A reconnect attaches over DevTools to the browser a previous
+			// command started: starting a new Chrome here would leave the
+			// session's own browser orphaned (TRAMITA-04, JD-A-006).
+			if err := s.startCDP(parent, opts); err != nil {
+				return fail(err)
+			}
+		} else if err := s.startLocal(parent, opts); err != nil {
 			return fail(err)
 		}
 	case ProviderCDP:
-		if err := s.startCDP(parent); err != nil {
+		if err := s.startCDP(parent, opts); err != nil {
 			return fail(err)
 		}
 	default:
@@ -237,7 +309,11 @@ func openOn(parent context.Context, pcancel context.CancelFunc, res resolvedProv
 	// with browser_unavailable instead of failing later, mid-action.
 	if _, err := chromedp.Run(s.ctx, chromedp.Location()); err != nil {
 		_ = s.Close()
-		return nil, unavailable("El navegador no arranca", err, s.wsURL)
+		what := "El navegador no arranca"
+		if res.reconnect {
+			what = "El navegador de la sesión ya no responde"
+		}
+		return nil, unavailable(what, err, s.wsURL)
 	}
 	return s, nil
 }
@@ -267,6 +343,14 @@ func (s *Session) startLocal(parent context.Context, opts Options) error {
 	base = append(base,
 		chromedp.ExecPath(chrome),
 		chromedp.UserDataDir(profile),
+		// The DevTools server on a port makes Chrome publish its endpoint
+		// in the DevToolsActivePort file of the profile (ConnectionURL),
+		// which is what a later command reconnects to (TRAMITA-04,
+		// JD-A-009): with the default CDP-over-pipe transport Chrome
+		// publishes nothing and the reconnect has no endpoint to read. The
+		// port transport also needs the websocket dialer option.
+		chromedp.Flag("remote-debugging-port", "0"),
+		remote.WebSocket,
 	)
 	if opts.Headless {
 		base = append(base, chromedp.Flag("disable-gpu", true))
@@ -281,13 +365,22 @@ func (s *Session) startLocal(parent context.Context, opts Options) error {
 }
 
 // startCDP connects to an already running browser through its DevTools
-// websocket endpoint. The endpoint itself never comes out: errors carry it
-// only redacted.
-func (s *Session) startCDP(parent context.Context) error {
+// websocket endpoint: a fresh `cdp` attach, or the reconnect to the browser
+// a previous command started (TRAMITA-04). With a target id (JD-A-002) the
+// context attaches to that exact tab, so a later status, fill or click lands
+// on the page the session was driving even when the person opened Cl@ve
+// popups or extra tabs in the same browser. The endpoint itself never comes
+// out: errors carry it only redacted.
+func (s *Session) startCDP(parent context.Context, opts Options) error {
 	allocCtx, acancel := remote.NewAllocator(parent, s.wsURL)
 	_ = acancel
-	ctx, cancel := chromedp.NewContext(allocCtx)
+	var ctxOpts []chromedp.ContextOption
+	if id := strings.TrimSpace(opts.TargetID); id != "" {
+		ctxOpts = append(ctxOpts, chromedp.WithTargetID(target.ID(id)))
+	}
+	ctx, cancel := chromedp.NewContext(allocCtx, ctxOpts...)
 	s.ctx, s.cancel = ctx, cancel
+	s.attached = true
 	return nil
 }
 
@@ -468,12 +561,26 @@ func (s *Session) Terminate() error {
 	if s == nil || s.closed {
 		return nil
 	}
-	if s.provider == ProviderCDP && s.ctx != nil {
+	if s.attached && s.ctx != nil {
 		ctx, cancel := context.WithTimeout(s.ctx, terminateTimeout)
 		defer cancel()
 		_, _ = chromedp.CallBrowser(ctx, cdbrowser.Close, cdp.Empty{})
 	}
 	return s.Close()
+}
+
+// TargetID returns the CDP target id of the tab the session drives: start
+// stores it in the session record, and every reconnect lands on this exact
+// tab (TRAMITA-04, JD-A-002). ok is false before the browser is up.
+func (s *Session) TargetID() (string, bool) {
+	if s == nil || s.ctx == nil {
+		return "", false
+	}
+	c := chromedp.FromContext(s.ctx)
+	if c == nil || c.Target == nil || c.Target.TargetID == "" {
+		return "", false
+	}
+	return string(c.Target.TargetID), true
 }
 
 // browserGone maps a chromedp failure after the session was healthy: a
