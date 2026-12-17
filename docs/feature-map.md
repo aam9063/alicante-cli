@@ -76,19 +76,19 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 
 ## do (alias: tramitar)
 - Qué es (para la persona): Hacer un trámite con navegador (tú te identificas y firmas).
-- Subcomandos y flags: `list`, `plan ID [--browser none|agent|cli]`, `start ID [--provider local|cdp|browserbase]`, `status SESSION`, `fill SESSION --data JSON`, `click SESSION TEXT [--confirm]`, `shot SESSION`, `close SESSION`.
-- Cómo reproducir: la política sin navegador con `go test ./internal/tramitar/...`; el navegador con `make browser-e2e` (test con build tag `browser` en `internal/browser/` contra la sede falsa de `testdata/tramitar/`, que ya existe; los comandos `procedures do …` no están implementados todavía).
+- Subcomandos y flags: implementados (TRAMITA-03): `list` (alias `lista`) y `plan ID [--browser none|agent|cli]` (alias `plan`; por defecto `auto`, que es `none` sin nada configurado y `cli` con `ALICANTE_BROWSER_CDP`). Sin implementar (TRAMITA-04): `start ID [--provider local|cdp|browserbase]`, `status SESSION`, `fill SESSION --data JSON`, `click SESSION TEXT [--confirm]`, `shot SESSION`, `close SESSION`.
+- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante procedures do list` y `ALICANTE_FIXTURES=1 bin/alicante procedures do plan ID [--browser ...]` (sin red: el catálogo es local y hoy está vacío); la política sin navegador con `go test ./internal/tramitar/...`; el navegador con `make browser-e2e` (test con build tag `browser` en `internal/browser/` contra la sede falsa de `testdata/tramitar/`, que ya existe; `start/status/...` no están implementados todavía).
 - Herramienta MCP: solo con `--allow-tramitar` (D-16): `tramitar_plan`, `tramitar_status`, `tramitar_shot` (lectura); `tramitar_start`, `tramitar_fill`, `tramitar_click` (`destructiveHint: true`; el click que presenta exige elicitation).
 - Grupo del índice: CITAS Y TRÁMITES · atajo 3.
 - Pantalla TUI: ninguna todavía (la vista de sesión llega con TRAMITA-07).
 - Buscable con `search`: no todavía.
-- Código: pendiente → `internal/tramitar/` (política y catálogo) y `internal/browser/` (chromedp, §8.2/§8.3).
+- Código: hecho → `internal/tramitar/catalog/` (tipo `Entry`, registro `All()`, `Lookup`, `Validate`), `internal/app/tramitar.go` (casos de uso `TramitarList` y `TramitarPlan` con catálogo inyectable) y `internal/cli/do.go` (comandos, renderers); pendiente → `internal/browser/` (chromedp, §8.2/§8.3) y las sesiones de TRAMITA-04.
 - Fuente: SRC-BPM · `bpm.alicante.es/OAC/TramitadorExt.jsp` · sesiones en vivo, sin caché.
 - Fila legal: pendiente (docs/legal.md todavía no tiene filas firmadas).
-- Esquema: pendiente (sesiones y justificantes aún sin esquema en `schemas/`).
+- Esquema: `schemas/tramitar_list.json` y `schemas/tramitar_plan.json` (el `handoff` de §6.4 va inline en el plan y coincide con `schemas/handoff.json`); los justificantes de las sesiones aún sin esquema.
 - Capturas: ninguna todavía.
-- Trampas conocidas: detrás de Cl@ve no se puede mirar sin identificarse; la URL de conexión no sale nunca en la salida.
-- Estado: pendiente (Ola 2B · TRAMITA-01..08). Ruta anidada de §5.1: `procedures do …`.
+- Trampas conocidas: detrás de Cl@ve no se puede mirar sin identificarse; la URL de conexión no sale nunca en la salida (el plan solo describe: ni la lee ni la embebe); `--browser` inválido es error de uso (código 2) y un ID desconocido es `not_found` (código 4, honesto con el catálogo vacío); el catálogo entra solo tras el recorrido real del dueño (SPIKE-09), así que hoy `list` sirve una lista vacía con `meta.notice` y `plan` responde 4 para cualquier ID.
+- Estado: pendiente (Ola 2B · TRAMITA-01..08). `do list` y `do plan` hechos (TRAMITA-03); `start/status/fill/click/shot/close` pendientes (TRAMITA-04). Ruta anidada de §5.1: `procedures do …`.
 
 ## access (alias: acceder)
 - Qué es (para la persona): Enlace de la carpeta ciudadana para identificarte tú.

@@ -171,10 +171,13 @@ func groupRegistered(root *cobra.Command, id string) bool {
 }
 
 // TestFamilyRoutesRunTheRow: the nested paths that ARRANQUE §5.1 defines for
-// index rows (`procedures do`, `jobs pools`, …) reach the
+// index rows (`deportes reservar`, `deportes escolar`, …) reach the
 // body of their row, not the family root. The route re-dispatches its
 // arguments to the canonical command, so the command that runs is the row
-// itself and the diagnostic names the row command path.
+// itself and the diagnostic names the row command path. The rows picked here
+// are the ones still without a body, so the body answers the not-implemented
+// error: `procedures do` reaches its body since TRAMITA-03 and lives in the
+// do tests.
 func TestFamilyRoutesRunTheRow(t *testing.T) {
 	for _, tc := range []struct {
 		args   []string
@@ -182,7 +185,6 @@ func TestFamilyRoutesRunTheRow(t *testing.T) {
 	}{
 		{[]string{"deportes", "reservar"}, "alicante book"},
 		{[]string{"deportes", "escolar"}, "alicante school"},
-		{[]string{"procedures", "do"}, "alicante do"},
 	} {
 		_, stderr, code := runMain(tc.args...)
 		if code != errs.ExitCode(errs.TypeUsage) {
@@ -232,9 +234,9 @@ func TestUnknownCommandExits2(t *testing.T) {
 // has a body since CITA-01, the jobs row since OPO-01, the regs row since
 // NORM-01 and the pharmacies row since FARMA-01, so their bare invocations
 // are usage errors or bodies of their own and live in their own tests. The
-// recycling row has a body since DIA-01.
+// recycling row has a body since DIA-01, and the do row since TRAMITA-03.
 func TestNotImplementedCommandExits2(t *testing.T) {
-	for _, args := range [][]string{{"tramitar"}} {
+	for _, args := range [][]string{{"parking"}} {
 		stdout, stderr, code := runMain(args...)
 		if code != errs.ExitCode(errs.TypeUsage) {
 			t.Errorf("alicante %v: exit code %d, want %d", args, code, errs.ExitCode(errs.TypeUsage))
@@ -251,12 +253,12 @@ func TestNotImplementedCommandExits2(t *testing.T) {
 // TestNotImplementedCommandJSONEnvelope: with --json the same hole is the
 // §6.3 error envelope on stdout, with the usage type and its exit code.
 func TestNotImplementedCommandJSONEnvelope(t *testing.T) {
-	stdout, stderr, code := runMain("tramitar", "--json")
+	stdout, stderr, code := runMain("parking", "--json")
 	if code != errs.ExitCode(errs.TypeUsage) {
 		t.Fatalf("alicante tramitar --json: exit code %d, want %d", code, errs.ExitCode(errs.TypeUsage))
 	}
 	if stderr != "" {
-		t.Errorf("alicante cita --json: stderr is not empty: %q", stderr)
+		t.Errorf("alicante parking --json: stderr is not empty: %q", stderr)
 	}
 	var envelope struct {
 		Error struct {

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/tramitar_plan.json",
+  "title": "Tramitar plan",
+  "description": "The plan of one trámite for the browser of the caller (ARRANQUE §5.5, TRAMITA-03). mode is the resolved mode: none answers the handoff of §6.4 (the caller opens the link and identifies itself; handoff present, steps empty), agent answers the steps for an agent that moves its own browser, cli describes the session the CLI will drive (start, status, fill, shot, click, close) without touching a browser in this command. auto is resolved before the plan: like none with nothing configured, like cli with ALICANTE_BROWSER_CDP set. rules are the ten safeguards of §5.5 verbatim; identification_domains are the policy base plus the entry extras (nothing is read, written or captured there, safeguard 1); sede_domains are the outside boundary of the trámite (safeguard 6); the connection URL of a browser never appears in any field (safeguard 7). An unknown id is a not_found error envelope (exit 4), not a plan.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","name","mode","handoff","start_url","steps","identification_domains","sede_domains","data_to_prepare","rules"],
+  "properties": {
+    "id": {
+      "description": "the stable slug of the trámite asked",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "minLength": 1
+    },
+    "name": {
+      "description": "the human name of the trámite (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "description": "the resolved mode of §5.5: auto never appears resolved, it becomes none or cli",
+      "type": "string",
+      "enum": ["none", "agent", "cli"]
+    },
+    "handoff": {
+      "description": "the handoff object of §6.4 in mode none; null in agent and cli (the caller has a browser)",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["required","level","methods","url","alternatives","instructions","clave_status","checked_at"],
+          "properties": {
+            "required": { "type": "boolean" },
+            "level": { "type": "string", "enum": ["high", "medium", "low"] },
+            "methods": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "url": { "type": "string", "format": "uri" },
+            "alternatives": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["method","url"],
+                "properties": {
+                  "method": { "type": "string" },
+                  "url": { "type": "string", "format": "uri" }
+                }
+              }
+            },
+            "instructions": { "type": "string" },
+            "clave_status": { "type": "string", "enum": ["ok", "degraded", "down", "unknown"] },
+            "checked_at": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    },
+    "start_url": {
+      "description": "the https URL the session or the person opens",
+      "type": "string",
+      "pattern": "^https://",
+      "format": "uri"
+    },
+    "steps": {
+      "description": "the ordered steps of the mode; empty in mode none, where the handoff is the whole plan",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "identification_domains": {
+      "description": "the domains where nothing is read, written or captured (safeguard 1): the policy base of internal/tramitar plus the entry extras",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "sede_domains": {
+      "description": "the hosts of the trámite's sede; outside them the session is outside (safeguard 6)",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "data_to_prepare": {
+      "description": "what the person should have at hand before starting",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "rules": {
+      "description": "the ten safeguards of ARRANQUE §5.5, verbatim",
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 10
+    }
+  }
+}
