@@ -200,6 +200,12 @@ func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.quitting = true
 		return m, tea.Quit
 	case "?":
+		// In the query box `?` is a character of the query; searchKey takes
+		// it like any other one, and the help opens from the home screen
+		// (JD-A-006).
+		if m.view == viewSearch {
+			break
+		}
 		m.push()
 		m.digits = ""
 		m.view = viewHelp

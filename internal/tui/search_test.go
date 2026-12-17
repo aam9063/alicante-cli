@@ -384,6 +384,151 @@ func TestSmokeSearchEmpty80x24(t *testing.T) {
 	checkGolden(t, "smoke-search-empty-80x24.txt", m.View())
 }
 
+// TestSearchBackspaceDeletesTheLastRune: the backspace key deletes the last
+// character of the query, in both forms the terminal sends it — the
+// backspace key and ctrl+h for 0x08 — so "citax" ends as "cita" (JD-A-001).
+func TestSearchBackspaceDeletesTheLastRune(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := openSearch(searchModelWith(cannedSearcher(searchFixtureResult(), nil)))
+	m = typeSearch(m, "citax")
+	if string(m.query) != "citax" {
+		t.Fatalf("the query did not keep every typed character: %q", string(m.query))
+	}
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	m = next.(*homeModel)
+	if m.view != viewSearch {
+		t.Fatalf("backspace left the search screen, view is %d", m.view)
+	}
+	if string(m.query) != "cita" {
+		t.Errorf("backspace did not delete the last rune: query is %q", string(m.query))
+	}
+	// The other form of backspace: ctrl+h is what 0x08 arrives as.
+	m = openSearch(searchModelWith(cannedSearcher(searchFixtureResult(), nil)))
+	m = typeSearch(m, "citax")
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	m = next.(*homeModel)
+	if string(m.query) != "cita" {
+		t.Errorf("ctrl+h did not delete the last rune: query is %q", string(m.query))
+	}
+}
+
+// TestSearchReopenShowsTheBoxNotTheStaleResults: `/` after esc opens an
+// empty box again — the previous query is there to edit, the answer of the
+// last submission is not — and enter submits a fresh search instead of
+// opening an old hit (JD-A-002).
+func TestSearchReopenShowsTheBoxNotTheStaleResults(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := openSearch(searchModelWith(cannedSearcher(searchFixtureResult(), nil)))
+	m = typeSearch(m, "cita")
+	m = submitSearch(t, m)
+	if !m.submitted {
+		t.Fatal("the first submission did not reach its results")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.view != viewHome {
+		t.Fatalf("esc did not close the search, view is %d", m.view)
+	}
+	m = openSearch(m)
+	if m.submitted || m.searching || m.searchErr != "" {
+		t.Errorf("reopening kept the state of the last answer: submitted %v, searching %v, err %q", m.submitted, m.searching, m.searchErr)
+	}
+	v := m.View()
+	if !strings.Contains(v, "Buscar: cita█") {
+		t.Errorf("reopening did not land on the box with the previous query editable:\n%s", v)
+	}
+	if strings.Contains(v, "Comandos") {
+		t.Errorf("reopening showed the results of the last submission:\n%s", v)
+	}
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = next.(*homeModel)
+	if cmd == nil {
+		t.Error("enter on the reopened box did not submit a fresh search")
+	}
+	if m.view != viewSearch {
+		t.Errorf("enter on the reopened box opened view %d instead of submitting", m.view)
+	}
+}
+
+// TestSearchQuestionMarkIsAQueryCharacter: `?` inside the query box is a
+// character of the query, like `q`; the help opens from the home screen,
+// not from the middle of a search (JD-A-006).
+func TestSearchQuestionMarkIsAQueryCharacter(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := openSearch(searchModelWith(cannedSearcher(searchFixtureResult(), nil)))
+	m = typeSearch(m, "cita")
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	m = next.(*homeModel)
+	if m.view != viewSearch {
+		t.Fatalf("? opened view %d instead of staying in the query box", m.view)
+	}
+	if string(m.query) != "cita?" {
+		t.Errorf("? was not a character of the query: %q", string(m.query))
+	}
+	if m.quitting {
+		t.Error("? quit the interface")
+	}
+	// Once the results are on screen, `?` resumes the editing too: it goes
+	// back into the query instead of opening the help.
+	m = submitSearch(t, m)
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	m = next.(*homeModel)
+	if m.submitted {
+		t.Error("? on the results did not resume the editing of the query")
+	}
+	if string(m.query) != "cita??" {
+		t.Errorf("? on the results did not go back into the query: %q", string(m.query))
+	}
+}
+
+// TestDefaultSearcherMatchesEveryDisplayKeyOfARow: a query with a key that
+// is not the first of its row answers the hit of that key, the way the CLI
+// projection does — one entry per display key — so enter opens that key and
+// not the first one of the row (JD-A-007).
+func TestDefaultSearcherMatchesEveryDisplayKeyOfARow(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	searcher, closeSearcher := defaultSearcher(testSections())
+	defer closeSearcher()
+	res, err := searcher(context.Background(), "aire")
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	var aire *app.SearchHit
+	for i := range res.Hits {
+		if res.Hits[i].Key == "aire" {
+			aire = &res.Hits[i]
+			break
+		}
+	}
+	if aire == nil {
+		t.Fatalf("the second key of the row did not answer its own hit: %+v", res.Hits)
+	}
+	if aire.Row != "bus · tram · parking · aire · playas" || aire.Group != "CIUDAD" || aire.Number != 24 {
+		t.Errorf("the hit of the second key lost its row: %+v", aire)
+	}
+}
+
+// TestDefaultSearcherMatchesADescriptionWord: a word that only appears in
+// the description the index prints for a row — never in a key — finds the
+// row; the TUI matches over the same description the CLI index shows
+// (JD-A-007).
+func TestDefaultSearcherMatchesADescriptionWord(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	searcher, closeSearcher := defaultSearcher(testSections())
+	defer closeSearcher()
+	res, err := searcher(context.Background(), "huecos")
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if len(res.Hits) == 0 || res.Hits[0].Key != "cita" {
+		t.Fatalf("the description word did not find the row: %+v", res.Hits)
+	}
+	if !strings.Contains(res.Hits[0].Short, "huecos") {
+		t.Errorf("the hit lost the description the index shows: %q", res.Hits[0].Short)
+	}
+}
+
 // TestDefaultSearcherAnswersThroughTheApp: the searcher Run installs calls
 // the same use case the CLI search calls — the command block from the index
 // of the interface, the article block from the local index, and the honest
