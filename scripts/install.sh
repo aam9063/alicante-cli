@@ -106,20 +106,22 @@ esac
 # --- Download tools --------------------------------------------------------
 
 fetch() {
-  # fetch <url> <output-file|-> : curl or wget, whichever exists.
+  # fetch <url> <output-file|-> : curl or wget, whichever exists. Any
+  # transport failure (404, DNS, timeout) is a usage-level failure, not a
+  # leaked curl/wget exit code: it dies with the documented exit 2.
   url="$1"
   out="$2"
   if command -v curl >/dev/null 2>&1; then
     if [ "$out" = "-" ]; then
-      curl -fsSL "$url"
+      curl -fsSL "$url" || die "download failed (${url}): check the connection and that the release exists"
     else
-      curl -fsSL -o "$out" "$url"
+      curl -fsSL -o "$out" "$url" || die "download failed (${url}): check the connection and that the release exists"
     fi
   elif command -v wget >/dev/null 2>&1; then
     if [ "$out" = "-" ]; then
-      wget -qO- "$url"
+      wget -qO- "$url" || die "download failed (${url}): check the connection and that the release exists"
     else
-      wget -qO "$out" "$url"
+      wget -qO "$out" "$url" || die "download failed (${url}): check the connection and that the release exists"
     fi
   else
     die "neither curl nor wget is available to download ${url}"
@@ -135,9 +137,12 @@ verify() {
   if [ -z "$expected" ]; then
     die "${name} is missing from checksums.txt: refusing to install an unverified binary"
   fi
-  # -c reads the "<sha256>  <filename>" form, so the archive name must match
-  # what the release published.
-  printf '%s  %s\n' "$expected" "$name" > "${work}/expected.sha256"
+  # -c reads the "<sha256>  <filename>" form and checks the file it names in
+  # the current directory, so the line must carry the basename of the file
+  # that is actually on disk (the archive is kept as archive.tar.gz in the
+  # work directory, while checksums.txt names the released asset).
+  archive_file="$(basename "$archive")"
+  printf '%s  %s\n' "$expected" "$archive_file" > "${work}/expected.sha256"
   if command -v sha256sum >/dev/null 2>&1; then
     (cd "$(dirname "$archive")" && sha256sum -c "${work}/expected.sha256" >/dev/null 2>&1) \
       || die "sha256 mismatch for ${name}: the download does not match checksums.txt"
@@ -153,16 +158,20 @@ verify() {
 
 resolve_latest_tag() {
   # The releases/latest redirect ends in the tag: .../releases/tag/vX.Y.Z.
+  # The character class of the sed keeps the whole tag, including a
+  # pre-release suffix like -rc1 (v1.2.3-rc1 resolves as v1.2.3-rc1, not
+  # v1.2.3).
   if command -v curl >/dev/null 2>&1; then
-    # The final effective URL of the redirect carries the tag.
-    curl -fsSI -o /dev/null -w '%{url_effective}' "$LATEST_URL" 2>/dev/null || true
+    # -L is what makes %{url_effective} the redirect target: without it the
+    # requested URL is reported and the tag never resolves.
+    curl -fsSLI -o /dev/null -w '%{url_effective}' "$LATEST_URL" 2>/dev/null || true
   else
     # wget prints the response headers of a --spider request on stderr.
     wget -S --spider "$LATEST_URL" 2>&1 || true
-  fi | sed -n 's|.*releases/tag/\(v[0-9][0-9.]*\).*|\1|p' | tail -n 1
+  fi | sed -n 's|.*releases/tag/\(v[0-9][0-9A-Za-z.-]*\).*|\1|p' | tail -n 1
 }
 
-# --- Resolve the tag -------------------------------------------------------
+# --- Tag to install --------------------------------------------------------
 
 if [ -n "$want" ]; then
   case "$want" in

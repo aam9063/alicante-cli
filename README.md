@@ -294,7 +294,7 @@ alicante watch rm vigilancia-notice-ordenanza
 | `notice` | 30 min | texto plano (título del edicto) |
 | `regs` | 1 día | texto plano |
 | `bulletin` | 6 h | texto plano (anuncios del Ayuntamiento en el BOE) |
-| `council` | 6 h | sin asunto propio (la orden del día del próximo pleno) |
+| `council` | 6 h | texto plano (término de búsqueda en la orden del día del pleno) |
 | `contracts` | 6 h | texto plano |
 | `taxes` | 1 día | sin asunto (recordatorio local, sin red) |
 | `ecopoint` | 1 día | texto plano · *pendiente (DIA-01): `watch run` no lo consulta todavía* |
