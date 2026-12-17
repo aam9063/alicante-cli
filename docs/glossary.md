@@ -13,10 +13,11 @@ se muestran al vuelo y **no se indexan ni se guardan** (P-07).
 
 ## OEP
 
-Oficina de Empleo Público. Término del vocabulario de oposiciones (SRC-OPO): las convocatorias de
+Oferta de Empleo Público. Término del vocabulario de oposiciones (SRC-OPO): las convocatorias de
 empleo público del Ayuntamiento se sirven de `w3.alicante.es/rrhh/oposiciones/` con la clave de
-convocatoria `(anyo, nconv, idconv)`. El repositorio no lo define más allá del nombre; el resto es
-el significado estándar (oficina que gestiona el empleo público municipal).
+convocatoria `(anyo, nconv, idconv)`. El repositorio no lo desarrolla más allá de nombrarlo (los
+spikes hablan del «año o los años del OEP de origen de la plaza»); la expansión es el significado
+estándar público.
 
 ## Turno libre
 
@@ -92,7 +93,7 @@ no se escribe ni se captura (AGENTS 5.1). Nunca se piden ni guardan contraseñas
 ## Handoff
 
 Entrega: el CLI devuelve a la persona los datos exactos para completar ella misma la acción
-(enlace, teléfono, canal) sin actuar por ella. El repo lo define así en ARRANQUE §intro: «Sin
+(enlace, teléfono, canal) sin actuar por ella. El repo lo define así en ARRANQUE §1.1: «Sin
 navegador, devuelve el enlace exacto (handoff)». Ejemplos: pago y recibos tributarios (SRC-TRIB),
 solicitud de enseres, avisos de incidencias, cita de extranjería (EXT-EXTR), identificación Cl@ve
 y la plataforma de gestiones deportivas `w2.alicante.es`.

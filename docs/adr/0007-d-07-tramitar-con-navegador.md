@@ -26,8 +26,9 @@ sin `--confirm`, parar en `outside`) se piden «como código».
   `internal/archtest`); el navegador está aislado en `internal/browser` (D-14).
 - El comando es `procedures do` (D-17) en `internal/cli/do.go`; el catálogo de
   trámites con sus dominios y fases está en
-  `internal/tramitar/catalog/catalog.go` (el empadronamiento es el trámite
-  certificado por la persona propietaria, TRAMITA-05).
+  `internal/tramitar/catalog/catalog.go` (el empadronamiento será el primer
+  trámite certificado cuando el propietario lo recorra, pendiente de SPIKE-09 y
+  TRAMITA-05).
 - Solo se añade un trámite al catálogo después de que el propietario lo haya
   recorrido de verdad (AGENTS.md §5.2); nunca se añade una excepción a la
   política para que un trámite «pase».
