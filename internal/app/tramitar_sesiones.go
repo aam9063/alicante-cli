@@ -27,6 +27,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -59,7 +60,9 @@ const (
 // command except close, which must leave the browser alive for the next
 // one); Terminate stops the browser behind the session too (the close
 // command, and the cleanup of a start that failed with a browser the CLI
-// launched).
+// launched, and the self-cleanup of an expired session, JD-A-001). Whether
+// stopping is the CLI's to do — a `local` browser it launched, against an
+// attached one that was already running — is the record's provider.
 type TramitarDriver interface {
 	Navigate(rawURL string) error
 	CurrentURL() (string, error)
@@ -67,10 +70,16 @@ type TramitarDriver interface {
 	Fields() ([]TramitarField, error)
 	Buttons() ([]TramitarButton, error)
 	Fill(ref string, value string) error
-	Click(label string, confirm bool) error
+	// Click presses the button once and answers whether the page changed:
+	// URL and the guarded text signature of the sede page (JD-A-003), never
+	// the URL alone.
+	Click(label string, confirm bool) (bool, error)
 	Shot(path string) error
 	LiveURL() (string, bool)
 	ConnectionURL() (string, bool)
+	// TargetID is the CDP target id of the tab the session drives (JD-A-002):
+	// start stores it in the record, every reconnect lands on that tab.
+	TargetID() (string, bool)
 	Disconnect() error
 	Terminate() error
 }
@@ -90,6 +99,9 @@ type TramitarDriverOptions struct {
 	SessionMinutes int
 	WorkDir        string
 	WSURL          string
+	// TargetID is the CDP target id of the tab a reconnect must land on
+	// (JD-A-002); empty lets the driver pick or create one, as before.
+	TargetID string
 }
 
 // browserOptionsOf maps the app-side options to the options of
@@ -101,6 +113,7 @@ func browserOptionsOf(o TramitarDriverOptions) browser.Options {
 		SessionMinutes: o.SessionMinutes,
 		WorkDir:        o.WorkDir,
 		WSURL:          o.WSURL,
+		TargetID:       o.TargetID,
 	}
 }
 
@@ -125,30 +138,17 @@ type TramitarButton struct {
 }
 
 // tramitarChromeDriver adapts a real browser session to TramitarDriver.
-// terminateOnEnd marks a reconnect to a browser this CLI launched itself
-// (`local`): ending such a session stops the browser, otherwise it would
-// keep running forever. A browser the caller attached over cdp is never
-// stopped: it was already running and it is not ours to kill.
+// Whether ending the session stops the browser is the browser session's own
+// semantics: a browser this CLI started (`local`) is stopped by Close, and
+// one attached over DevTools (the `cdp` provider and every reconnect,
+// TRAMITA-04) is asked to close itself by Terminate. An injected driver
+// (tests) keeps its own ending semantics.
 type tramitarChromeDriver struct {
-	s              *browser.Session
-	terminateOnEnd bool
+	s *browser.Session
 }
 
 func tramitarAdaptFresh(s *browser.Session) TramitarDriver {
-	return tramitarChromeDriver{s: s, terminateOnEnd: false}
-}
-
-// tramitarAdaptReconnect marks a real reconnect: when the original session
-// was a `local` browser this CLI launched, ending the session stops it,
-// otherwise it would keep running forever. An injected driver (tests) keeps
-// its own ending semantics.
-func tramitarAdaptReconnect(d TramitarDriver, record tramitarSessionRecord) TramitarDriver {
-	adapt, ok := d.(tramitarChromeDriver)
-	if !ok {
-		return d
-	}
-	adapt.terminateOnEnd = record.Provider == string(browser.ProviderLocal)
-	return adapt
+	return tramitarChromeDriver{s: s}
 }
 
 func (d tramitarChromeDriver) Navigate(rawURL string) error { return d.s.Navigate(rawURL) }
@@ -186,7 +186,7 @@ func (d tramitarChromeDriver) Buttons() ([]TramitarButton, error) {
 func (d tramitarChromeDriver) Fill(ref string, value string) error {
 	return d.s.Fill(ref, value)
 }
-func (d tramitarChromeDriver) Click(label string, confirm bool) error {
+func (d tramitarChromeDriver) Click(label string, confirm bool) (bool, error) {
 	return d.s.Click(label, confirm)
 }
 func (d tramitarChromeDriver) Shot(path string) error { return d.s.Shot(path) }
@@ -195,6 +195,9 @@ func (d tramitarChromeDriver) LiveURL() (string, bool) {
 }
 func (d tramitarChromeDriver) ConnectionURL() (string, bool) {
 	return d.s.ConnectionURL()
+}
+func (d tramitarChromeDriver) TargetID() (string, bool) {
+	return d.s.TargetID()
 }
 func (d tramitarChromeDriver) Disconnect() error { return d.s.Close() }
 func (d tramitarChromeDriver) Terminate() error  { return d.s.Terminate() }
@@ -245,7 +248,10 @@ func (a *App) tramitarSessionsRoot() (string, error) {
 }
 
 // tramitarSessionRecord is the metadata of one session, in sesion.json
-// (0600): what the next command needs to reconnect and to answer.
+// (0600): what the next command needs to reconnect and to answer. TargetID
+// is the CDP target id of the tab start opened (JD-A-002): the reconnect of
+// a later command lands on that exact tab, even when the person opened Cl@ve
+// popups or extra tabs in the same browser.
 type tramitarSessionRecord struct {
 	ID          string         `json:"id"`
 	TramiteID   string         `json:"tramite_id"`
@@ -256,6 +262,7 @@ type tramitarSessionRecord struct {
 	TTLMinutes  int            `json:"ttl_minutes"`
 	Phase       tramitar.Phase `json:"phase"`
 	SedeDomains []string       `json:"sede_domains"`
+	TargetID    string         `json:"target_id,omitempty"`
 }
 
 // tramitarSessionIDPattern is the form of a session id: 32 lowercase hex
@@ -327,22 +334,33 @@ func tramitarSaveRecord(p tramitarSessionPaths, rec tramitarSessionRecord) error
 	return tramitarWriteFilePrivate(p.Record, raw)
 }
 
-// tramitarLoadRecord reads the metadata of one session; ok is false when the
-// directory or its ficha do not exist.
-func tramitarLoadRecord(p tramitarSessionPaths) (tramitarSessionRecord, bool, error) {
+// tramitarRecordState is what tramitarLoadRecord found in the session dir:
+// there is no record, the record is fine, or the record cannot be read
+// (unparsable or without an id, JD-A-005).
+type tramitarRecordState int
+
+const (
+	recordMissing tramitarRecordState = iota
+	recordOK
+	recordCorrupt
+)
+
+// tramitarLoadRecord reads the metadata of one session; the state says
+// whether it found a record, none or an unreadable one.
+func tramitarLoadRecord(p tramitarSessionPaths) (tramitarSessionRecord, tramitarRecordState, error) {
 	raw, err := os.ReadFile(p.Record)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return tramitarSessionRecord{}, false, nil
+			return tramitarSessionRecord{}, recordMissing, nil
 		}
-		return tramitarSessionRecord{}, false, errs.Newf(errs.TypeInternal,
+		return tramitarSessionRecord{}, recordMissing, errs.Newf(errs.TypeInternal,
 			"No se ha podido leer la ficha de la sesión en %s: %v.", p.Record, err)
 	}
 	var rec tramitarSessionRecord
 	if err := json.Unmarshal(raw, &rec); err != nil || strings.TrimSpace(rec.ID) == "" {
-		return tramitarSessionRecord{}, false, nil
+		return tramitarSessionRecord{}, recordCorrupt, nil
 	}
-	return rec, true, nil
+	return rec, recordOK, nil
 }
 
 // tramitarExpiredSessionError is the browser_unavailable (6) of a session
@@ -351,6 +369,37 @@ func tramitarLoadRecord(p tramitarSessionPaths) (tramitarSessionRecord, bool, er
 func tramitarExpiredSessionError(id string) error {
 	return errs.Newf(errs.TypeBrowserUnavailable,
 		"La sesión «%s» ha caducado y se ha borrado: ábrela de nuevo con start o usa el handoff, que siempre funciona.", id)
+}
+
+// tramitarUnreadableSessionError is the browser_unavailable (6) of a session
+// whose ficha cannot be read (JD-A-005): the store has closed and deleted it,
+// the answer sends the caller back to the handoff.
+func tramitarUnreadableSessionError(id string) error {
+	return errs.Newf(errs.TypeBrowserUnavailable,
+		"La ficha de la sesión «%s» no se puede leer: la sesión se ha cerrado y borrado; ábrela de nuevo con start o usa el handoff, que siempre funciona.", id)
+}
+
+// tramitarWithHandoff attaches the §6.4 handoff of the session's trámite to
+// an error of type person_action_required (3) or browser_unavailable (6),
+// which §6.3 promises with a handoff (JD-A-007). A trámite that is no longer
+// in the catalog carries none, and so does every other type: the handoff is
+// about what the person does herself or about falling back to the link.
+func (a *App) tramitarWithHandoff(rec tramitarSessionRecord, err error) error {
+	if err == nil {
+		return nil
+	}
+	e, ok := err.(*errs.Error)
+	if !ok || e.Handoff != nil ||
+		(e.Type != errs.TypePersonActionRequired && e.Type != errs.TypeBrowserUnavailable) {
+		return err
+	}
+	entry, ok := a.tramitarCatalogOf().Lookup(rec.TramiteID)
+	if !ok {
+		return err
+	}
+	h := handoffOf(entry)
+	e.Handoff = &h
+	return err
 }
 
 // tramitarUnknownSessionError is the not_found (4) of an id that is not a
@@ -362,8 +411,10 @@ func tramitarUnknownSessionError(id string) error {
 
 // tramitarResolveSession loads one session for an operation: it validates the
 // id before any path is built with it, answers not_found (4) for anything
-// that is not a session, and answers browser_unavailable (6) after cleaning
-// up a session past its TTL (safeguard 7: a caducada se cierra sola).
+// that is not a session, and cleans up what cannot be resumed — a session
+// past its TTL (safeguard 7: una caducada se cierra sola, and so does the
+// browser behind it, JD-A-001) and one with an unreadable ficha (JD-A-005) —
+// answering browser_unavailable (6) after the cleanup.
 func (a *App) tramitarResolveSession(id string) (tramitarSessionRecord, tramitarSessionPaths, error) {
 	id = strings.TrimSpace(id)
 	if !tramitarSessionIDPattern.MatchString(id) {
@@ -374,46 +425,124 @@ func (a *App) tramitarResolveSession(id string) (tramitarSessionRecord, tramitar
 		return tramitarSessionRecord{}, tramitarSessionPaths{}, err
 	}
 	p := tramitarSessionPathsOf(root, id)
-	rec, ok, err := tramitarLoadRecord(p)
+	rec, state, err := tramitarLoadRecord(p)
 	if err != nil {
 		return tramitarSessionRecord{}, tramitarSessionPaths{}, err
 	}
-	if !ok {
+	switch state {
+	case recordMissing:
 		return tramitarSessionRecord{}, tramitarSessionPaths{}, tramitarUnknownSessionError(id)
+	case recordCorrupt:
+		// JD-A-005: a record that cannot be read is not a session the
+		// caller can resume; it is cleaned like a caducada and the answer
+		// sends the caller back to the handoff. The trámite of the session
+		// is unknown, so this error carries no handoff.
+		a.tramitarCleanupSessionDir(rec, p)
+		return tramitarSessionRecord{}, tramitarSessionPaths{}, tramitarUnreadableSessionError(id)
 	}
 	if !a.now().Before(rec.ExpiresAt) {
-		_ = os.RemoveAll(p.Dir)
-		return tramitarSessionRecord{}, tramitarSessionPaths{}, tramitarExpiredSessionError(id)
+		a.tramitarCleanupSessionDir(rec, p)
+		return tramitarSessionRecord{}, tramitarSessionPaths{}, a.tramitarWithHandoff(rec, tramitarExpiredSessionError(id))
 	}
 	return rec, p, nil
 }
 
-// tramitarReconnect attaches to the browser a previous command started, with
-// the endpoint of the 0600 connection file: the browser of a session lives
-// across commands, and every command is one process. The TTL of the record
-// bounds the context of the reconnect; the expiry of the session itself is
-// the record's, already checked.
-func (a *App) tramitarReconnect(rec tramitarSessionRecord, p tramitarSessionPaths) (TramitarDriver, error) {
-	raw, err := os.ReadFile(p.Conn)
+// tramitarCleanupSessionDir is the best-effort ending of a session the store
+// deletes on its own (a caducada, JD-A-001, or one with an unreadable ficha,
+// JD-A-005): the browser behind it is stopped when it is a local one this
+// CLI launched, an attached one is only detached, and the directory is
+// deleted either way. Nothing here fails the cleanup: the browser may
+// already be gone.
+func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSessionPaths) {
+	provider := rec.Provider
+	if provider != string(browser.ProviderLocal) && provider != string(browser.ProviderCDP) {
+		provider = tramitarStoredProviderOf(p.Conn)
+		if provider == "" {
+			// A connection file that does not name a loopback DevTools
+			// endpoint of this machine was attached from outside: it was
+			// never this CLI's to stop. Delete the session, nothing more.
+			_ = os.RemoveAll(p.Dir)
+			return
+		}
+	}
+	// The cleanup only needs the browser, not the tab of the record (the
+	// tab may be gone and the browser still running), so the reconnect
+	// carries no target id.
+	recon := rec
+	recon.Provider = provider
+	recon.TargetID = ""
+	if driver, err := a.tramitarReconnect(recon, p); err == nil {
+		if provider == string(browser.ProviderLocal) {
+			_ = driver.Terminate()
+		} else {
+			_ = driver.Disconnect()
+		}
+	}
+	_ = os.RemoveAll(p.Dir)
+}
+
+// tramitarStoredProviderOf infers the provider of a session whose record
+// cannot be read (JD-A-005): the endpoint a local browser publishes in its
+// DevToolsActivePort file is a ws/wss URL on the loopback of this machine;
+// anything else was attached from outside and is not this CLI's to stop.
+func tramitarStoredProviderOf(connPath string) string {
+	raw, err := os.ReadFile(connPath)
 	if err != nil {
-		return nil, errs.Newf(errs.TypeBrowserUnavailable,
-			"La sesión «%s» no tiene fichero de conexión: no hay navegador al que volver; ábrela de nuevo con start o usa el handoff, que siempre funciona.", rec.ID)
+		return ""
 	}
 	ws := strings.TrimSpace(string(raw))
 	if ws == "" {
-		return nil, errs.Newf(errs.TypeBrowserUnavailable,
-			"La sesión «%s» no lleva punto de conexión del navegador: no hay navegador al que volver; ábrela de nuevo con start o usa el handoff, que siempre funciona.", rec.ID)
+		return ""
+	}
+	u, err := url.Parse(ws)
+	if err != nil || u == nil {
+		return ""
+	}
+	if (u.Scheme == "ws" || u.Scheme == "wss") && tramitarIsLoopbackHost(u.Hostname()) {
+		return string(browser.ProviderLocal)
+	}
+	return ""
+}
+
+// tramitarIsLoopbackHost reports whether host is the loopback of this
+// machine: localhost, ::1 or anything in 127.0.0.0/8.
+func tramitarIsLoopbackHost(host string) bool {
+	host = strings.ToLower(strings.TrimSpace(host))
+	return host == "localhost" || host == "::1" || strings.HasPrefix(host, "127.")
+}
+
+// tramitarReconnect attaches to the browser a previous command started, with
+// the endpoint of the 0600 connection file: the browser of a session lives
+// across commands, and every command is one process. The provider is the one
+// the session was started with, so internal/browser applies the validation
+// of a stored endpoint to its own shape (JD-A-006): a local session only
+// reattaches to a loopback DevTools URL of this machine, and a cdp one only
+// to the endpoint ALICANTE_BROWSER_CDP still names. TargetID (JD-A-002)
+// makes the reconnect land on the tab the session was driving. The TTL of
+// the record bounds the context of the reconnect; the expiry of the session
+// itself is the record's, already checked.
+func (a *App) tramitarReconnect(rec tramitarSessionRecord, p tramitarSessionPaths) (TramitarDriver, error) {
+	raw, err := os.ReadFile(p.Conn)
+	if err != nil {
+		return nil, a.tramitarWithHandoff(rec, errs.Newf(errs.TypeBrowserUnavailable,
+			"La sesión «%s» no tiene fichero de conexión: no hay navegador al que volver; ábrela de nuevo con start o usa el handoff, que siempre funciona.", rec.ID))
+	}
+	ws := strings.TrimSpace(string(raw))
+	if ws == "" {
+		return nil, a.tramitarWithHandoff(rec, errs.Newf(errs.TypeBrowserUnavailable,
+			"La sesión «%s» no lleva punto de conexión del navegador: no hay navegador al que volver; ábrela de nuevo con start o usa el handoff, que siempre funciona.", rec.ID))
 	}
 	driver, err := a.tramitarOpenOf()(TramitarDriverOptions{
-		Provider:       string(browser.ProviderCDP),
+		Provider:       rec.Provider,
 		WSURL:          ws,
+		TargetID:       rec.TargetID,
 		SedeDomains:    rec.SedeDomains,
 		SessionMinutes: rec.TTLMinutes,
 	})
 	if err != nil {
-		return nil, err
+		return nil, a.tramitarWithHandoff(rec, err)
 	}
-	return tramitarAdaptReconnect(driver, rec), nil
+	return driver, nil
 }
 
 // TramitarSession is the JSON shape of a started session (P-09): what the
@@ -510,6 +639,12 @@ func (a *App) TramitarStart(_ context.Context, q TramitarStartQuery) (TramitarSt
 		_ = os.RemoveAll(p.Dir)
 		return TramitarStartResult{}, err
 	}
+	// The CDP target id of the tab the session opened (JD-A-002): every
+	// later command reconnects to this exact tab.
+	targetID := ""
+	if id, ok := driver.TargetID(); ok {
+		targetID = id
+	}
 	cleanFailedStart := func() {
 		// A browser the CLI launched (`local`) is stopped, so nothing keeps
 		// running after a failed start; an attached one (cdp) is only
@@ -552,6 +687,7 @@ func (a *App) TramitarStart(_ context.Context, q TramitarStartQuery) (TramitarSt
 		TTLMinutes:  ttlMinutesOf(q.TTLMinutes),
 		Phase:       phase,
 		SedeDomains: nonNilStrings(entry.SedeDomains),
+		TargetID:    targetID,
 	}
 	if err := tramitarSaveRecord(p, rec); err != nil {
 		cleanFailedStart()
@@ -662,11 +798,11 @@ func (a *App) TramitarStatus(_ context.Context, q TramitarSessionQuery) (Tramita
 	defer func() { _ = driver.Disconnect() }()
 	pageURL, err := driver.CurrentURL()
 	if err != nil {
-		return TramitarStatusResult{}, err
+		return TramitarStatusResult{}, a.tramitarWithHandoff(rec, err)
 	}
 	phaseName, err := driver.Phase()
 	if err != nil {
-		return TramitarStatusResult{}, err
+		return TramitarStatusResult{}, a.tramitarWithHandoff(rec, err)
 	}
 	phase := tramitar.Phase(phaseName)
 	rec.Phase = phase
@@ -689,11 +825,11 @@ func (a *App) TramitarStatus(_ context.Context, q TramitarSessionQuery) (Tramita
 	if info.MayReadDOM {
 		fields, err := driver.Fields()
 		if err != nil {
-			return TramitarStatusResult{}, err
+			return TramitarStatusResult{}, a.tramitarWithHandoff(rec, err)
 		}
 		buttons, err := driver.Buttons()
 		if err != nil {
-			return TramitarStatusResult{}, err
+			return TramitarStatusResult{}, a.tramitarWithHandoff(rec, err)
 		}
 		res.Fields = fields
 		res.Buttons = buttons
@@ -710,16 +846,19 @@ type TramitarFilledField struct {
 
 // TramitarActionResult is the shape every session action answers: what was
 // done and in which phase the session is now. The connection URL never
-// appears (safeguard 7).
+// appears (safeguard 7). changed is said explicitly, also false, in the
+// actions that do not click (JD-A-008).
 type TramitarActionResult struct {
 	SessionID string         `json:"session_id"`
 	TramiteID string         `json:"tramite_id"`
 	Phase     tramitar.Phase `json:"phase"`
 	// fill: the fields written, in the order of --data.
 	Filled []TramitarFilledField `json:"filled,omitempty"`
-	// click: the button pressed and whether the page changed.
+	// click: the button pressed and whether the page changed — URL and the
+	// guarded text signature of the sede page (JD-A-003), never the URL
+	// alone.
 	Clicked string `json:"clicked,omitempty"`
-	Changed bool   `json:"changed,omitempty"`
+	Changed bool   `json:"changed"`
 	// shot: the PNG written, inside the session directory.
 	Shot string `json:"shot,omitempty"`
 	// close: everything of the session was deleted.
@@ -873,7 +1012,7 @@ func (a *App) TramitarFill(_ context.Context, q TramitarFillQuery) (TramitarActi
 	defer done()
 	fields, err := driver.Fields()
 	if err != nil {
-		return TramitarActionResultEnvelope{}, err
+		return TramitarActionResultEnvelope{}, a.tramitarWithHandoff(rec, err)
 	}
 	filled := make([]TramitarFilledField, 0, len(entries))
 	for _, e := range entries {
@@ -882,7 +1021,7 @@ func (a *App) TramitarFill(_ context.Context, q TramitarFillQuery) (TramitarActi
 			return TramitarActionResultEnvelope{}, err
 		}
 		if err := driver.Fill(field.Ref, e.Value); err != nil {
-			return TramitarActionResultEnvelope{}, err
+			return TramitarActionResultEnvelope{}, a.tramitarWithHandoff(rec, err)
 		}
 		label := strings.TrimSpace(field.Label)
 		if label == "" {
@@ -954,11 +1093,7 @@ func (a *App) TramitarClick(_ context.Context, q TramitarClickQuery) (TramitarAc
 		return TramitarActionResultEnvelope{}, err
 	}
 	defer done()
-	before, err := driver.CurrentURL()
-	if err != nil {
-		return TramitarActionResultEnvelope{}, err
-	}
-	clickErr := driver.Click(strings.TrimSpace(q.Text), q.Confirm)
+	changed, clickErr := driver.Click(strings.TrimSpace(q.Text), q.Confirm)
 	if clickErr != nil {
 		if e, ok := clickErr.(*errs.Error); ok && e.Type == errs.TypeConfirmationRequired {
 			// Safeguard 4: without --confirm, a capture of what would be
@@ -971,13 +1106,8 @@ func (a *App) TramitarClick(_ context.Context, q TramitarClickQuery) (TramitarAc
 				}
 			}
 		}
-		return TramitarActionResultEnvelope{}, clickErr
+		return TramitarActionResultEnvelope{}, a.tramitarWithHandoff(rec, clickErr)
 	}
-	after, err := driver.CurrentURL()
-	if err != nil {
-		return TramitarActionResultEnvelope{}, err
-	}
-	changed := before != after
 	action := TramitarActionResult{
 		SessionID: rec.ID,
 		TramiteID: rec.TramiteID,
@@ -985,6 +1115,9 @@ func (a *App) TramitarClick(_ context.Context, q TramitarClickQuery) (TramitarAc
 		Changed:   changed,
 	}
 	if !changed {
+		// The verdict is the driver's: URL and the guarded text signature
+		// of the sede page (JD-A-003); a same-URL POST that changed the
+		// page is a change, a page that stayed identical is not.
 		action.Notice = "El clic no ha cambiado la página: se para aquí, sin reintentos."
 	}
 	return a.tramitarFinishAction(rec, p, driver, action)
@@ -1004,7 +1137,7 @@ func (a *App) TramitarShot(_ context.Context, q TramitarSessionQuery) (TramitarA
 		return TramitarActionResultEnvelope{}, err
 	}
 	if err := driver.Shot(path); err != nil {
-		return TramitarActionResultEnvelope{}, err
+		return TramitarActionResultEnvelope{}, a.tramitarWithHandoff(rec, err)
 	}
 	return a.tramitarFinishAction(rec, p, driver, TramitarActionResult{
 		SessionID: rec.ID,

@@ -83,6 +83,76 @@ func TestResolveProviderCDPNeedsEndpoint(t *testing.T) {
 	errType(t, err, errs.TypeUsage, 2)
 }
 
+// TestResolveProviderReconnectLocalValidatesLoopback pins JD-A-006 for a
+// local session: an explicit endpoint is a reconnect to the browser this CLI
+// launched before (TRAMITA-04), and it is only accepted when it is a ws/wss
+// DevTools URL on the loopback of this machine — the only shape a local
+// browser publishes in its DevToolsActivePort file. Anything else is
+// browser_unavailable (6), never a blind attach.
+func TestResolveProviderReconnectLocalValidatesLoopback(t *testing.T) {
+	t.Setenv(envProvider, "")
+	for _, ws := range []string{
+		"ws://127.0.0.1:9222/devtools/browser/x",
+		"wss://127.0.0.1:9223/devtools/browser/x",
+		"ws://localhost:9222/devtools/browser/x",
+		"ws://127.9.0.1:9222/devtools/browser/x",
+	} {
+		res, err := resolveProvider(Options{Provider: ProviderLocal, WSURL: ws})
+		if err != nil {
+			t.Fatalf("reconnect endpoint %s: %v", ws, err)
+		}
+		if res.provider != ProviderLocal || res.wsURL != ws {
+			t.Errorf("reconnect endpoint %s: provider = %s, endpoint = %s", ws, res.provider, res.wsURL)
+		}
+	}
+	for _, bad := range []string{
+		"http://127.0.0.1:9222/devtools/browser/x",
+		"ws://example.com:9222/devtools/browser/x",
+		"not a url",
+	} {
+		_, err := resolveProvider(Options{Provider: ProviderLocal, WSURL: bad})
+		errType(t, err, errs.TypeBrowserUnavailable, 6)
+		if !strings.Contains(err.(*errs.Error).Message, "handoff") {
+			t.Errorf("the rejection of %q does not offer the handoff: %q", bad, err.(*errs.Error).Message)
+		}
+	}
+}
+
+// TestResolveProviderReconnectCDPNeedsEnv pins JD-A-006 for a cdp session:
+// the endpoint stored in the 0600 connection file is only trusted when
+// ALICANTE_BROWSER_CDP still names exactly that endpoint — a cdp browser is
+// not this CLI's, so the reconnect must land where the person configured it,
+// or nowhere. Missing or different: browser_unavailable (6).
+func TestResolveProviderReconnectCDPNeedsEnv(t *testing.T) {
+	t.Setenv(envProvider, "")
+	stored := "ws://127.0.0.1:9222/devtools/browser/stored"
+	t.Setenv(envCDP, "")
+	_, err := resolveProvider(Options{Provider: ProviderCDP, WSURL: stored})
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	if !strings.Contains(err.(*errs.Error).Message, "ALICANTE_BROWSER_CDP") {
+		t.Errorf("the message does not name the variable: %q", err.(*errs.Error).Message)
+	}
+	t.Setenv(envCDP, "ws://127.0.0.1:9999/devtools/browser/other")
+	_, err = resolveProvider(Options{Provider: ProviderCDP, WSURL: stored})
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	t.Setenv(envCDP, stored)
+	res, err := resolveProvider(Options{Provider: ProviderCDP, WSURL: stored})
+	if err != nil {
+		t.Fatalf("stored endpoint equals the configured one: %v", err)
+	}
+	if res.provider != ProviderCDP || res.wsURL != stored {
+		t.Errorf("reconnect endpoint: provider = %s, endpoint = %s", res.provider, res.wsURL)
+	}
+	// The fresh `cdp` session from the environment alone keeps working.
+	res, err = resolveProvider(Options{Provider: ProviderCDP})
+	if err != nil {
+		t.Fatalf("fresh cdp from the environment: %v", err)
+	}
+	if res.provider != ProviderCDP || res.wsURL != stored {
+		t.Errorf("fresh cdp: provider = %s, endpoint = %s", res.provider, res.wsURL)
+	}
+}
+
 // TestResolveProviderBrowserbaseNotFaked pins the TRAMITA-06 boundary:
 // `browserbase` is a known name, it is not implemented here, and the
 // rejection is browser_unavailable (exit code 6), so the caller falls back to
