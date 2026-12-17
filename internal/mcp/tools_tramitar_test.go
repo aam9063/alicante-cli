@@ -188,6 +188,16 @@ func (d *fakeTramitarDriver) Terminate() error {
 	return nil
 }
 
+// tramitarTestEnv points the data dir of the process at a temporary one
+// for the duration of one test: no test of this file may resolve the real
+// data dir of the owner, which the use cases read when no sessions dir is
+// injected (XDG_DATA_HOME honoured by config.ResolvePaths). Every test of
+// this file calls it first, before any use case runs.
+func tramitarTestEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+}
+
 // tramitarFixture is one test world: temporary sessions dir, fake driver
 // and a fixed clock. The sessions are handcrafted with makeSession: the
 // use cases cannot start one, because the real catalog is empty (DEP-08:
@@ -334,6 +344,7 @@ const fixtureSession = "abcdef0123456789abcdef0123456789"
 // the plan tool answers not_found (4) with the honest notice of the
 // walkthrough rule, as the §6.3 envelope of the CLI row (MCP-04).
 func TestTramitarPlanAnswersTheEmptyCatalogHonestly(t *testing.T) {
+	tramitarTestEnv(t)
 	session := tramitarServerOverPipes(t, app.New("test"), nil, WithAllowTramitar(true))
 	text := tramitarCall(t, session, "tramitar_plan", map[string]any{"id": "empadronamiento"})
 	eType, eCode, message := tramitarErrorEnvelope(t, text)
@@ -348,6 +359,7 @@ func TestTramitarPlanAnswersTheEmptyCatalogHonestly(t *testing.T) {
 // TestTramitarStartAnswersTheEmptyCatalogHonestly: start cannot invent a
 // session for a trámite the catalog does not carry (DEP-08): not_found (4).
 func TestTramitarStartAnswersTheEmptyCatalogHonestly(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	session := tramitarServerOverPipes(t, f.app, nil, WithAllowTramitar(true))
 	text := tramitarCall(t, session, "tramitar_start", map[string]any{"id": "tramen-de-prueba"})
@@ -363,6 +375,7 @@ func TestTramitarStartAnswersTheEmptyCatalogHonestly(t *testing.T) {
 // TestTramitarStatusOfAnUnknownSessionIsNotFound: a session id that names
 // no session answers not_found (4), never an invention (MCP-04).
 func TestTramitarStatusOfAnUnknownSessionIsNotFound(t *testing.T) {
+	tramitarTestEnv(t)
 	session := tramitarServerOverPipes(t, app.New("test"), nil, WithAllowTramitar(true))
 	for _, name := range []string{"tramitar_status", "tramitar_shot"} {
 		text := tramitarCall(t, session, name, map[string]any{"session": unknownSession})
@@ -386,6 +399,7 @@ func TestTramitarStatusOfAnUnknownSessionIsNotFound(t *testing.T) {
 // and the three writes with destructiveHint — and no cita write ever
 // appears (D-05).
 func TestTramitarToolsDeclareTheirAnnotations(t *testing.T) {
+	tramitarTestEnv(t)
 	session := tramitarServerOverPipes(t, app.New("test"), nil, WithAllowTramitar(true))
 	res, err := session.ListTools(context.Background(), nil)
 	if err != nil {
@@ -432,6 +446,7 @@ func TestTramitarToolsDeclareTheirAnnotations(t *testing.T) {
 // answers the phase and the meaning for the person and the agent; no answer
 // ever carries the connection URL of the browser (safeguard 7).
 func TestTramitarStatusReadsTheSessionLive(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.fields = []app.TramitarField{{Ref: "f1", Tag: "input", Type: "text", Label: "Nombre"}}
@@ -462,6 +477,7 @@ func TestTramitarStatusReadsTheSessionLive(t *testing.T) {
 // the order given, matching keys by ref or label, and the values are never
 // echoed back.
 func TestTramitarFillWritesTheConfirmedData(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.fields = []app.TramitarField{{Ref: "f1", Tag: "input", Type: "text", Label: "Nombre"}}
@@ -491,6 +507,7 @@ func TestTramitarFillWritesTheConfirmedData(t *testing.T) {
 // TestTramitarFillRejectsAForbiddenField: a password field belongs to the
 // person; fill answers forbidden_field (2) and writes nothing.
 func TestTramitarFillRejectsAForbiddenField(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.fields = []app.TramitarField{{Ref: "f1", Tag: "input", Type: "password", Label: "Clave"}}
@@ -518,6 +535,7 @@ func TestTramitarFillRejectsAForbiddenField(t *testing.T) {
 // TestTramitarShotSavesTheCapture: shot takes the capture into the session
 // directory and answers its path.
 func TestTramitarShotSavesTheCapture(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	session := tramitarServerOverPipes(t, f.app, nil, WithAllowTramitar(true))
@@ -544,6 +562,7 @@ func TestTramitarShotSavesTheCapture(t *testing.T) {
 // answers signature_button (2) and nothing is pressed — in MCP exactly as
 // in the CLI (safeguard 3).
 func TestTramitarClickSignatureButtonIsNeverPressed(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.buttons = []app.TramitarButton{{Label: "Firmar y presentar", Ref: "b1"}}
@@ -563,6 +582,7 @@ func TestTramitarClickSignatureButtonIsNeverPressed(t *testing.T) {
 // confirm and the handler refuses it as unknown: the sí of the person is
 // never an argument of the agent (S2, S7).
 func TestTramitarClickNeverAcceptsAConfirmArgument(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
@@ -611,6 +631,7 @@ func tramitarElicitingClient(t *testing.T, action string, content map[string]any
 // asks the person by elicitation with the capture of what would be
 // presented; when she accepts, the button is pressed exactly once.
 func TestTramitarClickPresentingWithElicitationAccepts(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
@@ -640,6 +661,17 @@ func TestTramitarClickPresentingWithElicitationAccepts(t *testing.T) {
 	if !strings.Contains(rec.message, "captura") {
 		t.Errorf("the elicitation message does not point at the capture of what would be presented: %q", rec.message)
 	}
+	// The message is written by this layer, not inherited from the refusal
+	// of the use case: its CLI-only clause (repeat with --confirm) is an
+	// instruction this connection refuses, and an agent reading it could
+	// try to pass a confirm argument. The CLI command of the person is
+	// named, as the way out when she prefers the CLI.
+	if strings.Contains(rec.message, "repite con --confirm") || strings.Contains(rec.message, "sin --confirm") {
+		t.Errorf("the elicitation message carries the CLI-only clause of the refusal: %q", rec.message)
+	}
+	if !strings.Contains(rec.message, "procedures do click") || !strings.Contains(rec.message, "--confirm") {
+		t.Errorf("the elicitation message does not name the CLI click --confirm the person may run instead: %q", rec.message)
+	}
 	props, _ := rec.schema["properties"].(map[string]any)
 	if props == nil {
 		t.Fatalf("the elicitation schema carries no properties: %v", rec.schema)
@@ -653,6 +685,7 @@ func TestTramitarClickPresentingWithElicitationAccepts(t *testing.T) {
 // not confirm, nothing is pressed and the answer is confirmation_required
 // (2) that says so.
 func TestTramitarClickPresentingWithElicitationDeclines(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
@@ -672,11 +705,148 @@ func TestTramitarClickPresentingWithElicitationDeclines(t *testing.T) {
 	}
 }
 
+// tramitarManualElicitingClient builds the client options of a client that
+// declares the elicitation capability but does not fulfil it by itself:
+// with the multi round-trip middleware disabled the test sees every
+// input-required answer raw, with the state the server handed, and drives
+// the retry by hand — which is how the pending-elicitation registry of the
+// server is observed.
+func tramitarManualElicitingClient(t *testing.T) *mcp.ClientOptions {
+	t.Helper()
+	return &mcp.ClientOptions{
+		MultiRoundTrip: &mcp.MultiRoundTripOptions{Disabled: true},
+		ElicitationHandler: func(_ context.Context, _ *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return nil, errors.New("el cliente manual no responde ninguna elicitation: la respuesta la construye el test")
+		},
+	}
+}
+
+// TestTramitarClickFirstCallWithInputResponsesIsAFirstPass: a client that
+// sends input responses on a first call — before this server ever asked —
+// cannot press anything: no pending elicitation matches them, the call is
+// served as a fresh first pass, and the presenting button is refused with
+// the input-required answer of the protocol, carrying a state token the
+// server generated itself.
+func TestTramitarClickFirstCallWithInputResponsesIsAFirstPass(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	f.makeSession(t, fixtureSession)
+	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
+	session := tramitarServerOverPipes(t, f.app, tramitarManualElicitingClient(t), WithAllowTramitar(true))
+
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Presentar solicitud"},
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: "estado-que-el-cliente-se-inventa",
+	})
+	if err != nil {
+		t.Fatalf("tools/call: %v", err)
+	}
+	if len(f.driver.clicks) != 0 {
+		t.Errorf("the input responses of a first call pressed the button: %v", f.driver.clicks)
+	}
+	if !res.NeedsInput() || len(res.InputRequests) != 1 {
+		t.Fatalf("the first call with input responses did not answer the input-required elicitation: %+v", res)
+	}
+	if _, ok := res.InputRequests[tramitarElicitationID].(*mcp.ElicitParams); !ok {
+		t.Errorf("the input request is not the confirm elicitation: %+v", res.InputRequests)
+	}
+	if res.RequestState == "" || res.RequestState == "estado-que-el-cliente-se-inventa" {
+		t.Errorf("the server did not hand a state token of its own: %q", res.RequestState)
+	}
+}
+
+// TestTramitarClickAcceptedRetryPlaysOnce: the honest flow with a client
+// that drives the retry by hand. The first pass asks; the retry with the
+// real state the server handed presses exactly once; and replaying the
+// same retry matches no pending elicitation any more — it is a fresh first
+// pass again, and nothing is pressed a second time.
+func TestTramitarClickAcceptedRetryPlaysOnce(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	f.makeSession(t, fixtureSession)
+	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
+	f.driver.nextURL = "https://sede.ejemplo.es/justificante"
+	session := tramitarServerOverPipes(t, f.app, tramitarManualElicitingClient(t), WithAllowTramitar(true))
+	args := map[string]any{"session": fixtureSession, "text": "Presentar solicitud"}
+
+	first, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "tramitar_click", Arguments: args})
+	if err != nil {
+		t.Fatalf("tools/call (first pass): %v", err)
+	}
+	if !first.NeedsInput() || len(first.InputRequests) != 1 {
+		t.Fatalf("the first pass did not ask the elicitation: %+v", first)
+	}
+	token := first.RequestState
+	if token == "" {
+		t.Fatal("the input-required answer carries no state for the retry")
+	}
+	if len(f.driver.clicks) != 0 {
+		t.Fatalf("the first pass pressed the button: %v", f.driver.clicks)
+	}
+
+	second, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: args,
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (retry): %v", err)
+	}
+	action := tramitarOKEnvelope(t, "tramitar_click", tramitarTextOf(t, second))
+	if action["clicked"] != "Presentar solicitud" {
+		t.Errorf("the retry answered clicked %v, want the presenting button\nTEXT:\n%s", action["clicked"], tramitarTextOf(t, second))
+	}
+	if len(f.driver.clicks) != 1 {
+		t.Fatalf("the honored retry pressed %d times, want exactly one: %v", len(f.driver.clicks), f.driver.clicks)
+	}
+
+	third, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: args,
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (replay): %v", err)
+	}
+	if !third.NeedsInput() {
+		t.Errorf("the replay was not served as a fresh first pass: %+v", third)
+	}
+	if len(f.driver.clicks) != 1 {
+		t.Errorf("the replay pressed the button again: %v", f.driver.clicks)
+	}
+}
+
+// tramitarTextOf joins the text contents of a tool result.
+func tramitarTextOf(t *testing.T, res *mcp.CallToolResult) string {
+	t.Helper()
+	var texts []string
+	for _, c := range res.Content {
+		if tc, ok := c.(*mcp.TextContent); ok {
+			texts = append(texts, tc.Text)
+		}
+	}
+	if len(texts) != 1 {
+		t.Fatalf("the result carries %d text contents, want exactly one", len(texts))
+	}
+	return strings.TrimSpace(texts[0])
+}
+
 // TestTramitarClickPresentingWithoutElicitationSupport: a client that
 // declared no elicitation capability gets confirmation_required (2) that
 // tells the agent to ask the person for the CLI `click --confirm`, and
 // nothing is pressed.
 func TestTramitarClickPresentingWithoutElicitationSupport(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
@@ -699,6 +869,7 @@ func TestTramitarClickPresentingWithoutElicitationSupport(t *testing.T) {
 // goes through without asking anyone, even when the client cannot elicit
 // (S2: elicitation is only for the buttons that present).
 func TestTramitarClickNonPresentingNeedsNoElicitation(t *testing.T) {
+	tramitarTestEnv(t)
 	f := newTramitarFixture(t)
 	f.makeSession(t, fixtureSession)
 	f.driver.buttons = []app.TramitarButton{{Label: "Continuar", Ref: "b1"}}

@@ -162,6 +162,33 @@ func TestInitializeListsEveryToolWithReadOnlyHint(t *testing.T) {
 	}
 }
 
+// TestInitializeInstructionsMatchTheRegistry: the instructions of
+// initialize describe the registry the server serves — the read-only
+// wording while every tool is read-only, and the tramitar tools with their
+// safeguard when --allow-tramitar opened the door to the mutating ones.
+func TestInitializeInstructionsMatchTheRegistry(t *testing.T) {
+	tramitarTestEnv(t)
+	plain := serverOverPipes(t, app.New("test"))
+	without := plain.InitializeResult().Instructions
+	if !strings.Contains(without, "solo lectura") {
+		t.Errorf("the instructions of a read-only server do not say solo lectura: %q", without)
+	}
+	if strings.Contains(without, "tramitar") {
+		t.Errorf("the instructions of a read-only server name the tramitar tools: %q", without)
+	}
+
+	withFlag := serverOverPipes(t, app.New("test"), WithAllowTramitar(true))
+	with := withFlag.InitializeResult().Instructions
+	if strings.Contains(with, "solo lectura") {
+		t.Errorf("the instructions of a server with the tramitar writes claim solo lectura: %q", with)
+	}
+	for _, want := range []string{"tramitar_plan", "tramitar_status", "tramitar_shot", "tramitar_start", "tramitar_fill", "tramitar_click", "destructiveHint", "elicitation"} {
+		if !strings.Contains(with, want) {
+			t.Errorf("the instructions of a server with --allow-tramitar do not name %s: %q", want, with)
+		}
+	}
+}
+
 // TestNoticesListAnswersTheFixture calls notices_list over stdio against
 // the committed capture: the answer is the §6.1 envelope with the ten
 // edictos of the capture and the meta of the source.

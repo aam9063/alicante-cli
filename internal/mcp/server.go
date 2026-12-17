@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 
@@ -49,16 +50,19 @@ func Run(ctx context.Context, r *Registry, version string, stdin io.Reader, stdo
 // where stdout is the protocol, and the diagnostic writer in HTTP — never
 // stdout in either transport (S8).
 func newServer(r *Registry, version string, diag io.Writer) *mcp.Server {
+	// The pending elicitations live as long as the server serves: one
+	// registry for every session and every tool call of both transports.
+	tracker := newElicitationRegistry(nil)
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    serverName,
 		Title:   serverTitle,
 		Version: version,
 	}, &mcp.ServerOptions{
 		Logger:       slog.New(slog.NewTextHandler(diag, nil)),
-		Instructions: "Herramientas de solo lectura del Ayuntamiento de Alicante. Cada respuesta es el JSON del contrato de la CLI (ARRANQUE §6.1 en éxito, §6.3 en error).",
+		Instructions: serverInstructions(r),
 	})
 	for _, tool := range r.Tools() {
-		server.AddTool(sdkTool(tool), callHandler(tool))
+		server.AddTool(sdkTool(tool), callHandler(tool, tracker))
 	}
 	for _, res := range r.Resources() {
 		server.AddResourceTemplate(sdkResourceTemplate(res), resourceHandler(res))
@@ -186,20 +190,58 @@ func promptHandler(p Prompt) mcp.PromptHandler {
 	}
 }
 
+// serverInstructions composes the initialize instructions from the
+// registry they describe: the read-only wording while every tool of the
+// registry is read-only, and the tramitar tools with their safeguard when
+// --allow-tramitar opened the door to the mutating ones — never the
+// read-only claim over a server that registers writes.
+func serverInstructions(r *Registry) string {
+	const envelope = "Cada respuesta es el JSON del contrato de la CLI (ARRANQUE §6.1 en éxito, §6.3 en error)."
+	mutating := false
+	for _, tool := range r.Tools() {
+		if tool.Mutating {
+			mutating = true
+			break
+		}
+	}
+	if !mutating {
+		return "Herramientas de solo lectura del Ayuntamiento de Alicante. " + envelope
+	}
+	return "Herramientas del Ayuntamiento de Alicante. Con --allow-tramitar el registro añade " +
+		"tramitar_plan, tramitar_status y tramitar_shot (de lectura) y tramitar_start, " +
+		"tramitar_fill y tramitar_click (destructiveHint: true): tramitar_click sobre un " +
+		"botón que presenta pide el sí de la persona por elicitation de MCP y no acepta " +
+		"un confirm del agente. " + envelope
+}
+
 // callHandler adapts a registry handler to the SDK handler: the tool answer
 // (the JSON contract of the CLI command) becomes one text content, and a
 // tool error is reported with IsError instead of a protocol error. A
 // session tool receives the client session of the call, so it can elicit
 // the person (MCP-04).
-func callHandler(t Tool) mcp.ToolHandler {
+func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		// A retry is honored only when it matches the pending one-shot
+		// elicitation of this session and the state token this server
+		// generated: any other call that arrives with input responses — a
+		// first call that never saw the input-required answer, a replayed
+		// retry, the state of another session — is served as a fresh first
+		// pass and sees no answers at all.
+		var inputResponses mcp.InputResponseMap
+		var state string
+		if t.SessionHandler != nil && len(req.Params.InputResponses) > 0 {
+			if pending, ok := tracker.take(callSessionKey(req), req.Params.RequestState); ok {
+				inputResponses = req.Params.InputResponses
+				state = pending.context
+			}
+		}
 		var res ToolResult
 		var err error
 		if t.SessionHandler != nil {
 			res, err = t.SessionHandler(ctx, req.Params.Arguments, CallSession{
 				Session:        sdkToolSession{req: req},
-				InputResponses: req.Params.InputResponses,
-				RequestState:   req.Params.RequestState,
+				InputResponses: inputResponses,
+				RequestState:   state,
 			})
 		} else {
 			res, err = t.Handler(ctx, req.Params.Arguments)
@@ -208,11 +250,23 @@ func callHandler(t Tool) mcp.ToolHandler {
 			return nil, err
 		}
 		// An input-required answer (SEP-2322) carries the requests and the
-		// state and no content: the protocol forbids both at once.
+		// state and no content: the protocol forbids both at once. The state
+		// of the wire is a token this server generated — the client echoes
+		// it back with its answers and the retry is honored against it —
+		// and the context the handler gave when it asked stays inside the
+		// server, with the pending elicitation.
 		if res.InputRequests != nil || res.RequestState != "" {
+			wireState := res.RequestState
+			if res.InputRequests != nil {
+				token, err := tracker.issue(callSessionKey(req), res.RequestState)
+				if err != nil {
+					return nil, err
+				}
+				wireState = token
+			}
 			return &mcp.CallToolResult{
 				InputRequests: res.InputRequests,
-				RequestState:  res.RequestState,
+				RequestState:  wireState,
 			}, nil
 		}
 		return &mcp.CallToolResult{
@@ -220,6 +274,21 @@ func callHandler(t Tool) mcp.ToolHandler {
 			IsError: res.IsError,
 		}, nil
 	}
+}
+
+// callSessionKey answers the stable key of the client session serving the
+// call, the session half of the pending-elicitation registry: the session
+// id when the transport assigns one, and the identity of the session
+// object itself over the stdio pipes, which carry none. Empty when the SDK
+// session is absent, which never matches anything.
+func callSessionKey(req *mcp.CallToolRequest) string {
+	if req.Session == nil {
+		return ""
+	}
+	if id := req.Session.ID(); id != "" {
+		return id
+	}
+	return fmt.Sprintf("session-%p", req.Session)
 }
 
 // sdkToolSession adapts an SDK tool request to the ToolSession a session

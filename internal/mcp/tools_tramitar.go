@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -255,9 +256,14 @@ func toolTramitarClick(a *app.App) Tool {
 //     confirmation_required (2) with the CLI command the person runs.
 //  3. Otherwise an input-required answer asks the elicitation (SEP-2322);
 //     the client fulfils it — its elicitation handler asks the person —
-//     and retries the call with the answer.
-//  4. The retry reads the answer: accept with the boolean marked presses
-//     the button once, anything else refuses with nothing pressed.
+//     and retries the call with the answer and the state token the server
+//     handed. The server honors the answers of a retry only against the
+//     pending one-shot elicitation it left behind: a call that arrives
+//     with answers but no matching pending one is a fresh first pass, and
+//     the elicitation is asked again instead of anything pressed.
+//  4. The honored retry reads the answer: accept with the boolean marked
+//     presses the button once, anything else refuses with nothing
+//     pressed.
 //
 // The classification of the button is the guard of the use case: this file
 // decides nothing of the policy.
@@ -321,7 +327,7 @@ func tramitarClickHandler(a *app.App) SessionHandler {
 			return ToolResult{
 				InputRequests: mcp.InputRequestMap{
 					tramitarElicitationID: &mcp.ElicitParams{
-						Message:         tramitarElicitationMessage(q.Text, e.Message),
+						Message:         tramitarElicitationMessage(q.Session, q.Text, e.Message),
 						RequestedSchema: tramitarConfirmSchema,
 					},
 				},
@@ -367,12 +373,34 @@ func tramitarClickAfterElicitation(ctx context.Context, a *app.App, call CallSes
 		q.Text, call.RequestState)), nil
 }
 
-// tramitarElicitationMessage is the message the person sees: the button,
-// the capture of what would be presented (that the refusal of the use case
-// already names) and the rule that only her sí marks the boolean.
-func tramitarElicitationMessage(text, refusedMessage string) string {
-	return "El botón «" + text + "» presenta el trámite. " + refusedMessage +
-		" ¿Lo confirma la persona? Marca confirm solo tras su sí."
+// tramitarElicitationMessage is the message the person sees, written by
+// this layer and not inherited from the refusal of the use case: the
+// button, the capture of what would be presented that the use case took
+// and named, and the two ways of the sí — mark confirm here only after
+// her sí, or the CLI click --confirm that she runs herself. The CLI-only
+// clause of the refusal (repeat with --confirm) never crosses into MCP:
+// in this connection there is no --confirm flag to repeat with, and an
+// agent reading it could try to pass one.
+func tramitarElicitationMessage(session, text, refusedMessage string) string {
+	message := "El botón «" + text + "» presenta el trámite. Antes de responder, la persona revisa la captura de lo que se va a presentar"
+	if path := capturePathOf(refusedMessage); path != "" {
+		message += " (" + path + ")"
+	}
+	return message + ". Marca confirm solo tras el sí de la persona; si lo prefiere, ella lo hace desde la CLI: alicante procedures do click " + session + " " + text + " --confirm."
+}
+
+// capturePathOf extracts the path of the capture the refusal named
+// («... en la captura <ruta>.»), which the use case appends after taking
+// it. Empty when there is none, so the message asks for the review without
+// inventing a path.
+func capturePathOf(refusedMessage string) string {
+	const marker = " en la captura "
+	at := strings.LastIndex(refusedMessage, marker)
+	if at < 0 {
+		return ""
+	}
+	path := strings.TrimSuffix(refusedMessage[at+len(marker):], ".")
+	return strings.TrimSpace(path)
 }
 
 // The tramitar tools in §9 order: the three read ones and the three
