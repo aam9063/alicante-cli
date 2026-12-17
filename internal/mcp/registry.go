@@ -64,11 +64,17 @@ type CallSession struct {
 	// Session is the client session of the call; a handler that elicits
 	// checks its support before asking anything.
 	Session ToolSession
-	// InputResponses carries the fulfilled input requests of a retry, keyed
-	// by the ids of the input-required answer.
+	// InputResponses carries the fulfilled input requests of a retry, and
+	// it is populated only when the retry matched the pending one-shot
+	// elicitation of the same session and state token: the server enforces
+	// it, so a first call that arrives with answers of its own, a replayed
+	// retry or another session's state reaches the handler as a fresh
+	// first pass with none.
 	InputResponses mcp.InputResponseMap
-	// RequestState is the state the input-required answer handed to the
-	// client for the retry.
+	// RequestState is the state the handler put in its input-required
+	// answer — its informational context, the refusal that names the
+	// capture — restored here on an honored retry. The state token of the
+	// wire stays inside the server and never reaches the handler.
 	RequestState string
 }
 
