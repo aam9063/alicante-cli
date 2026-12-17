@@ -4,7 +4,9 @@ package tui
 // lists the commands of one group of the index, and a node screen shows the
 // data one command lends to the interface. The interface holds no business
 // logic and never reaches a source itself: the composition root supplies a
-// Loader, and the screens only render what it returns (AGENTS.md §5.1).
+// Loader over internal/app, and the screens only render what it returns
+// (AGENTS.md §5.1); the search screen of TUI-03 reads the same way, through
+// the Searcher of search.go.
 
 import (
 	"context"

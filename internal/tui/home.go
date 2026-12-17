@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -19,6 +20,7 @@ const (
 	viewUsage
 	viewGroup
 	viewNode
+	viewSearch
 )
 
 // homeFooter is the hint line of the home screen, exactly the footer of the
@@ -81,6 +83,15 @@ type homeModel struct {
 	// generation a pending loader call belongs to.
 	stack   []screenState
 	loadSeq int
+	// search screen (TUI-03): the searcher the composition root or Run
+	// installs, the query being typed, the last answer of the use case and
+	// its state.
+	search       Searcher
+	query        []rune
+	searchResult app.SearchResult
+	searching    bool
+	submitted    bool
+	searchErr    string
 }
 
 // Option tunes the home screen.
@@ -163,6 +174,9 @@ func (m *homeModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case nodeMsg:
 		m.loaded(msg)
 		return m, nil
+	case searchMsg:
+		m.searchLoaded(msg)
+		return m, nil
 	case tea.KeyMsg:
 		return m.keyUpdate(msg)
 	}
@@ -174,7 +188,15 @@ func (m *homeModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // the person is looking at.
 func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "q", "ctrl+c":
+	case "ctrl+c":
+		m.quitting = true
+		return m, tea.Quit
+	case "q":
+		// On the search box `q` is a character of the query; searchKey
+		// decides when the results are already on screen.
+		if m.view == viewSearch {
+			break
+		}
 		m.quitting = true
 		return m, tea.Quit
 	case "?":
@@ -190,6 +212,10 @@ func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc", "backspace":
 		m.quitting = true
 		return m, tea.Quit
+	case "/":
+		m.digits = ""
+		m.openSearch()
+		return m, nil
 	case "up", "k":
 		m.scroll(-1)
 		return m, nil
@@ -325,6 +351,8 @@ func (m *homeModel) View() string {
 		return m.groupView()
 	case viewNode:
 		return m.nodeView()
+	case viewSearch:
+		return m.searchView()
 	default:
 		return m.homeView()
 	}
@@ -366,7 +394,7 @@ func (m *homeModel) helpView() string {
 		"  ?          esta ayuda",
 		"  q          salir",
 		"",
-		"  /          buscar en todo (pendiente en la TUI)",
+		"  /          buscar en todo",
 	}
 	return strings.Join(lines, "\n") + "\n" + homeFooter
 }

@@ -61,7 +61,7 @@ func (m *homeModel) pop() bool {
 	m.stack = m.stack[:len(m.stack)-1]
 	m.view, m.groupIdx, m.cursor = s.view, s.groupIdx, s.cursor
 	m.offset, m.node, m.usageLine = s.offset, s.node, s.usageLine
-	m.loading = false
+	m.loading, m.searching = false, false
 	m.loadSeq++
 	return true
 }
@@ -176,6 +176,8 @@ func (m *homeModel) selectable() int {
 		return len(m.section().Rows)
 	case viewNode:
 		return len(m.node.Items)
+	case viewSearch:
+		return len(m.searchResult.Hits)
 	}
 	return 0
 }
@@ -243,6 +245,9 @@ func (m *homeModel) anchorRow(i int) int {
 
 // screenKey handles one key press on a screen below the index.
 func (m *homeModel) screenKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.view == viewSearch {
+		return m.searchKey(msg)
+	}
 	switch msg.String() {
 	case "esc", "backspace":
 		if !m.pop() {
