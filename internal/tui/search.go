@@ -65,12 +65,15 @@ func defaultSearcher(sections []Section) (Searcher, func()) {
 }
 
 // commandIndexOf projects the grouped index the home screen shows into the
-// entries the universal search matches over: one entry per row, keyed by its
-// first display name, with every alias of the row as it matches too. It is
-// the TUI's own view of the projection the CLI builds for the same use case;
-// it carries no English command names because the index of the interface
-// never shows them (D-01): a person in the TUI searches the words the index
-// prints.
+// entries the universal search matches over, the same projection the CLI
+// builds for the same use case: one entry per display key of a row, keyed
+// by that key, with the description the index prints for the row (a row
+// that lists several commands shows no description in the index, and its
+// entries carry none either) and every key of the row as aliases, so a
+// query that matches the description in Spanish or any display key of the
+// row finds it (JD-A-007). It carries no English command names because the
+// index of the interface never shows them (D-01): a person in the TUI
+// searches the words the index prints.
 func commandIndexOf(sections []Section) []app.SearchCommand {
 	out := make([]app.SearchCommand, 0, 64)
 	for _, s := range sections {
@@ -78,22 +81,31 @@ func commandIndexOf(sections []Section) []app.SearchCommand {
 			if len(r.Keys) == 0 {
 				continue
 			}
-			out = append(out, app.SearchCommand{
-				Key:     r.Keys[0],
-				Aliases: append([]string{}, r.Keys...),
-				Short:   r.Desc,
-				Group:   s.Title,
-				Number:  r.Number,
-				Row:     strings.Join(r.Keys, " · "),
-			})
+			row := strings.Join(r.Keys, " · ")
+			for _, key := range r.Keys {
+				out = append(out, app.SearchCommand{
+					Key:     key,
+					Aliases: append([]string{}, r.Keys...),
+					Short:   r.Desc,
+					Group:   s.Title,
+					Number:  r.Number,
+					Row:     row,
+				})
+			}
 		}
 	}
 	return out
 }
 
-// openSearch opens the search box over the home screen.
+// openSearch opens the search box over the home screen: an empty box,
+// never the answer of the last submission — the previous query stays in the
+// box to edit, but its results, its searching state and its error do not
+// survive the closing (JD-A-002).
 func (m *homeModel) openSearch() {
 	m.push()
+	m.submitted = false
+	m.searching = false
+	m.searchErr = ""
 	m.view = viewSearch
 }
 
@@ -178,8 +190,13 @@ func (m *homeModel) searchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "pgdown":
 		m.offset += m.bodyHeight()
 		return m, nil
-	case "backspace":
-		m.query = editQuery(m.query, msg.Runes)
+	case "backspace", "ctrl+h":
+		// The terminal sends the backspace key with no runes (and 0x08 as
+		// ctrl+h): the deletion is of the last rune of the query itself,
+		// never a rune that arrived with the key (JD-A-001).
+		if len(m.query) > 0 {
+			m.query = m.query[:len(m.query)-1]
+		}
 		m.submitted = false
 		m.cursor, m.offset = 0, 0
 		return m, nil
@@ -201,24 +218,12 @@ func (m *homeModel) searchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		}
-		m.query = editQuery(m.query, runes)
+		m.query = append(m.query, runes...)
 		m.submitted = false
 		m.cursor, m.offset = 0, 0
 		return m, nil
 	}
 	return m, nil
-}
-
-// editQuery applies one key to the query text: backspace drops the last
-// character, any other rune appends.
-func editQuery(query, runes []rune) []rune {
-	if len(runes) == 1 && runes[0] == '\b' {
-		if len(query) > 0 {
-			return query[:len(query)-1]
-		}
-		return query
-	}
-	return append(query, runes...)
 }
 
 // openSearchHit opens what the hit under the cursor points at: a command hit

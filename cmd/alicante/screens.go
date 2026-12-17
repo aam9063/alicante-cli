@@ -1,7 +1,8 @@
 // The screens below the index of TUI-01 are built here, in the composition
-// root, from the use cases of internal/app. internal/tui cannot import
-// internal/app or internal/source (AGENTS.md §5.1), so it receives this
-// loader and only renders what it returns.
+// root, from the use cases of internal/app. internal/tui may import
+// internal/app — the search screen of TUI-03 reads it — but never
+// internal/source (AGENTS.md §5.1), so the screens reach the use cases
+// through this loader and the interface only renders what it returns.
 //
 // Every use case named here reads. The interface never reserves, cancels or
 // presents: those stay in the CLI behind their --confirm, and a person at a
