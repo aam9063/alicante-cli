@@ -1,0 +1,1 @@
+El proveedor browserbase no está disponible todavía (es la tarea TRAMITA-06): usa local, o cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.

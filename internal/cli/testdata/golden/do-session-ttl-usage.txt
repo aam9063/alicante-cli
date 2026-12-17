@@ -1,0 +1,1 @@
+La caducidad de la sesión son 20 minutos por defecto, entre 5 y 60; 3 no vale.

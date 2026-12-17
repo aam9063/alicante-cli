@@ -34,9 +34,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	cdbrowser "github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/remote"
 
@@ -87,6 +90,12 @@ type Options struct {
 	// WorkDir is the browser profile directory for `local`; empty means a
 	// temporary directory that Close removes.
 	WorkDir string
+	// WSURL is the DevTools endpoint of the `cdp` provider, given directly
+	// by the caller. It is how a later command reconnects to the browser a
+	// previous command started (TRAMITA-04): the endpoint travels in the
+	// 0600 connection-URL file of the session, never in any output. When it
+	// is empty the endpoint comes from ALICANTE_BROWSER_CDP, as before.
+	WSURL string
 }
 
 // Session is one tramitar browser session. One command runs one action
@@ -131,7 +140,13 @@ func resolveProvider(opts Options) (resolvedProvider, error) {
 	case ProviderLocal:
 		return resolvedProvider{provider: ProviderLocal}, nil
 	case ProviderCDP:
-		ws := strings.TrimSpace(os.Getenv(envCDP))
+		// An explicit endpoint (the 0600 connection file of a session
+		// record, TRAMITA-04) wins over the environment: the reconnect is
+		// not a new configuration read.
+		ws := strings.TrimSpace(opts.WSURL)
+		if ws == "" {
+			ws = strings.TrimSpace(os.Getenv(envCDP))
+		}
 		if ws == "" {
 			return resolvedProvider{}, errs.Newf(errs.TypeUsage,
 				"El proveedor cdp necesita el punto de conexión en la variable ALICANTE_BROWSER_CDP (ws://…); sin él no hay sesión.")
@@ -142,6 +157,25 @@ func resolveProvider(opts Options) (resolvedProvider, error) {
 			"El proveedor browserbase no está disponible todavía (es la tarea TRAMITA-06): usa local, o cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.")
 	default:
 		return resolvedProvider{}, errs.Newf(errs.TypeUsage,
+			"El proveedor %q no existe: los proveedores son local y cdp (browserbase llega con TRAMITA-06).",
+			string(p))
+	}
+}
+
+// ValidateProvider checks a provider name the caller resolves before it
+// opens anything: local and cdp exist, browserbase is known but arrives with
+// TRAMITA-06 (browser_unavailable, exit code 6), anything else is a usage
+// error (2). The names are the same resolution Open applies; whether the
+// endpoint of cdp is configured is Open's to answer.
+func ValidateProvider(p Provider) error {
+	switch p {
+	case ProviderLocal, ProviderCDP:
+		return nil
+	case providerBrowserbase:
+		return errs.Newf(errs.TypeBrowserUnavailable,
+			"El proveedor browserbase no está disponible todavía (es la tarea TRAMITA-06): usa local, o cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.")
+	default:
+		return errs.Newf(errs.TypeUsage,
 			"El proveedor %q no existe: los proveedores son local y cdp (browserbase llega con TRAMITA-06).",
 			string(p))
 	}
@@ -389,6 +423,58 @@ func (s *Session) Provider() Provider { return s.provider }
 
 // Deadline returns the time the session closes itself.
 func (s *Session) Deadline() time.Time { return s.deadline }
+
+// ConnectionURL returns the DevTools endpoint of the running browser: for
+// `cdp` the endpoint the session connected to (the one given in
+// ALICANTE_BROWSER_CDP or in Options.WSURL); for `local` the endpoint Chrome
+// itself published in the DevToolsActivePort file of its profile, so a later
+// command can reconnect to the same browser (TRAMITA-04). The URL never
+// reaches any output (safeguard 7): the caller stores it in the 0600
+// connection file of the session record, which only `close` reads back and
+// deletes. ok is false when the session carries no endpoint (a local browser
+// that has not published it yet).
+func (s *Session) ConnectionURL() (string, bool) {
+	if s.provider == ProviderCDP && s.wsURL != "" {
+		return s.wsURL, true
+	}
+	if s.profileDir == "" {
+		return "", false
+	}
+	raw, err := os.ReadFile(filepath.Join(s.profileDir, "DevToolsActivePort"))
+	if err != nil {
+		return "", false
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) < 2 {
+		return "", false
+	}
+	port := strings.TrimSpace(lines[0])
+	path := strings.TrimSpace(lines[1])
+	if port == "" || path == "" {
+		return "", false
+	}
+	return "ws://127.0.0.1:" + port + path, true
+}
+
+// Terminate ends the session and stops the browser behind it: for a browser
+// this session attached to over DevTools (the `cdp` provider, and every
+// reconnect to the browser a previous command started, TRAMITA-04) it asks
+// the browser to close itself first, so nothing keeps running after the
+// session ends; for a browser it started (`local`) Close already stops the
+// child process. The browser-close request is best effort: a browser that is
+// already gone does not fail the ending of the session. Terminate is
+// idempotent.
+func (s *Session) Terminate() error {
+	if s == nil || s.closed {
+		return nil
+	}
+	if s.provider == ProviderCDP && s.ctx != nil {
+		ctx, cancel := context.WithTimeout(s.ctx, terminateTimeout)
+		defer cancel()
+		_, _ = chromedp.CallBrowser(ctx, cdbrowser.Close, cdp.Empty{})
+	}
+	return s.Close()
+}
 
 // browserGone maps a chromedp failure after the session was healthy: a
 // deadline, a cancelled context or a dead browser process is
