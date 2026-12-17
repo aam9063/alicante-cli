@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/tramitar_list.json",
+  "title": "Tramitar list entry",
+  "description": "One trámite of the tramitar catalog (ARRANQUE §5.5, TRAMITA-03). The registry is empty until a trámite is walked for real with the identified owner (SPIKE-09, TRAMITA-05/DEP-08): no invented trámite is ever served, and an empty catalog answers data [] with the walkthrough rule in meta.notice. The sede domains are the ones the outside rule of §5.5 needs (safeguard 6); identification_domains are extra hosts of the entry on top of the policy base of internal/tramitar; data_to_prepare and expected_buttons are what the walkthrough observed, and the live page always wins over expected_buttons (safeguard 8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","name","summary","start_url","sede_domains","identification_domains","needs_signature","data_to_prepare","expected_buttons"],
+  "properties": {
+    "id": {
+      "description": "the stable slug of the trámite: lowercase letters and digits joined by single hyphens",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "minLength": 1
+    },
+    "name": {
+      "description": "the human name of the trámite, Spanish, as the walkthrough saw it (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "description": "one line that says what the trámite gives; null when the entry carries none",
+      "type": ["string", "null"]
+    },
+    "start_url": {
+      "description": "the https URL a session opens; never http (the entry starts on the sede)",
+      "type": "string",
+      "pattern": "^https://",
+      "format": "uri"
+    },
+    "sede_domains": {
+      "description": "the hosts that belong to this trámite's sede; outside them the session is outside (safeguard 6); at least one",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "identification_domains": {
+      "description": "extra hosts of this entry that also count as identification; the policy base (Cl@ve, FNMT, eIDAS, AutoFirma, w2.alicante.es/ciudadano) always applies on top",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "needs_signature": {
+      "description": "whether the trámite ends in a signature the person does in the window; the CLI never presses a signature button (safeguard 3)",
+      "type": "boolean"
+    },
+    "data_to_prepare": {
+      "description": "what the person should have at hand before starting, as the walkthrough said",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "expected_buttons": {
+      "description": "the button labels the walkthrough saw, when stable; the live page always wins (safeguard 8)",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

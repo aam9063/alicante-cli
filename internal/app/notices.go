@@ -204,6 +204,15 @@ type App struct {
 	// watchStdout is the stream the stdout sink writes to; nil means the
 	// process stdout (WithWatchOutput sets it).
 	watchStdout io.Writer
+
+	// tramitarCatalog is the catalog the `do` use cases read (TRAMITA-03);
+	// nil means the real registry of internal/tramitar/catalog. Tests
+	// replace it with WithTramitarCatalog, so the plan modes are provable
+	// without registering an invented trámite.
+	tramitarCatalog TramitarCatalog
+	// tramitarCDPEnv is the read of the CDP environment variable the auto
+	// mode consults; the tests replace it with WithTramitarCDPEnv.
+	tramitarCDPEnv func() string
 }
 
 // Option configures the app in tests and composition roots.
@@ -243,39 +252,40 @@ func New(version string, opts ...Option) *App {
 	// never the portal (S9).
 	equipClient := equip.NewClient(os.Getenv(equipBaseEnv), version)
 	a := &App{
-		news:         webClient,
-		agenda:       webClient,
-		edictos:      edictos.NewClient(os.Getenv(baseURLEnv), version),
-		boe:          boe.NewClient(os.Getenv(boeBaseURLEnv), version),
-		dogv:         dogv.NewClient(os.Getenv(dogvBaseURLEnv), version),
-		regs:         normativaClient,
-		urban:        normativaClient,
-		jobs:         jobsClient(version),
-		pools:        poolsClient(version),
-		pleno:        pleno.NewClient(os.Getenv(plenoBaseEnv), version),
-		placsp:       placsp.NewClient(os.Getenv(placspBaseURLEnv), version),
-		grants:       bdns.NewClient(os.Getenv(bdnsBaseURLEnv), version),
-		playas:       playas.NewClient(os.Getenv(playasBaseURLEnv), version),
-		eco:          eco.NewClient(os.Getenv(ecoBaseURLEnv), version),
-		zbe:          zbe.NewClient(os.Getenv(zbeBaseURLEnv), version),
-		air:          aire.NewClient(os.Getenv(airBaseURLEnv), version),
-		movilidad:    movilidad.NewClient(os.Getenv(tramBaseURLEnv), version),
-		bus:          movilidad.NewBusClient(os.Getenv(busBaseURLEnv), version),
-		taxes:        tributos.NewClient(os.Getenv(tributosBaseEnv), version),
-		budget:       transparencia.NewClient(os.Getenv(transparenciaBaseEnv), version),
-		sede:         sedeClient,
-		carpeta:      sedeClient,
-		cita:         cita.NewClient(os.Getenv(citaBaseEnv), version),
-		street:       guia.NewClient(os.Getenv(streetBaseEnv), version),
-		agua:         agua.NewClient(os.Getenv(aguaBaseURLEnv), version),
-		towing:       grua.NewClient(os.Getenv(gruaBaseURLEnv), version),
-		perdidos:     perdidos.NewClient(os.Getenv(perdidosBaseURLEnv), version),
-		housing:      pmva.NewClient(os.Getenv(housingBaseURLEnv), version),
-		incidencias:  incidencias.NewClient(os.Getenv(incidenciasBaseURLEnv), version),
-		now:          time.Now,
-		version:      version,
-		slotsMemo:    map[string]slotsEntry{},
-		profilesPath: defaultProfilesPath(),
+		news:           webClient,
+		agenda:         webClient,
+		edictos:        edictos.NewClient(os.Getenv(baseURLEnv), version),
+		boe:            boe.NewClient(os.Getenv(boeBaseURLEnv), version),
+		dogv:           dogv.NewClient(os.Getenv(dogvBaseURLEnv), version),
+		regs:           normativaClient,
+		urban:          normativaClient,
+		jobs:           jobsClient(version),
+		pools:          poolsClient(version),
+		pleno:          pleno.NewClient(os.Getenv(plenoBaseEnv), version),
+		placsp:         placsp.NewClient(os.Getenv(placspBaseURLEnv), version),
+		grants:         bdns.NewClient(os.Getenv(bdnsBaseURLEnv), version),
+		playas:         playas.NewClient(os.Getenv(playasBaseURLEnv), version),
+		eco:            eco.NewClient(os.Getenv(ecoBaseURLEnv), version),
+		zbe:            zbe.NewClient(os.Getenv(zbeBaseURLEnv), version),
+		air:            aire.NewClient(os.Getenv(airBaseURLEnv), version),
+		movilidad:      movilidad.NewClient(os.Getenv(tramBaseURLEnv), version),
+		bus:            movilidad.NewBusClient(os.Getenv(busBaseURLEnv), version),
+		taxes:          tributos.NewClient(os.Getenv(tributosBaseEnv), version),
+		budget:         transparencia.NewClient(os.Getenv(transparenciaBaseEnv), version),
+		sede:           sedeClient,
+		carpeta:        sedeClient,
+		cita:           cita.NewClient(os.Getenv(citaBaseEnv), version),
+		street:         guia.NewClient(os.Getenv(streetBaseEnv), version),
+		agua:           agua.NewClient(os.Getenv(aguaBaseURLEnv), version),
+		towing:         grua.NewClient(os.Getenv(gruaBaseURLEnv), version),
+		perdidos:       perdidos.NewClient(os.Getenv(perdidosBaseURLEnv), version),
+		housing:        pmva.NewClient(os.Getenv(housingBaseURLEnv), version),
+		incidencias:    incidencias.NewClient(os.Getenv(incidenciasBaseURLEnv), version),
+		now:            time.Now,
+		version:        version,
+		slotsMemo:      map[string]slotsEntry{},
+		profilesPath:   defaultProfilesPath(),
+		tramitarCDPEnv: func() string { return os.Getenv(tramitarCDPEnvVar) },
 	}
 	a.regsSync = normativaClient.SyncList
 	a.equipSync = equipClient.Sync

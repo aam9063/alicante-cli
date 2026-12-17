@@ -1,0 +1,56 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "tramen-de-prueba",
+      "name": "Trámite de prueba",
+      "mode": "agent",
+      "handoff": null,
+      "start_url": "https://sede.ejemplo.es/tramite",
+      "steps": [
+        "1. Abre tu propio navegador en la URL de inicio del trámite.",
+        "2. Identifícate tú con Cl@ve o certificado: en los dominios de identificación no se lee el DOM, no se escribe y no se hacen capturas."
+      ],
+      "identification_domains": [
+        "clave.gob.es",
+        "fnmt.gob.es",
+        "fnmt.es",
+        "*eidas*",
+        "*autofirma*",
+        "w2.alicante.es/ciudadano",
+        "loopback (localhost, 127.0.0.1, ::1) solo con una ruta que nombra AutoFirma (afirma)",
+        "id.ejemplo.es"
+      ],
+      "sede_domains": [
+        "sede.ejemplo.es"
+      ],
+      "data_to_prepare": [
+        "el DNI de la persona",
+        "el recibo de domicilio"
+      ],
+      "rules": [
+        "1. En dominios de identificación no se lee el DOM, no se escribe y no se hacen capturas.",
+        "2. Nunca se escribe en campos de contraseña, PIN, PUK, OTP, código de verificación, tarjeta, CVV o IBAN, aunque el agente lo pida (se detectan por tipo, nombre, etiqueta y autocomplete).",
+        "3. Nunca se pulsan botones de firma (Firmar, AutoFirma, Cl@ve Firma, Sign).",
+        "4. Los botones que presentan (enviar, presentar, registrar, solicitar, confirmar, finalizar, tramitar, pagar, aceptar) exigen --confirm. Sin él: código 2 confirmation_required y una captura de lo que se va a presentar para enseñarla.",
+        "5. Adjuntar archivos lo hace la persona en la ventana.",
+        "6. Fuera de los dominios de la sede del trámite, la sesión pasa a outside y no hace nada más.",
+        "7. La URL de conexión del navegador (en Browserbase lleva una clave) nunca sale en la salida: vive en un fichero 0600 que close borra con el perfil y las capturas. Una sesión caducada (20 minutos por defecto, de 5 a 60) se cierra sola.",
+        "8. Los campos del formulario no están escritos a mano: se leen en vivo (etiqueta, tipo, opciones, obligatorio), porque detrás de Cl@ve no se puede mirar sin identificarse y las sedes cambian.",
+        "9. Una acción por comando, sin bucles ni reintentos de clic. Si un clic no cambia la página, se dice y se para.",
+        "10. Sin navegador disponible: código 6 browser_unavailable y el handoff, que siempre funciona."
+      ]
+    }
+  ],
+  "meta": {
+    "source": "tramitar",
+    "source_url": "local://alicante-cli/tramitar",
+    "retrieved_at": "2026-12-16T09:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 30,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

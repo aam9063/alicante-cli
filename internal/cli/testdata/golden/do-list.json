@@ -1,0 +1,15 @@
+{
+  "schema_version": "1",
+  "data": [],
+  "meta": {
+    "source": "tramitar",
+    "source_url": "local://alicante-cli/tramitar",
+    "retrieved_at": "2026-12-16T09:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 30,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "Ningún trámite está en el catálogo todavía: cada uno entra solo después de recorrerlo de verdad con el propietario identificado."
+  }
+}
