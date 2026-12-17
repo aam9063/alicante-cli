@@ -3,7 +3,9 @@
 // footer. It renders only what a person at a terminal sees: no banner and
 // no colour ever reach a pipe, CI or an agent, and the package holds no
 // business logic — the cli package hands in the index and the usage lines
-// through the composition root (AGENTS.md §5.1).
+// through the composition root (AGENTS.md §5.1), and both the screens
+// below the index and the search of TUI-03 read through the functions that
+// composition root installs over internal/app.
 package tui
 
 import (
@@ -17,9 +19,18 @@ import (
 // until the person quits and reports the process exit code: 0 on a normal
 // quit, 1 when the program cannot start. The cli package calls it through
 // the composition root (cmd/alicante) only after checking that both stdio
-// ends are terminals and that the JSON contract flags are unset (S8).
+// ends are terminals and that the JSON contract flags are unset (S8). The
+// search screen of TUI-03 reads through the use-case layer too: when the
+// options carry no searcher, Run installs the default one over internal/app
+// and closes its App when the program ends.
 func Run(stdin io.Reader, stdout, stderr io.Writer, sections []Section, usage func(string) string, opts ...Option) int {
-	p := tea.NewProgram(NewHome(sections, usage, opts...), tea.WithInput(stdin), tea.WithOutput(stdout))
+	m := NewHome(sections, usage, opts...)
+	if model, ok := m.(*homeModel); ok && model.search == nil {
+		searcher, closeSearcher := defaultSearcher(sections)
+		defer closeSearcher()
+		model.search = searcher
+	}
+	p := tea.NewProgram(m, tea.WithInput(stdin), tea.WithOutput(stdout))
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintf(stderr, "alicante: la interfaz no pudo abrirse: %v\n", err)
 		return 1

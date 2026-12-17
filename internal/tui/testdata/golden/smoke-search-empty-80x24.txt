@@ -1,0 +1,7 @@
+
+  Buscar: terrazas ruido
+
+  Sin resultados.
+
+  La búsqueda lee el índice local: si no hay resultados, ejecuta `alicante regs sync` para llenarlo.
+  ↑/↓  mover       enter  abrir       esc  cerrar       q  salir
