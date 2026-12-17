@@ -1,0 +1,7 @@
+Captura · sesión 0123456789abcdef0123456789abcdef · trámite tramen-de-prueba
+
+Captura guardada en: <sesiones>/0123456789abcdef0123456789abcdef/capturas/captura-20261217-103000.000000000.png
+Fase: form
+Ahora toca: Rellena los campos del formulario y revisa, con una captura, el botón que presenta antes de pulsarlo con --confirm.
+
+Fuente: tramitar · Ayuntamiento de Alicante · consultado hace menos de un minuto

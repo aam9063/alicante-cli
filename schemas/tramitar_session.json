@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/tramitar_session.json",
+  "title": "Tramitar session",
+  "description": "One tramitar browser session, the answer of `procedures do start ID` (ARRANQUE §5.5, TRAMITA-04). The id is the hex of 16 crypto/rand bytes and names the session directory (0700) under the app data dir; created_at and expires_at pin the TTL of tramitar.SessionTTL (20 minutes by default, 5 to 60), and a session past expires_at is cleaned up automatically and answered browser_unavailable (6). phase is the phase of the start page (identification, form, signature, receipt, page or outside). The connection URL of the browser never appears in any field (safeguard 7): it lives in the 0600 file of the session directory that only close reads back and deletes. live_url is the live view URL the person gave in ALICANTE_BROWSER_LIVE_URL, and only for a remote provider; it is absent for local, where the window opens on the person's own machine. An unknown trámite is a not_found error envelope (exit 4), never a session.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","tramite_id","tramite_name","provider","phase","created_at","expires_at","ttl_minutes","sede_domains"],
+  "properties": {
+    "id": {
+      "description": "the identifier of the session: 32 lowercase hex characters",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "tramite_id": {
+      "description": "the stable slug of the trámite the session drives",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "minLength": 1
+    },
+    "tramite_name": {
+      "description": "the human name of the trámite (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "provider": {
+      "description": "the browser backend of the session: local (window on this machine) or cdp (attached over DevTools); browserbase arrives with TRAMITA-06",
+      "type": "string",
+      "enum": ["local", "cdp"]
+    },
+    "phase": {
+      "description": "the phase of the page when the session was opened or last acted on",
+      "type": "string",
+      "enum": ["identification", "form", "signature", "receipt", "page", "outside"]
+    },
+    "created_at": {
+      "description": "when the session was opened, RFC 3339",
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "description": "when the session closes itself (safeguard 7), RFC 3339",
+      "type": "string",
+      "format": "date-time"
+    },
+    "ttl_minutes": {
+      "description": "the session lifetime in minutes: 5 to 60, 20 by default",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 60
+    },
+    "sede_domains": {
+      "description": "the hosts of the trámite's sede; outside them the session is outside and stops (safeguard 6)",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "live_url": {
+      "description": "the live view URL the person gave in ALICANTE_BROWSER_LIVE_URL, only for a remote provider; absent for local",
+      "type": "string",
+      "format": "uri"
+    }
+  }
+}

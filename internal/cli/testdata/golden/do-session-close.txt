@@ -1,0 +1,8 @@
+Cierre · sesión 0123456789abcdef0123456789abcdef · trámite tramen-de-prueba
+
+La sesión está cerrada y su directorio borrado.
+Se ha cerrado la sesión y se ha borrado todo: el perfil del navegador, las capturas y el fichero con la URL de conexión.
+Fase: form
+Ahora toca: El trámite se hace con la sesión abierta: abre otra con start cuando lo necesites.
+
+Fuente: tramitar · Ayuntamiento de Alicante · consultado hace menos de un minuto

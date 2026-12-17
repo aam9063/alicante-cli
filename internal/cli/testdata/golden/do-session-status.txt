@@ -1,0 +1,16 @@
+Sesión de tramitar · Trámite de prueba (tramen-de-prueba)
+
+Sesión: 0123456789abcdef0123456789abcdef
+Fase: form
+Página: https://sede.ejemplo.es/tramite/formulario
+Ahora toca: Rellena los campos del formulario y revisa, con una captura, el botón que presenta antes de pulsarlo con --confirm.
+Para la persona: Ya estás identificado. Dime qué datos pongo en cada campo o rellénalos tú; los campos se leen de la página y no se guardan.
+Campos:
+  - [f0] Nombre (input text, obligatorio)
+  - [f1] Apellidos (input text)
+  - [f2] Distrito (select) (opciones: Alicante, San Juan)
+Botones:
+  - Enviar
+  - Atrás
+
+Fuente: tramitar · Ayuntamiento de Alicante · consultado hace menos de un minuto

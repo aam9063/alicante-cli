@@ -22,6 +22,10 @@ import (
 // again; it never retries the click.
 const clickSettleTimeout = 5 * time.Second
 
+// terminateTimeout bounds the best-effort browser close of Terminate
+// (browser.go).
+const terminateTimeout = 3 * time.Second
+
 // settleJS is the settle probe: a body-existence check so the caller reads
 // the phase of the page the click navigated to. It runs only on a sede page
 // (JD-A-005): on an identification or outside page no script touches the

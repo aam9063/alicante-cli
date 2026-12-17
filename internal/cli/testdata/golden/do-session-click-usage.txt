@@ -1,0 +1,1 @@
+Uso: alicante procedures do click SESSION TEXT [--confirm].

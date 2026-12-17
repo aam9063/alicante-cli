@@ -213,6 +213,16 @@ type App struct {
 	// tramitarCDPEnv is the read of the CDP environment variable the auto
 	// mode consults; the tests replace it with WithTramitarCDPEnv.
 	tramitarCDPEnv func() string
+	// tramitarOpen is the browser factory of the tramitar sessions
+	// (TRAMITA-04); nil means browser.Open of internal/browser. The tests
+	// replace it with WithTramitarBrowserFactory, so the lifecycle is
+	// provable without Chrome.
+	tramitarOpen TramitarDriverFactory
+	// tramitarSessionsDir is the sessions root (TRAMITA-04); empty means
+	// `<datos>/sesiones` under the app data dir (XDG_DATA_HOME honoured).
+	// The tests inject a temporary one with WithTramitarSessionsDir, so no
+	// test ever writes the real data dir of the owner.
+	tramitarSessionsDir string
 }
 
 // Option configures the app in tests and composition roots.

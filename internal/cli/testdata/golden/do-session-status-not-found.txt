@@ -1,0 +1,1 @@
+La sesión «sesion-que-no-existe» no existe: mira las sesiones que abriste en esta máquina o abre una nueva con start.
