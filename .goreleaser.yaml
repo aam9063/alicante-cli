@@ -48,10 +48,10 @@ archives:
       - LICENSE
       - CHANGELOG.md
 
-checksums:
+checksum:
   # scripts/install.sh downloads this file and verifies the archive sha256.
-  - name_template: "checksums.txt"
-    algorithm: sha256
+  name_template: "checksums.txt"
+  algorithm: sha256
 
 changelog:
   use: git

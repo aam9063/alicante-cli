@@ -40,6 +40,11 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Only consumed when the commented brews/scoops blocks of
+          # .goreleaser.yaml are enabled (they use
+          # {{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}); the release itself only
+          # needs GITHUB_TOKEN.
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
 
   # Optional Homebrew/Scoop publish. Runs after the release exists, never
   # fails it: without the secret, or without the tap/bucket repository, it
@@ -72,6 +77,19 @@ jobs:
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "packaging job: $reason"
+      - name: Download the checksums of the release
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          # The release lives in alicante-cli itself, so this step uses the
+          # default GITHUB_TOKEN: HOMEBREW_TAP_GITHUB_TOKEN is scoped to the
+          # tap/bucket repositories and is only for pushing to them.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          # The checksums the templates need, straight from the release
+          # goreleaser just published.
+          gh release download "$TAG" --repo aam9063/alicante-cli --pattern 'checksums.txt' --dir . --clobber
       - name: Publish the Homebrew formula and the Scoop manifest
         if: steps.gate.outputs.publish == 'true'
         env:
@@ -79,14 +97,11 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -eu
-          # 1. The checksums the templates need, straight from the release
-          #    goreleaser just published.
-          gh release download "$TAG" --repo aam9063/alicante-cli --pattern 'checksums.txt' --dir . --clobber
-          # 2. Render the templates of packaging/ with this tag and its
+          # 1. Render the templates of packaging/ with this tag and its
           #    checksums (see packaging/homebrew/README.md for the variables).
           bash packaging/render.sh "$TAG" "$(pwd)/packaged"
-          # 3. Push the rendered formula into the tap and the manifest into
-          #    the Scoop bucket.
+          # 2. Push the rendered formula into the tap and the manifest into
+          #    the Scoop bucket (this is what the tap token is for).
           git clone "https://x-access-token:${GH_TOKEN}@github.com/aam9063/homebrew-tap" tap-homebrew
           bash packaging/publish_homebrew.sh "$TAG" "$(pwd)/packaged" tap-homebrew
           if gh repo view aam9063/scoop-bucket --json name >/dev/null 2>&1; then
