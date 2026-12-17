@@ -86,7 +86,7 @@ Son todas las que registra `NewRegistry` sin `--allow-tramitar`, contadas desde 
 
 Divergencias honestas frente a la lista de §9 del ARRANQUE (el plan histórico):
 
-- §9 nombra `transit_arrivals`, `air` y `grua`-afines que hoy no existen con ese nombre; el registro real responde `bus_arrivals`, y `aire`/`grua` no tienen herramienta MCP todavía.
+- §9 nombra `transit_arrivals`, `air` y `grants_list` que hoy no existen con ese nombre en el registro (o no tienen herramienta MCP); el registro real responde `bus_arrivals`, y `aire`/`subvenciones` no tienen herramienta MCP todavía.
 - §9 no nombra varias que sí existen hoy (`zbe`, `water_outages`, `housing_*`, `sports_*`, `report_issue`, `lost_found`, `places`, `street`…). La lista de arriba es el registro; la de §9 es el plan de la v1.
 - `farmacias` de guardia (la fila 25 del índice) **no tiene herramienta MCP hoy**.
 

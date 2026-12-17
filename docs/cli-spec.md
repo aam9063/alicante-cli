@@ -102,7 +102,7 @@ Implementación: `internal/output/output.go`. Comportamiento exacto verificado e
 
 - `schema_version` se **fuerza** siempre a `"1"` (`output.SchemaVersion`), llame como llame el comando.
 - `data` es **siempre** un array; un resultado vacío imprime `"data": []` y el comando sale 0.
-- `meta` lleva exactamente estos ocho campos: `source`, `source_url`, `retrieved_at`, `published_at`, `age_seconds`, `stale`, `license`, `attribution`, `notice` (nueve contando `schema_version` fuera). Lo que la fuente no da queda `null` (P-04).
+- `meta` lleva exactamente estos nueve campos: `source`, `source_url`, `retrieved_at`, `published_at`, `age_seconds`, `stale`, `license`, `attribution`, `notice`. Lo que la fuente no da queda `null` (P-04).
 - `age_seconds` lo calcula `Meta.WithAge` de un reloj explícito (nunca `time.Now` dentro del paquete); una edad negativa (desfase de reloj) se recorta a 0; `retrieved_at` imparsable ⇒ `age_seconds: null`.
 - `stale` lo pone la capa de aplicación aplicando el TTL de cada fuente; `WithAge` no lo toca, de modo que la frescura no puede falsearse combinando ambos.
 - Con `--json` la salida es un único valor con sangría de dos espacios y newline final.
@@ -173,7 +173,7 @@ Implementación (`internal/cli/schema.go`, `internal/app/schema.go`), verificada
 - `alicante schema NOMBRE` escribe el documento byte por byte a stdout (el mismo fichero versionado en `schemas/`, incrustado en el binario; sin red).
 - Es la **excepción** del contrato: imprime el esquema, no el sobre de §6.1. `--json` y `--jsonl` se aceptan y no cambian nada.
 - Sin nombre (o con más de uno): error de uso que lista los disponibles; observado con el binario, sale 2 con `Indica el esquema: `alicante schema NOMBRE`, por ejemplo `alicante schema envelope`.` en stderr.
-- Los esquemas viven en `schemas/*.json` (por ejemplo `envelope.json`, `appointment.json`, `edict.json`, `handoff.json`); la validación de salida real contra ellos la hace `make golden`.
+- Los esquemas viven en `schemas/*.json` (por ejemplo `envelope.json`, `appointment.json`, `notice.json`, `handoff.json`); la validación de salida real contra ellos la hace `make golden`.
 
 ## 8. stdout vs stderr
 
