@@ -216,6 +216,116 @@ func TestTramitarPlanCLIDescribesTheSession(t *testing.T) {
 	}
 }
 
+// TestTramitarPlanRulesAreTheSafeguardsVerbatim is the runtime pin of the
+// review: for the three modes built from an injected entry, Plan.Rules is
+// tramitar.Safeguards() element by element (same order and same text), and
+// the identification domains of the agent plan carry
+// tramitar.IdentificationDomains() in order. The hardcoded sample in
+// internal/cli/do_test.go (schema test only) can never drift from these.
+func TestTramitarPlanRulesAreTheSafeguardsVerbatim(t *testing.T) {
+	for _, browser := range []string{"none", "agent", "cli"} {
+		a := tramitarApp([]catalog.Entry{fakeTramitarEntry()}, "")
+		res, err := a.TramitarPlan(context.Background(), TramitarPlanQuery{ID: "tramen-de-prueba", Browser: browser})
+		if err != nil {
+			t.Fatalf("TramitarPlan(%s): %v", browser, err)
+		}
+		want := tramitar.Safeguards()
+		if len(res.Plan.Rules) != len(want) {
+			t.Fatalf("mode %s carries %d rules, want the %d safeguards", browser, len(res.Plan.Rules), len(want))
+		}
+		for i := range want {
+			if res.Plan.Rules[i] != want[i] {
+				t.Errorf("mode %s rule %d drifted: got %q, want %q", browser, i, res.Plan.Rules[i], want[i])
+			}
+		}
+		if browser == "agent" {
+			base := tramitar.IdentificationDomains()
+			j := 0
+			for _, d := range res.Plan.IdentificationDomains {
+				if j < len(base) && d == base[j] {
+					j++
+				}
+			}
+			if j != len(base) {
+				t.Errorf("mode agent does not carry the policy identification domains in order: %v", res.Plan.IdentificationDomains)
+			}
+		}
+	}
+}
+
+// TestTramitarPlanDeduplicatesIdentificationDomains: an extra that repeats a
+// domain of the policy base appears once, and the order of the base and the
+// remaining extras holds (first appearance wins).
+func TestTramitarPlanDeduplicatesIdentificationDomains(t *testing.T) {
+	e := fakeTramitarEntry()
+	e.IdentificationDomains = []string{"clave.gob.es", "id.ejemplo.es", "otro.ejemplo.es"}
+	a := tramitarApp([]catalog.Entry{e}, "")
+	res, err := a.TramitarPlan(context.Background(), TramitarPlanQuery{ID: "tramen-de-prueba", Browser: "agent"})
+	if err != nil {
+		t.Fatalf("TramitarPlan: %v", err)
+	}
+	domains := res.Plan.IdentificationDomains
+	count := 0
+	for _, d := range domains {
+		if d == "clave.gob.es" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("clave.gob.es appears %d times, want exactly once: %v", count, domains)
+	}
+	seen := map[string]bool{}
+	for _, d := range domains {
+		if seen[d] {
+			t.Errorf("domain %q repeats: %v", d, domains)
+		}
+		seen[d] = true
+	}
+	// The extras that are not in the base keep their relative order at the end.
+	last := domains[len(domains)-2:]
+	if last[0] != "id.ejemplo.es" || last[1] != "otro.ejemplo.es" {
+		t.Errorf("the extras lost their order: %v", domains)
+	}
+}
+
+// TestTramitarPlanHandoffUsesTheEntryMethodsAndAlternatives: an entry that
+// declares its methods and alternatives shapes the handoff of §6.4 with
+// them; the default entry keeps the two sede methods and no alternatives.
+func TestTramitarPlanHandoffUsesTheEntryMethodsAndAlternatives(t *testing.T) {
+	e := fakeTramitarEntry()
+	e.Methods = []string{catalog.MethodCertificate}
+	e.Alternatives = []catalog.Alternative{{Method: catalog.MethodClave, URL: "https://clave.ejemplo.es"}}
+	a := tramitarApp([]catalog.Entry{e}, "")
+	res, err := a.TramitarPlan(context.Background(), TramitarPlanQuery{ID: "tramen-de-prueba", Browser: "none"})
+	if err != nil {
+		t.Fatalf("TramitarPlan with declared methods: %v", err)
+	}
+	h := res.Plan.Handoff
+	if h == nil {
+		t.Fatal("mode none answers no handoff")
+	}
+	if len(h.Methods) != 1 || h.Methods[0] != "certificate" {
+		t.Errorf("handoff methods = %v, want the declared [certificate]", h.Methods)
+	}
+	if len(h.Alternatives) != 1 || h.Alternatives[0].Method != "clave" || h.Alternatives[0].URL != "https://clave.ejemplo.es" {
+		t.Errorf("handoff alternatives not mapped from the entry: %v", h.Alternatives)
+	}
+	// The default path: the entry carries nothing and the handoff keeps the
+	// two methods of the sede with an empty alternatives array.
+	def := tramitarApp([]catalog.Entry{fakeTramitarEntry()}, "")
+	res, err = def.TramitarPlan(context.Background(), TramitarPlanQuery{ID: "tramen-de-prueba", Browser: "none"})
+	if err != nil {
+		t.Fatalf("TramitarPlan default path: %v", err)
+	}
+	h = res.Plan.Handoff
+	if len(h.Methods) != 2 || h.Methods[0] != output.MethodClave || h.Methods[1] != output.MethodCertificate {
+		t.Errorf("default handoff methods = %v, want [clave certificate]", h.Methods)
+	}
+	if len(h.Alternatives) != 0 {
+		t.Errorf("default handoff carries %d alternatives, want none", len(h.Alternatives))
+	}
+}
+
 // TestTramitarPlanAutoFollowsTheConfiguredProvider: auto behaves like none
 // when nothing is configured and like cli when ALICANTE_BROWSER_CDP carries
 // an endpoint (L3).

@@ -240,16 +240,15 @@ func (a *App) TramitarPlan(_ context.Context, q TramitarPlanQuery) (TramitarPlan
 		return TramitarPlanResult{}, err
 	}
 	plan := TramitarPlan{
-		ID:       e.ID,
-		Name:     e.Name,
-		Mode:     mode,
-		StartURL: e.StartURL,
-		Steps:    []string{},
-		IdentificationDomains: append(append([]string{}, tramitar.IdentificationDomains()...),
-			nonNilStrings(e.IdentificationDomains)...),
-		SedeDomains:   nonNilStrings(e.SedeDomains),
-		DataToPrepare: nonNilStrings(e.DataToPrepare),
-		Rules:         tramitar.Safeguards(),
+		ID:                    e.ID,
+		Name:                  e.Name,
+		Mode:                  mode,
+		StartURL:              e.StartURL,
+		Steps:                 []string{},
+		IdentificationDomains: tramitarPlanIdentificationDomains(e),
+		SedeDomains:           nonNilStrings(e.SedeDomains),
+		DataToPrepare:         nonNilStrings(e.DataToPrepare),
+		Rules:                 tramitar.Safeguards(),
 	}
 	switch mode {
 	case TramitarBrowserNone:
@@ -265,11 +264,11 @@ func (a *App) TramitarPlan(_ context.Context, q TramitarPlanQuery) (TramitarPlan
 
 // tramitarCDPEnv reads the CDP endpoint variable; it is a field on App so the
 // tests inject it.
+// tramitarResolveMode resolves the --browser value of §5.5: empty means
+// auto, an unknown value is a usage error, and auto is cli when a CDP
+// endpoint is configured and none otherwise (L3).
 func tramitarResolveMode(browser string, cdpEnv func() string) (string, error) {
 	mode := strings.ToLower(strings.TrimSpace(browser))
-	if mode == "" {
-		mode = TramitarBrowserAuto
-	}
 	if mode == "" {
 		mode = TramitarBrowserAuto
 	}
@@ -313,12 +312,44 @@ func tramitarUnknownID(entries []catalog.Entry, id string) error {
 }
 
 // handoffOf builds the handoff of §6.4 for a trámite the caller will do in
-// its own window: the start URL, the literal instruction and the two methods
-// the sede accepts.
+// its own window: the start URL, the literal instruction and the methods of
+// the sede. The entry can declare its own methods and alternatives when the
+// walkthrough saw them; without them the handoff keeps the two default
+// methods and an empty alternatives array.
 func handoffOf(e catalog.Entry) output.Handoff {
-	return output.NewHandoff(e.StartURL, tramitarHandoffInstructions,
-		[]string{output.MethodClave, output.MethodCertificate},
+	methods := []string{output.MethodClave, output.MethodCertificate}
+	if len(e.Methods) > 0 {
+		methods = append([]string(nil), e.Methods...)
+	}
+	h := output.NewHandoff(e.StartURL, tramitarHandoffInstructions, methods,
 		output.LevelHigh, output.ClaveUnknown)
+	if len(e.Alternatives) > 0 {
+		alternatives := make([]output.Alternative, 0, len(e.Alternatives))
+		for _, a := range e.Alternatives {
+			alternatives = append(alternatives, output.Alternative{Method: a.Method, URL: a.URL})
+		}
+		h.Alternatives = alternatives
+	}
+	return h
+}
+
+// tramitarPlanIdentificationDomains joins the identification base of the
+// policy with the extras of the entry, deduplicated in order of first
+// appearance: the extras can only widen the base, and a domain named twice
+// does not need two lines.
+func tramitarPlanIdentificationDomains(e catalog.Entry) []string {
+	all := append(append([]string{}, tramitar.IdentificationDomains()...),
+		nonNilStrings(e.IdentificationDomains)...)
+	seen := make(map[string]bool, len(all))
+	out := make([]string, 0, len(all))
+	for _, d := range all {
+		if seen[d] {
+			continue
+		}
+		seen[d] = true
+		out = append(out, d)
+	}
+	return out
 }
 
 // tramitarAgentSteps are the steps of an agent that moves its own browser

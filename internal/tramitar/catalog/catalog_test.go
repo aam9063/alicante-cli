@@ -45,23 +45,24 @@ func TestLookupOfEmptyCatalog(t *testing.T) {
 	}
 }
 
-// TestLookupFindsTheInjectedShape: Lookup and All agree on the same equality
-// rule (whole id, exact match), proved here with a hand-built table the
-// helper reads through All semantics.
+// TestLookupMatchesWholeIDOnly pins the match rule over a hand-built slice
+// through the same helper Lookup calls, so the rule is provable while the
+// registry is still empty: the whole id, exact, never a prefix and never
+// case-folded, and an empty id never matches.
 func TestLookupMatchesWholeIDOnly(t *testing.T) {
-	// The registry itself stays empty; this test pins the semantics of
-	// Lookup against the registration contract by rebuilding it locally.
-	// It exercises the same comparison the helper makes: equality of the
-	// whole id, never a prefix and never folded.
-	entry := validEntry()
-	if entry.ID == "" {
-		t.Fatal("the probe needs an id")
+	entries := []Entry{validEntry()}
+	e, ok := lookupIn(entries, "tramen-de-prueba")
+	if !ok || e.ID != "tramen-de-prueba" {
+		t.Errorf("the exact id must be found, got ok=%v entry=%v", ok, e)
 	}
-	if _, ok := Lookup("tramen-de-prue"); ok {
-		t.Error("Lookup must match the whole id, never a prefix")
+	if _, ok := lookupIn(entries, "tramen-de-prue"); ok {
+		t.Error("a prefix of the id must not be found: matching is by the whole id")
 	}
-	if _, ok := Lookup("TRAMEN-DE-PRUEBA"); ok {
-		t.Error("Lookup must match the id exactly, never folded")
+	if _, ok := lookupIn(entries, "TRAMEN-DE-PRUEBA"); ok {
+		t.Error("the id must not be matched case-folded")
+	}
+	if _, ok := lookupIn(entries, ""); ok {
+		t.Error("an empty id must not be found")
 	}
 }
 
@@ -140,5 +141,51 @@ func TestValidateRejectsNoSedeDomain(t *testing.T) {
 	e.SedeDomains = []string{"   "}
 	if err := e.Validate(); err == nil {
 		t.Error("an entry whose only sede domain is blank must not validate")
+	}
+}
+
+// TestValidateAcceptsDeclaredMethodsAndAlternatives: an entry that declares
+// its identification methods and alternatives (the values a real walkthrough
+// can name) validates when every method is one of the allowed and every
+// alternative URL is https.
+func TestValidateAcceptsDeclaredMethodsAndAlternatives(t *testing.T) {
+	e := validEntry()
+	e.Methods = []string{MethodCertificate, MethodClave}
+	e.Alternatives = []Alternative{
+		{Method: MethodCertificate, URL: "https://sede.ejemplo.es/con-certificado"},
+		{Method: MethodClave},
+	}
+	if err := e.Validate(); err != nil {
+		t.Fatalf("an entry with valid methods and alternatives must validate, got: %v", err)
+	}
+}
+
+func TestValidateRejectsAnUnknownMethod(t *testing.T) {
+	e := validEntry()
+	e.Methods = []string{MethodClave, "token"}
+	if err := e.Validate(); err == nil {
+		t.Error("a method outside clave/certificate must not validate")
+	}
+}
+
+func TestValidateRejectsAnUnknownAlternativeMethod(t *testing.T) {
+	e := validEntry()
+	e.Alternatives = []Alternative{{Method: "app"}}
+	if err := e.Validate(); err == nil {
+		t.Error("an alternative whose method is outside clave/certificate must not validate")
+	}
+}
+
+func TestValidateRejectsAnAlternativeWithoutHTTPS(t *testing.T) {
+	for _, bad := range []string{
+		"http://sede.ejemplo.es",
+		"sede.ejemplo.es",
+		"https://",
+	} {
+		e := validEntry()
+		e.Alternatives = []Alternative{{Method: MethodClave, URL: bad}}
+		if err := e.Validate(); err == nil {
+			t.Errorf("an alternative URL %q must not validate: it has to be https with host", bad)
+		}
 	}
 }

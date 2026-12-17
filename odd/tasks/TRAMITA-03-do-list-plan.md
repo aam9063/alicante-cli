@@ -207,3 +207,73 @@ L4 (implementación T1-T3, escritor gentle-ai-worker, 2026-12-16):
   con la regla del recorrido y vacío, S9 códigos 2/4 observados, S10
   alcance del dueño respetado, S11 archtest y registry_test de MCP en
   verde). MCP-04 queda fuera: no se registra ninguna herramienta MCP.
+
+L5 (corrección de la revisión adversaria jd-judge-a, escritor
+
+gentle-ai-worker, 2026-12-17):
+
+- JD-A-001 (drift de las salvaguardas) cerrado. Nueva clavija verbatim en
+  `internal/app/tramitar_test.go` (`TestTramitarPlanRulesAreTheSafeguardsVerbatim`):
+  para los tres modos (`none`, `agent`, `cli`) construidos con la entrada
+  falsa inyectada, `Plan.Rules` es `tramitar.Safeguards()` elemento a
+  elemento (mismo orden y mismo texto) y los dominios de identificación
+  del plan `agent` llevan `tramitar.IdentificationDomains()` en orden.
+  El comentario de la copia fija de `internal/cli/do_test.go`
+  (`tramitarSampleRules`) dice ahora que la muestra sirve solo para el
+  test de esquema (la regla de capas impide a `internal/cli` importar
+  `internal/tramitar`) y que la clavija de ejecución vive en
+  `internal/app`. RED no observable de comportamiento: el runtime ya
+  leía `tramitar.Safeguards()`, así que la clavija nace en verde; su
+  valor es cerrar el agujero (un futuro cambio a mano en la copia del
+  CLI o un cambio del runtime ya no pueden pasar desapercibidos).
+- JD-A-002 (`TestLookupMatchesWholeIDOnly` vacuo) cerrado. La
+  coincidencia se extrajo a `lookupIn(entries []Entry, id string)
+  (Entry, bool)` en `internal/tramitar/catalog/catalog.go` y `Lookup(id)`
+  la llama con `All()`; el test reescrito ejercita `lookupIn` sobre una
+  tabla a mano: el id exacto se encuentra, el prefijo «tramen-de-prue»
+  no, «TRAMEN-DE-PRUEBA» con otra caja no (sin plegado de caja) y el id
+  vacío no. RED observado: `go test ./internal/tramitar/catalog/`
+  fallaba de compilación (undefined: lookupIn).
+- JD-A-003 (métodos y alternativas fijados a mano) cerrado.
+  `catalog.Entry` gana `Methods []string` (solo «clave» y «certificate»,
+  constantes `catalog.MethodClave`/`catalog.MethodCertificate`) y
+  `Alternatives []Alternative` con
+  `type Alternative struct { Method string; URL string }`; `Validate`
+  comprueba, cuando van presentes, que cada método es de los permitidos,
+  que `Alternative.Method` lo es y que su URL es https con host cuando va
+  puesta; `handoffOf` usa `entry.Methods` cuando no está vacío (si no,
+  los dos métodos por defecto) y convierte `entry.Alternatives` a la
+  forma `output.Handoff` cuando la entrada lleva. Test nuevo en app
+  (`TestTramitarPlanHandoffUsesTheEntryMethodsAndAlternatives`) con una
+  entrada que declara `[certificate]` y una alternativa `clave` mapeada,
+  y el camino por defecto (los dos métodos, sin alternativas); cuatro
+  tests nuevos en el catálogo para los invariantes. RED observado:
+  compilación (undefined: Entry.Methods/Alternative/MethodClave/…).
+- JD-A-004 cerrado: retirado el bloque `if mode == ""` duplicado e
+  inalcanzable de `tramitarResolveMode` (comprobación estructural; sin
+  comportamiento observable que testear).
+- JD-A-005 cerrado: los dominios de identificación del plan se deduplican
+  preservando el orden de primera aparición
+  (`tramitarPlanIdentificationDomains` en `internal/app/tramitar.go`).
+  RED observado de comportamiento con la ayuda ya compilada:
+  `go test ./internal/app -run
+  TestTramitarPlanDeduplicatesIdentificationDomains` fallaba porque
+  `clave.gob.es` aparecía dos veces; en verde aparece exactamente una y
+  los extras conservan su orden relativo.
+- JD-A-006 cerrado: la línea Fuente de la fila `do` de
+  `docs/feature-map.md` dice ahora que el catálogo es local hoy (`do
+  list` y `do plan` se sirven del catálogo local, sin contacto con
+  `bpm.alicante.es` hasta las sesiones de TRAMITA-04), sin quitar la
+  referencia legal SRC-BPM ni su estado pendiente de firma.
+- Validación observada: `gofmt -w` en los paquetes tocados y
+  `gofmt -l internal/` limpio; `go vet ./internal/app/...
+  ./internal/cli/... ./internal/tramitar/...` limpio; `staticcheck` en
+  los mismos paquetes limpio (tras un S1010 del propio test nuevo);
+  `go test ./internal/app/... ./internal/cli/... ./internal/tramitar/...
+  ./internal/archtest/... -count=1` ok (app 3.3s, cli 38.6s, tramitar
+  0.26s, catalog 0.26s, archtest 12.1s); goldens de `internal/cli` en
+  verde sin regenerar (el esquema no cambia: `methods` no lleva enum y
+  las alternativas ya estaban en la forma del handoff §6.4);
+  `bash scripts/lint_comments.sh` OK; `make build` ok y
+  `ALICANTE_FIXTURES=1 bin/alicante procedures do list --json` exit 0
+  con la lista vacía y su notice.
