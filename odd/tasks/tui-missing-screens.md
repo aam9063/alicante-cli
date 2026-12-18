@@ -32,7 +32,7 @@ No se añaden escrituras ni capacidades nuevas a la interfaz.
 - TUI-04 · S1–S5 · escritor `gentle-ai-worker` · NORMATIVA Y PUBLICACIONES: pantallas TUI de `urbanismo`, `boletin`, `noticias` y `agenda` en `cmd/alicante/screens.go` (lectura vía `internal/app`, `metaNote`, estados vacíos y notice honestos, sin escrituras), tests en `cmd/alicante/screens_test.go` con fuentes falsas (sin red), `docs/feature-map.md` al día (filas «Pantalla TUI»), gate completo y review adversarial · commit: 346a2d7
 - TUI-05 · S1–S5 · EMPLEO PÚBLICO: pantalla TUI de `bolsas` (pools) · commit: 2e928f4
 - TUI-06 · S1–S5 · VIVIENDA: pantalla TUI de `vivienda` (programs/requirements/census/calls/promotions en lo que el loader permita) · commit: 24ecf5b
-- TUI-07 · S1–S5 · DEPORTES (1/2): pantallas TUI de `calendario`, `cursos`, `natacion`, `pista`, `entidades` (con caso de uso en `internal/app`; `reservar`/`escolar` siguen pendientes sin cuerpo, no) · commit: (pendiente)
+- TUI-07 · S1–S5 · DEPORTES (1/2): pantallas TUI de `calendario`, `cursos`, `natacion`, `pista`, `entidades` (con caso de uso en `internal/app`; `reservar`/`escolar` siguen pendientes sin cuerpo, no) · commit: 596012e
 - TUI-07B · S1–S5 · DEPORTES (2/2): pantallas TUI de `instalaciones`, `cuenta`, `precios`, `devoluciones` · commit: (pendiente)
 - TUI-08 · S1–S6 · AYUNTAMIENTO Y DINERO PÚBLICO: `pleno`, `contratos`, `subvenciones`, `presupuesto`, `tributos`, `plazo`, `inhabiles` · commit: (pendiente)
 - TUI-09 · S1–S5 · CIUDAD: `bus`, `tram`, `aire`, `playas` (`parking` pendiente de MOV-03, no) · commit: (pendiente)
