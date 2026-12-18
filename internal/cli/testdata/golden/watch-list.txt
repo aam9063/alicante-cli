@@ -4,7 +4,7 @@ vigilancia-notice-ordenanza
   Tipo: notice · Periodo: cada 30m0s
   Asunto: ordenanza · Sinks: stdout, file
 vigilancia-water-calle
-  Tipo: water · fuente pendiente (DIA-04) · Periodo: cada 6h0m0s
+  Tipo: water · sin sonda (la concesionaria no publica una lista de cortes: la página es solo handoff (mapa y teléfono, DIA-04)) · Periodo: cada 6h0m0s
   Asunto: calle propia · Sinks: stdout
 
 Estado local (id y hash de la última entrada vista en la base local) · consultado hace 1 min · El estado de las vigilancias vive en la base local: solo el identificador y el hash de la última entrada vista.

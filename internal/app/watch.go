@@ -16,6 +16,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/filter"
 	"github.com/aam9063/alicante-cli/internal/output"
 	depweb "github.com/aam9063/alicante-cli/internal/source/dep-web"
+	"github.com/aam9063/alicante-cli/internal/source/eco"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/perdidos"
@@ -51,6 +52,11 @@ func WatchSubjectShape(k WatchKind) (WatchSubjectKind, bool) { return watch.Subj
 // WatchPendingTask reports the pending task of a kind whose source does not
 // exist yet (L3), so the CLI can name it without importing internal/watch.
 func WatchPendingTask(k WatchKind) (string, bool) { return watch.PendingTask(k) }
+
+// WatchPendingNote reports the honest reason a known kind has no probe
+// although no task is pending (water): the source publishes nothing to
+// watch, so no probe is invented (DEUDA-01 T3).
+func WatchPendingNote(k WatchKind) (string, bool) { return watch.PendingNote(k) }
 
 // The composition fields the App carries for the watch row live on the App
 // itself, so the whole watch wiring stays in one file (notices.go holds the
@@ -338,6 +344,10 @@ func (a *App) watchState() (watch.StateStore, error) {
 			a.watchStateErr = e
 			return
 		}
+		// The debug log of the resolution (AGENTS.md §2, DEUDA-01 S1): the
+		// file the watch_state rows live in, only the path, never the rows
+		// (D2: id + hash, nothing else).
+		output.Debugf("app: estado de las vigilancias en %s", paths.DataPath)
 		if err := paths.EnsureDirs(); err != nil {
 			e := errs.New(errs.TypeInternal, "No se pudo crear la carpeta de la base local del estado de las vigilancias.")
 			e.Detail = err.Error()
@@ -559,6 +569,45 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 				Title: fmt.Sprintf("Hueco libre de %s el %s a las %s", strings.ToUpper(spec.Subject), slot.Date, slot.Time),
 				URL:   citaBookingURL,
 			}}, nil
+		},
+		// ecopoint: the ecoparque page the `recycling` command serves
+		// (DIA-01, activated by DEUDA-01 T3). One entry per published
+		// location — the identifier the source derives from the location,
+		// the schedule sentence as its state, the location name as title
+		// and the page itself as URL (the P-07 pair) — narrowed over the
+		// location name folded, the way the other listing kinds do (the
+		// empty subject cannot reach a served kind: Spec.Validate demands
+		// one for SubjectGrep, and the guard keeps the probe honest if it
+		// is ever called directly). The weekly ecopoint calendar is NOT
+		// watched and no day is ever invented: the concesionaria publishes
+		// it as a PDF image with no text layer (S4 of DIA-01), so what this
+		// vigilance sees change is what the page publishes in text — the
+		// locations and their schedule; the waste lists take no part in
+		// the fingerprint. The first entry is the digest of the whole
+		// (filtered) set: the engine compares only the anchor (entries[0],
+		// S4), so a location added or removed, or a schedule that moves,
+		// delivers through the digest even when it is not the head of the
+		// list. A source that fails travels as its own typed error, never
+		// as silence.
+		"ecopoint": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
+			res, err := a.Recycling(ctx, RecyclingQuery{})
+			if err != nil {
+				return nil, err
+			}
+			subject := filter.Fold(spec.Subject)
+			out := make([]watch.Entry, 0, len(res.Parks))
+			for _, p := range res.Parks {
+				if spec.Subject != "" && !strings.Contains(filter.Fold(p.Location), subject) {
+					continue
+				}
+				out = append(out, watch.Entry{
+					ID:    p.ID,
+					State: p.Hours,
+					Title: p.Location,
+					URL:   eco.PageURL,
+				})
+			}
+			return sportsWithDigest("Ecoparque y ecopuntos de Alicante", eco.PageURL, out), nil
 		},
 		// notice: the edictos feed, one entry per edict (P-07 pair only).
 		"notice": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {

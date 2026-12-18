@@ -169,26 +169,38 @@ func TestRunClosedFailureLeavesState(t *testing.T) {
 }
 
 // TestRunPendingSourceNamesTask pins L3: a registered kind whose source is
-// pending fails closed naming the task, and no probe of any kind runs.
+// pending fails closed naming the task, a kind whose task is done but whose
+// source publishes nothing to watch (water, DIA-04) fails closed naming its
+// note, and no probe of any kind runs for either.
 func TestRunPendingSourceNamesTask(t *testing.T) {
 	probed := false
 	r, _ := runnerFor(func(context.Context, Spec) ([]Entry, error) {
 		probed = true
 		return nil, nil
 	}, func(Event) error { return nil })
-	for _, c := range []struct{ kind, task string }{
-		{"ecopoint", "DIA-01"},
+	for _, c := range []struct{ kind, want string }{
 		{"water", "DIA-04"},
 		{"sports-school", "ola 5C (DEP-05)"},
 	} {
 		spec := Spec{ID: "w-" + c.kind, Kind: Kind(c.kind), Subject: "x", Every: 24 * time.Hour, Sinks: []string{"stdout"}}
 		_, err := r.Run(context.Background(), spec)
 		if err == nil {
-			t.Fatalf("%s: Run = nil, want the pending-source failure", c.kind)
+			t.Fatalf("%s: Run = nil, want the closed «nothing is consulted» failure", c.kind)
 		}
-		if !strings.Contains(err.Error(), c.task) {
-			t.Errorf("%s: error = %v, want it to name the task %s", c.kind, err, c.task)
+		if !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error = %v, want it to name %s", c.kind, err, c.want)
 		}
+	}
+	// water names its note, not a task that would bring a probe.
+	_, err := r.Run(context.Background(), Spec{ID: "w-water", Kind: "water", Subject: "x", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err == nil || !strings.Contains(err.Error(), "no tiene sonda") {
+		t.Errorf("water: error = %v, want it to say the kind has no probe", err)
+	}
+	// ecopoint probes today (DEUDA-01 T3): a run without its probe wired is
+	// a composition bug, the internal answer the engine pins.
+	_, err = r.Run(context.Background(), Spec{ID: "w-ecopoint", Kind: "ecopoint", Subject: "x", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err == nil || !strings.Contains(err.Error(), "no tiene sonda conectada") {
+		t.Errorf("ecopoint without a wired probe: error = %v, want the composition failure", err)
 	}
 	if probed {
 		t.Error("a probe ran for a pending kind, want none")

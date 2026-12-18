@@ -57,6 +57,12 @@ type kindRow struct {
 	// Pending names the task that brings the source, empty when the kind
 	// probes today.
 	Pending string
+	// Note is the honest reason a kind has no probe although no task is
+	// pending: its source exists but publishes nothing to watch, so no
+	// probe is invented and `watch run` answers with this note (water:
+	// the concesionaria publishes no outage list, DIA-04 is handoff only).
+	// Empty when the kind probes today or waits for a task.
+	Note string
 	// SubjectKind is the shape the subject of the kind takes, shown in
 	// `watch add` errors and `watch list` (the pending kinds register it
 	// too, L3).
@@ -101,8 +107,17 @@ var kinds = []kindRow{
 	{Kind: "bulletin", Min: Every6Hours, SubjectKind: SubjectGrep},
 	{Kind: "council", Min: Every6Hours, SubjectKind: SubjectGrep},
 	{Kind: "contracts", Min: Every6Hours, SubjectKind: SubjectGrep},
-	{Kind: "ecopoint", Min: Every1Day, Pending: "DIA-01", SubjectKind: SubjectGrep},
-	{Kind: "water", Min: Every6Hours, Pending: "DIA-04", SubjectKind: SubjectGrep},
+	// ecopoint probes today (DIA-01, activated by DEUDA-01 T3): the probe
+	// reads the ecoparque page through the `recycling` use case and
+	// prepends the digest entry the engine anchors on (S4). The subject
+	// narrows over the published location names.
+	{Kind: "ecopoint", Min: Every1Day, SubjectKind: SubjectGrep},
+	// water has no probe and none is invented (DIA-04, DEUDA-01 T3): the
+	// concesionaria publishes no outage list — its page is only the
+	// handoff (the ArcGIS dashboard link and the 900 phone, S6) — so the
+	// kind stays registered with its interval and its subject, and the
+	// note says honestly what `watch run` would (and would not) do.
+	{Kind: "water", Min: Every6Hours, Note: "la concesionaria no publica una lista de cortes: la página es solo handoff (mapa y teléfono, DIA-04)", SubjectKind: SubjectGrep},
 	{Kind: "taxes", Min: Every1Day, SubjectKind: SubjectNone},
 	{Kind: "service-online", Min: Every7Days, SubjectKind: SubjectGrep},
 	{Kind: "housing-promo", Min: Every1Day, SubjectKind: SubjectGrep},
@@ -162,6 +177,21 @@ func PendingTask(kind Kind) (task string, ok bool) {
 		return "", false
 	}
 	return r.Pending, true
+}
+
+// PendingNote reports the honest reason a known kind has no probe although
+// no task is pending (water): its source publishes nothing to watch, so the
+// run answers with the note instead of consulting anything. ok is false for
+// a kind that probes today (and for an unknown kind).
+func PendingNote(kind Kind) (note string, ok bool) {
+	r, found := rowOf(kind)
+	if !found {
+		return "", false
+	}
+	if r.Note == "" {
+		return "", false
+	}
+	return r.Note, true
 }
 
 // SubjectShape is the shape the --subject of one kind takes, for the help

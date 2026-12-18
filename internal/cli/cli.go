@@ -29,6 +29,13 @@ var RunTUI func(stdin io.Reader, stdout, stderr io.Writer, groups []IndexGroup, 
 // the TUI home (UX-01, S8) through the RunTUI hook the composition root
 // installs.
 func Main(version string, args []string, stdout, stderr io.Writer) int {
+	// The debug log of AGENTS.md §2 (DEUDA-01 S1): with ALICANTE_DEBUG on,
+	// every run says it is on and repeats its arguments, so a captured
+	// stderr explains what the run was. The line goes to the same stderr
+	// stream the other diagnostics use, never to stdout. With the variable
+	// unset this line disappears and the two streams stay byte for byte the
+	// ones of today.
+	output.DebugfTo(stderr, "alicante %s: argv %v", version, args)
 	root := New(version)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
