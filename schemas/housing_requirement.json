@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/housing_requirement.json",
+  "title": "HousingRequirements",
+  "description": "One item of the `housing requirements PROGRAMA` answer (VIV-01, SRC-PMVA): the published requirements of one municipal rental programme, grouped and cited — the page's own apartado, the common requirements of clause 9ª, the programme's specific apartado of clause 9ª and the clauses the bases publish around them. The item never asserts eligibility (AGENTS §5.1): the eligibility is the Patronato's or the Generalitat's decision, and it never stores income, household composition or the person's situation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "programme", "source", "source_url", "retrieved_at", "owner", "requirements"],
+  "properties": {
+    "id": {
+      "description": "the stable identifier of the programme asked for",
+      "type": "string",
+      "minLength": 1
+    },
+    "programme": {
+      "description": "the published name of the programme, verbatim",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "the source identifier of the documents (SRC-PMVA)",
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "description": "the canonical URL of the bases PDF the clauses are cited from",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "owner": {
+      "description": "the body that decides over the programme; never this command",
+      "type": "string",
+      "enum": ["PMVA", "EVha", "Ayuntamiento"]
+    },
+    "requirements": {
+      "description": "the published requirements, grouped by the document and the citation that names them",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["citation", "lines"],
+        "properties": {
+          "citation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["origin", "citation", "url"],
+            "properties": {
+              "origin": {
+                "description": "the document the requirements are published in",
+                "type": "string",
+                "enum": ["pagina_programas", "bases_generales"]
+              },
+              "citation": {
+                "description": "the human-readable citation: the published apartado for the page, the clause number for the bases",
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "lines": {
+            "description": "the published lines of the group, verbatim",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

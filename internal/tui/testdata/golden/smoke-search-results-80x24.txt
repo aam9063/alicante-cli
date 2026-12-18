@@ -1,0 +1,19 @@
+
+  Buscar: cita
+
+  Comandos
+
+  > 1  cita · CITAS Y TRÁMITES · atajo 1
+       Cita previa: huecos, reservar, anular
+
+  Normativa
+
+    2  Ordenanza reguladora de la contaminación acústica · artículo 23
+       Terrazas y veladores
+       (Título III · Capítulo II)
+       Las terrazas no podrán superar los límites de ruido que esta ordenanza fija.
+       alicante normativa show normativa-120 --article 23
+
+
+  La búsqueda lee el índice local: si no hay resultados, ejecuta `alicante regs sync` para llenarlo.
+  ↑/↓  mover       enter  abrir       esc  cerrar       q  salir

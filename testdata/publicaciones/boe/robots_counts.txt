@@ -1,0 +1,34 @@
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 16:44:30 GMT
+Last-Modified: Thu, 10 Dec 2026 10:13:41 GMT
+ETag: "6b1a7b55-7b3cb"
+Content-Security-Policy: default-src afirma://* ; script-src 'unsafe-inline' 'unsafe-eval' 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ ; frame-src 'self' https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/  afirma://* ; connect-src https://www.google.com/recaptcha/ 'self' ; img-src 'self' eur-lex.europa.eu data: ; style-src 'unsafe-inline' 'self' *.boe.es ; font-src 'self' ; child-src 'self'  www.youtube.com afirma://* ; object-src 'self'; media-src 'self' ; frame-ancestors 'self'
+X-Frame-Options: SAMEORIGIN
+Content-Type: text/plain; charset=utf-8
+Content-Length: 504779
+Age: 36
+Accept-Ranges: bytes
+Strict-Transport-Security: max-age=31536000
+
+
+== Resumen computado sobre el archivo completo (504.779 B, 14.395 líneas) ==
+User-agent lines:            1   (un único bloque `User-agent: *`)
+Disallow lines:          12.578  (todas `noindex` por documento o por ruta de búsqueda)
+Allow lines:                 4   (2 pares de excepciones puntuales: BOE-B-2018-20269 y BOE-A-2013-11511)
+Crawl-delay:                 0   (cero apariciones, mayúsculas/minúsculas incluidas)
+Sitemap:                     0   (cero apariciones)
+Comentario de separador: «# 1963 31153 4» (marcador de documento del generador)
+
+== Últimas 12 líneas del archivo (sin recortar) ==
+  Disallow: /*BOE-A-1967-18577$
+  Disallow: /*BOE-A-1967-18577&
+  Disallow: /*BOE-A-1967-18577.pdf
+  Disallow: /boe/dias/1967/11/09/
+  # 1963 31153 4
+  Disallow: /buscar/doc.php?id=BOE-B-1963-31153
+  Disallow: /buscar/act.php?id=BOE-B-1963-31153
+  Disallow: /diario_boe/txt.php?id=BOE-B-1963-31153
+  Disallow: /*BOE-B-1963-31153$
+  Disallow: /*BOE-B-1963-31153&
+  Disallow: /*BOE-B-1963-31153.pdf
+  Disallow: /boe/dias/1963/06/27/

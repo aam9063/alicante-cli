@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "cita-202612120900R1",
+      "source": "SRC-CITA",
+      "source_url": "https://citaprevia.alicante.es/citaprevia/api",
+      "retrieved_at": "2026-12-10T12:08:00Z",
+      "area_id": null,
+      "queue_id": null,
+      "code": "202612120900R1",
+      "date": null,
+      "time": null,
+      "office": null,
+      "status": null,
+      "document_masked": "***678Z*"
+    }
+  ],
+  "meta": {
+    "source": "SRC-CITA",
+    "source_url": "https://citaprevia.alicante.es/citaprevia/api",
+    "retrieved_at": "2026-12-10T12:08:00Z",
+    "published_at": null,
+    "age_seconds": 120,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "Simulación: no se ha anulado nada. Repite el comando con --confirm cuando quieras anular de verdad."
+  }
+}

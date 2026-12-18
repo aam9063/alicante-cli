@@ -1,0 +1,18 @@
+Instalaciones deportivas · 2 instalaciones
+
+ 1  Complejo de Piscinas Monte Tossal "José Antonio Chicoy"
+    Tipo: Instalaciones deportivas › Piscinas
+    Dirección: Calle Foguerer Romeu Zarandieta 2, 03005
+    Horario: El horario de baño libre se indica en el siguiente enlace: Horario Baño Libre Piscinas Municipales de Alicante
+    Horario: Lunes a viernes de 8:00h a 21:30h — PISCINA INTERIOR
+    Horario: CERRADA al baño libre. — PISCINA EXTERIOR
+    Horario publicado en: https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4
+ 2  Campo de Fútbol El Cabo
+    Tipo: Instalaciones deportivas › Campos de fútbol
+    Dirección: Calle Palangre 11, 03540
+    Horario: A consultar en la instalación o en las oficinas de la Concejalía.
+    Reserva: La ficha no ofrece reserva en línea: la reserva va por las oficinas
+    Reserva: Lugar y forma de reserva: En las Oficinas de la Concejalía de Deportes de Alicante.
+
+Fuente: Ayuntamiento de Alicante · sin fecha de consulta
+La fuente no publica el estado de apertura en vivo de las instalaciones: open_now es null en todas y no se calcula. Lo que publica es el horario de cada ficha y, para las piscinas, la noticia de horarios con sus fechas de entrada en vigor (enlazada en cada instalación): https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4

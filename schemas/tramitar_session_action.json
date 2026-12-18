@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/tramitar_session_action.json",
+  "title": "Tramitar session action",
+  "description": "The outcome of one tramitar session action: `procedures do fill SESSION --data JSON` (filled carries the fields written, in the order of --data, ref and label; the first policy rejection stops the rest), `procedures do click SESSION TEXT [--confirm]` (clicked and changed; a presenting button without --confirm is a confirmation_required error envelope, exit 2, a signature button a signature_button one, also exit 2), `procedures do shot SESSION` (shot is the path of the PNG inside the session directory) and `procedures do close SESSION` (closed is true and the whole session directory is deleted, profile, captures and 0600 connection file). next is what touches now in the phase the session is in; notice carries the honest note when the action did not do what its name says (for example a click whose page stayed identical, which is never retried, safeguard 9). changed is always present, false included (JD-A-008). The connection URL of the browser never appears in any field (safeguard 7).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["session_id","tramite_id","phase","next"],
+  "properties": {
+    "session_id": {
+      "description": "the identifier of the session the action ran in: 32 lowercase hex characters",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "tramite_id": {
+      "description": "the stable slug of the trámite the session drives",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "minLength": 1
+    },
+    "phase": {
+      "description": "the phase of the page after the action",
+      "type": "string",
+      "enum": ["identification", "form", "signature", "receipt", "page", "outside"]
+    },
+    "next": {
+      "description": "what touches now in this phase, for the caller",
+      "type": "string",
+      "minLength": 1
+    },
+    "filled": {
+      "description": "fill only: the fields written, in the order of --data; values are never echoed back",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref","label"],
+        "properties": {
+          "ref": { "description": "the ref of the live read that was written", "type": "string", "minLength": 1 },
+          "label": { "description": "the label the person sees", "type": "string" }
+        }
+      }
+    },
+    "clicked": {
+      "description": "click only: the text of the button pressed, once, without retries (safeguard 9)",
+      "type": "string",
+      "minLength": 1
+    },
+    "changed": {
+      "description": "click: whether the click changed the page — the URL and the text signature of the sede page are compared before and after, so a POST that comes back to the same URL counts as a change (JD-A-003); a page that stayed identical is said with a notice and the command stops; fill, shot and close always answer false",
+      "type": "boolean"
+    },
+    "shot": {
+      "description": "shot only: the path of the PNG inside the session directory",
+      "type": "string",
+      "minLength": 1
+    },
+    "closed": {
+      "description": "close only: true when the session directory is fully deleted",
+      "type": "boolean"
+    },
+    "notice": {
+      "description": "an honest note when the action did not do what its name says",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

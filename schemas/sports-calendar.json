@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-calendar.json",
+  "title": "SportsCalendar",
+  "description": "One date of the sports season timeline (DEP-01, SRC-DEP-WEB): the windows of the activities page (preinscripción, sorteo, pago, vacantes) and the deadline of each trámite of the listing of the Concejalía de Deportes. Every entry carries its source page, its literal text and the link; the year a window does not write is the one the season names, and a date without a year stays null. Nothing here preinscribes, enrols or books (ARRANQUE §6) and nothing here names a person.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "source_url", "kind", "title", "for", "season", "from", "to", "text", "url"],
+  "properties": {
+    "id": {
+      "description": "Stable identity of the entry in its source page.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "const": "SRC-DEP-WEB"
+    },
+    "source_url": {
+      "description": "The canonical URL of the page the entry was read from (P-05).",
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "description": "The window: the activities page publishes preinscripcion, sorteo, pago and vacantes; the trámites listing publishes tramite.",
+      "enum": ["preinscripcion", "sorteo", "pago", "vacantes", "matriculacion", "tramite"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "for": {
+      "description": "The audience the source names: personas, menores, entidades. An empty list means the source names nobody: the entry is for every audience and is not labelled an audience the source never wrote.",
+      "type": "array",
+      "items": { "enum": ["personas", "menores", "entidades"] }
+    },
+    "season": {
+      "description": "The season the page names for the entry (AAAA-AAAA); null when the page names none.",
+      "type": ["string", "null"]
+    },
+    "from": {
+      "description": "Start day (AAAA-MM-DD) as the source writes it; null when the source names no date.",
+      "type": ["string", "null"]
+    },
+    "to": {
+      "description": "End day (AAAA-MM-DD) as the source writes it; null when the source names none.",
+      "type": ["string", "null"]
+    },
+    "text": {
+      "description": "The literal sentence or plazo text of the entry, verbatim (P-04).",
+      "type": "string"
+    },
+    "url": {
+      "description": "The page of the entry: the activities page for its windows, the trámite sheet for a trámite row.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

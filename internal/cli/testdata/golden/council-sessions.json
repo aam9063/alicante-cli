@@ -1,0 +1,68 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "pleno-2026-11-26-s1",
+      "source": "SRC-PLENO",
+      "source_url": "https://w3.alicante.es/ayuntamiento/plenos/",
+      "retrieved_at": "2026-12-10T16:18:12+01:00",
+      "body": "pleno",
+      "number": null,
+      "kind": "ordinaria",
+      "date": "2026-11-26",
+      "agenda": null,
+      "stream_url": null,
+      "minutes_url": null
+    },
+    {
+      "id": "pleno-2026-10-08-s2",
+      "source": "SRC-PLENO",
+      "source_url": "https://w3.alicante.es/ayuntamiento/plenos/",
+      "retrieved_at": "2026-12-10T16:18:12+01:00",
+      "body": "pleno",
+      "number": null,
+      "kind": "extraordinaria",
+      "date": "2026-10-08",
+      "agenda": null,
+      "stream_url": null,
+      "minutes_url": null
+    },
+    {
+      "id": "pleno-2026-10-08-s3",
+      "source": "SRC-PLENO",
+      "source_url": "https://w3.alicante.es/ayuntamiento/plenos/",
+      "retrieved_at": "2026-12-10T16:18:12+01:00",
+      "body": "pleno",
+      "number": null,
+      "kind": "urgente",
+      "date": "2026-10-08",
+      "agenda": null,
+      "stream_url": null,
+      "minutes_url": "https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=2&fecha=08%2F10%2F2026&sesion=3"
+    },
+    {
+      "id": "pleno-2026-09-24-s1",
+      "source": "SRC-PLENO",
+      "source_url": "https://w3.alicante.es/ayuntamiento/plenos/",
+      "retrieved_at": "2026-12-10T16:18:12+01:00",
+      "body": "pleno",
+      "number": null,
+      "kind": "ordinaria",
+      "date": "2026-09-24",
+      "agenda": null,
+      "stream_url": null,
+      "minutes_url": "https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=2&fecha=24%2F09%2F2026&sesion=1"
+    }
+  ],
+  "meta": {
+    "source": "SRC-PLENO",
+    "source_url": "https://w3.alicante.es/ayuntamiento/plenos/",
+    "retrieved_at": "2026-12-10T16:18:12+01:00",
+    "published_at": null,
+    "age_seconds": 360,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "required": true,
+      "level": "person",
+      "methods": [
+        "web",
+        "phone"
+      ],
+      "url": "https://cofalicante.com/farmacias-de-guardia/",
+      "alternatives": null,
+      "instructions": "Abre el buscador oficial del Colegio, elige la localidad; si no responde, llama al [[TELEFONO_OCULTO]].",
+      "clave_status": "",
+      "checked_at": null
+    }
+  ],
+  "meta": {
+    "source": "EXT-FARMA",
+    "source_url": "https://cofalicante.com/farmacias-de-guardia/",
+    "retrieved_at": "2026-12-11T12:00:00+01:00",
+    "published_at": null,
+    "age_seconds": null,
+    "stale": false,
+    "license": null,
+    "attribution": "Colegio Oficial de Farmacéuticos de Alicante",
+    "notice": "El turno de guardia lo publica el Colegio Oficial de Farmacéuticos de Alicante y sus condiciones no permiten reutilizar su base de datos, así que este programa no la copia: abre el buscador oficial o llama al Colegio."
+  }
+}

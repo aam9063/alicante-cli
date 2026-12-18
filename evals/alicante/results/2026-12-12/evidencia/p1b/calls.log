@@ -1,0 +1,7 @@
+cita servicios --json
+cita servicios --area P --json
+buscar padrón --json
+acceder padron --json
+cita servicios --help
+tramites search empadronamiento --json
+tramites show 1747 --json

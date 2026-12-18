@@ -1,0 +1,13 @@
+Catálogo de trámites con navegador · 2 trámites
+
+Inscripción en actividades deportivas municipales · deportes-inscripcion-actividades
+    Inscripción en una actividad o curso de la Concejalía de Deportes con plazas libres desde la plataforma, con identificación de la persona; el trámite no queda registrado hasta pagar.
+    Inicio: https://w2.alicante.es/ciudadano/deportes/reservas/actividades/
+    Ten preparado: identificarse (certificado o usuario y clave); elegir una actividad con plazas libres; revisar periodo, horario y tarifa; tener a mano el importe
+
+Reserva de instalaciones deportivas municipales · deportes-reserva-instalaciones
+    Reserva de una pista o instalación deportiva municipal (pádel, vóley playa y demás) desde la plataforma de Deportes, con identificación de la persona; el trámite no queda registrado hasta pagar.
+    Inicio: https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/
+    Ten preparado: identificarse (certificado o usuario y clave); elegir fecha, instalación y horario disponibles; tener a mano el importe a pagar
+
+Fuente: tramitar · Ayuntamiento de Alicante · consultado hace menos de un minuto

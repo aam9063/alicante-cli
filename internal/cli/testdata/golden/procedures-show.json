@@ -1,0 +1,54 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "1793",
+      "source": "SRC-TRAMITES",
+      "source_url": "https://www.alicante.es/es/tramites/altas-y-cambios-domicilio-padron-municipal-habitantes",
+      "retrieved_at": "2026-12-10T12:48:00+01:00",
+      "title": "Altas y cambios de domicilio en el Padrón Municipal de Habitantes",
+      "area": "Padrón de habitantes",
+      "description": "Inscripción en el Padrón Municipal de Habitantes (tanto procedentes de otro municipio como por primera vez), y cambios de domicilio de personas ya empadronadas en Alicante. TRÁMITE POR MEDIOS ELECTRÓNICOS: la Ley 39/2015 generaliza los medios electrónicos.",
+      "documents": [
+        {
+          "title": "Todos los documentos a presentar tienen que estar en vigor y deben ser originales, salvo que se indique lo contrario.",
+          "url": null
+        },
+        {
+          "title": "D.N.I., Pasaporte o Permiso de Conducir (teniendo que acreditar el resto de datos obligatorios mediante otro documento).",
+          "url": null
+        }
+      ],
+      "places": [
+        "Oficina de Atención Ciudadana (OAC) 'Séneca'",
+        "Oficina de Atención Ciudadana (OAC) 'Labradores'"
+      ],
+      "online_url": "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES03&useClave=true",
+      "auth": "clave",
+      "handoff": {
+        "required": true,
+        "level": "high",
+        "methods": [
+          "clave",
+          "certificate"
+        ],
+        "url": "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES03&useClave=true",
+        "alternatives": [],
+        "instructions": "Abre este enlace e identifícate tú. Este programa no puede hacerlo por ti.",
+        "clave_status": "unknown",
+        "checked_at": null
+      }
+    }
+  ],
+  "meta": {
+    "source": "SRC-TRAMITES",
+    "source_url": "https://www.alicante.es/es/tramites/altas-y-cambios-domicilio-padron-municipal-habitantes",
+    "retrieved_at": "2026-12-10T12:48:00+01:00",
+    "published_at": null,
+    "age_seconds": 30,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

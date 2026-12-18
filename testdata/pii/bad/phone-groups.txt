@@ -1,0 +1,4 @@
+Teléfono con grupos de uno y dos dígitos (sintético): 612 34 56 78
+Prefijo +34: +34 612 34 56 78
+Fijo provincial con grupos de dos: 965 12 34 56
+Tres por tres como siempre: 600 123 123

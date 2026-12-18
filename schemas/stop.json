@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/stop.json",
+  "title": "Stop",
+  "description": "Public transport stop of the published timetable (ARRANQUE §4, MOV-02): one stop of the static GTFS the TRAM operator publishes, with the routes of the timetable that pass by it. Only the fields the GTFS publishes; the zone stays null when the feed leaves it out. Required stays at the §4 base four so the charter entity of internal/model (still the stub) validates too, as beach.json does until its task rewrites it; the strict shape of the row (MOV-02 T3) is pinned by the CLI tests that validate this schema against the real output of the command and by the end-to-end test over the capture.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "stop_id of the timetable."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Inventory source ID (SRC-MOV)."
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical URL of the GTFS feed."
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment the timetable was downloaded."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "stop_name, byte for byte."
+    },
+    "lat": {
+      "type": "number",
+      "description": "stop_lat, as the timetable publishes it."
+    },
+    "lon": {
+      "type": "number",
+      "description": "stop_lon, as the timetable publishes it."
+    },
+    "zone": {
+      "type": ["string", "null"],
+      "description": "zone_id (fare zone, with the TRAM ticket zone next to it); null when the feed leaves it out."
+    },
+    "routes": {
+      "type": "array",
+      "description": "Routes of the timetable that pass by the stop, ordered by short name.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","short_name","long_name","color","text_color"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "route_id of the timetable."
+          },
+          "short_name": {
+            "type": "string",
+            "description": "route_short_name (the line the person knows: 1, 2, 3, 4, 5, 9)."
+          },
+          "long_name": {
+            "type": "string",
+            "description": "route_long_name, byte for byte."
+          },
+          "color": {
+            "type": ["string", "null"],
+            "description": "route_color; null when the feed leaves it out."
+          },
+          "text_color": {
+            "type": ["string", "null"],
+            "description": "route_text_color; null when the feed leaves it out."
+          }
+        }
+      }
+    }
+  }
+}

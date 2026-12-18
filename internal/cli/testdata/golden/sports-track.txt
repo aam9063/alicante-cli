@@ -1,0 +1,16 @@
+Estadio de Atletismo "Joaquín Villar" · status
+Dirección: Calle Hondón de las Nieves
+Periodo del horario: general (--10-01 → --06-15)
+
+Horario publicado:
+  De lunes a domingo de 8:15h a 14:15h.
+  De lunes a jueves de 15:30h a 17:15h y de 18:45h a 21:45h.
+  Viernes de 15:30h a 21:45h.
+
+Aviso de la fuente:
+  (a partir del 2026-07-13)
+  El aforo máximo del gimnasio será de 24 personas.
+
+Protocolo de uso: https://www.alicante.es/sites/default/files/documentos/202601/protocolo_de_uso_del_estadio_de_atletismo_joaquin_villar_de_alicante.pdf
+Fuente: Ayuntamiento de Alicante · sin fecha de consulta
+La fuente no publica el estado de apertura en vivo de la pista: open_now es null y no se calcula. Lo que publica es el horario de la ficha con su periodo y el protocolo de uso: https://www.alicante.es/es/equipamientos/estadio-atletismo-joaquin-villar

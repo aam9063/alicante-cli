@@ -151,10 +151,10 @@ Las capas 1 y 2 ponen el CI en **rojo**. Las 3 a 5 son blandas: se olvidan. Nada
 | Restricción | La impone |
 |---|---|
 | Cada fuente vive en un solo paquete: `internal/source/<fuente>/`. Ningún otro paquete conoce su HTML, RSS, JSON o PDF | `internal/archtest` (test de imports) |
-| Solo `internal/httpx` importa `net/http`. Solo `internal/source/*` importa `internal/httpx` | `internal/archtest` |
+| Solo `internal/httpx` importa `net/http`. Solo `internal/source/*` importa `internal/httpx` (dos excepciones fijadas y pinneadas en `internal/archtest`: `internal/mcp` para el transporte HTTP de MCP-03, `internal/watch` para los sinks HTTP de las vigilancias, WATCH-01) | `internal/archtest` |
 | `cli`, `mcp` y `tui` solo hablan con `internal/app` | `internal/archtest` |
 | `internal/deadline` y `internal/model` no importan red, reloj global ni `os` | `internal/archtest` |
-| Sin `--allow-tramitar`, ninguna herramienta MCP es mutante (todas `readOnlyHint: true`); con él, solo aparecen las de tramitar; `book`/`cancel` de cita no se registran nunca; `tramitar_click` que presenta exige elicitation y no acepta un `confirm` del agente | `internal/mcp/registry_test.go` |
+| Sin `--allow-tramitar`, las únicas herramientas MCP mutantes son `appointments_book`/`appointments_cancel` (con elicitation) y `watch_add`/`watch_run`/`watch_remove`; con él solo se añaden las seis de tramitar; `tramitar_click` que presenta, `appointments_book` y `appointments_cancel` exigen elicitation y no aceptan un `confirm` del agente; el test de paridad CLI ↔ MCP falla si una familia de comandos no tiene herramienta MCP salvo las excepciones documentadas | `internal/mcp/registry_test.go`, `internal/mcp/parity_test.go` |
 | Salvaguardas de tramitar (ARRANQUE 5.5): en dominios de identificación no se lee, no se escribe y no se captura; nunca se escribe en campos de contraseña, PIN, PUK, OTP, código, tarjeta, CVV o IBAN; nunca se pulsa un botón de firma; presentar sin `--confirm` sale con código 2; fuera de la sede, fase `outside` y nada más; la URL de conexión no sale nunca en la salida | `internal/tramitar/policy_test.go` (tabla de casos en castellano y valenciano) + `make browser-e2e` |
 | Solo `internal/browser` importa chromedp; `internal/tramitar` es puro (sin navegador ni red) | `internal/archtest` |
 | Todo comando visible está en un grupo del índice; el índice y la ayuda coinciden con su golden | `internal/cli/help_test.go` |
@@ -165,7 +165,7 @@ Las capas 1 y 2 ponen el CI en **rojo**. Las 3 a 5 son blandas: se olvidan. Nada
 | La pantalla de entrada de `w2.alicante.es/ciudadano/` es dominio de identificación en `internal/tramitar`; ninguna vigilancia de deportes preinscribe, matricula ni reserva; el Deporte Escolar nunca guarda ni muestra nombres de deportistas | `internal/tramitar/policy_test.go`, `internal/watch/sports_test.go`, `scripts/scan_pii.sh` |
 | `housing` no acepta ni guarda ingresos, unidad de convivencia ni situación de la persona; ninguna salida dice "cumples" o "tienes derecho"; cada estado de promoción lleva `status_date` y al menos una evidencia con URL | `internal/app/housing_test.go` + golden |
 | Solicitudes a concesionarias (enseres, incidencias, alertas de agua) solo como handoff: ningún paquete hace POST a esos servicios | `internal/archtest` (lista de hosts de solo lectura) |
-| Reservar o anular sin `--confirm` no envía nada y sale con código 2 `confirmation_required` | `internal/cli/appointments_test.go` |
+| Reservar o anular sin `--confirm` no envía nada: es simulación (exit 0, con lo que enviaría y los datos personales enmascarados); con `--confirm` se envía una única petición, sin reintentos | `internal/cli/appointments_test.go` |
 | Ningún test de PR toca la red | `httpx` en modo test falla si el host no es `127.0.0.1` |
 | `testdata/` no contiene DNI, NIE, teléfonos ni correos reales | `scripts/scan_pii.sh` en `make check` |
 | La salida de cada comando valida contra su JSON Schema; los golden files están al día | `make golden` en `make check` |
@@ -262,7 +262,7 @@ Escala poco a poco: de 1 agente de confianza a varios en paralelo solo sobre fue
 - Pulsar un botón de firma, aceptar un diálogo de AutoFirma o adjuntar archivos por la persona.
 - Relajar, saltar o poner un flag a una salvaguarda de tramitar.
 - Enviar una petición que escriba (crear o cancelar cita, presentar en tramitar, avisos) contra un servidor real, salvo que la persona lo pida en el chat para lo suyo y con `--confirm` tras su "sí".
-- Registrar herramientas MCP que escriban fuera de `--allow-tramitar`, o dejar que un agente confirme por la persona.
+- Registrar herramientas MCP que escriban contra un tercero sin el sí de la persona por elicitation (las de cita con elicitation y las de watch local son las únicas mutantes sin `--allow-tramitar`; las de tramitar solo con él), o dejar que un agente confirme por la persona: el `confirm` del agente no vale nunca.
 - Guardar o versionar datos personales, propios o de terceros, en `testdata/`, la base local, los avisos o los logs.
 - Copiar código de alc-connect u otro proyecto sin respetar su licencia y anotarlo en `NOTICE`.
 - Hacer peticiones en bucle, saltarse la caché o fingir ser un navegador para esquivar un bloqueo.

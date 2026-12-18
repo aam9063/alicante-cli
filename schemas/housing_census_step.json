@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/housing_census_step.json",
+  "title": "HousingCensusStep",
+  "description": "One item of the `housing census` answer (VIV-02, SRC-PMVA): one of the five trámite procedures of the censo de demandantes of the Patronato — alta, renovación, modificación de datos, baja de la persona or baja de toda la unidad convivencial — with what its sheet publishes (object, observations, documentation, models, bases when published), the handoff of the presentation and, on the renovación step, the renewal reminder: the published two-year rule and, when the person passed an inscription date, the date that period ends. The item never asserts eligibility (AGENTS §5.1), never stores income, household composition or the person's situation, and never carries the identification tramitador the sheets link.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "title", "source", "source_url", "retrieved_at", "object", "observations", "documentation", "models", "handoff"],
+  "properties": {
+    "kind": {
+      "description": "the kind key of the procedure, in the lifecycle order the answer serves",
+      "type": "string",
+      "enum": ["alta", "renovacion", "modificacion", "baja-persona", "baja-unidad"]
+    },
+    "title": {
+      "description": "the h1 of the sheet, verbatim",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "the source identifier of the documents (SRC-PMVA)",
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "description": "the canonical URL of this procedure's sheet",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "object": {
+      "description": "the published object of the trámite, one line per block element of the description field before its «Observaciones:» apartado, verbatim",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "observations": {
+      "description": "the published «Observaciones:» apartado of the description field, one line per block element, verbatim",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "documentation": {
+      "description": "the published documentation list; empty when the sheet publishes none",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "models": {
+      "description": "the published model links of the sheet, verbatim",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "url"],
+        "properties": {
+          "label": {
+            "description": "the anchor text of the model link, verbatim",
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "bases": {
+      "description": "the published bases link of the sheet; absent when the sheet publishes none",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "url"],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "handoff": {
+      "description": "how the sheet says the trámite is presented: the published channels with their identification requirements, never a link to the identification tramitador",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["notice", "identification_required", "with_certificate", "place"],
+      "properties": {
+        "notice": {
+          "description": "the handoff sentence of the step",
+          "type": "string",
+          "minLength": 1
+        },
+        "identification_required": {
+          "description": "the presentation block of the sheet links an identification tramitador (Cl@ve)",
+          "type": "boolean"
+        },
+        "with_certificate": {
+          "description": "the sheet marks the electronic presentation with a digital certificate",
+          "type": "boolean"
+        },
+        "place": {
+          "description": "the presentation place the sheet publishes; empty when the sheet publishes none",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "renewal_reminder": {
+      "description": "the renewal reminder, carried by the renovación step only: the published two-year rule, cited, and the date the period ends when the person passed an inscription date",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "citation", "url", "inscription_date", "validity_until"],
+      "properties": {
+        "rule": {
+          "description": "the published validity sentence of the renovation sheet, verbatim",
+          "type": "string",
+          "minLength": 1
+        },
+        "citation": {
+          "description": "the sheet that publishes the rule",
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "description": "the canonical URL of that sheet",
+          "type": "string",
+          "minLength": 1
+        },
+        "inscription_date": {
+          "description": "the date the person passed (AAAA-MM-DD); empty when none was passed — the reminder states the rule without computing a date for anyone",
+          "type": "string"
+        },
+        "validity_until": {
+          "description": "the date the two years end (AAAA-MM-DD), computed from the published rule; empty when no date was passed",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

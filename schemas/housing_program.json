@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/housing_program.json",
+  "title": "HousingProgram",
+  "description": "Housing program (ARRANQUE §4, SRC-PMVA, SRC-BONO). Never stores income, household composition or personal situation, and never says \"cumple\" (AGENTS §5.1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","name","owner"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "type": "string",
+      "enum": ["PMVA","EVha","Ayuntamiento"]
+    },
+    "target": {
+      "description": "jovenes, mayores, general, vulnerables, universitarios...",
+      "type": ["string","null"]
+    },
+    "regime": {
+      "type": ["string","null"],
+      "enum": ["alquiler_social","alquiler_asequible","venta_vpp","alquiler_opcion_compra","ayuda_alquiler", null]
+    },
+    "requirements": {
+      "type": ["array","null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text","source_url"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_url": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "how_to_apply": {
+      "type": ["object","null"],
+      "additionalProperties": false,
+      "required": ["required","level","methods","instructions"],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "level": {
+          "description": "high | low",
+          "type": "string"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "url": {
+          "type": ["string","null"],
+          "minLength": 1
+        },
+        "alternatives": {
+          "type": ["array","null"],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["method","url"],
+            "properties": {
+              "method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clave_status": {
+          "description": "ok | degraded | down | unknown",
+          "type": ["string","null"]
+        },
+        "checked_at": {
+          "type": ["string","null"],
+          "format": "date-time"
+        }
+      }
+    },
+    "open": {
+      "type": ["boolean","null"]
+    }
+  }
+}

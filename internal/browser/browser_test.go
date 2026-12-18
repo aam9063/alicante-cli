@@ -1,0 +1,552 @@
+package browser
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/tramitar"
+)
+
+// errType asserts that err is the typed error the caller expects and that it
+// maps to the stable exit code of ARRANQUE §6.3.
+func errType(t *testing.T, err error, want errs.Type, wantCode int) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("want error of type %s, got nil", want)
+	}
+	var e *errs.Error
+	if !asTyped(err, &e) {
+		t.Fatalf("want *errs.Error, got %T: %v", err, err)
+	}
+	if e.Type != want {
+		t.Fatalf("error type = %s, want %s (%v)", e.Type, want, err)
+	}
+	if e.Message == "" {
+		t.Fatalf("error of type %s carries no Spanish message", e.Type)
+	}
+	if code := errs.ExitCode(e.Type); code != wantCode {
+		t.Fatalf("exit code for %s = %d, want %d", e.Type, code, wantCode)
+	}
+}
+
+func asTyped(err error, target **errs.Error) bool {
+	e, ok := err.(*errs.Error)
+	if ok {
+		*target = e
+	}
+	return ok
+}
+
+// TestResolveProviderExplicitAndEnv pins the provider resolution: the options
+// win over the environment, the environment over the `local` default, and the
+// known names are exactly local and cdp.
+func TestResolveProviderExplicitAndEnv(t *testing.T) {
+	t.Setenv(envProvider, "")
+	res, err := resolveProvider(Options{})
+	if err != nil {
+		t.Fatalf("empty options and empty env: %v", err)
+	}
+	if res.provider != ProviderLocal {
+		t.Fatalf("provider = %s, want local", res.provider)
+	}
+
+	t.Setenv(envProvider, "cdp")
+	t.Setenv(envCDP, "ws://127.0.0.1:1/devtools/browser/xyz")
+	res, err = resolveProvider(Options{})
+	if err != nil {
+		t.Fatalf("provider from env: %v", err)
+	}
+	if res.provider != ProviderCDP {
+		t.Fatalf("provider = %s, want cdp", res.provider)
+	}
+
+	res, err = resolveProvider(Options{Provider: ProviderLocal})
+	if err != nil {
+		t.Fatalf("explicit provider: %v", err)
+	}
+	if res.provider != ProviderLocal {
+		t.Fatalf("explicit provider lost against the env: got %s, want local", res.provider)
+	}
+}
+
+// TestResolveProviderCDPNeedsEndpoint pins that `cdp` without
+// ALICANTE_BROWSER_CDP is a usage error: without the endpoint there is no
+// session.
+func TestResolveProviderCDPNeedsEndpoint(t *testing.T) {
+	t.Setenv(envProvider, "cdp")
+	t.Setenv(envCDP, "")
+	_, err := resolveProvider(Options{})
+	errType(t, err, errs.TypeUsage, 2)
+}
+
+// TestResolveProviderReconnectLocalValidatesLoopback pins JD-A-006 for a
+// local session: an explicit endpoint is a reconnect to the browser this CLI
+// launched before (TRAMITA-04), and it is only accepted when it is a ws/wss
+// DevTools URL on the loopback of this machine — the only shape a local
+// browser publishes in its DevToolsActivePort file. Anything else is
+// browser_unavailable (6), never a blind attach.
+func TestResolveProviderReconnectLocalValidatesLoopback(t *testing.T) {
+	t.Setenv(envProvider, "")
+	for _, ws := range []string{
+		"ws://127.0.0.1:9222/devtools/browser/x",
+		"wss://127.0.0.1:9223/devtools/browser/x",
+		"ws://localhost:9222/devtools/browser/x",
+		"ws://127.9.0.1:9222/devtools/browser/x",
+	} {
+		res, err := resolveProvider(Options{Provider: ProviderLocal, WSURL: ws})
+		if err != nil {
+			t.Fatalf("reconnect endpoint %s: %v", ws, err)
+		}
+		if res.provider != ProviderLocal || res.wsURL != ws {
+			t.Errorf("reconnect endpoint %s: provider = %s, endpoint = %s", ws, res.provider, res.wsURL)
+		}
+	}
+	for _, bad := range []string{
+		"http://127.0.0.1:9222/devtools/browser/x",
+		"ws://example.com:9222/devtools/browser/x",
+		"not a url",
+	} {
+		_, err := resolveProvider(Options{Provider: ProviderLocal, WSURL: bad})
+		errType(t, err, errs.TypeBrowserUnavailable, 6)
+		if !strings.Contains(err.(*errs.Error).Message, "handoff") {
+			t.Errorf("the rejection of %q does not offer the handoff: %q", bad, err.(*errs.Error).Message)
+		}
+	}
+}
+
+// TestResolveProviderReconnectCDPNeedsEnv pins JD-A-006 for a cdp session:
+// the endpoint stored in the 0600 connection file is only trusted when
+// ALICANTE_BROWSER_CDP still names exactly that endpoint — a cdp browser is
+// not this CLI's, so the reconnect must land where the person configured it,
+// or nowhere. Missing or different: browser_unavailable (6).
+func TestResolveProviderReconnectCDPNeedsEnv(t *testing.T) {
+	t.Setenv(envProvider, "")
+	stored := "ws://127.0.0.1:9222/devtools/browser/stored"
+	t.Setenv(envCDP, "")
+	_, err := resolveProvider(Options{Provider: ProviderCDP, WSURL: stored})
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	if !strings.Contains(err.(*errs.Error).Message, "ALICANTE_BROWSER_CDP") {
+		t.Errorf("the message does not name the variable: %q", err.(*errs.Error).Message)
+	}
+	t.Setenv(envCDP, "ws://127.0.0.1:9999/devtools/browser/other")
+	_, err = resolveProvider(Options{Provider: ProviderCDP, WSURL: stored})
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	t.Setenv(envCDP, stored)
+	res, err := resolveProvider(Options{Provider: ProviderCDP, WSURL: stored})
+	if err != nil {
+		t.Fatalf("stored endpoint equals the configured one: %v", err)
+	}
+	if res.provider != ProviderCDP || res.wsURL != stored {
+		t.Errorf("reconnect endpoint: provider = %s, endpoint = %s", res.provider, res.wsURL)
+	}
+	// The fresh `cdp` session from the environment alone keeps working.
+	res, err = resolveProvider(Options{Provider: ProviderCDP})
+	if err != nil {
+		t.Fatalf("fresh cdp from the environment: %v", err)
+	}
+	if res.provider != ProviderCDP || res.wsURL != stored {
+		t.Errorf("fresh cdp: provider = %s, endpoint = %s", res.provider, res.wsURL)
+	}
+}
+
+// TestResolveProviderBrowserbaseNotFaked pins the TRAMITA-06 boundary:
+// `browserbase` is a known name, it is not implemented here, and the
+// rejection is browser_unavailable (exit code 6), so the caller falls back to
+// the handoff. Never a fake integration.
+func TestResolveProviderBrowserbaseNotFaked(t *testing.T) {
+	_, err := resolveProvider(Options{Provider: "browserbase"})
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	if !strings.Contains(err.(*errs.Error).Message, "TRAMITA-06") {
+		t.Fatalf("the rejection should name the task that will bring it: %v", err)
+	}
+}
+
+// TestResolveProviderUnknown pins that any other name is a usage error in
+// Spanish, naming the valid providers.
+func TestResolveProviderUnknown(t *testing.T) {
+	_, err := resolveProvider(Options{Provider: "firefox"})
+	errType(t, err, errs.TypeUsage, 2)
+	if !strings.Contains(err.(*errs.Error).Message, "local y cdp") {
+		t.Fatalf("the usage error should name the valid providers: %v", err)
+	}
+}
+
+// TestCDPDialFailureRedacted pins safeguard 7: when the cdp endpoint cannot
+// be reached, the error names the endpoint only redacted (scheme and host,
+// never path, query or token), in the Message and also in the Detail that
+// goes to stderr (JD-A-002).
+func TestCDPDialFailureRedacted(t *testing.T) {
+	t.Setenv(envProvider, "cdp")
+	secret := "clave-secreta-1234"
+	t.Setenv(envCDP, "ws://127.0.0.1:1/devtools/browser/xyz?token="+secret)
+	s, err := Open(Options{SessionMinutes: 5})
+	if err == nil {
+		s.Close()
+		t.Fatal("an unreachable cdp endpoint must fail, got a session")
+	}
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	e := err.(*errs.Error)
+	for _, label := range []string{"Message", "Detail"} {
+		out := e.Message
+		if label == "Detail" {
+			out = e.Detail
+		}
+		if strings.Contains(out, secret) {
+			t.Fatalf("the %s leaked the token: %q", label, out)
+		}
+		if strings.Contains(out, "devtools/browser") {
+			t.Fatalf("the %s leaked the path: %q", label, out)
+		}
+		if strings.Contains(out, "127.0.0.1:1/") {
+			t.Fatalf("the %s leaked the path after the host: %q", label, out)
+		}
+		if strings.Contains(out, "?") {
+			t.Fatalf("the %s should carry no query: %q", label, out)
+		}
+	}
+	if !strings.Contains(e.Message, "ws://127.0.0.1:1") {
+		t.Fatalf("the message should keep the redacted scheme and host: %q", e.Message)
+	}
+	if s != nil {
+		t.Fatalf("a failed Open must return no session, got %v", s)
+	}
+}
+
+// TestOpenFailureCancelsTTLParent pins JD-A-006 at the code level, without
+// a browser: every error branch of openOn (the provider start failure and the
+// unknown-provider branch) cancels the TTL parent before returning, so a
+// failed Open leaves no context ticking behind. The parent is created by the
+// test, so its cancellation is observable and deterministic.
+func TestOpenFailureCancelsTTLParent(t *testing.T) {
+	parent, pcancel := context.WithCancel(context.Background())
+	defer pcancel()
+	_, err := openOn(parent, pcancel, resolvedProvider{provider: ProviderLocal}, 5*time.Minute,
+		Options{ChromePath: `C:\definitely\not\here\chrome.exe`})
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	if e := parent.Err(); e != context.Canceled {
+		t.Fatalf("after a failed Open the TTL parent must be cancelled, got %v", e)
+	}
+
+	parent2, pcancel2 := context.WithCancel(context.Background())
+	defer pcancel2()
+	_, err = openOn(parent2, pcancel2, resolvedProvider{provider: Provider("no-existe")}, 5*time.Minute, Options{})
+	errType(t, err, errs.TypeInternal, 1)
+	if e := parent2.Err(); e != context.Canceled {
+		t.Fatalf("after a failed Open the TTL parent must be cancelled, got %v", e)
+	}
+}
+
+// TestSessionTTLRespectedByOptions pins that the session lifetime is the
+// policy's (tramitar.SessionTTL): an out-of-range value is a usage error, not
+// a silent default.
+func TestSessionTTLRespectedByOptions(t *testing.T) {
+	t.Setenv(envProvider, "cdp")
+	t.Setenv(envCDP, "ws://127.0.0.1:1/devtools/browser/xyz")
+	_, err := Open(Options{SessionMinutes: 3})
+	if err == nil {
+		t.Fatal("an out-of-range TTL must fail before anything else")
+	}
+	errType(t, err, errs.TypeUsage, 2)
+}
+
+// TestPhaseFromPathTokens pins the whole-token phase rule of the URL path
+// (JD-A-004): the markers match whole words of the lowercased path with the
+// policy's tokenizer, never substrings ("/confirmacion" is not a signature
+// page because it contains "firma"), and the query and the fragment of the
+// URL are stripped before matching ("/formulario#firma" is not signature).
+func TestPhaseFromPathTokens(t *testing.T) {
+	cases := []struct {
+		raw    string
+		want   tramitar.Phase
+		wantOK bool
+	}{
+		{"https://sede.example/firma", tramitar.PhaseSignature, true},
+		{"https://sede.example/FIRMA", tramitar.PhaseSignature, true},
+		{"https://sede.example/firmar?page=2", tramitar.PhaseSignature, true},
+		{"https://sede.example/signar", tramitar.PhaseSignature, true},
+		{"https://sede.example/signatura", tramitar.PhaseSignature, true},
+		{"https://sede.example/sign", tramitar.PhaseSignature, true},
+		{"https://sede.example/confirmacion", "", false},
+		{"https://sede.example/asignacion-cita", "", false},
+		{"https://sede.example/designacion", "", false},
+		{"https://sede.example/formulario#firma", "", false},
+		{"https://sede.example/justificante", tramitar.PhaseReceipt, true},
+		{"https://sede.example/justificant", tramitar.PhaseReceipt, true},
+		{"https://sede.example/resguardo", tramitar.PhaseReceipt, true},
+		{"https://sede.example/receipt", tramitar.PhaseReceipt, true},
+		{"https://sede.example/tramites?info=firma", "", false},
+	}
+	for _, tc := range cases {
+		phase, ok := phaseFromPath(tc.raw)
+		if ok != tc.wantOK || (ok && phase != tc.want) {
+			t.Fatalf("phaseFromPath(%q) = (%q, %v), want (%q, %v)", tc.raw, phase, ok, tc.want, tc.wantOK)
+		}
+	}
+}
+
+// TestChromeDetectionExplicitPathMissing pins the browser_unavailable of a
+// Chrome path that does not exist: no silent fallback to another browser.
+func TestChromeDetectionExplicitPathMissing(t *testing.T) {
+	_, err := chromeExecutable(`C:\definitely\not\here\chrome.exe`)
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+}
+
+// TestLiveURLOnlyWhenSet pins that ALICANTE_BROWSER_LIVE_URL is surfaced only
+// when the person gave it.
+func TestLiveURLOnlyWhenSet(t *testing.T) {
+	s := &Session{}
+	if _, ok := s.LiveURL(); ok {
+		t.Fatal("no live URL should be surfaced when the variable is unset")
+	}
+	s.liveURL = "https://live.example/view/1"
+	if got, ok := s.LiveURL(); !ok || got != s.liveURL {
+		t.Fatalf("LiveURL = %q, %v; want the given value and true", got, ok)
+	}
+}
+
+// TestClosedSessionFailsActions pins the self-closing behaviour of the
+// session: after Close, every action is browser_unavailable (exit code 6)
+// instead of touching a dead browser.
+func TestClosedSessionFailsActions(t *testing.T) {
+	s := &Session{closed: true}
+	if err := s.alive(); errTypeOf(t, err) != errs.TypeBrowserUnavailable {
+		t.Fatalf("a closed session must be browser_unavailable, got %v", err)
+	}
+}
+
+// errTypeOf extracts the type of a typed error without a t.Fatal: for the
+// comparison tests above.
+func errTypeOf(t *testing.T, err error) errs.Type {
+	t.Helper()
+	var e *errs.Error
+	if !asTyped(err, &e) {
+		t.Fatalf("want *errs.Error, got %T: %v", err, err)
+	}
+	return e.Type
+}
+
+// TestTempProfileRemovedOnClose pins that Open's temporary profile directory
+// is removed by Close: the session leaves no profile behind. A caller-given
+// WorkDir is never touched.
+func TestTempProfileRemovedOnClose(t *testing.T) {
+	dir, err := os.MkdirTemp("", "alicante-browser-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Session{tmpProfile: true, profileDir: dir}
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close of a session with a temp profile: %v", err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("the temporary profile directory was not removed: %s", dir)
+	}
+	if s.profileDir != "" {
+		t.Fatalf("Close must forget the removed directory, kept %q", s.profileDir)
+	}
+
+	// A caller-given WorkDir is never removed by Close.
+	given := t.TempDir()
+	s = &Session{tmpProfile: false, profileDir: given}
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close of a session with a caller profile: %v", err)
+	}
+	if _, err := os.Stat(given); err != nil {
+		t.Fatalf("Close must not remove a caller-given WorkDir: %v", err)
+	}
+}
+
+// TestGuardSedeReadDecidesAtTheMomentOfTheRead pins the read-time
+// re-classification of TRAMITA-04 JD-A-R2-001 (RES-01): the helper that
+// guards every DOM read — the signature probes before and after a click —
+// decides with the URL of the moment, not with the verdict of an instant
+// ago: a sede page may be read, a Cl@ve identification screen is
+// person_action_required (3) and anything outside the sede is outside_sede
+// (2). The Session is built bare: the decision needs no browser.
+func TestGuardSedeReadDecidesAtTheMomentOfTheRead(t *testing.T) {
+	s := &Session{sede: []string{"sede.ejemplo.es"}}
+	if err := s.guardSedeRead("https://sede.ejemplo.es/form"); err != nil {
+		t.Errorf("a sede page must stay readable, got %v", err)
+	}
+	err := s.guardSedeRead("https://clave.gob.es/entrada")
+	errType(t, err, errs.TypePersonActionRequired, 3)
+	err = s.guardSedeRead("https://otro.ejemplo.es/form")
+	errType(t, err, errs.TypeOutsideSede, 2)
+	err = s.guardSedeRead("https://sede.ejemplo.es/autofirma")
+	errType(t, err, errs.TypePersonActionRequired, 3)
+}
+
+// seamURLs and the script kinds the seam tests recognize: the fake answers
+// each script by its own recognizable fragment, and every script the
+// session evaluates is recorded, so the test can pin exactly which scripts
+// ran — and that none ran on a page the policy does not allow (JD-A-005).
+const (
+	sedeTestURL           = "https://sede.ejemplo.es/tramitacion"
+	identificationTestURL = "https://clave.gob.es/entrada"
+	outsideTestURL        = "https://otro.ejemplo.es/form"
+)
+
+// scriptKind names the script of the package a source text belongs to, by
+// the fragment that only that script carries.
+func scriptKind(script string) string {
+	switch {
+	case strings.Contains(script, "els.map"):
+		return "buttons"
+	case strings.Contains(script, "el.click()"):
+		return "click"
+	case strings.Contains(script, "innerText"):
+		return "signature"
+	case strings.Contains(script, "document.body !== null"):
+		return "settle"
+	default:
+		return "unknown"
+	}
+}
+
+// seamFake drives a bare Session through the two seams of the package
+// (JD-A-005): locateURL answers each url in order — the last one repeats —
+// and evaluateJS records every script it is asked to evaluate and answers
+// what the page would return for the known scripts. install restores both
+// seams when the test ends.
+type seamFake struct {
+	urls    []string
+	scripts []string
+}
+
+func (f *seamFake) install(t *testing.T) {
+	t.Helper()
+	origLocate, origEval := locateURL, evaluateJS
+	at := 0
+	locateURL = func(ctx context.Context) (string, error) {
+		if at >= len(f.urls) {
+			at = len(f.urls) - 1
+		}
+		url := f.urls[at]
+		at++
+		return url, nil
+	}
+	evaluateJS = func(ctx context.Context, script string) (json.RawMessage, error) {
+		f.scripts = append(f.scripts, script)
+		switch {
+		case strings.Contains(script, "els.map"):
+			return json.RawMessage(`["Continuar"]`), nil
+		case strings.Contains(script, "el.click()"):
+			return json.RawMessage(`"ok"`), nil
+		case strings.Contains(script, "innerText"):
+			return json.RawMessage(`{"length":3,"hash":1}`), nil
+		case strings.Contains(script, "document.body !== null"):
+			return json.RawMessage("true"), nil
+		default:
+			return json.RawMessage("null"), nil
+		}
+	}
+	t.Cleanup(func() { locateURL, evaluateJS = origLocate, origEval })
+}
+
+// bareSeamSession builds a Session without a browser: the seams stand in
+// for the DevTools connection, so the policy decisions of the session run
+// without Chrome.
+func bareSeamSession() *Session {
+	return &Session{
+		sede:     []string{"sede.ejemplo.es"},
+		ctx:      context.Background(),
+		deadline: time.Now().Add(24 * time.Hour),
+	}
+}
+
+// kindsOf answers the kinds, in order, of the scripts the seam recorded.
+func kindsOf(scripts []string) []string {
+	out := make([]string, 0, len(scripts))
+	for _, script := range scripts {
+		out = append(out, scriptKind(script))
+	}
+	return out
+}
+
+// sameKinds compares two kinds lists without an order dependency on the
+// rest of the test.
+func sameKinds(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// TestClickNeverEvaluatesAScriptOnAnIdentificationOrOutsidePage pins
+// JD-A-005 and JD-A-003 (RES-01, ronda de corrección) through the seams of
+// the package: every script evaluation of Click goes through evaluateJS and
+// every URL read through locateURL, so the test sees exactly which scripts
+// ran. When the page is no longer a sede page — before the pre-click
+// signature read, after the click, or between the settle probe and the
+// post-click signature read — no further script is evaluated at all: the
+// typed error comes back with nothing pressed before the click, and the
+// verdict stays "a click that leaves the sede is a change" after it,
+// because the press already happened. The sub-second window between the
+// classification and the evaluation itself cannot be closed (the comment of
+// Click states it honestly); what these tests pin is that every
+// classification runs at the moment of the read, immediately before and
+// immediately after the settle probe.
+func TestClickNeverEvaluatesAScriptOnAnIdentificationOrOutsidePage(t *testing.T) {
+	const wantChange = true
+	t.Run("identification between the guard and the pre-click signature read", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, identificationTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if changed {
+			t.Errorf("a refused click answered changed %v, want false", changed)
+		}
+		errType(t, err, errs.TypePersonActionRequired, 3)
+		if got, want := kindsOf(f.scripts), []string{"buttons"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want only %v: the signature probe of an identification page must never run", got, want)
+		}
+	})
+	t.Run("outside between the guard and the pre-click signature read", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, outsideTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if changed {
+			t.Errorf("a refused click answered changed %v, want false", changed)
+		}
+		errType(t, err, errs.TypeOutsideSede, 2)
+		if got, want := kindsOf(f.scripts), []string{"buttons"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want only %v: no script of an outside page may run", got, want)
+		}
+	})
+	t.Run("identification after the click, before the settle probe", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, sedeTestURL, identificationTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if err != nil {
+			t.Fatalf("Click after leaving the sede: %v", err)
+		}
+		if changed != wantChange {
+			t.Errorf("changed = %v, want true (a click that leaves the sede is a change)", changed)
+		}
+		if got, want := kindsOf(f.scripts), []string{"buttons", "signature", "click"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want %v: neither the settle probe nor the post-click signature may run on an identification page", got, want)
+		}
+	})
+	t.Run("outside after the settle probe, before the post-click signature read", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, sedeTestURL, sedeTestURL, outsideTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if err != nil {
+			t.Fatalf("Click after the page left the sede during the settle wait: %v", err)
+		}
+		if changed != wantChange {
+			t.Errorf("changed = %v, want true (the press already happened)", changed)
+		}
+		if got, want := kindsOf(f.scripts), []string{"buttons", "signature", "click", "settle"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want %v: the post-click signature of an outside page must never run", got, want)
+		}
+	})
+}

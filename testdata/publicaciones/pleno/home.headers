@@ -1,0 +1,9 @@
+HTTP/1.1 301 Moved Permanently
+Date: Thu, 10 Dec 2026 16:17:58 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Location: https://www.alicante.es/es
+Content-Length: 234
+Content-Type: text/html; charset=iso-8859-1
+Set-Cookie: cookiesession1=678A3F3C1808FC5278EF29968EFF0C4F;Expires=Fri, 10 Dec 2027 16:17:58 GMT;Path=/;Secure;HttpOnly
+

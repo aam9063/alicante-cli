@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/water_outage.json",
+  "title": "WaterOutage",
+  "description": "Cut in the water supply announced by the concessionaire (ARRANQUE §4). Requesting a repair is a handoff, never a direct call (P-03).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "streets": {
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "from": {
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "to": {
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "reason": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "url": {
+      "type": ["string","null"],
+      "minLength": 1
+    }
+  }
+}

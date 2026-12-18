@@ -1,0 +1,87 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "complejo-piscinas-monte-tossal-jose-antonio-chicoy",
+      "source": "SRC-DEP-WEB",
+      "source_url": "https://www.alicante.es/es/equipamientos/complejo-piscinas-monte-tossal-jose-antonio-chicoy",
+      "retrieved_at": "2026-12-15T12:01:00+01:00",
+      "name": "Complejo de Piscinas Monte Tossal \"José Antonio Chicoy\"",
+      "kind": "Piscinas",
+      "kind_path": "Instalaciones deportivas › Piscinas",
+      "street_type": "Calle",
+      "street": "Foguerer Romeu Zarandieta",
+      "number": "2",
+      "postal_code": "03005",
+      "address": "Calle Foguerer Romeu Zarandieta 2, 03005",
+      "guide_url": "https://guiaurbana.alicante.es?lat=38.3555228183233&lon=-0.493429899215698&z=8",
+      "latitude": 38.3555228183233,
+      "longitude": -0.493429899215698,
+      "schedule": [
+        "El horario de baño libre se indica en el siguiente enlace: Horario Baño Libre Piscinas Municipales de Alicante"
+      ],
+      "schedule_url": "https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4",
+      "hours": [
+        {
+          "facility": "PISCINA MUNICIPAL MONTE TOSSAL \"JOSÉ ANTONIO CHICOY\"",
+          "space": "PISCINA INTERIOR",
+          "days": "Lunes a viernes",
+          "ranges": [
+            "8:00-21:30"
+          ],
+          "state": null,
+          "raw": "Lunes a viernes de 8:00h a 21:30h",
+          "effective_date": null
+        },
+        {
+          "facility": "PISCINA MUNICIPAL MONTE TOSSAL \"JOSÉ ANTONIO CHICOY\"",
+          "space": "PISCINA EXTERIOR",
+          "days": null,
+          "ranges": [],
+          "state": "cerrada",
+          "raw": "CERRADA al baño libre.",
+          "effective_date": null
+        }
+      ],
+      "reservable_online": null,
+      "reservation_text": null,
+      "open_now": null
+    },
+    {
+      "id": "campo-futbol-cabo",
+      "source": "SRC-DEP-WEB",
+      "source_url": "https://www.alicante.es/es/equipamientos/campo-futbol-cabo",
+      "retrieved_at": "2026-12-15T12:01:00+01:00",
+      "name": "Campo de Fútbol El Cabo",
+      "kind": "Campos de fútbol",
+      "kind_path": "Instalaciones deportivas › Campos de fútbol",
+      "street_type": "Calle",
+      "street": "Palangre",
+      "number": "11",
+      "postal_code": "03540",
+      "address": "Calle Palangre 11, 03540",
+      "guide_url": "https://guiaurbana.alicante.es/?lat=38.3587284077781&lon=-0.42620301246643066&z=8",
+      "latitude": 38.3587284077781,
+      "longitude": -0.42620301246643066,
+      "schedule": [
+        "A consultar en la instalación o en las oficinas de la Concejalía."
+      ],
+      "schedule_url": null,
+      "hours": [],
+      "reservable_online": false,
+      "reservation_text": "Lugar y forma de reserva: En las Oficinas de la Concejalía de Deportes de Alicante.",
+      "open_now": null
+    }
+  ],
+  "meta": {
+    "source": "SRC-DEP-WEB",
+    "source_url": "https://www.alicante.es/es/equipamientos/deportes",
+    "retrieved_at": "2026-12-15T12:01:00+01:00",
+    "published_at": null,
+    "age_seconds": null,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La fuente no publica el estado de apertura en vivo de las instalaciones: open_now es null en todas y no se calcula. Lo que publica es el horario de cada ficha y, para las piscinas, la noticia de horarios con sus fechas de entrada en vigor (enlazada en cada instalación): https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4"
+  }
+}

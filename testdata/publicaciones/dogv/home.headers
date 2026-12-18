@@ -1,0 +1,19 @@
+HTTP/1.1 302 
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Set-Cookie: JSESSIONID=9A8C7CB83ED3DEFE1193D68EAC857EF2; Path=/; HttpOnly
+Set-Cookie: GUEST_LANGUAGE_ID=es_ES; Max-Age=31536000; Expires=Fri, 10 Dec 2027 16:11:16 GMT; Path=/; HttpOnly
+Expires: Thu, 01 Jan 1970 00:00:00 GMT
+Cache-Control: private, no-cache, no-store, must-revalidate
+Pragma: no-cache
+Set-Cookie: COOKIE_SUPPORT=true; Max-Age=31536000; Expires=Fri, 10 Dec 2027 16:11:16 GMT; Path=/; HttpOnly
+Location: https://dogv.gva.es/es/inici/
+Content-Type: text/html;charset=UTF-8
+Content-Length: 0
+Date: Thu, 10 Dec 2026 16:11:16 GMT
+Content-Security-Policy: frame-ancestors 'self' *.gva.es ;
+X-Content-Security-Policy: frame-ancestors 'self' *.gva.es ;
+X-Frame-Options: SAMEORIGIN
+Set-Cookie: 73faaa012087c12639b55369ab77db384259d329f7eb3984f7d38df3956aa509=7ce2a3d9610742f77604269a7a9d7cd53abfd2c5cec4fd697072f4488022f907f485c41e;Version=1;Max-Age=2700;path=/;secure;httponly
+Strict-Transport-Security: max-age=157680000; includeSubDomains
+

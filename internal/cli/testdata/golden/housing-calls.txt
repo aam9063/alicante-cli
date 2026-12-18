@@ -1,0 +1,33 @@
+Convocatorias de vivienda · 3 convocatorias
+
+ 1  [bono] Bases Ayudas destinadas al Alquiler de la Vivienda.
+
+     Órgano: Ayuntamiento de Alicante · Estado: cerrada (aritmética sobre las fechas publicadas, no una decisión)
+     Plazo publicado: El plazo para presentación de solicitudes será del 14 de mayo de 2026 al 12 de junio de 2026 a través de la sede electrónica municipal mediante el trámite específico habilitado.
+     Cuantía: La cuantía de las ayudas podrá alcanzar un máximo de 400 euros mensuales con un máximo de 12 mensualidades en 2026, lo que permite recibir hasta 4.800 euros por beneficiario hasta agotar el crédito disponible.
+     Condiciones:
+       — Los solicitantes deberán presentar un contrato de arrendamiento de vivienda con un mínimo de duración de un año y un alquiler que no podrá exceder los 1.000 euros mensuales.
+       — En ningún caso podrán presentarse solicitudes por arrendamientos de habitaciones ni subarrendamientos de viviendas.
+     Canales:
+       - Enlace directo para tramitar la solicitud: https://www.alicante.es/es/tramites/ayudas-destinadas-al-alquiler-vivienda-2026
+     Bases: https://www.alicante.es/sites/default/files/documentos/202605/bases-aprobadas-jgl-28-04-2026.pdf — motor pdftotext-xpdf, 9 páginas, 1. OBJETO Y FINALIDAD · 3. REQUISITOS DE LOS SOLICITANTES PARA PODER ACCEDER A LA AYUDA · 7. SOLICITUDES Y PLAZO · 8. CUANTÍA Y FINANCIACIÓN DE LAS AYUDAS citados
+     Evidencia: 2026-05-08 (noticia) — https://www.alicante.es/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda
+     Fuente: SRC-PMVA · https://www.alicante.es/es/noticias/bases-ayudas-destinadas-al-alquiler-vivienda
+
+ 2  [bdns] AYUDAS DESTINADAS AL ALQUILER DE VIVIENDA HABITUAL PARA JÓVENES DEL MUNICIPIO DE ALICANTE EN 2026
+
+     Órgano: AYUNTAMIENTO DE ALICANTE · Estado: abierta (aritmética sobre las fechas publicadas, no una decisión)
+     Plazo publicado: 2026-12-01 → 2027-01-31
+     Cuantía: 248000
+     Evidencia: 2026-05-11 (bdns) — https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/904546
+     Fuente: EXT-BDNS · https://www.infosubvenciones.es/bdnstrans/api/convocatorias/busqueda
+
+ 3  [dogv] RESOLUCIÓN DE 8 DE MAYO DE 2026, SOBRE AYUDAS AL ALQUILER DE VIVIENDA PARA JÓVENES
+
+     Órgano: Ayuntamiento de Alicante · Estado: sin plazo publicado — no calcula estado y no se asume abierta
+     Plazo publicado: la fuente no publica plazo
+     Evidencia: 2026-12-14 (boletin) — https://dogv.gva.es/es/resultat-dogv?signatura=2026/11234
+     Fuente: EXT-DOGV · https://dogv.gva.es/dogv-portal/dogv?date=2026-12-14&lang=es
+
+Fuentes: SRC-PMVA · EXT-BDNS · EXT-DOGV · consultado hace 5 min
+El estado abierto o cerrado de una convocatoria es aritmética sobre las fechas que publica la fuente y la fecha de hoy, no una decisión: quien fija o prorroga el plazo es el órgano que convoca. No existe un listado público de convocatorias por municipio de EVha ni del Registro de Vivienda de la Comunitat Valenciana (SPIKE-14): lo de Alicante sale de BDNS y de la web municipal. La Generalitat publica su propio Bono Alquiler Joven por ejercicio, no por municipio: este comando no sirve la convocatoria de la Generalitat. El cruce con BDNS se acotó por el título publicado: solo entran las convocatorias cuyo título lleva una de estas palabras — vivienda, viviendas, alquiler, lloguer, habitatge, habitatges — (2 convocatorias del Ayuntamiento leídas en 1 página; 1 entraron). El DOGV se consultó en el número del día 2026-12-14: solo entran sus anuncios del Ayuntamiento, acotados por el mismo título publicado (3 disposiciones leídas; 1 entraron). Fuente de los datos: Base de Datos Nacional de Subvenciones (SNPSAP). El API advierte que la información es dinámica: los datos pueden corregirse, modificarse o eliminarse después de su extracción.

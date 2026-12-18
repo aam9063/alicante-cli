@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 16:19:11 GMT
+Server: Apache
+Content-Disposition: inline; filename="orden_del_dia.pdf"
+X-Accel-Buffering: no
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Transfer-Encoding: chunked
+Content-Type: application/pdf
+

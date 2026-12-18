@@ -1,0 +1,33 @@
+# Binaries
+/alicante
+/alicante.exe
+/dist/
+/bin/
+
+# Preview artifacts written by `make preview-color`
+/preview/
+
+# Test artifacts
+*.test
+*.out
+coverage.*
+
+# Local runtime data (never committed): the SQLite index, watch state and
+# cached source responses live outside the repository, but a stray database
+# from a manual run must never be committed.
+*.db
+*.db-shm
+*.db-wal
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Ad-hoc screenshots and video captures made while working: they live on disk,
+# not in the repository. The banner source (assets/banner/banner.png) stays
+# tracked on purpose.
+assets/*.png
+assets/*.jpg
+assets/*.mp4

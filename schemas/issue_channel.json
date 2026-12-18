@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/issue_channel.json",
+  "title": "IssueChannel",
+  "description": "One item of the `report-issue` answer (ENV-03, SRC-INC): one presentation channel the trámite sheet publishes in the prose of its description — the list «¿Dónde pueden presentarse?» or the concessionaries' list in its own paragraph after it, each channel with what the sheet writes for it (its text, its links when it publishes them, its phone pieces when it publishes them) — or the handoff of the published form. Presenting the notice is a write the person does on the published form: this program sends nothing, and the sheet publishes channels, not a per-street or per-type catalogue.",
+  "oneOf": [
+    {
+      "description": "One published channel, verbatim of the sheet (P-04). The group is the page's own grouping — the general list first, the concessionaries' list after it — never a re-grouping by incident type: the sheet publishes no catalogue of incidents.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source",
+        "source_url",
+        "retrieved_at",
+        "kind",
+        "group",
+        "text",
+        "links",
+        "phones"
+      ],
+      "properties": {
+        "id": {
+          "description": "The page-order identifier of the channel in its list (canal-general-1, canal-concesionarias-3).",
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "description": "The trámite sheet served, not the /es/node/8136 the inventory named: that node answers 301 to this sheet.",
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "description": "The item is a published channel of presentation, never a served write.",
+          "const": "channel"
+        },
+        "group": {
+          "description": "general is the list «¿Dónde pueden presentarse?»; concesionarias is the list the sheet publishes in its separate paragraph for the concessionaries' channels (theirs, covered by their own conditions).",
+          "enum": ["general", "concesionarias"]
+        },
+        "text": {
+          "description": "The text of the list item, as the sheet writes it, byte for byte after the HTML tags are stripped (P-04).",
+          "type": "string",
+          "minLength": 1
+        },
+        "links": {
+          "description": "Every anchor the sheet publishes in the item, in its own order, with its label and its target as published; empty when the item publishes none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "url"],
+            "properties": {
+              "label": {
+                "description": "The anchor text, as the sheet writes it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "description": "The link target, exactly as the sheet publishes it.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "phones": {
+          "description": "The phone pieces the sheet publishes in the item, exactly as it writes them (dots and spaces kept); empty when the item publishes none. The fixtures mask the digits: the shape is the contract, never the digits.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "description": "The handoff of the published form (§6.4): presenting the notice is a write the person does, never an action of this program (P-03).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "source_url", "retrieved_at", "kind", "handoff"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "description": "handoff",
+          "const": "handoff"
+        },
+        "handoff": {
+          "description": "The handoff object of §6.4 with the shape schemas/handoff.json fixes. This handoff asks no identification: level low (sending a notice needs none), methods web, social, phone and in-person (the ways of presenting the sheet itself publishes), clave_status unknown and checked_at null, because this program never consults Cl@ve and never sends anything — not the form, not a call, not any communication with the concessionaries.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "required",
+            "level",
+            "methods",
+            "instructions"
+          ],
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "level": {
+              "description": "high | medium | low",
+              "type": "string"
+            },
+            "methods": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "alternatives": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "method",
+                  "url"
+                ],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clave_status": {
+              "description": "ok | degraded | down | unknown",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

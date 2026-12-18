@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/track_status.json",
+  "title": "TrackStatus",
+  "description": "State of an athletics track or similar facility on a day (ARRANQUE §4, SRC-DEP-PISTA).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","date"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "open_now": {
+      "description": "null when the source does not tell",
+      "type": ["boolean","null"]
+    },
+    "hours_today": {
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "schedule_period": {
+      "type": ["string","null"],
+      "enum": ["general","verano","festivo","especial", null]
+    },
+    "closures": {
+      "type": ["array","null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reason","source_url"],
+        "properties": {
+          "date": {
+            "type": ["string","null"],
+            "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_url": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "protocol_version": {
+      "description": "date of the protocol in force",
+      "type": ["string","null"],
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "access": {
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "enum": ["federado","entidad","entrada","abono"]
+      }
+    },
+    "source_urls": {
+      "type": ["array","null"],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

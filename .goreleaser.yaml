@@ -1,0 +1,111 @@
+# GoReleaser v2 configuration (AGENTS.md §8.3). The release itself is never
+# fired from a task branch: the owner pushes a `v*` tag on `main` and
+# .github/workflows/release.yml runs it.
+#
+# Verified before this file was written (see odd/tasks/REL-01-release.md L3):
+# the module builds with CGO_ENABLED=0 on all six combinations of
+# linux/darwin/windows × amd64/arm64, so no goos/goarch pair is dropped.
+version: 2
+
+project_name: alicante-cli
+
+metadata:
+  # Reproducible mod times: the archive content depends only on the commit.
+  mod_timestamp: "{{ .CommitTimestamp }}"
+
+builds:
+  - id: alicante
+    main: ./cmd/alicante
+    binary: alicante
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    # `version` is `var version` in cmd/alicante/main.go: release builds carry
+    # the tag instead of the default "0.1.0".
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+# Asset names use the tag (`alicante_v0.1.0_linux_amd64.tar.gz`) so
+# scripts/install.sh only has to deal with one name form: the tag.
+archives:
+  - id: alicante
+    # `formats` (the list form) is the current GoReleaser 2.x syntax;
+    # `format` is deprecated and `goreleaser check` flags it.
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # Literal "alicante", not .ProjectName ("alicante-cli"): scripts/install.sh,
+    # packaging/render.sh and the Homebrew/Scoop templates all expect the
+    # asset name alicante_<tag>_<os>_<arch>.
+    name_template: "alicante_{{ .Tag }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+      - CHANGELOG.md
+
+checksum:
+  # scripts/install.sh downloads this file and verifies the archive sha256.
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    # Conventional Commits (AGENTS.md §6): documentation, tests and CI-only
+    # commits do not describe a user-visible change.
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+      - "Merge branch"
+      - "Merge pull request"
+
+release:
+  # The GitHub release is created by the tag push (see release.yml); nothing
+  # else is configured here on purpose.
+  draft: false
+
+# ---------------------------------------------------------------------------
+# Homebrew and Scoop: prepared, NOT active. The tap repository and the Scoop
+# bucket do not exist yet and must be created by the owner; GoReleaser fails
+# the run if the sections below are enabled without them.
+#
+# What the owner needs first (see packaging/homebrew/README.md and
+# packaging/scoop/README.md):
+#   1. A public repository github.com/aam9063/homebrew-tap with a Formula/
+#      directory (Homebrew) and/or a Scoop bucket with a manifest.
+#   2. A fine-grained personal access token with Contents: write on that
+#      repository, stored as the secret HOMEBREW_TAP_GITHUB_TOKEN.
+#
+# When both exist, uncomment the matching block below. The templates the
+# blocks render live in packaging/homebrew/ and packaging/scoop/.
+#
+# brews:
+#   - repository:
+#       owner: aam9063
+#       name: homebrew-tap
+#       # Secrets in GoReleaser templates need the exact environment variable
+#       # name; release.yml passes HOMEBREW_TAP_GITHUB_TOKEN through.
+#       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+#     directory: Formula
+#     homepage: https://github.com/aam9063/alicante-cli
+#     description: "El Ayuntamiento de Alicante desde la terminal: JSON estable para personas y agentes"
+#     license: MIT
+#
+# scoops:
+#   - repository:
+#       owner: aam9063
+#       name: scoop-bucket
+#       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+#     homepage: https://github.com/aam9063/alicante-cli
+#     description: "El Ayuntamiento de Alicante desde la terminal: JSON estable para personas y agentes"
+#     license: MIT
+# ---------------------------------------------------------------------------

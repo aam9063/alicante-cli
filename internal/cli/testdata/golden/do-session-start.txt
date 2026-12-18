@@ -1,0 +1,11 @@
+Sesión de tramitar · Trámite de prueba (tramen-de-prueba)
+
+Sesión: 0123456789abcdef0123456789abcdef
+Proveedor: cdp
+Fase: form
+Caduca: 2026-12-17T10:50:00+01:00 (20 minutos)
+Dominios de la sede: sede.ejemplo.es
+Vista en directo: https://live.ejemplo.es/vista
+Ahora toca: Rellena los campos del formulario y revisa, con una captura, el botón que presenta antes de pulsarlo con --confirm.
+
+Fuente: tramitar · Ayuntamiento de Alicante · consultado hace menos de un minuto

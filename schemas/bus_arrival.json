@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/bus_arrival.json",
+  "title": "BusArrival",
+  "description": "One item of the `bus` answer (ARRANQUE §4, MOV-01): one scheduled passing of a trip by a stop, out of the static GTFS of the NAP dataset 1392 — the line, the headsign and the schedule time. The NAP publishes no GTFS-Realtime: no delay and no position is ever computed, and meta.notice says the times are the published timetable. Required stays at the §4 base four so the charter entity of internal/model (still the stub) validates too, as arrival.json does; the strict shape of the row (MOV-01) is pinned by the CLI tests that validate this schema against the real output of the command and by the end-to-end test over the loopback double.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable identity of the passing: trip_id@stop_id@stop_sequence of the timetable."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Inventory source ID (SRC-MOV)."
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical URL of the NAP dataset 1392."
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment the timetable was downloaded."
+    },
+    "stop_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "stop_id the passing happens at."
+    },
+    "stop_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "stop_name the timetable publishes."
+    },
+    "trip_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "trip_id of the timetable the passing belongs to."
+    },
+    "line": {
+      "type": "string",
+      "description": "route_short_name of the trip (the line the person knows)."
+    },
+    "headsign": {
+      "type": "string",
+      "description": "trip_headsign, as the sign of the trip carries it."
+    },
+    "arrival_time": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-9]{2}$",
+      "description": "arrival_time of the passing, HH:MM; a run that crosses midnight keeps the schedule hour the feed publishes (24, 25...)."
+    },
+    "departure_time": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-9]{2}$",
+      "description": "departure_time of the passing, HH:MM; a run that crosses midnight keeps the schedule hour the feed publishes (24, 25...)."
+    }
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/beach.json",
+  "title": "Beach",
+  "description": "Municipal beach and its daily state (ARRANQUE §4, SRC-PLAYAS, SPIKE-07). The state is read from the platform the concession holder of the municipal water service publishes (idrometeo.es): nothing is computed or guessed in, a field the platform does not publish stays null and the absence is said in meta.notice (ENV-02 S5). The block UsuarioPublica of UltimaPublicacion (the control-room operator) is never served (P-07). Required stays at the §4 base four so the charter entity of internal/model (still the stub) validates too, as grant.json does until its task rewrites it; the strict shape of the row (ENV-02 T3) is pinned by the CLI tests that validate this schema and by the end-to-end test over the capture.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at"],
+  "properties": {
+    "id": {
+      "description": "the identifier the answer serves; the row uses the Id of the feature the collection publishes",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "description": "the URL of the idrometeo.es service, not the municipal web (ENV-02 S7)",
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "name": {
+      "description": "the Nombre the collection publishes, byte for byte (P-04)",
+      "type": "string",
+      "minLength": 1
+    },
+    "blue_flag": {
+      "description": "the BanderaAzul of the collection, as published (false in the 2026-12-12 capture)",
+      "type": "boolean"
+    },
+    "flag": {
+      "description": "the Banyo of UltimaPublicacion, the state of the bathing flag; null when the platform does not publish it (out of season, 2026-12-12)",
+      "type": ["string", "null"]
+    },
+    "water_quality": {
+      "description": "CalidadAgua.Descripcion, the last water quality report (Agua excelente...); null when the platform publishes none",
+      "type": ["string", "null"]
+    },
+    "water_temp": {
+      "description": "TempAgua of UltimaPublicacion, as published; null when the platform publishes none",
+      "type": ["number", "null"]
+    },
+    "temp_max": {
+      "description": "TempMaxima of UltimaPublicacion; null when the platform publishes none",
+      "type": ["number", "null"]
+    },
+    "temp_min": {
+      "description": "TempMinima of UltimaPublicacion; null when the platform publishes none",
+      "type": ["number", "null"]
+    },
+    "weather": {
+      "description": "PrevisionMeteorologica.Descripcion of UltimaPublicacion (sol, poco nuboso...); null when the platform publishes none",
+      "type": ["string", "null"]
+    },
+    "wind_direction": {
+      "description": "DireccionViento.Descripcion of UltimaPublicacion; null when the platform publishes none",
+      "type": ["string", "null"]
+    },
+    "wind_force": {
+      "description": "FuerzaViento of UltimaPublicacion; null when the platform publishes none",
+      "type": ["number", "null"]
+    },
+    "humidity": {
+      "description": "HumedadRelativa of UltimaPublicacion; null when the platform publishes none",
+      "type": ["number", "null"]
+    },
+    "uv_index": {
+      "description": "RadiacionUltravioleta.Descripcion of UltimaPublicacion (UVI Máx: Baja...); null when the platform publishes none",
+      "type": ["string", "null"]
+    },
+    "jellyfish": {
+      "description": "PeligroMedusas of UltimaPublicacion, the medusa warning; null in the capture",
+      "type": ["string", "null"]
+    },
+    "ph": {
+      "description": "NivelPH of UltimaPublicacion; always null in the capture (S5): the absence is said in meta.notice, never filled in",
+      "type": ["number", "null"]
+    },
+    "analysis_date": {
+      "description": "FechaAnalitica of UltimaPublicacion, the stamp of the last water analysis; null when the platform publishes none",
+      "type": ["string", "null"]
+    },
+    "recommendation": {
+      "description": "RecomendacionIndicacion of UltimaPublicacion, byte for byte (P-04); null when the platform publishes none",
+      "type": ["string", "null"]
+    },
+    "published_at": {
+      "description": "the FechaRegistro instant of the beach state, the publication stamp the platform carries (P-08); null when the beach carries no state",
+      "type": ["string", "null"],
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-prices.json",
+  "title": "SportsPrices",
+  "description": "The item of the `sports prices` answer (DEP-04, SRC-DEP-WEB): the price ordinance of the municipal sports facilities, cited article by article — the identity of the norm (BOP reference, approval), the bonifications with the percentage they name and whether they require empadronamiento in Alicante, and the tariff blocks verbatim. Nothing is summarised and no eligibility is concluded (ARRANQUE §6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "norm", "bonifications", "tariff"],
+  "properties": {
+    "id": { "const": "ordenanza-precio-publico-instalaciones-deportivas" },
+    "source": { "const": "SRC-DEP-WEB" },
+    "norm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "approved", "published", "page_url", "pdf_url", "sha256"],
+      "properties": {
+        "title": { "type": "string" },
+        "approved": { "type": ["string", "null"] },
+        "published": { "type": ["string", "null"] },
+        "page_url": { "type": "string", "minLength": 1 },
+        "pdf_url": { "type": "string", "minLength": 1 },
+        "sha256": { "type": ["string", "null"] }
+      }
+    },
+    "bonifications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "percent", "requires_empadronamiento"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1 },
+          "percent": { "type": ["integer", "null"] },
+          "requires_empadronamiento": { "type": "boolean" }
+        }
+      }
+    },
+    "tariff": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["heading", "text"],
+        "properties": {
+          "heading": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

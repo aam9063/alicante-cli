@@ -1,0 +1,5 @@
+Equipamientos municipales · 0 equipamientos
+
+Sin equipamientos que servir.
+Fuente: Ayuntamiento de Alicante · Portal del Ayuntamiento · consultado hace 5 min
+El índice local de equipamientos está vacío: ejecuta `places sync` para llenarlo desde las fichas del portal. El portal no publica un listado de equipamientos: este índice lo rellena `places sync` desde las fichas y sus enlaces hermanos. El horario es texto libre y el portal no da ningún estado «abierto ahora»: cuando se pide, open_now es aritmética sobre el texto publicado y no detecta festivos.

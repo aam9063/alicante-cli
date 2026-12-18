@@ -1,0 +1,112 @@
+# Release workflow (AGENTS.md §8.3): fires only on a `v*` tag push, which only
+# the owner makes on `main` (AGENTS.md §6: never from a task branch, never
+# from here). It builds every platform with GoReleaser and publishes the
+# GitHub release with the archives, checksums.txt and the filtered changelog.
+#
+# The Homebrew/Scoop publish is optional and lives in its own job, gated on
+# the HOMEBREW_TAP_GITHUB_TOKEN secret being present AND the target
+# repository existing: without the tap, the job exits 0 with a skip notice
+# and the release itself is never affected.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Full history: the changelog is generated from git and
+      # `changelog.use: git` needs the tags.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          # The version go.mod declares (toolchain line).
+          go-version-file: go.mod
+          cache: true
+      - name: Run GoReleaser (release mode)
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: latest
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Only consumed when the commented brews/scoops blocks of
+          # .goreleaser.yaml are enabled (they use
+          # {{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}); the release itself only
+          # needs GITHUB_TOKEN.
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+
+  # Optional Homebrew/Scoop publish. Runs after the release exists, never
+  # fails it: without the secret, or without the tap/bucket repository, it
+  # skips with a notice. Enable by creating the repositories described in
+  # packaging/homebrew/README.md and packaging/scoop/README.md and storing
+  # the token as the HOMEBREW_TAP_GITHUB_TOKEN secret.
+  packaging:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gate (secret and tap/bucket present?)
+        id: gate
+        env:
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          publish=false
+          reason="HOMEBREW_TAP_GITHUB_TOKEN is not set: the tap and the Scoop bucket are not published yet"
+          if [ -n "${HOMEBREW_TAP_GITHUB_TOKEN:-}" ]; then
+            export GH_TOKEN="${HOMEBREW_TAP_GITHUB_TOKEN}"
+            if gh repo view aam9063/homebrew-tap --json name >/dev/null 2>&1; then
+              publish=true
+              reason="tap and token present"
+            else
+              reason="HOMEBREW_TAP_GITHUB_TOKEN is set but github.com/aam9063/homebrew-tap does not exist yet"
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "packaging job: $reason"
+      - name: Download the checksums of the release
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          # The release lives in alicante-cli itself, so this step uses the
+          # default GITHUB_TOKEN: HOMEBREW_TAP_GITHUB_TOKEN is scoped to the
+          # tap/bucket repositories and is only for pushing to them.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          # The checksums the templates need, straight from the release
+          # goreleaser just published.
+          gh release download "$TAG" --repo aam9063/alicante-cli --pattern 'checksums.txt' --dir . --clobber
+      - name: Publish the Homebrew formula and the Scoop manifest
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          # 1. Render the templates of packaging/ with this tag and its
+          #    checksums (see packaging/homebrew/README.md for the variables).
+          bash packaging/render.sh "$TAG" "$(pwd)/packaged"
+          # 2. Push the rendered formula into the tap and the manifest into
+          #    the Scoop bucket (this is what the tap token is for).
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/aam9063/homebrew-tap" tap-homebrew
+          bash packaging/publish_homebrew.sh "$TAG" "$(pwd)/packaged" tap-homebrew
+          if gh repo view aam9063/scoop-bucket --json name >/dev/null 2>&1; then
+            git clone "https://x-access-token:${GH_TOKEN}@github.com/aam9063/scoop-bucket" tap-scoop
+            bash packaging/publish_scoop.sh "$TAG" "$(pwd)/packaged" tap-scoop
+          else
+            echo "packaging job: aam9063/scoop-bucket does not exist yet: only the Homebrew formula was published"
+          fi

@@ -1,0 +1,21 @@
+Cruce de la convocatoria 2024/35 · Bombero
+
+    Convocatoria 2024/35 · Estado: fecha del primer examen publicada
+    Ficha: https://w3.alicante.es/rrhh/oposiciones/oposicion.php?anyo=2024&nconv=35&idconv=31
+
+    Enlaces a boletines que la ficha ya publica (el BOP no se consulta):
+      - BOP · B.O.P. nº 167 (03/09/2025) · 3 de septiembre de 2025
+      - BOE · B.O.E. nº 281 (22/11/2025) · 22 de noviembre de 2025
+      - DOGV · D.O.G.V. nº10237 (13/11/2025) · 13 de noviembre de 2025
+
+  BOE · sin coincidencia
+     Se consultó el sumario del BOE del 2025-11-22: ningún anuncio del Ayuntamiento de Alicante casa por identificador o título con la convocatoria.
+  DOGV · No se pudo consultar el número del DOGV (upstream_unavailable): esa parte del cruce no se pudo comprobar.
+  Edictos · 1 coincidencia
+     Anuncio n. 33 de apertura de sobres de identidad de los aspirantes en el quinto ejercicio de las pruebas selectivas de Bombero, turno libre
+     2026-12-09 · guid-edicto
+     casó por título: el título del edicto contiene todos los términos del título de la convocatoria (bombero)
+     https://sedeelectronica.alicante.es/documento_edicto.php?guid=edicto&externo=0
+
+Nota: El BOP no se consulta: el cruce solo muestra los enlaces que la ficha de la convocatoria ya publica. Se consultó el sumario del BOE del 2025-11-22. El DOGV no respondió (upstream_unavailable): esa parte del cruce no se pudo comprobar. Se leyó el tablón de anuncios. Los anuncios y edictos se muestran al vuelo y no se guardan en el equipo.
+Fuente: Ayuntamiento de Alicante · w3.alicante.es · consultado hace 1 min

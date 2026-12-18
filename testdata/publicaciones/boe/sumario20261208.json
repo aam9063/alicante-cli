@@ -1,0 +1,38 @@
+{
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "metadatos": {
+  "publicacion": "BOE",
+  "fecha_publicacion": "20261208"
+ },
+ "diario": {
+  "numero": "304",
+  "identificador": "BOE-S-2026-304",
+  "url_pdf": "https://www.boe.es/boe/dias/2026/12/08/pdfs/BOE-S-2026-304.pdf"
+ },
+ "resumen_secciones": [
+  {
+   "codigo": "2A",
+   "nombre": "II. Autoridades y personal. - A. Nombramientos, situaciones e incidencias",
+   "n_items": 7
+  },
+  {
+   "codigo": "2B",
+   "nombre": "II. Autoridades y personal. - B. Oposiciones y concursos",
+   "n_items": 3
+  },
+  {
+   "codigo": "3",
+   "nombre": "III. Otras disposiciones",
+   "n_items": 13
+  },
+  {
+   "codigo": "T",
+   "nombre": "T.C. Sección del Tribunal Constitucional",
+   "n_items": 0
+  }
+ ],
+ "total_items": 23
+}

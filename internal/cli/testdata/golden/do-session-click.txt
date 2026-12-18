@@ -1,0 +1,7 @@
+Pulsado · sesión 0123456789abcdef0123456789abcdef · trámite tramen-de-prueba
+
+Botón pulsado: Enviar · la página ha cambiado
+Fase: receipt
+Ahora toca: El trámite está presentado; guarda el justificante que muestra la ventana.
+
+Fuente: tramitar · Ayuntamiento de Alicante · consultado hace menos de un minuto

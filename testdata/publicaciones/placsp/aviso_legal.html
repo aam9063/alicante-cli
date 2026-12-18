@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+	content="width=device-width, initial-scale=1, minimum-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=Edge">
+<!-- rel=dynamic-content indicates an element that is replaced with the contents produced by the specified href.
+    dyn-cs:* URIs are resolved using the values within the 'wp_dyncs_simple' theme module. -->
+<link rel="stylesheet" href="/wps/contenthandler/!ut/p/digest!pNAaL0_wFcnf0GNE5XHL8Q/sp/mashup:ra:collection?soffset=0&amp;eoffset=20&amp;themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fcss&amp;lm=1761122694000&amp;entry=wp_toolbar_common__0.0%3Ahead_css&amp;entry=wp_dialog_css__0.0%3Ahead_css&amp;entry=wp_toolbar_logo__0.0%3Ahead_css&amp;entry=wp_portlet_css__0.0%3Ahead_css&amp;entry=wp_theme_simple__0.0%3Ahead_css&amp;entry=wp_toolbar_common_actionbar__0.0%3Ahead_css&amp;entry=wp_simple_contextmenu_css__0.0%3Ahead_css&amp;entry=wp_toolbar_actionbar__0.0%3Ahead_css&amp;entry=st_fixed_navbar__0.0%3Ahead_css&amp;entry=wp_draft_page_ribbon__0.0%3Ahead_css&amp;entry=wp_toolbar_sitepreview__0.0%3Ahead_css&amp;entry=st_notice__0.0%3Ahead_css&amp;entry=wp_gridlayout__0.0%3Ahead_css&amp;entry=wp_toolbar_moremenu__0.0%3Ahead_css&amp;entry=st_layoutGrid__0.0%3Ahead_css&amp;entry=st_search__0.0%3Ahead_css&amp;entry=wp_status_bar__0.0%3Ahead_css&amp;entry=wp_toolbar_projectmenu__0.0%3Ahead_css&amp;entry=wp_oob_sample_styles__0.0%3Ahead_css" type="text/css"/><link rel="alternate" id="head_css_deferred" href="/wps/contenthandler/!ut/p/digest!pNAaL0_wFcnf0GNE5XHL8Q/sp/mashup:ra:collection?soffset=0&amp;eoffset=7&amp;themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fcss&amp;lm=1761122694000&amp;entry=wp_contextmenu_css__0.0%3Ahead_css&amp;entry=wp_federated_documents_picker__0.0%3Ahead_css&amp;entry=wp_toolbar_gridlayout_inlineedit__0.0%3Ahead_css&amp;entry=wp_dnd_css__0.0%3Ahead_css&amp;entry=wcm_inplaceEdit__0.0%3Ahead_css&amp;entry=wp_content_targeting_cam__0.0%3Ahead_css&amp;deferred=true"/><script type="text/javascript">var djConfig={"baseUrl":"/wps/portal_dojo/v1.9/dojo/","locale":"en","isDebug":false,"debugAtAllCosts":false,"parseOnLoad":false,"afterOnLoad":false,"has":{"dojo-bidi":true},"modulePaths":{"com":"/wps/themeModules/js/com","ibm":"/wps/themeModules/js/ibm","pagebuilder":"/wps/themeModules/modules/pagebuilder/js","portalclient":"/wps/themeModules/modules/portalclient/js","asa":"/wps/themeModules/modules/asa/js","contentmapping":"/wps/themeModules/modules/contentmapping/js","federation":"/wps/themeModules/modules/federation/js"}};djConfig.locale=djConfig.locale.replace(/_/g, "-").replace(/iw/, "he").toLowerCase();(function(){if (typeof(wpModules) == 'undefined') wpModules = {}; if (typeof(wpModules.state) == 'undefined') wpModules.state = {}; if (typeof(wpModules.state.page) == 'undefined') wpModules.state.page = {};wpModules.state.page._initial=[{"nsuri":"http://www.ibm.com/xmlns/prod/websphere/portal/publicparams","name":"selection","value":["Z6_AVEQAI930O1KC02BN0SGMH30Q3"]},{"nsuri":"http://www.ibm.com/xmlns/prod/websphere/portal/publicparams","name":"labelMappings","value":["Z6_AVEQAI930OJKC02R4VEHB920T4","Z6_AVEQAI930O1KC02BN0SGMH30Q3","Z6_000000000000000000000000A0","Z6_AVEQAI930O1KC02BN0SGMH30Q3","Z6_AVEQAI930O1KC02BN0SGMH30Q3","Z6_000000000000000000000000A0"]},{"nsuri":"http://www.ibm.com/xmlns/prod/websphere/portal/publicparams","name":"expansions","value":["Z6_000000000000000000000000A0","Z6_AVEQAI930OJKC02R4VEHB920T4"]}];wpModules.state.page.selectionPath=['Z6_000000000000000000000000A0','Z6_AVEQAI930OJKC02R4VEHB920T4','Z6_AVEQAI930O1KC02BN0SGMH30Q3'];wpModules.state.page.supportsEditMode=true;wpModules.state.page.supportsToolbar=true;wpModules.state.page.path='/wps/portal';wpModules.state.page.protectedPath='/wps/myportal';wpModules.state.page.publicPath='/wps/portal';})();</script><script type="text/javascript" src="/wps/contenthandler/!ut/p/digest!Oz0DwGGQk5RSzfLavfzTxw/mashup/ra:collection?themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fjavascript&amp;lm=1761122694000&amp;entry=wp_client_main__0.0%3Ahead_js&amp;entry=wp_client_ext__0.0%3Ahead_js&amp;entry=wp_client_logging__0.0%3Ahead_js&amp;entry=wp_client_tracing__0.0%3Ahead_js&amp;entry=wp_modules__0.0%3Ahead_js&amp;entry=wp_photon_dom__0.0%3Ahead_js&amp;entry=wp_toolbar_common__0.0%3Ahead_js&amp;entry=wp_dialog_util__0.0%3Ahead_js&amp;entry=wp_dialog_draggable__0.0%3Ahead_js&amp;entry=wp_dialog_main__0.0%3Ahead_js&amp;entry=wp_a11y__0.0%3Ahead_js&amp;entry=wp_state_page__0.0%3Ahead_js&amp;entry=wp_client_selector__0.0%3Ahead_js&amp;entry=wp_theme_simple__0.0%3Ahead_js&amp;entry=wp_theme_utils__0.0%3Ahead_js&amp;entry=wp_toolbar_viewframe_validator__0.0%3Ahead_js&amp;entry=st_notice__0.0%3Ahead_js&amp;entry=st_navigation__0.0%3Ahead_js"></script><link rel="alternate" id="head_js_deferred" href="/wps/contenthandler/!ut/p/digest!Oz0DwGGQk5RSzfLavfzTxw/mashup/ra:collection?themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fjavascript&amp;lm=1741966690000&amp;entry=dojo_19__0.0%3Ahead_js&amp;entry=dojo_app_19__0.0%3Ahead_js&amp;entry=dojo_fx_19__0.0%3Ahead_js&amp;entry=dojo_dom_19__0.0%3Ahead_js&amp;entry=dojo_dnd_basic_19__0.0%3Ahead_js&amp;entry=dojo_data_19__0.0%3Ahead_js&amp;entry=dojo_selector_lite_19__0.0%3Ahead_js&amp;entry=dijit_19__0.0%3Ahead_js&amp;entry=dojo_dnd_ext_19__0.0%3Ahead_js&amp;entry=dijit_layout_basic_19__0.0%3Ahead_js&amp;entry=dojox_layout_basic_19__0.0%3Ahead_js&amp;entry=dijit_menu_19__0.0%3Ahead_js&amp;entry=dojo_fmt_19__0.0%3Ahead_js&amp;entry=dijit_tree_19__0.0%3Ahead_js&amp;entry=wp_dnd_namespace__0.0%3Ahead_js&amp;entry=wp_dnd_source__0.0%3Ahead_js&amp;entry=dijit_layout_ext_19__0.0%3Ahead_js&amp;entry=dijit_form_19__0.0%3Ahead_js&amp;entry=wp_client_dnd__0.0%3Ahead_js&amp;entry=wp_contextmenu_js__0.0%3Ahead_js&amp;entry=wp_dnd_target__0.0%3Ahead_js&amp;entry=wp_dnd_util__0.0%3Ahead_js&amp;entry=wcm_inplaceEdit__0.0%3Ahead_js&amp;deferred=true"/><link id="K6C0BnpmPb0" rel="alternate" href="https://contrataciondelestado.es/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/"><script type="text/javascript">(function() {
+	var element = document.getElementById("K6C0BnpmPb0");
+	if (element) {
+		wpModules.theme.WindowUtils.baseURL.resolve(element.href);
+	}
+}());</script><style id="layout-wstate-styles"></style>
+
+<script type="text/javascript">
+ function getTop(tag, recurse) {
+	var size=0;
+	if (recurse && tag.offsetParent != null) {
+		size+=getTop(tag.offsetParent, recurse);
+	}
+	if (tag != null) {
+		size+=tag.offsetTop;
+	}
+	return size;
+}
+
+</script>
+<meta http-equiv="Content-type" content="text/html;charset=ISO-8859-1">
+<meta name="description" content="Direcciï¿½n General del Patrimonio del Estado - Junta Consultiva de Contrataciï¿½n Administrativa">
+
+
+
+<title>Plataforma de Contrataci&oacute;n del Sector P&uacute;blico</title> 
+
+
+<link rel='bookmark' href='/wps/poc/!ut/p/digest!z5S1QCpIguAgzfA_RkhDZA/nm/oid:Z6_AVEQAI930O1KC02BN0SGMH30Q3' title='Legal advisory' hreflang='en' ><script type='text/javascript' src='/wps/semanticTag/javascript/semanticTagService.js?language=en' ></script>
+<title>Legal advisory</title>
+
+
+<link id="com.ibm.lotus.NavStateUrl" rel="alternate" href="/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0FWRVFBSTkzME8xS0MwMkJOMFNHTUgzMFEz/" />
+
+
+
+
+<link href='/PlaceThemeDynamic/themes/html/dynamicSpots/./styles/stylesJsp.css' rel="styleSheet" type="text/css" >
+<link href="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/css/stylesComun.css" rel="stylesheet" type="text/css">
+
+
+
+
+
+
+<link href="/PlaceThemeDynamic/themes/html/dynamicSpots/images/contratacion.ico" keepNavigationalState="false" lateBinding="false" protected="false" rel="icon" type="image/x-icon"/>
+
+
+
+
+
+
+<script type="text/javascript">
+</script>
+  
+<script src='/PlaceThemeDynamic/themes/html/dynamicSpots/js/js.jsp'></script>
+
+
+
+
+<script type="text/javascript">
+	
+	try{
+	var javascriptEventController = new ElementJavascriptEventController();
+	
+	var flyOut = [
+		
+		{
+		url: "",
+		icon: "/PlaceThemeDynamic/themes/html/dynamicSpots/images/toolBar/content.gif",
+		activeIcon: "/PlaceThemeDynamic/themes/html/dynamicSpots/images/toolBar/Active_content.gif",
+		hoverIcon: "/PlaceThemeDynamic/themes/html/dynamicSpots/images/toolBar/EnabledHover_content.gif",
+		active:false, 
+		altText:"Open Portlet Palette", 
+		activeAltText:"Close Palettes",
+		arrayPosition : "0"
+		}
+		,
+		{
+		url:"",
+		icon: "/PlaceThemeDynamic/themes/html/dynamicSpots/images/toolBar/people.gif",
+		activeIcon: "/PlaceThemeDynamic/themes/html/dynamicSpots/images/toolBar/Active_people.gif",
+		hoverIcon: "/PlaceThemeDynamic/themes/html/dynamicSpots/images/toolBar/EnabledHover_people.gif",
+		active:false,
+		altText:"Open People Palette",
+		activeAltText:"Close Palettes",
+		arrayPosition : "1"
+		}
+		
+			];
+	
+	
+	
+	}catch (e) {
+		console.error(e);
+	}
+	
+</script>
+
+<script type="text/javascript">
+
+
+function showMainMenu_Z6_AVEQAI930O1KC02BN0SGMH30Q3()
+{
+	asynchContextMenuOnMouseClickHandler( "menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3_main", true, '/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDU1EvUU5RSy80QTFFL21haW5NZW51/', "main-menu-border", "main-menu", "main-menu-item", "main-menu-item-selected", null,'/PlaceThemeDynamic/themes/html/dynamicSpots/images/banner/launch_loading.gif' );
+}
+
+var pageMenuURL = '/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDU1EvUU5RSy80QTFFL3BhZ2VDb250ZXh0TWVudQ!!/';
+
+function showPageMenu( launcher )
+{
+		
+	asynchContextMenuOnMouseClickHandler( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3',true,pageMenuURL, "main-menu-border", "main-menu", "main-menu-item", "main-menu-item-selected", 'No actions currently available.','/PlaceThemeDynamic/themes/html/dynamicSpots/images/context_loading.gif' );
+}
+
+function accessibleShowPageMenu( evt )
+{
+	keyCode = -1;
+	if ( evt && evt.which )
+	{	
+		keyCode = evt.which;
+	}
+	else if ( window.event )
+	{
+		keyCode = window.event.keyCode
+	}	
+
+	if ( keyCode == 13 )
+	{
+    	
+		
+		asynchContextMenuOnMouseClickHandler( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3',true,pageMenuURL, "main-menu-border", "main-menu", "main-menu-item", "main-menu-item-selected", 'No actions currently available.','/PlaceThemeDynamic/themes/html/dynamicSpots/images/context_loading.gif' );
+	}
+	else
+	{
+	 	return true;
+	}
+}
+
+function showPageAffordance()
+{
+	if ( asynchContextMenu_menuCurrentlyLoading != null )
+		return;	
+
+	
+		if (document.getElementById( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3' ) != null)
+	    {
+			document.getElementById( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3' ).style.cursor = 'pointer';
+			document.getElementById( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3_img' ).src="/PlaceThemeDynamic/themes/html/dynamicSpots/images/topNav/menu_selected.gif";
+		}
+	
+}
+
+function hidePageAffordance()
+{
+	if ( asynchContextMenu_menuCurrentlyLoading != null )
+		return;
+	
+	    if (document.getElementById( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3' ) != null)
+	    {
+			document.getElementById( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3' ).style.cursor = 'default';
+			document.getElementById( 'menu_Z6_AVEQAI930O1KC02BN0SGMH30Q3_img' ).src="/PlaceThemeDynamic/themes/html/dynamicSpots/images/topNav/menu_selected_disabled.gif";
+		}
+	
+}
+
+
+</script>
+  
+
+<script src='/PlaceThemeDynamic/themes/html/dynamicSpots/js/applyModKeyBoardEvents.js'></script>
+  
+<script src='/PlaceThemeDynamic/themes/html/dynamicSpots/js/myFaces.js'></script>
+
+
+	<link rel="stylesheet" href="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/css/styles.css">
+	
+	
+	<script src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/js/functions.js"></script>
+</head>
+<body miversion="1.0"
+	onload="if (javascriptEventController) { javascriptEventController.enableAll(); }">
+	
+	<div id="anchoMinimoPLACE" class="anchoMinimoPLACE">
+		<div class="header-home">
+			
+
+
+
+
+
+
+
+
+   
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- OPERACION FALTAN -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+
+			
+			
+							
+							
+						
+						
+						
+
+	
+	
+
+
+	
+	
+	
+	
+	<!-- -- enlace_urlIconoChevrondown:/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/ico-chevron-down.svg<br> -->
+	
+	
+	
+	
+	
+	
+	
+		
+	<section class="container-header">
+      <div class="brand-public">
+        <div class="brand-public-left">
+          <a href="https://www.hacienda.gob.es" title="Home" target="_self">
+          <div class="contenedor-logo-entorno">
+            <img src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/Brand-Ministerio-hacienda.png" alt="Ministerio de Hacienda y Función Pública">
+            
+            
+             
+             
+            
+            	  <img src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/imgEntorno_pro.gif" class="logo-entorno" alt="Ministerio de Hacienda y Función Pública">
+            
+             
+            </div>
+          </a>
+          <a href="/wps/portal/plataforma" title="Plataforma de Contratación del Sector Público" target="_self">
+            <img src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/brand-plataforma-contratacion.svg" alt="Plataforma de Contratación del Sector Público">
+          </a>
+        </div>
+		
+			<div class="brand-public-right" id="openLanguaje">
+			
+			  <strong id="strongIdiomas">EN | </strong> 
+			  <img src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/ico-chevron-down.svg" alt="Seleccionar lenguaje" class="rotate-180">
+			  <ul class="select-languaje fade" >
+					
+					
+								<li>
+									<a class="topbarLink" hreflang="es" xml:lang="es" lang="es" title="es" href="/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDUmlTUSEhL3dHa0FKRnNBLzROV3FpQSEhL2Vz/">
+										Bienvenidos
+									</a> 
+								</li>
+								<li>
+									<a class="topbarLink" hreflang="eu" xml:lang="eu" lang="eu" title="eu" href="/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDUmlTUSEhL3dHa0FKRnNBLzROV3FpQSEhL2V1/">
+										Ongi Etorri
+									</a>
+								</li>
+								<li>
+									<a class="topbarLink" hreflang="ca" xml:lang="ca" lang="ca" title="ca" href="/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDUmlTUSEhL3dHa0FKRnNBLzROV3FpQSEhL2Nh/">
+										Benvinguts
+									</a>
+								</li>
+								<li>
+									<a class="topbarLink" hreflang="gl" xml:lang="gl" lang="gl" title="gl" href="/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDUmlTUSEhL3dHa0FKRnNBLzROV3FpQSEhL2ds/">
+										Benvidos
+									</a>
+								</li>
+								<li>
+									<a class="topbarLink" hreflang="en" xml:lang="en" lang="en" title="en" href="/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDUmlTUSEhL3dHa0FKRnNBLzROV3FpQSEhL2Vu/">
+										Welcome
+									</a>
+								</li>
+								<li>
+									<a class="topbarLink" hreflang="fr" xml:lang="fr" lang="fr" title="fr" href="/wps/portal/info/aviso_legal/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L0lDUmlTUSEhL3dHa0FKRnNBLzROV3FpQSEhL2Zy/">
+										Bienvenue
+									</a>
+								</li>
+					
+					
+
+			  </ul>
+			</div>
+		
+		
+      </div>
+    </section>
+	
+	
+	
+	
+
+
+<!-- COMIENZO PATRIMONIO --> 
+<portal-internal:adminNavHelper/> 
+   
+<!--pinta_enlace_1 FALSE--><!--pinta_enlace_6 true--><!-- inicc: dgpe.url.Inicio.2- --><!-- estamos-INICIO  dgpe.url.Inicio.2 --><!-- //// calcular: visibilidad y datos de submenuN2 --><!-- //// calcular: una vez que sabemos que hay que pintar un enlace (pinta_enlace=true) calculamos donde y lo guardamos en pinta_enlace --><!--pinta_enlace_1 FALSE--><!--pinta_enlace_6 true--><!-- inicc: es.dgpe.place.InfoPlataforma.url.MapaSitio- --><!-- //// calcular: visibilidad y datos de submenuN2 --><!-- //// calcular: una vez que sabemos que hay que pintar un enlace (pinta_enlace=true) calculamos donde y lo guardamos en pinta_enlace --><!--pinta_enlace_1 FALSE--><!--pinta_enlace_3 true--><!-- inicc: ibm.AvisoLegal- --><!-- //// calcular: visibilidad y datos de submenuN2 --><!-- //// calcular: una vez que sabemos que hay que pintar un enlace (pinta_enlace=true) calculamos donde y lo guardamos en pinta_enlace --><!--pinta_enlace_1 FALSE--><!--pinta_enlace_6 true--><!-- inicc: es.dgpe.place.ProteccionDatos- --><!-- //// calcular: visibilidad y datos de submenuN2 --><!-- //// calcular: una vez que sabemos que hay que pintar un enlace (pinta_enlace=true) calculamos donde y lo guardamos en pinta_enlace --><!--pinta_enlace_1 FALSE--><!--pinta_enlace_6 true--><!-- inicc: es.dgpe.place.guianavegacion- --><!-- //// calcular: visibilidad y datos de submenuN2 --><!-- //// calcular: una vez que sabemos que hay que pintar un enlace (pinta_enlace=true) calculamos donde y lo guardamos en pinta_enlace --><!--pinta_enlace_1 FALSE--><!--pinta_enlace_6 true--><!-- inicc: es.dgpe.place.accesibilidad- --><!-- //// calcular: visibilidad y datos de submenuN2 --><!-- //// calcular: una vez que sabemos que hay que pintar un enlace (pinta_enlace=true) calculamos donde y lo guardamos en pinta_enlace --><!-- bbj: iniciamos los menus y submenus -->
+				<menu class="menu">
+				  <div class="menu-container">
+
+				  	<!-- bbj: ponemos el menu-left -->
+				  	<ul class="menu-left">
+			          		
+			          		<li>
+								<a href="/wps/portal/plataforma/inicio/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0JTODhBQjFBMDAzVTgwQTZRUUM5RDAyMDkz/"  title='Home' target="_self">
+															
+										<img src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/ico-home-header.svg" alt="Home">
+															
+									
+								</a>
+							</li>
+			          		<li>
+								<a href="/wps/portal/info/mapa_web/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0FWRVFBSTkzMDBOUkQwMlI0VkhQVE0yMEg1/"  title='Sitemap' target="_self">
+															
+									Sitemap
+								</a>
+							</li> 
+									
+									<li>
+								<a   title='Legal advisory' target="_self">
+															
+									Legal advisory
+								</a>
+							</li> 
+									
+									<li>
+								<a href="/wps/portal/info/ProteccionDeDatos/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0JTODhBQjFBMDBVOEUwQTRSN0owQ0MzMEYx/"  title='Data protenction' target="_self">
+															
+									Data protenction
+								</a>
+							</li> 
+									
+									<li>
+								<a href="/wps/portal/info/guia_navegacion/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0cwNjRDSTkzMEdNRkEwSTRJVDE3TkgyMDA2/"  title='Navigation guide' target="_self">
+															
+									Navigation guide
+								</a>
+							</li> 
+									
+									<li>
+								<a href="/wps/portal/info/Accesibilidad/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0JTODhBQjFBMDBSTzAwSURRSU5RTlYzR0Uw/"  title='Accessibility' target="_self">
+															
+									Accessibility
+								</a>
+							</li> 
+				     	
+				    </ul><!-- bbj: cierra menu-left --c:6 i:-- closeMenu_AndPintaMenuMobile_AndBotonesEspeciales_AndInitSubmenu:  --><!-- bbj: pone menu mobile -->
+			      	<button class="open-menu-mobile" id="openMenu">
+				      <img src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/ico-menu.svg" alt="Abrir men&uacute;" />
+				      <span>Menú</span>
+				    </button>
+					<div class="container open-menu-mobile-items fade"> <!-- style="display: none;" -->
+			          <div class="open-menu-mobile-close" id="closeMenu">
+			            <span>Cerrar</span>
+			            <i class="icon-group m">
+			            	<img src="/PlaceThemeDynamic/themes/html/dynamicSpots/nuevaLF_25/img/ico-menu.svg" alt="Cerrar menú" />
+			            </i>
+			          </div>
+			          <ul>
+			          		
+			          		<li>
+											<a href="/wps/portal/plataforma/" Inicio target="_self">
+												Inicio
+											</a>
+										</li> 
+										
+										<li>
+											<a  href="/wps/portal/info/mapa_web/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0FWRVFBSTkzMDBOUkQwMlI0VkhQVE0yMEg1/" title='Sitemap' target="_self">
+												Sitemap
+											</a>
+										</li> 
+										
+										<li>
+											<a   title='Legal advisory' target="_self">
+												Legal advisory
+											</a>
+										</li> 
+										
+										<li>
+											<a  href="/wps/portal/info/ProteccionDeDatos/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0JTODhBQjFBMDBVOEUwQTRSN0owQ0MzMEYx/" title='Data protenction' target="_self">
+												Data protenction
+											</a>
+										</li> 
+										
+										<li>
+											<a  href="/wps/portal/info/guia_navegacion/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0cwNjRDSTkzMEdNRkEwSTRJVDE3TkgyMDA2/" title='Navigation guide' target="_self">
+												Navigation guide
+											</a>
+										</li> 
+										
+										<li>
+											<a  href="/wps/portal/info/Accesibilidad/!ut/p/z1/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziHcNcAx09LY0N_A29nQ2MnPwMgt19PYwNAo31w9EUeIEUBJmEuXo4WRoZhJjoRxGj3wAHcDQgTj8eBVH4jQ_Xj0KzAtMHhMwoyA0NjTDIdAQAX-sG7w!!/dz/d5/L2dJQSEvUUt3QS80TmxFL1o2X0JTODhBQjFBMDBSTzAwSURRSU5RTlYzR0Uw/" title='Accessibility' target="_self">
+												Accessibility
+											</a>
+										</li> 
+			          </ul><!-- bbj: cierra menu mobile -->
+
+			        </div><!-- bbj: cierra div container open-menu-mobile-items --><!-- bbj: ponemos menu-right. botones especiales de buscador e info -->
+					<ul class="menu-right">
+		          		
+		          		 
+					
+						
+				     </ul><!-- bbj: cierra menu-rigth -->
+				  </div> <!-- bbj: cierra  menu-container -->
+				</menu><!-- bbj: cierra menu: menu -->
+				<section class="submenu">
+					<div class="menu-container">
+						<ul>
+							
+							 
+						</ul><!-- cierra ul: submenu-->
+					</div>
+				</section><!-- bbj: cierra section: submenu--><!-- estructura submenuN2 -->
+				<section class="submenu-segundo-nivel">
+					<div class="menu-container">
+						<ul>
+							
+							 
+						</ul><!-- cierra ul: submenuN2-->
+					</div>
+				</section><!-- bbj: cierra section: submenuN2--></div>
+		<div class="tablaPrincipalDefault"> 
+			<div class="cellTablaPrincipalDefault">
+				 
+<portal-internal:adminNavHelper/> 
+   
+</div>
+			<div class="cellTablaPrincipalDefault">
+				<a name="wpsMainContent"></a>
+				<div id="mainContent">
+					
+
+
+
+
+
+
+
+
+
+<!-- BJZ UnlayeredContainer-H INI - Cambio table a divs -->
+<div class="layoutRow ibmDndRow component-container " cellpadding="0" cellspacing="0" role="presentation">
+    
+        
+
+
+
+
+
+
+
+
+
+<!-- BJZ UnlayeredContainer-V INI - Cambio table a divs -->
+<div class="layoutColumn ibmDndColumn component-container id-Z7_BS88AB1A0OU3D0AMGKA7JK2G82 layoutNode" cellpadding="0" cellspacing="0" role="presentation">
+	
+		<div class='component-control id-Z7_AVEQAI930O1KC02BN0SGMH30E7' ><span id="Z7_AVEQAI930O1KC02BN0SGMH30E7"></span><section class="ibmPortalControl wpthemeNoSkin a11yRegionTarget" role="region">
+	<!-- marks the node the analytics tags for this portlet will be placed in -->
+	<!-- asa.overlay marks the node that the AsaOverlayWidget will be placed in -->
+	<div class="wpthemeASARelPosition">
+		<div class="analytics.overlay" ></div>
+	</div>
+    <!-- Hide the text of the title, but still provide the lm-dynamic-title container for accessing the dynamic title -->
+    <span class="wpthemeAccess">
+ 		<span class="lm-dynamic-title asa.portlet.title a11yRegionLabel"><span lang="en" dir="ltr">Legal advisory</span></span>
+	</span>
+    <div class="wpthemeOverflowAuto"> <!-- lm:control dynamic spot injects markup of layout control -->
+        
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+    
+
+    
+    
+
+    
+    
+    
+
+
+
+
+
+    
+    
+        
+            
+            <div class="wcmContentMenuDetalleNoticias">
+	<div class="wcmContentMenuDetalleNoticiasTitulo">
+		<p class="cabecera">Aviso Legal</p>
+<hr class="titular"></hr>
+</div>
+
+
+
+ <p><p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">Los dominios en Internet <a href="https://contrataciondelsectorpublico.gob.es/"  style="color:#0563c1; text-decoration:underline">https://contrataciondelsectorpublico.gob.es/</a> y <a href="https://contrataciondelestado.es/"  style="color:#0563c1; text-decoration:underline">https://contrataciondelestado.es/</a> son de titularidad de la Dirección General del Patrimonio del Estado, adscrita al Ministerio de Hacienda.</span></span></span></p>
+
+<p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">Se autoriza la reproducción total o parcial de los contenidos del Portal de la Plataforma de Contratación del Sector Público, siempre que se cite expresamente su origen.</span></span></span></p>
+
+<p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">La Plataforma de Contratación del Sector Público&nbsp;es el mecanismo electrónico puesto a disposición de todos los órganos de contratación del sector público para permitirles dar publicidad a través de internet a las convocatorias de licitaciones y sus resultados y a cuanta información consideren relevante relativa a los contratos que celebren, así como prestar otros servicios complementarios asociados al tratamiento informático de estos datos, de acuerdo con lo establecido en el artículo 347 de la Ley 9/2017, de 8 noviembre, de Contratos del Sector Público (LCSP).</span></span></span></p>
+
+<p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">La Plataforma de Contratación del Sector Público&nbsp;garantiza el acceso universal y gratuito a la información de los perfiles de contratante integrados en ella por los órganos de contratación dados de alta en la misma a través de redes abiertas de telecomunicación. Dichos perfiles de contratante cumplen con los requisitos establecidos por la Ley 9/2017, de 8 de noviembre, de Contratos del Sector Público (LCSP) y su normativa de desarrollo, siendo responsabilidad de los órganos de contratación dados de alta en la misma incorporar a sus respectivos perfiles las informaciones requeridas por la normativa vigente.</span></span></span></p>
+
+<p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">La Plataforma de Contratación del Sector Público&nbsp;cuenta con un dispositivo on-line de sellado de tiempo (time stamping) que permite acreditar fehacientemente el inicio de la difusión pública de la información que se incluye en la misma por parte de los órganos de contratación que publican en ella sus perfiles de contratante, de acuerdo con lo establecido en el artículo 347.4 de la Ley 9/2017, de 8 de noviemrbe, de Contratos del Sector Público (LCSP). Dicho mecanismo permite demostrar que los datos sellados han existido y no han sido alterados desde un instante específico en el tiempo y, en el caso de la Plataforma de Contratación del Sector Público, es generado por un tercero de confianza que podrá ser &nbsp;la Fábrica Nacional de Moneda y Timbre – Real Casa de la Moneda (FNMT-RCM) y la Plataforma de Sellado de Tiempo TS@ que proporciona el Ministerio para la Transformación Digital y de la Función Pública.</span></span></span></p>
+
+<p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">La publicación de anuncios y otra información relativa a los contratos en la Plataforma de Contratación del Sector Público&nbsp;surtirá los efectos previstos en la Ley 9/2017, de 9 de noviembre, de Contratos del Sector Público (LCSP). La Plataforma de Contratación del Sector Público&nbsp;garantiza la autenticidad, integridad e inalterabilidad del contenido de los perfiles de contratante integrados en ella por los órganos de contratación dados de alta en la misma de acuerdo con el procedimiento establecido en la Orden EHA/1220/2008, de 30 de abril, por la que se aprueban las instrucciones para operar en la Plataforma de Contratación del Sector Público. La responsabilidad de la información contenida en los perfiles de contratante integrados en la Plataforma de Contratación del Sector Público corresponde única y exclusivamente a los órganos de contratación dados de alta en la misma.</span></span></span></p>
+
+<p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">La Dirección General del Patrimonio del Estado se reserva el derecho a realizar cambios en la Plataforma de Contratación del Sector Público&nbsp;sin previo aviso, con el objeto de actualizar, corregir, modificar, añadir o eliminar los contenidos del Portal o de su diseño. Asimismo, no se responsabiliza de los contenidos que terceras partes hayan incluido en los hipervínculos a los que se hace referencia en sus páginas. Los textos, normativa y en general cualquier información contenida en las páginas de este Portal, que no forme parte de los perfiles de contratante integrados en la Plataforma de Contratación del Sector Público, tienen carácter meramente informativo.</span></span></span></p>
+
+<p dir="ltr" style="margin-bottom:11px"><span style="font-size:11pt"><span style="line-height:107%"><span style="font-family:&quot;Aptos&quot;,sans-serif">La información de tratamiento de datos personales puede consultarse en la sección&nbsp;<a href="https://contrataciondelsectorpublico.gob.es/wps/portal/info/ProteccionDeDatos"  style="color:#0563c1; text-decoration:underline"><b>Protección de Datos</b></a>.</span></span></span></p>
+</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+        
+        
+    
+
+    
+        
+
+
+
+
+
+        
+
+
+
+
+
+
+
+    
+</div>
+</section> </div>
+	
+</div>
+<!-- BJZ UnlayeredContainer-V FINI --> 
+
+	
+</div>
+<!-- BJZ UnlayeredContainer-H FIN --></div>
+			</div>
+		</div>
+		<!-- page footer Inicio -->
+		
+	<footer class="footer">
+		<section class="container">
+		  <div class="container-fluid">
+			<div class="footer-start">
+				<div class="row">
+					<div class="col-xs-12 col-sm-12 col-md-4 col-lg-20">
+					  <h3 class="footer-start-title">
+						Legal advise
+					  </h3>
+						<ul>
+							<li>
+								<a href="/wps/portal/info/aviso_legal" target="_self" 
+										title="Information about Legal advise">
+									Legal advise
+								</a>
+							</li>
+						</ul>
+					</div>
+					<div class="col-xs-12 col-sm-12 col-md-4 col-lg-20">
+					  <h3 class="footer-start-title">
+						Data Protection<!--h:outputText value="#{footer.protDatos}" title="#{footer.protDatos}"/-->
+						</h3>
+						<ul>
+							<li>
+								<a href="/wps/portal/info/ProteccionDeDatos" target="_self" 
+										title="General information on data protection">
+									General information on data protection<!--h:outputText value="#{footer.infGenProtDatos}" title="#{footer.infGenProtDatos}"/-->
+								</a>
+							</li>
+							<li>
+								<a href="https://www.hacienda.gob.es/es-ES/El%20Ministerio/Paginas/DPD/REGISTRO_DE_ACTIVIDADES_DE_TRATAMIENTO_DE_HACIENDA.aspx" target="_self" 
+										title="Registro de Actividades de Tratamiento">
+									Registro de Actividades de Tratamiento
+									
+								</a>
+							</li>
+							<li>
+								<a href="https://www.aepd.es/" target="_self" 
+										title="Information about Agencia Española de Protección de Datos">
+									Spanish Data Protection Agency<!--h:outputText value="#{footer.agEspProtDatos}" title="#{footer.agEspProtDatos}"/-->
+								</a>
+							</li>
+							<li>
+								<a href="https://www.hacienda.gob.es/es-ES/El%20Ministerio/Paginas/DPD/Normativa_PD.aspx" target="_self" 
+										title="Information on Data Protection regulations">
+									Data Protection information.<!--h:outputText value="#{footer.normProtDatos}" title="#{footer.normProtDatos}"/-->
+								</a>
+							</li>
+							<li>
+								<a href="https://www.hacienda.gob.es/es-ES/El%20Ministerio/Paginas/DPD/Infoart13/Infoart13.aspx" target="_self" 
+										title="Information on data processing by the Ministry">
+									Information on data processing by the Ministry<!--h:outputText value="#{footer.infoTratMin}" title="#{footer.infoTratMin}"/-->
+								</a>
+							</li>
+						</ul>
+					</div>
+					<div class="col-xs-12 col-sm-12 col-md-4 col-lg-20">
+						<h3 class="footer-start-title">
+							Navigation Guide<!--h:outputText value="#{footer.guiaNav}" title="#{footer.guiaNav}"/-->
+						</h3>
+						<ul>
+							<li>
+								<a href="/wps/portal/info/guia_navegacion" target="_self" 
+										title="General Information on navigation Guide">
+									General Information on navigation Guide<!--h:outputText value="#{footer.generalNav}" title="#{footer.generalNav}"/-->
+								</a>
+							</li>
+							<li>
+								<a href="/wps/portal/info/mapa_web" target="_self" 
+										title="Information about Mapa Web">
+									Mapa Web
+								</a>
+							</li>
+						</ul>
+					</div>
+				<div class="col-xs-12 col-sm-12 col-md-4 col-lg-20">
+					<h3 class="footer-start-title">Accesibility</h3>
+					<ul>
+						<li>
+							<a href="/wps/portal/info/Accesibilidad/" target="_self" 
+								title="Information about Accesibility">
+								Accesibility<!--h:outputText value="#{footer.accesibilidad}" title="#{footer.accesibilidad}"/-->
+							</a>
+						</li>
+					</ul>
+				</div>
+				<div class="col-xs-12 col-sm-12 col-md-4 col-lg-20">
+					<h3 class="footer-start-title">Contact</h3>
+					<ul>
+						<li>
+							<a href="/wps/portal/plataforma/contacto/" target="_self" 
+									title="Contact">
+								Contact
+							</a>
+						</li>
+					</ul> 
+				</div>
+				</div><!-- fin row -->
+			</div><!-- fin footer-start -->
+		  </div><!-- fin container-fluid -->
+		</section>
+		<section class="footer-end">
+		  <div class="footer-container">
+			<a href="#" target="_self" title="Plataforma de Contratación del Sector Público">
+			  <img src='/PlaceThemeDynamic/themes/html/dynamicSpots/images/root/brand-plataforma-contratacion-white.png' alt="Plataforma de Contratación del Sector Público" width="221" height="42" />
+			</a>
+			<menu class="menu-footer">
+			  <ul>
+				<li>
+					<a href="#top" title="Subir arriba">Go up</a>
+					<svg width="20" height="21" viewBox="0 0 20 21" fill="none" title='Go up' xmlns="http://www.w3.org/2000/svg">
+					<path d="M13.3327 10.5402L9.99935 7.20682M9.99935 7.20682L6.66602 10.5402M9.99935 7.20682L9.99935 13.8735M18.3327 10.5402C18.3327 15.1425 14.6017 18.8735 9.99935 18.8735C5.39698 18.8735 1.66602 15.1425 1.66602 10.5402C1.66602 5.93778 5.39698 2.20682 9.99935 2.20682C14.6017 2.20682 18.3327 5.93778 18.3327 10.5402Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+				  </svg>    
+				</li>          
+			  </ul>
+			</menu> 
+		  </div>
+		</section>
+	</footer>
+
+</div>
+
+	<!-- This is responsible for bootstrapping the configuration for the javascript framework.
+        This is located here instead of the head section to improve client performance. -->
+	<div class="stComplementaryContent" id="wpthemeComplementaryContent"
+		role="region" aria-labelledby="stComplementaryContentText">
+		<span class="stDisplayNone" id="stComplementaryContentText">Complementary
+			Content</span> <script type="text/javascript" src="/wps/contenthandler/!ut/p/digest!2hlJLsoNV8d22Zt8lozr1w/mashup/ra:collection?themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fjavascript&amp;lm=1796327819027&amp;entry=wp_portal__0.0%3Aconfig_config_static&amp;entry=wcm_config__0.0%3Aconfig_config_static&amp;entry=wcm_inplaceEdit__0.0%3Aconfig_config_static"></script><script type="text/javascript">i$.merge({"ibmCfg":{"themeConfig":{"themeUniqueName":"dgpe.TemaPlace","themeRootURI":"/wps/contenthandler/!ut/p/digest!Oz0DwGGQk5RSzfLavfzTxw/war/PlaceThemeStatic/themes/customTheme","themeWebAppBaseURI":"/PlaceThemeDynamic/themes/html/dynamicSpots","themeWebDAVBaseURI":"war:PlaceThemeStatic/themes/customTheme/","modulesWebAppBaseURI":"/wps/themeModules","commonResourcesRootURI":"/wps/contenthandler/!ut/p/digest!2hlJLsoNV8d22Zt8lozr1w/dav/fs-type1/common-resources","isRTL":false,"isPageRenderModeCSA":false,"portletOverridePageTitle":"Legal advisory","currentContentNodeOID":"Z6_AVEQAI930O1KC02BN0SGMH30Q3","loadingImage":"css/images/loading.gif","dndSourceDefinitions":[],"categorySources":[],"styleSources":[],"layoutSources":[]},"portalConfig":{"locale":"en","portalURI":"/wps/portal","contentHandlerURI":"/wps/contenthandler/!ut/p/digest!JaXKF-0DjvAXAS8pS0voQw/","pocURI":"/wps/portal/!ut/p/z0/0wcA1NLTeQ!!/","isVirtualPortal":false,"canImpersonate":false,"themeRootURI":"/PlaceThemeDynamic/themes/html/dynamicSpots","parentPageID":"Z6_AVEQAI930OJKC02R4VEHB920T4","currentPageOID":"Z6_AVEQAI930O1KC02BN0SGMH30Q3","canAnonymousUserViewCurrentPage":true,"bootstrapState":"&lt;?xml version=&#034;1.0&#034; encoding=&#034;UTF-8&#034;?&gt;&lt;root xmlns=&#034;http://www.ibm.com/xmlns/prod/websphere/portal/v6.1/portal-state&#034;&gt;&lt;state type=&#034;navigational&#034;&gt;&lt;selection selection-node=&#034;Z6_AVEQAI930O1KC02BN0SGMH30Q3&#034;&gt;&lt;mapping src=&#034;Z6_AVEQAI930OJKC02R4VEHB920T4&#034; dst=&#034;Z6_AVEQAI930O1KC02BN0SGMH30Q3&#034;/&gt;&lt;mapping src=&#034;Z6_000000000000000000000000A0&#034; dst=&#034;Z6_AVEQAI930O1KC02BN0SGMH30Q3&#034;/&gt;&lt;mapping src=&#034;Z6_AVEQAI930O1KC02BN0SGMH30Q3&#034; dst=&#034;Z6_000000000000000000000000A0&#034;/&gt;&lt;/selection&gt;&lt;expansions&gt;&lt;node id=&#034;Z6_AVEQAI930OJKC02R4VEHB920T4&#034;/&gt;&lt;node id=&#034;Z6_000000000000000000000000A0&#034;/&gt;&lt;/expansions&gt;&lt;/state&gt;&lt;/root&gt;","isUserLoggedIn":false,"currentUser":"anonymous portal user","currentUserOID":"","aggregatedStyle":null,"isCurrentPageEditable":true,"wcmPageMetadata":{"contentRoot":null,"sharingScope":null},"projectUUID":null},"userName":""},"com_ibm_theme_capabilities":{"wp_dialog_draggable":"0.0","st_fixed_navbar":"0.0","wp_hiddenpages":"0.0","wp_simple_contextmenu_ext":"0.0","wp_simple_contextmenu_js":"0.0","wp_toolbar_sitepreview_menuactions":"0.0","st_navigation":"0.0","wp_portlet_css":"0.0","wp_theme_utils":"0.0","wp_client_selector":"0.0","wp_toolbar_menuactions":"0.0","wp_toolbar_host_view":"0.0","wp_hiddencontent":"0.0","wp_dyncs_TemaPlace":"0.0","wp_portal":"0.0","photon.dom":"1.0","wp_photon_dom":"0.0","wp_toolbar_sitepreview":"0.0","highContrast":"1.0","wp_theme_simple":"0.0","wp_status_bar":"0.0","wp_client_tracing":"0.0","modules":"0.1","wp_draft_page_ribbon":"0.0","wp_state_page_modes":"0.0","wp_toolbar_common_actionbar":"0.0","wp_gridlayout":"0.0","wp_client_main":"0.0","st_layoutGrid":"0.0","wp_toolbar_viewframe_validator":"0.0","wp_high_contrast":"0.0","wp_skin_region":"8.5","wp_toolbar_actionbar":"0.0","simple-contextmenu":"1.1","wp_dialog_css":"0.0","wp_theme_menus":"0.0","st_svg":"0.0","st_notice":"0.0","wp_client_logging":"0.0","wp_state_page":"0.0","wp_toolbar_common":"0.0","wp_toolbar_projectmenu":"0.0","wp_dialog_main":"0.0","wp_simple_contextmenu_main":"0.0","wp_layout_windowstates":"0.0","wp_toolbar_moremenu":"0.0","wp_custom_page_style":"0.0","wp_toolbar_contextmenu":"0.0","wp_searchbar":"0.0","wp_toolbar_informationmode":"0.0","wp_client_ext":"0.0","wp_simple_contextmenu_css":"0.0","wp_toolbar85":"0.0","wp_modules":"0.0","toolbar":"8.5","wp_dialog_util":"0.0","wp_oob_sample_styles":"0.0","wp_toolbar_utils":"0.0","a11y":"1.0","wp_a11y":"0.0","st_search":"0.0","wp_simple_contextmenu_templates":"0.0","wp_toolbar_logo":"0.0"},"com_ibm_device_class":[]});ibmCfg.portalConfig.bootstrapState=(ibmCfg.portalConfig.bootstrapState||"").replace(/&lt;/gm, '<').replace(/&gt;/gm, '>').replace(/&amp;/gm, '&').replace(/&#039;/gm, "'").replace(/&#034;/gm, '"');i$.merge({"ibmCfg":{"portalConfig":{"isShowHiddenPages":false}}});</script><script type="text/javascript" src="/wps/contenthandler/!ut/p/digest!Oz0DwGGQk5RSzfLavfzTxw/mashup/ra:collection?themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fjavascript&amp;lm=1761122694000&amp;entry=wp_dialog_main__0.0%3Aconfig_js&amp;entry=st_navigation__0.0%3Aconfig_js&amp;entry=wp_toolbar_utils__0.0%3Aconfig_js&amp;entry=wp_state_page_modes__0.0%3Aconfig_js&amp;entry=wp_simple_contextmenu_ext__0.0%3Aconfig_js&amp;entry=wp_simple_contextmenu_js__0.0%3Aconfig_js&amp;entry=wp_toolbar_actionbar__0.0%3Aconfig_js&amp;entry=wp_toolbar_menuactions__0.0%3Aconfig_js&amp;entry=wp_toolbar_sitepreview_menuactions__0.0%3Aconfig_js&amp;entry=st_svg__0.0%3Aconfig_js&amp;entry=st_fixed_navbar__0.0%3Aconfig_js&amp;entry=st_search__0.0%3Aconfig_js&amp;entry=wp_status_bar__0.0%3Aconfig_js&amp;entry=wp_high_contrast__0.0%3Aconfig_js&amp;entry=wp_toolbar_projectmenu__0.0%3Aconfig_js&amp;entry=wp_toolbar_contextmenu__0.0%3Aconfig_js&amp;entry=wp_toolbar_sitepreview__0.0%3Aconfig_js&amp;entry=wp_skin_region__0.0%3Aconfig_js"></script><a rel="alternate" id="config_js_deferred" href="/wps/contenthandler/!ut/p/digest!Oz0DwGGQk5RSzfLavfzTxw/mashup/ra:collection?themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fjavascript&amp;lm=1796327821000&amp;entry=st_skin__0.0%3Aconfig_js&amp;entry=wp_liveobject_framework_core__0.0%3Aconfig_js&amp;entry=wp_portal_ui_utils__0.0%3Aconfig_js&amp;entry=wp_contextmenu_js__0.0%3Aconfig_js&amp;entry=wp_toolbar_gridlayout_inlineedit__0.0%3Aconfig_js&amp;entry=wp_skin_cam__0.0%3Aconfig_js&amp;entry=wp_contextmenu_config_lof__0.0%3Aconfig_js&amp;entry=wp_federated_documents_picker__0.0%3Aconfig_js&amp;entry=wp_dnd_main__0.0%3Aconfig_js&amp;entry=wp_movecontrols__0.0%3Aconfig_js&amp;entry=wp_toolbar_controlactions__0.0%3Aconfig_js&amp;entry=wp_content_targeting_cam__0.0%3Aconfig_js&amp;deferred=true" style="display:none"> Deferred Modules </a><span id="simpleMenuTemplate" class="wpthemeMenuLeft">
+    <div class="wpthemeMenuBorder">
+        <div class="wpthemeMenuNotchBorder"></div>
+        <!-- define the menu item template inside the "ul" element.  only "css-class", "description", and "title" are handled by the theme's sample javascript. -->
+        <ul class="wpthemeMenuDropDown wpthemeTemplateMenu" role="menu">
+            <li class="${css-class}" role="menuitem" tabindex="-1" aria-label="${title}"><span class="wpthemeMenuText">${title}</span>${badge}</li>
+        </ul>
+    </div>
+    <!-- Template for loading -->
+    <div class="wpthemeMenuLoading wpthemeMenuLoadingText wpthemeTemplateLoading">${loading}</div>
+    <!-- Template for submenu -->
+    <div class="wpthemeAnchorSubmenu wpthemeTemplateSubmenu">
+        <div class="wpthemeMenuBorder wpthemeMenuSubmenu">
+            <ul id="${submenu-id}" class="wpthemeMenuDropDown" role="menu"><li role="menuitem" tabindex="-1"></li></ul>
+        </div>
+    </div>
+</span><a rel="alternate" id="config_markup_deferred" href="/wps/contenthandler/!ut/p/digest!deC9NMaJnwGZ-N-k34X3Zw/mashup/ra:collection?themeID=ZJ_53C4VJVP6C3100IP20H8I910G2&amp;locale=en&amp;mime-type=text%2Fplain&amp;entry=wp_contextmenu_templates__0.0%3Aconfig_markup&amp;entry=wp_toolbar_gridlayout_inlineedit__0.0%3Aconfig_markup&amp;entry=wp_skin_cam__0.0%3Aconfig_markup&amp;entry=wp_dnd_main__0.0%3Aconfig_markup&amp;deferred=true" style="display:none"> Deferred Modules </a></div>
+	<script>
+		if (!("ontouchstart" in document)) {
+			document.body.className += ' stNoTouch';
+		}
+	</script>
+</body>
+</html>
+
+<h1></h1>

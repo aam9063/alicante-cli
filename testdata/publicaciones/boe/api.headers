@@ -1,0 +1,15 @@
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 16:08:36 GMT
+Content-Type: text/html; charset=UTF-8
+Vary: Accept
+X-Frame-Options: SAMEORIGIN
+Content-Security-Policy: frame-ancestors 'self'
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, OPTIONS
+Access-Control-Allow-Headers: DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range
+Access-Control-Expose-Headers: Content-Length,Content-Range
+Age: 56
+Accept-Ranges: bytes
+Content-Length: 98671
+Strict-Transport-Security: max-age=31536000
+

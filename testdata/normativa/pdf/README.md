@@ -1,0 +1,19 @@
+# PDF de la muestra de SPIKE-03 · capturados el 10-12-2026
+
+Diez descargas, una por ficha, en una sola pasada (L2: nada se bajó dos veces).
+User-Agent: `alicante-cli/0.0-spike (+https://github.com/aam9063/alicante-cli)`.
+
+| Fichero | Norma (ficha en `www.alicante.es/es/normativa/<slug>`) | URL del PDF | Páginas | Bytes | sha256 |
+|---|---|---|---|---|---|
+| `iae.pdf` | `impuesto-actividades-economicas` (fiscal, tablas de cuotas) | `https://www.alicante.es/sites/default/files/documentos/202101/sgp-2020-591-iae.pdf` | 17 | 757.368 | `10dbc87d720befefeebecf4ad768ea5c2703ab81f27c86ef5d66ecf7a28cbf4b` |
+| `tasa-residuos.pdf` | `ordenanza-fiscal-reguladora-tasa-recogida-transporte-y-tratamiento-residuos-solidos` (fiscal, tablas de tarifas) | `https://www.alicante.es/sites/default/files/documentos/202501/ordenanza-tasa-residuos-solidos-urbanos.pdf` | 17 | 177.727 | `a86bf56ceb0a4e114e4550d8396e78479251b2b9a420b5d55f547bbc18fb6a89` |
+| `normas-urbanisticas-v7.pdf` | `normas-urbanisticas-texto-refundido-no-7` (urbanística, texto refundido largo) | `https://www.alicante.es/sites/default/files/documentos/202503/normas-urbanisticas-plan-general-version-7.pdf` | 157 | 1.285.614 | `978f19354c11c29bb79da02940d8e5317b965b7c5ceac6449d19ec28445dbfb3` |
+| `zbe.pdf` | `ordenanza-reguladora-zona-bajas-emisiones-alicante` (regulación reciente, con esquemas) | `https://www.alicante.es/sites/default/files/documentos/202501/ordenanza-zbe-alicante.pdf` | 28 | 490.048 | `29e53ecb6e1b8e8e69ff3b0d75ebafed743beb0e0ab5e3601a2273965898122b` |
+| `acustica.pdf` | `ordenanza-reguladora-proteccion-contaminacion-acustica-del-municipio-alicante` (tablas de límites Ld/Le) | `https://www.alicante.es/sites/default/files/documentos/202501/ordenanza-contaminacion-acustica-dic2024.pdf` | 78 | 758.856 | `8617a0650fcb00f5a7ffb8260b24c01c6a253f3f363dec1e3400ce4b241ec91a` |
+| `limpieza.pdf` | `ordenanza-reguladora-limpieza-espacios-publicos-y-gestion-residuos-del-excmo-ayuntamiento` (regulación larga, 96 artículos) | `https://www.alicante.es/sites/default/files/documentos/202505/ordenanza-limpieza-espacios-publicos.pdf` | 67 | 508.427 | `52abcff3d84cfee2e3bba19700c2eba213e869a73da8225b23ae5cffc65de41e` |
+| `reg-policia-local.pdf` | `reglamento-organizacion-funcionamiento-y-regimen-juridico-policia-local-del-ayuntamiento` (reglamento largo, 119 artículos) | `https://www.alicante.es/sites/default/files/documentos/normativa/reglamento-organizacion-funcionamiento-y-regimen-juridico-policia-local-del-ayuntamiento-alicante/reg-policia-local.pdf` | 39 | 134.574 | `2135b7c2dfc51983a2de2e7a011da41a6370017b07faa6662b69fd8e545158ef` |
+| `instruccion-patio-ingles.pdf` | `instruccion-22017-definicion-del-concepto-patio-ingles` (forma rara: es la página del BOP, no una memoria) | `https://www.alicante.es/sites/default/files/documentos/202501/instruccion-2-2017-bop-24-04-2017.pdf` | 2 | 125.336 | `41fde0dd66ebae68c402e5a9834cafcf8144ed2ac0d3a7fe51bd3203d121144a` |
+| `vertidos.pdf` | `ordenanza-vertidos-del-servicio-municipal-alcantarillado` (2009, pequeña, forma antigua) | `https://www.alicante.es/sites/default/files/documentos/normativa/ordenanza-vertidos-del-servicio-municipal-alcantarillado/ordenanza-vertidos.pdf` | 20 | 79.177 | `aab5734dff6258bd407b50310035ffcb8fd5ddcde78bd5e5c26e5cec458cba54` |
+| `decreto-estancias-diurnas.pdf` | `decreto-que-regula-servicio-estancias-diurnas` (escaneado, sin capa de texto) | `https://www.alicante.es/sites/default/files/documentos/normativa/decreto-que-regula-servicio-estancias-diurnas/decreto-sed.pdf` | 10 | 2.608.326 | `58e9a200ebf7896b8b0ea22cef05e62f24e0df2dff22fe6c79231ea7ee3305ff` |
+
+El sello vertical CSV no deja texto suelto en ninguno de estos diez (son originales digitales salvo el decreto escaneado, donde no hay capa de texto que ensuciar). Ver `extraccion/` y el informe `docs/spikes/SPIKE-03-normativa.md`.

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/watch.json",
+  "title": "WatchSpec",
+  "description": "One saved vigilance of the `watch` row (ARRANQUE §5.3, WATCH-01/02): what it watches (the kind and the subject the person chose), how often (the period, honoring the kind's minimum) and where it announces (the sinks). The subject lives in the local config 0600 and never leaves it beyond its own sink (P-07, S4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "subject", "every", "sinks"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The identifier the config keys the vigilance by; derived from the kind and the subject when the person gave no --id."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "appointment", "job", "jobs-new", "notice", "regs", "bulletin",
+        "council", "contracts", "ecopoint", "water", "taxes",
+        "service-online", "housing-promo", "housing-call", "sports-window",
+        "sports-course", "sports-grant", "track", "sports-school",
+        "housing-renewal"
+      ],
+      "description": "The kind of vigilance: the closed vocabulary of the §5.3 table."
+    },
+    "subject": {
+      "type": "string",
+      "description": "What the vigilance watches: servicio-cola for appointment, año/nconv for job, plain text for the listing kinds, the enrolment date for housing-renewal. Empty only for taxes (a local reminder with no subject)."
+    },
+    "every": {
+      "type": "string",
+      "pattern": "^[0-9]+(h|m|s|ms)([0-9]+(h|m|s|ms))*$",
+      "description": "The period between consultations as a duration string (\"30m0s\", \"6h0m0s\"); never below the kind's minimum (the table of §5.3)."
+    },
+    "sinks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["file", "stdout", "desktop", "smtp", "telegram", "ntfy", "webhook"]
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "The channels the event goes to. The credential ones read their variables from the environment at delivery time and fail closed when one is missing."
+    }
+  }
+}

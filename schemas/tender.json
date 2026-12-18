@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/tender.json",
+  "title": "Tender",
+  "description": "Public contract published on PLACSP (ARRANQUE §4, SRC-TRANSP).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","placsp_id","title","url"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "placsp_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "obras, suministros, servicios...",
+      "type": ["string","null"]
+    },
+    "status": {
+      "description": "estado as PLACSP gives it: published, adjudicado...",
+      "type": ["string","null"]
+    },
+    "budget": {
+      "type": ["number","null"]
+    },
+    "deadline": {
+      "type": ["string","null"],
+      "format": "date-time"
+    },
+    "awardee": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

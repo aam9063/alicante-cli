@@ -1,0 +1,60 @@
+# Cabeceras y enlaces con evidencia de plataforma
+# URL original: https://datosabiertos.alicante.es/
+# Instantánea Wayback: 2024-11-06 21:13:59 (web.archive.org/web/20241106211359id_/https://datosabiertos.alicante.es/)
+
+<meta name="Generator" content="Drupal 7 (http://drupal.org)" />
+
+# Rutas del perfil DKAN servidas por el portal:
+profiles/dkan/libraries/jquery.imagesloaded/jquery.imagesloaded.min.js
+profiles/dkan/modules/contrib/ctools/css/ctools.css
+profiles/dkan/modules/contrib/date/date_api/date.css
+profiles/dkan/modules/contrib/date/date_popup/themes/datepicker.1.7.css
+profiles/dkan/modules/contrib/field_hidden/field_hidden.css
+profiles/dkan/modules/contrib/jquery_update/replace/jquery/1.10/jquery.min.js
+profiles/dkan/modules/contrib/panels/css/panels.css
+profiles/dkan/modules/contrib/panopoly_images/panopoly-images.css
+profiles/dkan/modules/contrib/panopoly_images/panopoly-images.js
+profiles/dkan/modules/contrib/panopoly_widgets/panopoly-widgets.css
+profiles/dkan/modules/contrib/panopoly_widgets/panopoly-widgets.js
+profiles/dkan/modules/contrib/panopoly_widgets/panopoly-widgets-spotlight.css
+profiles/dkan/modules/contrib/panopoly_widgets/panopoly-widgets-spotlight.js
+profiles/dkan/modules/contrib/radix_layouts/radix_layouts.css
+profiles/dkan/modules/contrib/recline/js/jsondataview.js
+profiles/dkan/modules/contrib/recline/js/restdataview.js
+profiles/dkan/modules/contrib/views/css/views.css
+profiles/dkan/modules/dkan/dkan_data_story/css/dkan_data_story.css
+profiles/dkan/modules/dkan/dkan_dataset/css/dkan_dataset.css
+profiles/dkan/modules/dkan/dkan_harvest/modules/dkan_harvest_dashboard/css/dkan_harvest_dashboard.css
+profiles/dkan/modules/dkan/dkan_plugins/js/colorPicker.behavior.js
+profiles/dkan/modules/dkan/dkan_topics/theme/dkan_topics.css
+profiles/dkan/themes/contrib/radix/assets/js/radix.script.js
+profiles/dkan/themes/nuboot_radix/assets/css/dkan-flaticon.css
+profiles/dkan/themes/nuboot_radix/assets/css/dkan-topics.css
+profiles/dkan/themes/nuboot_radix/assets/css/ie.css
+profiles/dkan/themes/nuboot_radix/assets/css/ie8.css
+profiles/dkan/themes/nuboot_radix/assets/css/ie9.css
+profiles/dkan/themes/nuboot_radix/assets/css/nuboot_radix.style.css
+profiles/dkan/themes/nuboot_radix/assets/css/print.css
+profiles/dkan/themes/nuboot_radix/assets/js/nuboot_radix.script.js
+profiles/dkan/themes/nuboot_radix/panels/layouts/dkan_front/dkan_front.css
+
+# Enlaces de navegación del portal:
+/?q=about
+/?q=aviso-legal
+/?q=groups
+/?q=inicio
+/?q=licencias
+/?q=node/76
+/?q=normativa
+/?q=search/field_tags/ayuntamiento-42
+/?q=search/field_tags/espacios-32
+/?q=search/field_tags/recaudaci%C3%B3n-43
+/?q=search/type/dataset
+/?q=taxonomy/term/1
+/?q=taxonomy/term/2
+/?q=taxonomy/term/3
+/?q=taxonomy/term/4
+/?q=taxonomy/term/5
+/?q=taxonomy/term/6
+/?q=topics
+https://datosabiertos.alicante.es/?q=catalog.xml

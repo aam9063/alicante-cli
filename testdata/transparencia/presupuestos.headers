@@ -1,0 +1,22 @@
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 09:34:51 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Content-Location: https://www.alicante.es/es/es/gobierno-abierto/transparencia/presupuestos-y-rendici%C3%B3n-de-cuentas/presupuestos-con-descripci%C3%B3n-de-las-principales-partidas-presupuestarias
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/gobierno-abierto/transparencia/presupuestos-y-rendici%C3%B3n-de-cuentas/presupuestos-con-descripci%C3%B3n-de-las-principales-partidas-presupuestarias>; rel="canonical",<https://www.alicante.es/es/gobierno-abierto/transparencia/presupuestos-y-rendici%C3%B3n-de-cuentas/presupuestos-con-descripci%C3%B3n-de-las-principales-partidas-presupuestarias>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Set-Cookie: device=3; expires=Sat, 12-Dec-2026 11:34:51 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Sat, 12-Dec-2026 11:34:51 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1797068091-0"
+Last-Modified: Sat, 12 Dec 2026 09:34:51 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C1B61410F887834F830E2A8A8;Expires=Sun, 12 Dec 2027 09:34:51 GMT;Path=/;Secure;HttpOnly
+content-length: 56058
+

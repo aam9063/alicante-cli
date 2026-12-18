@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/watch_run.json",
+  "title": "WatchRunResult",
+  "description": "One vigilance of a `watch run` (ARRANQUE §5.3, WATCH-01/02): whether the source changed since the last observation, what the run saw and where it delivered. The first run of a vigilance stores the baseline and delivers nothing; from then on a change is delivered to every sink the person chose. Nothing here carries a body or third-party data (P-07): the notice itself is the title-and-link pair of schemas/watch_event.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "watch_id", "type", "changed", "last_entry_id", "entries_seen",
+    "delivered", "notice"
+  ],
+  "properties": {
+    "watch_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The identifier of the saved vigilance this row reports."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "appointment", "job", "jobs-new", "notice", "regs", "bulletin",
+        "council", "contracts", "ecopoint", "water", "taxes",
+        "service-online", "housing-promo", "housing-call", "sports-window",
+        "sports-course", "sports-grant", "track", "sports-school",
+        "housing-renewal"
+      ],
+      "description": "The kind of the vigilance: the closed vocabulary of the §5.3 table."
+    },
+    "changed": {
+      "type": "boolean",
+      "description": "True when this run delivered at least one change since the previous observation."
+    },
+    "baseline": {
+      "type": "string",
+      "description": "The entry id the first run stored as the baseline; a run that already had one omits it."
+    },
+    "last_entry_id": {
+      "type": "string",
+      "description": "The identifier of the last entry this run observed in its source; empty when the source served nothing for the subject."
+    },
+    "entries_seen": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many entries of the source matched the subject in this run."
+    },
+    "delivered": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "The number of notices each sink accepted, keyed by sink name. A sink that refused the notice fails the run closed with its own error, so it never appears here."
+    },
+    "notice": {
+      "type": "string",
+      "description": "The one-sentence answer of the run when there was nothing to deliver (empty source, baseline stored, nothing changed)."
+    }
+  }
+}

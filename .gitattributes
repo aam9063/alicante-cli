@@ -1,5 +1,10 @@
 * text=auto eol=lf
 
+# Capturas de fuentes: nunca se reescriben los bytes (sin normalización de
+# fin de línea ni conversión CRLF→LF), porque su codificación es dato para el
+# parser — el boletín de edictos de la sede es ISO-8859-1.
+testdata/** -text
+
 *.png binary
 *.jpg binary
 *.gz binary

@@ -1,0 +1,43 @@
+OpenData Alicante
+<!--
+//-->
+Pasar al contenido principal
+Search 
+Toggle navigation
+Inicio
+Datasets
+Temas 
+Transportes
+Educación
+Economía
+Salud
+Seguridad
+Urbanismo
+Publicadores
+Sobre el sitio 
+Normativa
+Aviso Legal
+Licencias
+Bienvenido al portal integral de información analítica y datos abiertos del 
+Ayuntamiento de Alicante
+. Puede buscar directamente desde esta página o navegando por el menú 
+Datasets
+, donde encontrará filtros por etiquetas, grupos, formatos...
+impuestos
+ayuntamiento
+urbanismo
+Search 
+icon
+Transportes
+icon
+Educación
+icon
+Economía
+icon
+Salud
+icon
+Seguridad
+icon
+Urbanismo
+Desarrollado por 
+© Ayuntamiento de Alicante

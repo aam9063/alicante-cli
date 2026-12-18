@@ -1,0 +1,219 @@
+[
+  {
+    "slug": "bases-rehabilitacion-del-patrimonio-edilicio",
+    "node_id": "76",
+    "title": "Bases de rehabilitación del Patrimonio Edilicio",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Otra normativa"
+      }
+    ],
+    "areas": [
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "24/09/2014",
+    "descripcion": "",
+    "anexos": [],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/normativa/bases-rehabilitacion-del-patrimonio-edilicio/brpe.pdf",
+        "length": 22182
+      }
+    ]
+  },
+  {
+    "slug": "criterio-interpretacion-referente-areas-normativa-anterior",
+    "node_id": "44564",
+    "title": "Criterio de interpretación referente a \"áreas de normativa anterior\"",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Instrucciones"
+      }
+    ],
+    "areas": [
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "18/02/2025",
+    "descripcion": "Expediente URCI2024000001",
+    "anexos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202502/criterio-interpretacion-areas-normativa-anterior-informe-planeamiento.pdf",
+        "title": "Informe de Planeamiento"
+      }
+    ],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202502/criterio-interpretacion-areas-normativa-anterior.pdf",
+        "length": 126760
+      },
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202502/criterio-interpretacion-areas-normativa-anterior-informe-planeamiento.pdf",
+        "length": 189645
+      },
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202502/criterio-interpretacion-areas-normativa-anterior-interpretacion-gva.pdf",
+        "length": 273462
+      }
+    ]
+  },
+  {
+    "slug": "impuesto-construcciones-instalaciones-y-obras",
+    "node_id": "91",
+    "title": "Impuesto sobre construcciones, instalaciones y obras ",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Ordenanzas fiscales"
+      },
+      {
+        "level": 1,
+        "text": "Impuestos"
+      }
+    ],
+    "areas": [
+      "Hacienda",
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "22/12/2023",
+    "descripcion": "",
+    "anexos": [],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202312/ordenanza-impuesto-construcciones-instalaciones-y-obras.pdf",
+        "length": 379278
+      }
+    ]
+  },
+  {
+    "slug": "instruccion-12021-modificacion-proyectos-licencia",
+    "node_id": "44466",
+    "title": "Instrucción 1/2021 - Modificación Proyectos con Licencia",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Instrucciones"
+      }
+    ],
+    "areas": [
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "04/02/2025",
+    "descripcion": "BOP nº 30 , de 15 de febrero de 2021. En vigor desde el 15 de febrero de 2021.",
+    "anexos": [],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202502/instruccion-1-2021-bop-30-15-febrero-2021-modificacion-proyectos-licencia.pdf",
+        "length": 239990
+      }
+    ]
+  },
+  {
+    "slug": "instruccion-documentacion-incluir-proyectos-sometidos-informe-supervision-municipal",
+    "node_id": "44469",
+    "title": "Instrucción sobre la documentación a incluir en los proyectos sometidos a informe de supervisión municipal",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Instrucciones"
+      }
+    ],
+    "areas": [
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "05/02/2025",
+    "descripcion": "CERTIFICADO Nº 10 de la Junta de Gobierno Local de 25-04-2023.",
+    "anexos": [],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202502/instruccion-doc-incluir-proyectos-sometidos-informe-supervision-municipal.pdf",
+        "length": 219737
+      }
+    ]
+  },
+  {
+    "slug": "ordenanza-municipal-licencias-urbanisticas-y-ambientales-y-figuras-afines",
+    "node_id": "26132",
+    "title": "Ordenanza municipal de Licencias Urbanísticas y Ambientales y Figuras afines ",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Ordenanzas reguladoras"
+      }
+    ],
+    "areas": [
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "09/03/2021",
+    "descripcion": "",
+    "anexos": [],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202008/bop-ordenanza-municipal-licencias-urbanisticas-y-ambientales-y-figuras-afines.pdf",
+        "length": 1155654
+      }
+    ]
+  },
+  {
+    "slug": "ordenanza-reguladora-del-regimen-funcionamiento-entidades-colaboradoras-administracion",
+    "node_id": "28285",
+    "title": "Ordenanza reguladora del régimen de funcionamiento de las entidades colaboradoras de la administración municipal en la verificación de las actuaciones urbanísticas en Alicante",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Ordenanzas reguladoras"
+      }
+    ],
+    "areas": [
+      "El Ayuntamiento",
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "16/03/2021",
+    "descripcion": "",
+    "anexos": [],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202103/ordenanza-def-actuaciones-urbanisticas.pdf",
+        "length": 417843
+      }
+    ]
+  },
+  {
+    "slug": "tasa-prestacion-servicios-relacionados-otorgamiento-licencias-autorizaciones-control-yo",
+    "node_id": "110",
+    "title": "Tasa por la prestación de servicios relacionados con el otorgamiento de licencias, autorizaciones, control y/o inspección de comunicaciones previas y declaraciones responsables y otras actuaciones de carácter urbanístico y ambiental ",
+    "tipo": [
+      {
+        "level": 0,
+        "text": "Ordenanzas fiscales"
+      },
+      {
+        "level": 1,
+        "text": "Tasas"
+      }
+    ],
+    "areas": [
+      "Hacienda",
+      "Medio ambiente",
+      "Urbanismo y vivienda"
+    ],
+    "servicio": "Secretaría General del Pleno",
+    "ultima_actualizacion": "01/02/2021",
+    "descripcion": "",
+    "anexos": [],
+    "documentos": [
+      {
+        "url": "https://www.alicante.es/sites/default/files/documentos/202102/ord-fiscal-otor-licencias.pdf",
+        "length": 127398
+      }
+    ]
+  }
+]

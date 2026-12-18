@@ -1,0 +1,59 @@
+# Cabeceras HTTP observadas durante SPIKE-01, ronda de correccion (2026-12-10, curl,
+# UA "alicante-cli/0.0-spike (+https://github.com/aam9063/alicante-cli)").
+# Una peticion a la vez por host; sin reintentos. Captura cruda recortada a las cabeceras.
+# En la ronda original (10-12-2026, antes de mediodia GMT) estas cabeceras se observaron
+# en vivo y se anotaron en docs/spikes/SPIKE-01-cita.md sin guardarse; esta captura es
+# la que queda en el repositorio.
+
+=== citaprevia.alicante.es/robots.txt
+HTTP/1.1 404 Not Found
+Date: Thu, 10 Dec 2026 12:08:38 GMT
+Server: Apache/2.4.6 (CentOS) OpenSSL/1.0.1e-fips mod_fcgid/2.3.9 mod_jk/1.2.42
+Content-Length: 208
+Content-Type: text/html; charset=iso-8859-1
+
+
+=== citaprevia.alicante.es/citaprevia/api/servicio
+HTTP/1.1 200 
+Date: Thu, 10 Dec 2026 12:08:44 GMT
+Server: Apache
+Vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+
+=== citaprevia.alicante.es/citaprevia/api/cola?idServicio=R
+HTTP/1.1 200 
+Date: Thu, 10 Dec 2026 12:08:49 GMT
+Server: Apache
+Vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+
+=== citaprevia.alicante.es/citaprevia/api/cola?idServicio=Y
+HTTP/1.1 200 
+Date: Thu, 10 Dec 2026 12:09:22 GMT
+Server: Apache
+Vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+
+=== citaprevia.alicante.es/citaprevia/api/tipos-documento
+HTTP/1.1 200 
+Date: Thu, 10 Dec 2026 12:08:55 GMT
+Server: Apache
+Vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+
+=== citaprevia.alicante.es/citaprevia/api/citas-disponibles?idServicio=R&idCola=A&fecha=2026-12-11
+HTTP/1.1 200 
+Date: Thu, 10 Dec 2026 12:09:02 GMT
+Server: Apache
+Vary: Origin,Access-Control-Request-Method,Access-Control-Request-Headers
+Content-Type: application/json
+Transfer-Encoding: chunked
+

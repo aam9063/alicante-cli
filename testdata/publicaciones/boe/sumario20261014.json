@@ -1,0 +1,501 @@
+{
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "metadatos": {
+  "publicacion": "BOE",
+  "fecha_publicacion": "20261014"
+ },
+ "diario": {
+  "numero": "255",
+  "identificador": "BOE-S-2026-255",
+  "url_pdf": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-S-2026-255.pdf"
+ },
+ "resumen_secciones": [
+  {
+   "codigo": "1",
+   "nombre": "I. Disposiciones generales",
+   "n_items": 3
+  },
+  {
+   "codigo": "2A",
+   "nombre": "II. Autoridades y personal. - A. Nombramientos, situaciones e incidencias",
+   "n_items": 6
+  },
+  {
+   "codigo": "2B",
+   "nombre": "II. Autoridades y personal. - B. Oposiciones y concursos",
+   "n_items": 7
+  },
+  {
+   "codigo": "3",
+   "nombre": "III. Otras disposiciones",
+   "n_items": 12
+  },
+  {
+   "codigo": "5A",
+   "nombre": "V. Anuncios. - A. Contratación del Sector Público",
+   "n_items": 0
+  },
+  {
+   "codigo": "5B",
+   "nombre": "V. Anuncios. - B. Otros anuncios oficiales",
+   "n_items": 0
+  },
+  {
+   "codigo": "5C",
+   "nombre": "V. Anuncios. - C. Anuncios particulares",
+   "n_items": 0
+  }
+ ],
+ "total_items": 28,
+ "departamento_extraido": {
+  "seccion": "II. Autoridades y personal. - B. Oposiciones y concursos",
+  "departamento": {
+   "codigo": "9525",
+   "nombre": "ADMINISTRACIÓN LOCAL",
+   "epigrafe": [
+    {
+     "nombre": "Personal funcionario y laboral",
+     "item": [
+      {
+       "identificador": "BOE-A-2026-21348",
+       "control": "2026/105567",
+       "titulo": "Resolución de 5 de octubre de 2026, del Ayuntamiento de Madrid, referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "191547",
+        "szKBytes": "187",
+        "pagina_inicial": "136733",
+        "pagina_final": "136733",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21348.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21348",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21348"
+      },
+      {
+       "identificador": "BOE-A-2026-21349",
+       "control": "2026/105598",
+       "titulo": "Resolución de 6 de octubre de 2026, del Consejo Insular de Aguas de Fuerteventura (Las Palmas), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190666",
+        "szKBytes": "186",
+        "pagina_inicial": "136734",
+        "pagina_final": "136734",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21349.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21349",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21349"
+      },
+      {
+       "identificador": "BOE-A-2026-21350",
+       "control": "2026/105608",
+       "titulo": "Resolución de 6 de octubre de 2026, del Ayuntamiento de Palma del Río (Córdoba), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191162",
+        "szKBytes": "187",
+        "pagina_inicial": "136735",
+        "pagina_final": "136735",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21350.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21350",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21350"
+      },
+      {
+       "identificador": "BOE-A-2026-21351",
+       "control": "2026/105592",
+       "titulo": "Resolución de 7 de octubre de 2026, del Ayuntamiento de Bergondo (A Coruña), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "191847",
+        "szKBytes": "187",
+        "pagina_inicial": "136736",
+        "pagina_final": "136736",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21351.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21351",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21351"
+      },
+      {
+       "identificador": "BOE-A-2026-21352",
+       "control": "2026/105593",
+       "titulo": "Resolución de 7 de octubre de 2026, del Ayuntamiento de Langreo (Asturias), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190836",
+        "szKBytes": "186",
+        "pagina_inicial": "136737",
+        "pagina_final": "136737",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21352.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21352",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21352"
+      },
+      {
+       "identificador": "BOE-A-2026-21353",
+       "control": "2026/105596",
+       "titulo": "Resolución de 7 de octubre de 2026, del Ayuntamiento de Logrosán (Cáceres), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190603",
+        "szKBytes": "186",
+        "pagina_inicial": "136738",
+        "pagina_final": "136738",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21353.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21353",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21353"
+      },
+      {
+       "identificador": "BOE-A-2026-21354",
+       "control": "2026/105614",
+       "titulo": "Resolución de 7 de octubre de 2026, del Ayuntamiento de Medellín (Badajoz), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "190673",
+        "szKBytes": "186",
+        "pagina_inicial": "136739",
+        "pagina_final": "136739",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21354.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21354",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21354"
+      },
+      {
+       "identificador": "BOE-A-2026-21355",
+       "control": "2026/105594",
+       "titulo": "Resolución de 8 de octubre de 2026, del Consell Comarcal del Pallars Jussà (Lleida), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190984",
+        "szKBytes": "187",
+        "pagina_inicial": "136740",
+        "pagina_final": "136740",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21355.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21355",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21355"
+      },
+      {
+       "identificador": "BOE-A-2026-21356",
+       "control": "2026/105595",
+       "titulo": "Resolución de 8 de octubre de 2026, del Consell Comarcal del Pallars Jussà (Lleida), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "191452",
+        "szKBytes": "187",
+        "pagina_inicial": "136741",
+        "pagina_final": "136741",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21356.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21356",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21356"
+      },
+      {
+       "identificador": "BOE-A-2026-21357",
+       "control": "2026/105597",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Logroño (La Rioja), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190869",
+        "szKBytes": "186",
+        "pagina_inicial": "136742",
+        "pagina_final": "136742",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21357.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21357",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21357"
+      },
+      {
+       "identificador": "BOE-A-2026-21358",
+       "control": "2026/105599",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Sevilla, referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "191228",
+        "szKBytes": "187",
+        "pagina_inicial": "136743",
+        "pagina_final": "136743",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21358.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21358",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21358"
+      },
+      {
+       "identificador": "BOE-A-2026-21359",
+       "control": "2026/105600",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Casares (Málaga), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191180",
+        "szKBytes": "187",
+        "pagina_inicial": "136744",
+        "pagina_final": "136744",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21359.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21359",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21359"
+      },
+      {
+       "identificador": "BOE-A-2026-21360",
+       "control": "2026/105601",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Santa Amalia (Badajoz), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190829",
+        "szKBytes": "186",
+        "pagina_inicial": "136745",
+        "pagina_final": "136745",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21360.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21360",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21360"
+      },
+      {
+       "identificador": "BOE-A-2026-21361",
+       "control": "2026/105602",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Villacañas (Toledo), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191099",
+        "szKBytes": "187",
+        "pagina_inicial": "136746",
+        "pagina_final": "136746",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21361.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21361",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21361"
+      },
+      {
+       "identificador": "BOE-A-2026-21362",
+       "control": "2026/105603",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Olivares (Sevilla), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191674",
+        "szKBytes": "187",
+        "pagina_inicial": "136747",
+        "pagina_final": "136747",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21362.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21362",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21362"
+      },
+      {
+       "identificador": "BOE-A-2026-21363",
+       "control": "2026/105604",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Las Rozas de Madrid (Madrid), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "190649",
+        "szKBytes": "186",
+        "pagina_inicial": "136748",
+        "pagina_final": "136748",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21363.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21363",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21363"
+      },
+      {
+       "identificador": "BOE-A-2026-21364",
+       "control": "2026/105605",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de La Carolina (Jaén), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191659",
+        "szKBytes": "187",
+        "pagina_inicial": "136749",
+        "pagina_final": "136749",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21364.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21364",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21364"
+      },
+      {
+       "identificador": "BOE-A-2026-21365",
+       "control": "2026/105606",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Las Rozas de Madrid (Madrid), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190990",
+        "szKBytes": "187",
+        "pagina_inicial": "136750",
+        "pagina_final": "136750",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21365.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21365",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21365"
+      },
+      {
+       "identificador": "BOE-A-2026-21366",
+       "control": "2026/105607",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Montejícar (Granada), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191121",
+        "szKBytes": "187",
+        "pagina_inicial": "136751",
+        "pagina_final": "136751",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21366.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21366",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21366"
+      },
+      {
+       "identificador": "BOE-A-2026-21367",
+       "control": "2026/105609",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Torrejón de Ardoz (Madrid), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190525",
+        "szKBytes": "186",
+        "pagina_inicial": "136752",
+        "pagina_final": "136752",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21367.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21367",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21367"
+      },
+      {
+       "identificador": "BOE-A-2026-21368",
+       "control": "2026/105610",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Alicante/Alacant, referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "192140",
+        "szKBytes": "188",
+        "pagina_inicial": "136753",
+        "pagina_final": "136753",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21368.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21368",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21368"
+      },
+      {
+       "identificador": "BOE-A-2026-21369",
+       "control": "2026/105611",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Casares (Málaga), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "191464",
+        "szKBytes": "187",
+        "pagina_inicial": "136754",
+        "pagina_final": "136754",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21369.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21369",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21369"
+      },
+      {
+       "identificador": "BOE-A-2026-21370",
+       "control": "2026/105612",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Las Rozas de Madrid (Madrid), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "190613",
+        "szKBytes": "186",
+        "pagina_inicial": "136755",
+        "pagina_final": "136755",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21370.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21370",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21370"
+      },
+      {
+       "identificador": "BOE-A-2026-21371",
+       "control": "2026/105613",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Villarrobledo (Albacete), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190304",
+        "szKBytes": "186",
+        "pagina_inicial": "136756",
+        "pagina_final": "136756",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21371.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21371",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21371"
+      },
+      {
+       "identificador": "BOE-A-2026-21372",
+       "control": "2026/105615",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Borriol (Castellón/Castelló), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "191159",
+        "szKBytes": "187",
+        "pagina_inicial": "136757",
+        "pagina_final": "136757",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21372.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21372",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21372"
+      },
+      {
+       "identificador": "BOE-A-2026-21373",
+       "control": "2026/105616",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Rafal (Alicante/Alacant), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190363",
+        "szKBytes": "186",
+        "pagina_inicial": "136758",
+        "pagina_final": "136758",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21373.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21373",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21373"
+      },
+      {
+       "identificador": "BOE-A-2026-21374",
+       "control": "2026/105617",
+       "titulo": "Resolución de 8 de octubre de 2026, de la Diputación Provincial de Almería, referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190737",
+        "szKBytes": "186",
+        "pagina_inicial": "136759",
+        "pagina_final": "136759",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21374.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21374",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21374"
+      },
+      {
+       "identificador": "BOE-A-2026-21375",
+       "control": "2026/105618",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Pedrajas de San Esteban (Valladolid), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191066",
+        "szKBytes": "187",
+        "pagina_inicial": "136760",
+        "pagina_final": "136760",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21375.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21375",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21375"
+      },
+      {
+       "identificador": "BOE-A-2026-21376",
+       "control": "2026/105619",
+       "titulo": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Pedrajas de San Esteban (Valladolid), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "191229",
+        "szKBytes": "187",
+        "pagina_inicial": "136761",
+        "pagina_final": "136761",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21376.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21376",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21376"
+      },
+      {
+       "identificador": "BOE-A-2026-21377",
+       "control": "2026/105632",
+       "titulo": "Resolución de 9 de octubre de 2026, de la Mancomunidad de Municipios de La Serena (Badajoz), referente a la convocatoria para proveer una plaza.",
+       "url_pdf": {
+        "szBytes": "190950",
+        "szKBytes": "186",
+        "pagina_inicial": "136762",
+        "pagina_final": "136762",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21377.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21377",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21377"
+      },
+      {
+       "identificador": "BOE-A-2026-21378",
+       "control": "2026/105641",
+       "titulo": "Resolución de 9 de octubre de 2026, del Ayuntamiento de Aznalcóllar (Sevilla), referente a la convocatoria para proveer varias plazas.",
+       "url_pdf": {
+        "szBytes": "190877",
+        "szKBytes": "186",
+        "pagina_inicial": "136763",
+        "pagina_final": "136763",
+        "texto": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21378.pdf"
+       },
+       "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21378",
+       "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21378"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

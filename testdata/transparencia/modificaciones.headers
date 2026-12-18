@@ -1,0 +1,22 @@
+HTTP/1.1 200 OK
+Date: Sat, 12 Dec 2026 09:36:06 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Content-Location: https://www.alicante.es/es/es/gobierno-abierto/transparencia/presupuestos-y-rendici%C3%B3n-de-cuentas/modificaciones-presupuestarias
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/gobierno-abierto/transparencia/presupuestos-y-rendici%C3%B3n-de-cuentas/modificaciones-presupuestarias>; rel="canonical",<https://www.alicante.es/es/gobierno-abierto/transparencia/presupuestos-y-rendici%C3%B3n-de-cuentas/modificaciones-presupuestarias>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Set-Cookie: device=3; expires=Sat, 12-Dec-2026 11:36:06 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Sat, 12-Dec-2026 11:36:06 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1797068166-0"
+Last-Modified: Sat, 12 Dec 2026 09:36:06 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3C4E8E7D3074B929DC93742A0F;Expires=Sun, 12 Dec 2027 09:36:06 GMT;Path=/;Secure;HttpOnly
+content-length: 78960
+

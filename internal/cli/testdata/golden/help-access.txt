@@ -1,0 +1,19 @@
+Enlaces a tu carpeta ciudadana
+
+Uso:   alicante access [flags]
+Alias: acceder
+Grupo: CITAS Y TRÁMITES
+
+La carpeta ciudadana de la Sede Electrónica agrupa tus datos
+detrás de tu identificación. La página pública enumera cuatro contenidos:
+Tributos municipales, Datos de empadronamiento, Multas de tráfico y
+Expedientes municipales y registro municipal de entrada y salida.
+
+SECTION se escribe con una palabra que identifique un solo contenido
+— por ejemplo padron, padrón, empadronamiento, tributos, multas o
+expedientes. La página no publica un apartado de notificaciones, y ese
+input se rechaza con un aviso en lugar de inventar un enlace.
+
+La respuesta es el handoff de §6.4: el enlace de la carpeta y las
+instrucciones para que te identifiques tú. Este programa nunca sigue la
+identificación, no pide credenciales ni guarda la sesión de la carpeta.

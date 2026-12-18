@@ -1,0 +1,27 @@
+
+    <title>Noticias destacadas</title>
+    <link>https://www.alicante.es/es/noticias-destacadas.xml</link>
+    <description></description>
+    <language>es</language>
+     <atom:link href="https://www.alicante.es/es/noticias-destacadas.xml" rel="self" type="application/rss+xml" />
+      <item>
+    <title>Alicante abre el nuevo Parque de La Torreta con 29 elementos de juego y áreas deportivas</title>
+    <link>https://www.alicante.es/es/noticias/alicante-abre-nuevo-parque-torreta-29-elementos-juego-y-areas-deportivas</link>
+    <description>&lt;div class=&quot;field field-name-field-imagen field-type-image field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;img typeof=&quot;foaf:Image&quot; src=&quot;https://www.alicante.es/sites/default/files/styles/img_imagen_nodo/public/imagenes/202612/whatsapp-image-2026-12-05-115448.jpeg?itok=5qkevGlM&quot; width=&quot;200&quot; height=&quot;90&quot; alt=&quot;Imagen del alcalde de Alicante, Luis Barcala, en la apertura del nuevo Parque de La Torreta&quot; title=&quot;&quot; /&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-field-noticias-entradilla field-type-text field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;El Ayuntamiento ha invertido cinco millones de euros en la zona verde y espacio lúdico intergeneracional, que cuenta con grandes toboganes,tirolina, rocódromo, petanca y calistenia&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+     <pubDate>Thu, 10 Dec 2026 08:16:02 +0000</pubDate>
+ <dc:creator>Ayuntamiento de Alicante</dc:creator>
+ <guid isPermaLink="false">50415 at https://www.alicante.es</guid>
+ <comments>https://www.alicante.es/es/noticias/alicante-abre-nuevo-parque-torreta-29-elementos-juego-y-areas-deportivas#comments</comments>
+  </item>
+
+  <item>
+    <title>Alicante licita los equipamientos lúdicos y juegos infantiles en siete parques y plazas</title>
+    <link>https://www.alicante.es/es/noticias/alicante-licita-equipamientos-ludicos-y-juegos-infantiles-siete-parques-y-plazas</link>
+    <description>&lt;div class=&quot;field field-name-field-imagen field-type-image field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;&lt;img typeof=&quot;foaf:Image&quot; src=&quot;https://www.alicante.es/sites/default/files/styles/img_imagen_nodo/public/imagenes/202612/parque-torreta-juegos-inclusivos.jpeg?itok=3Aq62EBe&quot; width=&quot;200&quot; height=&quot;90&quot; alt=&quot;Imagen de nuevos equipamientos lúdicos y juegos infantile en el parque de La Torreta en Alicante&quot; title=&quot;&quot; /&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;field field-name-field-noticias-entradilla field-type-text field-label-hidden&quot;&gt;&lt;div class=&quot;field-items&quot;&gt;&lt;div class=&quot;field-item even&quot;&gt;San Blas, San Agustín, Florida, Rabasa, Princesa Mercedes, Urbanova y San Gabriel contarán con nuevos aparatos de calistenia, biosaludables y juegos inclusivos&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</description>
+     <pubDate>Thu, 10 Dec 2026 08:09:10 +0000</pubDate>
+ <dc:creator>Ayuntamiento de Alicante</dc:creator>
+ <guid isPermaLink="false">50414 at https://www.alicante.es</guid>
+ <comments>https://www.alicante.es/es/noticias/alicante-licita-equipamientos-ludicos-y-juegos-infantiles-siete-parques-y-plazas#comments</comments>
+  </item>
+  </channel>
+</rss>

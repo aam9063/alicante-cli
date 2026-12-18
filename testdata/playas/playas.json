@@ -1,0 +1,2324 @@
+{
+ "features": [
+  {
+   "geometry": {
+    "coordinates": [
+     [
+      [
+       0.02643585205078125,
+       38.86213130981437
+      ],
+      [
+       0.034332275390625,
+       38.85972528996555
+      ],
+      [
+       0.042572021484375,
+       38.85972528996555
+      ],
+      [
+       0.0473785400390625,
+       38.86132931224387
+      ],
+      [
+       0.04703521728515625,
+       38.86320062583701
+      ],
+      [
+       0.05252838134765625,
+       38.862933298339
+      ],
+      [
+       0.0604248046875,
+       38.86079464217143
+      ],
+      [
+       0.0714111328125,
+       38.85838857709395
+      ],
+      [
+       0.08617401123046875,
+       38.85464564738035
+      ],
+      [
+       0.08892059326171875,
+       38.85571507597096
+      ],
+      [
+       0.0954437255859375,
+       38.85330883902875
+      ],
+      [
+       0.1036834716796875,
+       38.84769396958218
+      ],
+      [
+       0.10883331298828125,
+       38.84742658379165
+      ],
+      [
+       0.11157989501953125,
+       38.84903088346006
+      ],
+      [
+       0.11775970458984375,
+       38.845554855118465
+      ],
+      [
+       0.12187957763671875,
+       38.842613467711764
+      ],
+      [
+       0.12325286865234375,
+       38.83432344899076
+      ],
+      [
+       0.12943267822265625,
+       38.83218393255663
+      ],
+      [
+       0.1338958740234375,
+       38.83405601295357
+      ],
+      [
+       0.13904571533203125,
+       38.83325369881268
+      ],
+      [
+       0.1476287841796875,
+       38.830311802921216
+      ],
+      [
+       0.15346527099609375,
+       38.826834860110964
+      ],
+      [
+       0.16239166259765625,
+       38.81934548344796
+      ],
+      [
+       0.1696014404296875,
+       38.81586800508102
+      ],
+      [
+       0.18299102783203125,
+       38.81132027716209
+      ],
+      [
+       0.19054412841796875,
+       38.80784240695291
+      ],
+      [
+       0.19500732421875,
+       38.80489946108108
+      ],
+      [
+       0.1984405517578125,
+       38.8019563936458
+      ],
+      [
+       0.1970672607421875,
+       38.8000834692585
+      ],
+      [
+       0.1874542236328125,
+       38.79740777759842
+      ],
+      [
+       0.182647705078125,
+       38.79232368667896
+      ],
+      [
+       0.1833343505859375,
+       38.78590115874538
+      ],
+      [
+       0.190887451171875,
+       38.775195659763796
+      ],
+      [
+       0.1902008056640625,
+       38.772519033906356
+      ],
+      [
+       0.1929473876953125,
+       38.771983696681914
+      ],
+      [
+       0.1956939697265625,
+       38.77118068331224
+      ],
+      [
+       0.2080535888671875,
+       38.7602052613184
+      ],
+      [
+       0.215606689453125,
+       38.761008398223964
+      ],
+      [
+       0.22006988525390625,
+       38.75993754700791
+      ],
+      [
+       0.22350311279296875,
+       38.763417754707284
+      ],
+      [
+       0.22212982177734375,
+       38.75672489694663
+      ],
+      [
+       0.2256488800048828,
+       38.7538066140593
+      ],
+      [
+       0.2282238006591797,
+       38.75407435136795
+      ],
+      [
+       0.22942543029785156,
+       38.757755637522244
+      ],
+      [
+       0.23157119750976562,
+       38.757755637522244
+      ],
+      [
+       0.2313995361328125,
+       38.75434208767232
+      ],
+      [
+       0.23079872131347656,
+       38.753739679575204
+      ],
+      [
+       0.2282238006591797,
+       38.754007417134936
+      ],
+      [
+       0.22573471069335938,
+       38.754007417134936
+      ],
+      [
+       0.2241039276123047,
+       38.75233404091066
+      ],
+      [
+       0.22436141967773438,
+       38.74844273186675
+      ],
+      [
+       0.22539138793945312,
+       38.747639453560595
+      ],
+      [
+       0.22573471069335938,
+       38.74482790831574
+      ],
+      [
+       0.22968292236328125,
+       38.74536344927904
+      ],
+      [
+       0.23191452026367188,
+       38.74589898622555
+      ],
+      [
+       0.2327728271484375,
+       38.74496179393314
+      ],
+      [
+       0.23225784301757812,
+       38.739606173422466
+      ],
+      [
+       0.23363113403320312,
+       38.73947227776337
+      ],
+      [
+       0.23380279541015625,
+       38.73692821254341
+      ],
+      [
+       0.23225784301757812,
+       38.73572309738796
+      ],
+      [
+       0.23122787475585938,
+       38.73143807882742
+      ],
+      [
+       0.2252197265625,
+       38.73183981023705
+      ],
+      [
+       0.2197265625,
+       38.73023287104333
+      ],
+      [
+       0.215606689453125,
+       38.727822394477656
+      ],
+      [
+       0.21886825561523438,
+       38.72608144415617
+      ],
+      [
+       0.21440505981445312,
+       38.727956311976044
+      ],
+      [
+       0.212860107421875,
+       38.73183981023705
+      ],
+      [
+       0.20479202270507812,
+       38.73197372020488
+      ],
+      [
+       0.20050048828125,
+       38.730500696752486
+      ],
+      [
+       0.19826889038085938,
+       38.72862589570281
+      ],
+      [
+       0.19672393798828125,
+       38.72942938789141
+      ],
+      [
+       0.1956939697265625,
+       38.72875981169512
+      ],
+      [
+       0.199127197265625,
+       38.72527791431551
+      ],
+      [
+       0.19655227661132812,
+       38.72474222273486
+      ],
+      [
+       0.19483566284179688,
+       38.72393867783364
+      ],
+      [
+       0.1888275146484375,
+       38.722867270575584
+      ],
+      [
+       0.18350601196289062,
+       38.71978688522585
+      ],
+      [
+       0.1819610595703125,
+       38.72032261395515
+      ],
+      [
+       0.17766952514648438,
+       38.71483120409897
+      ],
+      [
+       0.17217636108398438,
+       38.71134862801622
+      ],
+      [
+       0.1696014404296875,
+       38.71148257638749
+      ],
+      [
+       0.16651153564453125,
+       38.70974122798445
+      ],
+      [
+       0.16530990600585938,
+       38.70652631949823
+      ],
+      [
+       0.1490020751953125,
+       38.67954218375243
+      ],
+      [
+       0.1448822021484375,
+       38.686510264279846
+      ],
+      [
+       0.124969482421875,
+       38.684366311769466
+      ],
+      [
+       0.1132965087890625,
+       38.675789859358346
+      ],
+      [
+       0.087890625,
+       38.66399555920119
+      ],
+      [
+       0.0714111328125,
+       38.644691604527175
+      ],
+      [
+       0.0789642333984375,
+       38.63181941155075
+      ],
+      [
+       0.070037841796875,
+       38.63611039940057
+      ],
+      [
+       0.0446319580078125,
+       38.64040113039561
+      ],
+      [
+       0.0281524658203125,
+       38.62645531554969
+      ],
+      [
+       0.001373291015625,
+       38.63074662445577
+      ],
+      [
+       -0.0281524658203125,
+       38.6184084191065
+      ],
+      [
+       -0.050811767578125,
+       38.59909218400642
+      ],
+      [
+       -0.0597381591796875,
+       38.58621180512006
+      ],
+      [
+       -0.064544677734375,
+       38.570108082005426
+      ],
+      [
+       -0.05218505859375,
+       38.56259177572333
+      ],
+      [
+       -0.0624847412109375,
+       38.551852831586444
+      ],
+      [
+       -0.0789642333984375,
+       38.53574140741979
+      ],
+      [
+       -0.100250244140625,
+       38.52446126303722
+      ],
+      [
+       -0.1078033447265625,
+       38.52983298091066
+      ],
+      [
+       -0.1338958740234375,
+       38.53466718414521
+      ],
+      [
+       -0.155181884765625,
+       38.533592944830154
+      ],
+      [
+       -0.164794921875,
+       38.52338687134448
+      ],
+      [
+       -0.174407958984375,
+       38.5169401843731
+      ],
+      [
+       -0.1929473876953125,
+       38.51532842241419
+      ],
+      [
+       -0.26641845703125,
+       38.49645021438163
+      ],
+      [
+       -0.311737060546875,
+       38.4781762682226
+      ],
+      [
+       -0.374908447265625,
+       38.440538848454835
+      ],
+      [
+       -0.4010009765625,
+       38.41471898364598
+      ],
+      [
+       -0.40924072265625,
+       38.39211903009595
+      ],
+      [
+       -0.40924072265625,
+       38.35228287356544
+      ],
+      [
+       -0.432586669921875,
+       38.35766741945755
+      ],
+      [
+       -0.43670654296875,
+       38.360897954784875
+      ],
+      [
+       -0.4559326171875,
+       38.35874428058426
+      ],
+      [
+       -0.4833984375,
+       38.342589681918696
+      ],
+      [
+       -0.4998779296875,
+       38.32643147978127
+      ],
+      [
+       -0.509490966796875,
+       38.32750880535545
+      ],
+      [
+       -0.523223876953125,
+       38.29841539460559
+      ],
+      [
+       -0.520477294921875,
+       38.2639192023942
+      ],
+      [
+       -0.514984130859375,
+       38.23048538729891
+      ],
+      [
+       -0.512237548828125,
+       38.20243226649452
+      ],
+      [
+       -0.4888916015625,
+       38.17690532267073
+      ],
+      [
+       -0.4648590087890625,
+       38.17474618580582
+      ],
+      [
+       -0.47138214111328125,
+       38.173666593383885
+      ],
+      [
+       -0.4758453369140625,
+       38.173666593383885
+      ],
+      [
+       -0.4827117919921875,
+       38.176365544451926
+      ],
+      [
+       -0.4888916015625,
+       38.17690532267073
+      ],
+      [
+       -0.5348968505859375,
+       38.1882397416277
+      ],
+      [
+       -0.547943115234375,
+       38.1882397416277
+      ],
+      [
+       -0.5620193481445312,
+       38.18527137376692
+      ],
+      [
+       -0.5657958984375,
+       38.19147782315715
+      ],
+      [
+       -0.5894851684570312,
+       38.1882397416277
+      ],
+      [
+       -0.594635009765625,
+       38.18770004737727
+      ],
+      [
+       -0.6049346923828125,
+       38.18149327609692
+      ],
+      [
+       -0.6142044067382812,
+       38.17474618580582
+      ],
+      [
+       -0.6241607666015625,
+       38.157740747574124
+      ],
+      [
+       -0.6337738037109375,
+       38.144781560734835
+      ],
+      [
+       -0.6375503540039062,
+       38.136140823716055
+      ],
+      [
+       -0.644073486328125,
+       38.11388621806673
+      ],
+      [
+       -0.6475067138671875,
+       38.082545418599096
+      ],
+      [
+       -0.6481075286865234,
+       38.07241082053172
+      ],
+      [
+       -0.6505107879638672,
+       38.05585462349967
+      ],
+      [
+       -0.6515407562255859,
+       38.047338549164934
+      ],
+      [
+       -0.6517982482910156,
+       38.038821484098456
+      ],
+      [
+       -0.6517982482910156,
+       38.03252542955003
+      ],
+      [
+       -0.6536865234375,
+       38.01019418488779
+      ],
+      [
+       -0.6485366821289062,
+       38.00316073285379
+      ],
+      [
+       -0.6488800048828125,
+       37.99964375381903
+      ],
+      [
+       -0.6529998779296875,
+       37.99747937519132
+      ],
+      [
+       -0.6574630737304688,
+       37.983950561660485
+      ],
+      [
+       -0.6603813171386719,
+       37.98369799981224
+      ],
+      [
+       -0.6638145446777344,
+       37.98058600908899
+      ],
+      [
+       -0.6669044494628906,
+       37.97598543323824
+      ],
+      [
+       -0.6686210632324219,
+       37.97706794761826
+      ],
+      [
+       -0.6705093383789062,
+       37.97666200659673
+      ],
+      [
+       -0.6777191162109375,
+       37.97382035658147
+      ],
+      [
+       -0.6871604919433594,
+       37.96461806835266
+      ],
+      [
+       -0.69488525390625,
+       37.97057262185686
+      ],
+      [
+       -0.6996917724609375,
+       37.96583608449309
+      ],
+      [
+       -0.7034683227539062,
+       37.95703884728793
+      ],
+      [
+       -0.7048416137695312,
+       37.948646654441966
+      ],
+      [
+       -0.70587158203125,
+       37.94147192307953
+      ],
+      [
+       -0.7111930847167969,
+       37.941742680378276
+      ],
+      [
+       -0.7137680053710938,
+       37.93944121154219
+      ],
+      [
+       -0.7178878784179688,
+       37.937410443893675
+      ],
+      [
+       -0.7206344604492188,
+       37.92833899670177
+      ],
+      [
+       -0.72235107421875,
+       37.92021436259037
+      ],
+      [
+       -0.7201194763183594,
+       37.91154709682226
+      ],
+      [
+       -0.7218360900878906,
+       37.91046361679498
+      ],
+      [
+       -0.7261276245117188,
+       37.91127622831135
+      ],
+      [
+       -0.7275009155273438,
+       37.91371400900686
+      ],
+      [
+       -0.731964111328125,
+       37.91276599277981
+      ],
+      [
+       -0.7369422912597656,
+       37.908973805703624
+      ],
+      [
+       -0.7408905029296875,
+       37.90938012081126
+      ],
+      [
+       -0.7474136352539062,
+       37.899221569985556
+      ],
+      [
+       -0.7503318786621094,
+       37.89867974121852
+      ],
+      [
+       -0.7534217834472656,
+       37.88526820826007
+      ],
+      [
+       -0.7535934448242188,
+       37.87903575557286
+      ],
+      [
+       -0.7551383972167969,
+       37.87131220209436
+      ],
+      [
+       -0.7568550109863281,
+       37.86805993731938
+      ],
+      [
+       -0.7563400268554688,
+       37.86724684869515
+      ],
+      [
+       -0.758056640625,
+       37.865756162915005
+      ],
+      [
+       -0.76080322265625,
+       37.86616271657299
+      ],
+      [
+       -0.7625198364257812,
+       37.85952205929231
+      ],
+      [
+       -0.7626914978027344,
+       37.85559159251579
+      ],
+      [
+       -0.7626914978027344,
+       37.852338633934465
+      ],
+      [
+       -0.7626914978027344,
+       37.846916717336455
+      ],
+      [
+       -0.778656005859375,
+       37.85423621055055
+      ],
+      [
+       -0.7930755615234375,
+       37.865756162915005
+      ],
+      [
+       -0.811614990234375,
+       37.8839946638066
+      ],
+      [
+       -0.8404541015625,
+       37.91921226302795
+      ],
+      [
+       -0.8658599853515625,
+       37.979314114846716
+      ],
+      [
+       -0.8349609375,
+       38.08023936220167
+      ],
+      [
+       -0.78826904296875,
+       38.205525835547725
+      ],
+      [
+       -0.76080322265625,
+       38.334906010643934
+      ],
+      [
+       -0.69488525390625,
+       38.4812580841854
+      ],
+      [
+       -0.6207275390625,
+       38.597267607440756
+      ],
+      [
+       -0.55755615234375,
+       38.64018660321976
+      ],
+      [
+       -0.4449462890625,
+       38.71737606033376
+      ],
+      [
+       -0.34881591796875,
+       38.7473716962025
+      ],
+      [
+       -0.252685546875,
+       38.77521350741097
+      ],
+      [
+       -0.11260986328125,
+       38.81374577199632
+      ],
+      [
+       0.0054931640625,
+       38.82872491543655
+      ],
+      [
+       0.076904296875,
+       38.83300409193311
+      ],
+      [
+       0.02643585205078125,
+       38.86213130981437
+      ],
+      [
+       0.02643585205078125,
+       38.86213130981437
+      ]
+     ]
+    ],
+    "type": "Polygon"
+   },
+   "properties": {
+    "Descripcion": "Costa Blanca",
+    "Nombre": "Costa Blanca (ALC)",
+    "ColorBordeCapa": "#000066",
+    "ColorRellenoCapa": "#CC6633",
+    "Tipo": "Costa",
+    "Id": 12
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.418863,
+     38.3776
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 146,
+    "Nombre": "Parque La Marjal",
+    "Costa": 5,
+    "CostaNombre": "Costa Blanca",
+    "Longitud": 0.0,
+    "Ancho": 0.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Arena",
+    "BanderaAzul": false,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437979,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": null,
+     "PrevisionMeteorologica": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioleta": null,
+     "TempMaxima": 17.0,
+     "TempMinima": 11.0,
+     "TempAgua": null,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 6.0,
+     "HumedadRelativa": 79.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": null,
+     "FechaAnalitica": null,
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": null,
+     "TempMaximaMañana": 18.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": null,
+     "Pleamar1": null,
+     "Bajamar1": null,
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": null,
+     "UltimaMareaDiaAnteriorHora": null,
+     "PrimeraMareaDiaSiguiente": null,
+     "PrimeraMareaDiaSiguienteHora": null
+    },
+    "Servicios": [],
+    "Aparcamientos": [],
+    "Equipamientos": [],
+    "CertificadosCalidad": [],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.41572093963623047,
+     38.352691213537746
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 38,
+    "Nombre": "Cabo de las Huertas",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 4000.0,
+    "Ancho": 5.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Piedras",
+    "BanderaAzul": false,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437945,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 3,
+      "Descripcion": "poco nuboso",
+      "DescripcionIngles": "light cloud",
+      "DescripcionCatalan": "poc ennuvolat",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/poco_nublado.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 17.0,
+     "TempMinima": 9.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 7.0,
+     "HumedadRelativa": 76.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Buena",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 15.0,
+     "TempMinimaMañana": 6.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "11:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "10:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "01:00:00"
+    },
+    "Servicios": [],
+    "Aparcamientos": [
+     {
+      "Descripcion": "Vehículos",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/coches.gif"
+     }
+    ],
+    "Equipamientos": [
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     }
+    ],
+    "CertificadosCalidad": [],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.4410731792449951,
+     38.362021034629095
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 36,
+    "Nombre": "Playa de la Albufereta",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 1000.0,
+    "Ancho": 50.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Arena",
+    "BanderaAzul": false,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437943,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 3,
+      "Descripcion": "poco nuboso",
+      "DescripcionIngles": "light cloud",
+      "DescripcionCatalan": "poc ennuvolat",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/poco_nublado.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 17.0,
+     "TempMinima": 11.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 5.0,
+     "HumedadRelativa": 80.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Excelente",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 18.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "11:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "10:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "01:00:00"
+    },
+    "Servicios": [
+     {
+      "Descripcion": "Alquiler de sombrillas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_sombrillas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de tumbonas",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_tumbonas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de patinetes",
+      "Id": 5,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_patinetes.gif"
+     },
+     {
+      "Descripcion": "Quiosco de bebidas y helados",
+      "Id": 7,
+      "Imagen": "/images/extranet/playas/servicios_100x100/helados.gif"
+     },
+     {
+      "Descripcion": "Salvamento y socorrismo",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/salvamento.gif"
+     }
+    ],
+    "Aparcamientos": [
+     {
+      "Descripcion": "Vehículos",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/coches.gif"
+     },
+     {
+      "Descripcion": "Vehículos (adaptados)",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/adaptados.gif"
+     }
+    ],
+    "Equipamientos": [
+     {
+      "Descripcion": "Torres y sillas de vigilancia",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/torres_y_sillas_vigilancia.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos (adaptados)",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos_adaptados.gif"
+     },
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     },
+     {
+      "Descripcion": "Area de juegos infantiles",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/juegos_infantiles.gif"
+     },
+     {
+      "Descripcion": "Area de gimnasia",
+      "Id": 10,
+      "Imagen": "/images/extranet/playas/servicios_100x100/area_de_gimnasia.gif"
+     },
+     {
+      "Descripcion": "Megafonía",
+      "Id": 13,
+      "Imagen": "/images/extranet/playas/servicios_100x100/megafonia.gif"
+     },
+     {
+      "Descripcion": "Teléfonos públicos",
+      "Id": 14,
+      "Imagen": "/images/extranet/playas/servicios_100x100/telefonos_publicos.gif"
+     }
+    ],
+    "CertificadosCalidad": [],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.4346895217895508,
+     38.35989263218953
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 37,
+    "Nombre": "Playa de la Almadraba",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 1500.0,
+    "Ancho": 50.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Arena",
+    "BanderaAzul": false,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437944,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 3,
+      "Descripcion": "poco nuboso",
+      "DescripcionIngles": "light cloud",
+      "DescripcionCatalan": "poc ennuvolat",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/poco_nublado.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 17.0,
+     "TempMinima": 11.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 5.0,
+     "HumedadRelativa": 80.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Excelente",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 18.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "11:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "10:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "01:00:00"
+    },
+    "Servicios": [
+     {
+      "Descripcion": "Restaurantes",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/restaurantes.gif"
+     },
+     {
+      "Descripcion": "Alquiler de sombrillas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_sombrillas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de tumbonas",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_tumbonas.gif"
+     },
+     {
+      "Descripcion": "Quiosco de bebidas y helados",
+      "Id": 7,
+      "Imagen": "/images/extranet/playas/servicios_100x100/helados.gif"
+     },
+     {
+      "Descripcion": "Salvamento y socorrismo",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/salvamento.gif"
+     }
+    ],
+    "Aparcamientos": [
+     {
+      "Descripcion": "Vehículos",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/coches.gif"
+     },
+     {
+      "Descripcion": "Vehículos (adaptados)",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/adaptados.gif"
+     },
+     {
+      "Descripcion": "Motos",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/motos.gif"
+     }
+    ],
+    "Equipamientos": [
+     {
+      "Descripcion": "Espigones y zonas de baño",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/empalizada_espigones.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos (adaptados)",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos_adaptados.gif"
+     },
+     {
+      "Descripcion": "Duchas (adaptadas)",
+      "Id": 6,
+      "Imagen": "/images/extranet/playas/servicios_100x100/duchas_adaptadas.gif"
+     },
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     },
+     {
+      "Descripcion": "Area de juegos infantiles",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/juegos_infantiles.gif"
+     },
+     {
+      "Descripcion": "Area de gimnasia",
+      "Id": 10,
+      "Imagen": "/images/extranet/playas/servicios_100x100/area_de_gimnasia.gif"
+     },
+     {
+      "Descripcion": "Megafonía",
+      "Id": 13,
+      "Imagen": "/images/extranet/playas/servicios_100x100/megafonia.gif"
+     }
+    ],
+    "CertificadosCalidad": [],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.5083,
+     38.3280945
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 178,
+    "Nombre": "Playa de San Gabriel",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 400.0,
+    "Ancho": 10.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Arena",
+    "BanderaAzul": false,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 438005,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 3,
+      "Descripcion": "poco nuboso",
+      "DescripcionIngles": "light cloud",
+      "DescripcionCatalan": "poc ennuvolat",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/poco_nublado.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 17.0,
+     "TempMinima": 11.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 5.0,
+     "HumedadRelativa": 78.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Excelente",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 18.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "11:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "10:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "01:00:00"
+    },
+    "Servicios": [
+     {
+      "Descripcion": "Salvamento y socorrismo",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/salvamento.gif"
+     }
+    ],
+    "Aparcamientos": [],
+    "Equipamientos": [
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     }
+    ],
+    "CertificadosCalidad": [],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.40911197662353516,
+     38.37910515548017
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 39,
+    "Nombre": "Playa de San Juan",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 4000.0,
+    "Ancho": 150.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Arena",
+    "BanderaAzul": true,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437946,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 17.0,
+     "TempMinima": 11.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 6.0,
+     "HumedadRelativa": 79.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Excelente",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 18.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "11:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "10:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "01:00:00"
+    },
+    "Servicios": [
+     {
+      "Descripcion": "Restaurantes",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/restaurantes.gif"
+     },
+     {
+      "Descripcion": "Locales deportivos",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/locales_deportivos.gif"
+     },
+     {
+      "Descripcion": "Alquiler de sombrillas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_sombrillas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de tumbonas",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_tumbonas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de patinetes",
+      "Id": 5,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_patinetes.gif"
+     },
+     {
+      "Descripcion": "Quiosco de bebidas y helados",
+      "Id": 7,
+      "Imagen": "/images/extranet/playas/servicios_100x100/helados.gif"
+     },
+     {
+      "Descripcion": "Oficina de turismo",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/informacion.gif"
+     },
+     {
+      "Descripcion": "Salvamento y socorrismo",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/salvamento.gif"
+     }
+    ],
+    "Aparcamientos": [
+     {
+      "Descripcion": "Vehículos",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/coches.gif"
+     },
+     {
+      "Descripcion": "Vehículos (adaptados)",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/adaptados.gif"
+     },
+     {
+      "Descripcion": "Bicicletas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/bicicletas.gif"
+     },
+     {
+      "Descripcion": "Motos",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/motos.gif"
+     }
+    ],
+    "Equipamientos": [
+     {
+      "Descripcion": "Torres y sillas de vigilancia",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/torres_y_sillas_vigilancia.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos (adaptados)",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos_adaptados.gif"
+     },
+     {
+      "Descripcion": "Fuentes públicas",
+      "Id": 7,
+      "Imagen": "/images/extranet/playas/servicios_100x100/fuentes_publicas.gif"
+     },
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     },
+     {
+      "Descripcion": "Area de juegos infantiles",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/juegos_infantiles.gif"
+     },
+     {
+      "Descripcion": "Area de gimnasia",
+      "Id": 10,
+      "Imagen": "/images/extranet/playas/servicios_100x100/area_de_gimnasia.gif"
+     },
+     {
+      "Descripcion": "Campo de voley playa",
+      "Id": 11,
+      "Imagen": "/images/extranet/playas/servicios_100x100/campo_de_voley_playa.gif"
+     },
+     {
+      "Descripcion": "Campo de fútbol playa",
+      "Id": 12,
+      "Imagen": "/images/extranet/playas/servicios_100x100/campo_de_futbol_playa.gif"
+     },
+     {
+      "Descripcion": "Megafonía",
+      "Id": 13,
+      "Imagen": "/images/extranet/playas/servicios_100x100/megafonia.gif"
+     },
+     {
+      "Descripcion": "Teléfonos públicos",
+      "Id": 14,
+      "Imagen": "/images/extranet/playas/servicios_100x100/telefonos_publicos.gif"
+     }
+    ],
+    "CertificadosCalidad": [
+     {
+      "Descripcion": "Bandera Azul",
+      "Id": 3,
+      "Imagen": "/images/extranet/certificados_calidad/banderaazul.jpg"
+     }
+    ],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.478811,
+     38.165716
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 141,
+    "Nombre": "Playa de Tabarca",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 300.0,
+    "Ancho": 20.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Grava",
+    "BanderaAzul": true,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437978,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 3,
+      "Descripcion": "poco nuboso",
+      "DescripcionIngles": "light cloud",
+      "DescripcionCatalan": "poc ennuvolat",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/poco_nublado.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 17.0,
+     "TempMinima": 11.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 3.0,
+     "HumedadRelativa": 79.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Excelente",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 16.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "15:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "15:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "00:00:00"
+    },
+    "Servicios": [
+     {
+      "Descripcion": "Restaurantes",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/restaurantes.gif"
+     },
+     {
+      "Descripcion": "Alquiler de sombrillas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_sombrillas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de tumbonas",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_tumbonas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de patinetes",
+      "Id": 5,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_patinetes.gif"
+     },
+     {
+      "Descripcion": "Salvamento y socorrismo",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/salvamento.gif"
+     }
+    ],
+    "Aparcamientos": [],
+    "Equipamientos": [
+     {
+      "Descripcion": "Lavabos públicos",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos.gif"
+     },
+     {
+      "Descripcion": "Duchas",
+      "Id": 5,
+      "Imagen": "/images/extranet/playas/servicios_100x100/duchas.gif"
+     },
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     }
+    ],
+    "CertificadosCalidad": [
+     {
+      "Descripcion": "Bandera Azul",
+      "Id": 3,
+      "Imagen": "/images/extranet/certificados_calidad/banderaazul.jpg"
+     }
+    ],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.4761993885040283,
+     38.34620738893985
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 35,
+    "Nombre": "Playa del Postiguet",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 2500.0,
+    "Ancho": 100.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Arena",
+    "BanderaAzul": true,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437942,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 3,
+      "Descripcion": "poco nuboso",
+      "DescripcionIngles": "light cloud",
+      "DescripcionCatalan": "poc ennuvolat",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/poco_nublado.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 17.0,
+     "TempMinima": 11.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 5.0,
+     "HumedadRelativa": 78.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Bueno",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 18.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "11:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "10:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "01:00:00"
+    },
+    "Servicios": [
+     {
+      "Descripcion": "Restaurantes",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/restaurantes.gif"
+     },
+     {
+      "Descripcion": "Alquiler de sombrillas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_sombrillas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de tumbonas",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_tumbonas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de patinetes",
+      "Id": 5,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_patinetes.gif"
+     },
+     {
+      "Descripcion": "Salvamento y socorrismo",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/salvamento.gif"
+     }
+    ],
+    "Aparcamientos": [
+     {
+      "Descripcion": "Vehículos",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/coches.gif"
+     },
+     {
+      "Descripcion": "Vehículos (adaptados)",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/adaptados.gif"
+     },
+     {
+      "Descripcion": "Bicicletas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/bicicletas.gif"
+     },
+     {
+      "Descripcion": "Motos",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/motos.gif"
+     }
+    ],
+    "Equipamientos": [
+     {
+      "Descripcion": "Espigones y zonas de baño",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/empalizada_espigones.gif"
+     },
+     {
+      "Descripcion": "Torres y sillas de vigilancia",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/torres_y_sillas_vigilancia.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos (adaptados)",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos_adaptados.gif"
+     },
+     {
+      "Descripcion": "Duchas (adaptadas)",
+      "Id": 6,
+      "Imagen": "/images/extranet/playas/servicios_100x100/duchas_adaptadas.gif"
+     },
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     },
+     {
+      "Descripcion": "Area de juegos infantiles",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/juegos_infantiles.gif"
+     },
+     {
+      "Descripcion": "Area de gimnasia",
+      "Id": 10,
+      "Imagen": "/images/extranet/playas/servicios_100x100/area_de_gimnasia.gif"
+     },
+     {
+      "Descripcion": "Campo de voley playa",
+      "Id": 11,
+      "Imagen": "/images/extranet/playas/servicios_100x100/campo_de_voley_playa.gif"
+     },
+     {
+      "Descripcion": "Megafonía",
+      "Id": 13,
+      "Imagen": "/images/extranet/playas/servicios_100x100/megafonia.gif"
+     },
+     {
+      "Descripcion": "Teléfonos públicos",
+      "Id": 14,
+      "Imagen": "/images/extranet/playas/servicios_100x100/telefonos_publicos.gif"
+     }
+    ],
+    "CertificadosCalidad": [
+     {
+      "Descripcion": "Bandera Azul",
+      "Id": 3,
+      "Imagen": "/images/extranet/certificados_calidad/banderaazul.jpg"
+     }
+    ],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     -0.5199837684631348,
+     38.28127714579242
+    ],
+    "type": "Point"
+   },
+   "properties": {
+    "Id": 34,
+    "Nombre": "Playa del Saladar",
+    "Costa": 12,
+    "CostaNombre": "Costa Blanca (ALC)",
+    "Longitud": 1000.0,
+    "Ancho": 50.0,
+    "LogoAyto": "logoAyuntamientoAlicante.jpg",
+    "LogoEmpresa": "logoAguasAlicante.jpg",
+    "Composicion": "Arena",
+    "BanderaAzul": true,
+    "Bandera": "/images/extranet/playas/banyo/bandera_gris.png",
+    "Tipo": "Playa",
+    "TipoUsuarioWebId": 6,
+    "UltimaPublicacion": {
+     "Id": 437941,
+     "FechaRegistro": "2026-12-12T22:40:00",
+     "Mostrar": true,
+     "Banyo": null,
+     "CalidadAgua": {
+      "Id": 1,
+      "Descripcion": "Agua excelente",
+      "DescripcionIngles": "Excellent water",
+      "DescripcionCatalan": "Aigua excel·lent",
+      "Imagen": "/images/extranet/playas/calidad_agua/ca_excelente.png"
+     },
+     "PrevisionMeteorologica": {
+      "Id": 3,
+      "Descripcion": "poco nuboso",
+      "DescripcionIngles": "light cloud",
+      "DescripcionCatalan": "poc ennuvolat",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/poco_nublado.png"
+     },
+     "RadiacionUltravioleta": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaxima": 18.0,
+     "TempMinima": 11.0,
+     "TempAgua": 17.92,
+     "DireccionViento": {
+      "Id": 3,
+      "Descripcion": "Viento este",
+      "DescripcionIngles": "Easterly",
+      "DescripcionCatalan": "Vent est",
+      "Imagen": "/images/extranet/playas/direccion_viento/direccion-viento.png"
+     },
+     "FuerzaViento": 5.0,
+     "HumedadRelativa": 80.0,
+     "PeligroMedusas": null,
+     "RecomendacionBanyo": null,
+     "RecomendacionIndicacion": "Calidad agua: Excelente\r\nAspecto agua: Excelente\r\nAspecto arena: Bueno",
+     "FechaAnalitica": "2026-09-06T00:00:00",
+     "NivelPH": null,
+     "EspecificarInfoMeteorologicaManualmente": false,
+     "TempAguaTipo": 2,
+     "PrevisionMeteorologicaMañana": {
+      "Id": 1,
+      "Descripcion": "sol",
+      "DescripcionIngles": "sun",
+      "DescripcionCatalan": "sol",
+      "Imagen": "/images/extranet/playas/previ_meteorologica/sol.png"
+     },
+     "RadiacionUltravioletaMañana": {
+      "Id": 1,
+      "Descripcion": "UVI Máx: Baja",
+      "DescripcionIngles": "Max UVI: Low",
+      "DescripcionCatalan": "UVI Màx: Baixa",
+      "Imagen": "/images/extranet/playas/previ_ultravioleta/radiacion_solar.png"
+     },
+     "TempMaximaMañana": 18.0,
+     "TempMinimaMañana": 8.0,
+     "EspecificarInfoMeteorologicaManualmenteMañana": false,
+     "PublicarMareas": 0,
+     "Pleamar1": "11:00:00",
+     "Bajamar1": "01:00:00",
+     "Pleamar2": null,
+     "Bajamar2": null,
+     "UltimaMareaDiaAnterior": "Pleamar1",
+     "UltimaMareaDiaAnteriorHora": "10:00:00",
+     "PrimeraMareaDiaSiguiente": "Bajamar1",
+     "PrimeraMareaDiaSiguienteHora": "01:00:00"
+    },
+    "Servicios": [
+     {
+      "Descripcion": "Restaurantes",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/restaurantes.gif"
+     },
+     {
+      "Descripcion": "Alquiler de sombrillas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_sombrillas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de tumbonas",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_de_tumbonas.gif"
+     },
+     {
+      "Descripcion": "Alquiler de patinetes",
+      "Id": 5,
+      "Imagen": "/images/extranet/playas/servicios_100x100/alquiler_patinetes.gif"
+     },
+     {
+      "Descripcion": "Quiosco de bebidas y helados",
+      "Id": 7,
+      "Imagen": "/images/extranet/playas/servicios_100x100/helados.gif"
+     },
+     {
+      "Descripcion": "Salvamento y socorrismo",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/salvamento.gif"
+     }
+    ],
+    "Aparcamientos": [
+     {
+      "Descripcion": "Vehículos",
+      "Id": 1,
+      "Imagen": "/images/extranet/playas/servicios_100x100/coches.gif"
+     },
+     {
+      "Descripcion": "Vehículos (adaptados)",
+      "Id": 2,
+      "Imagen": "/images/extranet/playas/servicios_100x100/adaptados.gif"
+     },
+     {
+      "Descripcion": "Bicicletas",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/bicicletas.gif"
+     }
+    ],
+    "Equipamientos": [
+     {
+      "Descripcion": "Lavabos públicos",
+      "Id": 3,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos.gif"
+     },
+     {
+      "Descripcion": "Lavabos públicos (adaptados)",
+      "Id": 4,
+      "Imagen": "/images/extranet/playas/servicios_100x100/lavabos_publicos_adaptados.gif"
+     },
+     {
+      "Descripcion": "Duchas (adaptadas)",
+      "Id": 6,
+      "Imagen": "/images/extranet/playas/servicios_100x100/duchas_adaptadas.gif"
+     },
+     {
+      "Descripcion": "Papeleras y reciclaje",
+      "Id": 8,
+      "Imagen": "/images/extranet/playas/servicios_100x100/papeleras_y_reciclaje.gif"
+     },
+     {
+      "Descripcion": "Area de juegos infantiles",
+      "Id": 9,
+      "Imagen": "/images/extranet/playas/servicios_100x100/juegos_infantiles.gif"
+     },
+     {
+      "Descripcion": "Area de gimnasia",
+      "Id": 10,
+      "Imagen": "/images/extranet/playas/servicios_100x100/area_de_gimnasia.gif"
+     },
+     {
+      "Descripcion": "Campo de voley playa",
+      "Id": 11,
+      "Imagen": "/images/extranet/playas/servicios_100x100/campo_de_voley_playa.gif"
+     },
+     {
+      "Descripcion": "Megafonía",
+      "Id": 13,
+      "Imagen": "/images/extranet/playas/servicios_100x100/megafonia.gif"
+     },
+     {
+      "Descripcion": "Teléfonos públicos",
+      "Id": 14,
+      "Imagen": "/images/extranet/playas/servicios_100x100/telefonos_publicos.gif"
+     }
+    ],
+    "CertificadosCalidad": [
+     {
+      "Descripcion": "Bandera Azul",
+      "Id": 3,
+      "Imagen": "/images/extranet/certificados_calidad/banderaazul.jpg"
+     }
+    ],
+    "Enlaces": []
+   },
+   "type": "Feature"
+  }
+ ],
+ "type": "FeatureCollection"
+}

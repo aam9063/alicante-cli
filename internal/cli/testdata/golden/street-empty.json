@@ -1,0 +1,15 @@
+{
+  "schema_version": "1",
+  "data": [],
+  "meta": {
+    "source": "SRC-GUIA",
+    "source_url": "https://guiaurbana.alicante.es/callejero/servicios/direccion/",
+    "retrieved_at": "2026-12-13T12:05:00+01:00",
+    "published_at": null,
+    "age_seconds": 300,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La búsqueda corre sobre el catálogo oficial de vías del callejero de la Guía Urbana. El servicio no encontró ninguna vía para la consulta: la respuesta llega con la lista vacía y no es un error. El servicio no publica el barrio ni el distrito de la vía: lo que la fuente no publica no se inventa."
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "lost-found-policia-local",
+      "source": "SRC-PERDIDOS",
+      "source_url": "https://www.alicante.es/es/contenidos/objetos-perdidos",
+      "retrieved_at": "2026-12-13T12:01:00+01:00",
+      "kind": "procedimiento",
+      "title": "Objetos perdidos",
+      "procedure": [
+        "Si usted ha encontrado algún objeto perdido debe entregarlo a cualquiera de nuestros Agentes.",
+        "En caso de pérdida, le será enviado por correo o recibirá aviso. Si algún objeto que debido a su tamaño no pudiera serle enviado por correo, se le enviará una carta comunicándole el hallazgo a su dirección.",
+        "Si los documentos que aparezcan son de fácil envío, los recibirá por correo ordinario en su domicilio.",
+        "Si usted no reside en Alicante, el hallazgo le será enviado a la Policía Local de la localidad que figure en sus documentos para que se los entreguen.",
+        "Si usted es extranjero o reside fuera de España, el hallazgo se enviará a la oficina consular de su país en Alicante o ciudad a la que corresponda por nuestra demarcación.",
+        "En breve dispondremos de un portal on line para realizar consultas."
+      ],
+      "hours": [
+        "Atención presencial en las oficinas: 8:00 h. a 13:30 h.",
+        "SÁBADOS, DOMINGOS Y FESTIVOS CERRADO."
+      ],
+      "office": "Oficina situada en Avda. D. Julián Besteiro nº 15 (Edificio Jefatura Policía Local)",
+      "online_query_announced": true
+    }
+  ],
+  "meta": {
+    "source": "SRC-PERDIDOS",
+    "source_url": "https://www.alicante.es/es/contenidos/objetos-perdidos",
+    "retrieved_at": "2026-12-13T12:01:00+01:00",
+    "published_at": "2023-04-05T16:26:58+02:00",
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "La página no publica un teléfono propio de la oficina ni tasas. La página anuncia que «en breve» dispondrá de un portal en línea para realizar consultas: hoy no existe ninguna consulta de objetos perdidos en línea, y este comando no la simula."
+  }
+}

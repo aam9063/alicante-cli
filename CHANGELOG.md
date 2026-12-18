@@ -1,0 +1,108 @@
+# Changelog
+
+Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); la
+gestión de versiones sigue [SemVer](https://semver.org/lang/es/). Las entradas
+de los cambios del esquema (`schema_version`, P-09) van en este fichero, en su
+propio grupo cuando aplica.
+
+La primera release es la **0.1.0** (2026-12-18): la dispara el dueño con un
+tag `v*` en `main` (REL-01).
+
+## [Unreleased]
+
+### Added
+
+- (nada todavía)
+
+## [0.1.0] - 2026-12-18
+
+### Added
+
+- Índice agrupado de la terminal (UX-02) y `help TEMA` por tema; `alicante`
+  sin argumentos abre la TUI con banner, índice y buscador universal (UX-01,
+  TUI-01, TUI-03) y en tubería o CI imprime el mismo índice sin color.
+- Comandos de lectura contra las fuentes del Ayuntamiento, cada uno con
+  salida legible, `--json`/`--jsonl`, esquema JSON y goldens:
+  - **Citas y trámites**: `cita` (huecos, reservar, anular; las escrituras
+    solo con `--confirm` tras el «sí» de la persona), `tramites` (catálogo y
+    fichas), `tramitar`/`procedures do` (sesiones con navegador), `acceder`.
+  - **Normativa y publicaciones**: `normativa` (`list`, `show`, `sync`,
+    `search`, `drafts`), `urbanismo`, `edictos`, `boletin` (BOE y DOGV; BOP
+    pendiente), `noticias`, `agenda`.
+  - **Empleo público**: `oposiciones` (`list`, `show`, `cross`), `bolsas`.
+  - **Vivienda**: `vivienda` (`programs`, `requirements`, `census`, `calls`,
+    `promotions`).
+  - **Deportes**: `calendario`, `cursos`, `natacion`, `instalaciones`,
+    `cuenta`, `pista`, `precios`, `devoluciones`, `entidades`.
+  - **Ayuntamiento y dinero público**: `pleno`, `contratos` (PLACSP),
+    `subvenciones` (BDNS), `presupuesto`, `tributos`, `inhabiles`, `plazo`
+    (cómputo de la Ley 39/2015).
+  - **Ciudad**: `bus` (GTFS del NAP, con `ALICANTE_NAP_TOKEN`), `tram`,
+    `aire`, `playas`.
+  - **Vida diaria**: `farmacias` (handoff), `reciclaje`, `agua` (handoff),
+    `zbe` (cita la ordenanza, no interpreta), `grua`, `equipamientos`
+    (`places` + `places sync`), `calle`, `objetos-perdidos`, `aviso`.
+- Buscador universal `search` sobre los índices que existen: comandos y
+  artículos de normativa (`regs sync`); trámites, oposiciones, edictos y
+  plenos entran cuando tengan índice propio.
+- Vigilancias `watch` (Ola 7): tipos con intervalo mínimo, sinks `stdout`,
+  `file`, `desktop`, `smtp`, `telegram`, `ntfy` y `webhook`; un aviso lleva
+  solo título recortado y URL oficial, nunca datos de terceros.
+- Servidor MCP (Ola 8): stdio y HTTP con token, resources de normativa y
+  prompts; 67 herramientas sin flags (62 de lectura y 5 mutantes) y 73 con
+  `--allow-tramitar` (MCP-05). Los huecos de lectura de la CLI quedan
+  cerrados (`grants_list`, `air`, `tram_stops`, `tram_arrivals`, `pools_list`,
+  `recycling_ecoparks`, `recycling_bulky`, `pharmacies`), y las vigilancias
+  entran con `watch_list`, `watch_add`, `watch_run` y `watch_remove`.
+  `appointments_book` y `appointments_cancel` siempre se registran como
+  escrituras de cita: nunca aceptan un `confirm` del agente, piden el sí de la
+  persona por elicitation de MCP con el resumen (gestión, fecha, hora,
+  oficina y documento enmascarado) y sin soporte responden
+  `confirmation_required` con el comando exacto de la CLI; tras el sí envían
+  una sola petición. Con `--allow-tramitar` se añaden solo las seis de
+  tramitar. Un test de paridad recorre las familias de la CLI y falla si
+  alguna no tiene herramienta MCP salvo las excepciones documentadas.
+- `alicante skills` (la SKILL.md del producto para agentes) y `alicante
+  schema NAME` (los esquemas viajan dentro del binario).
+- `doctor`: diagnóstico de la instalación local, sin red.
+- Distribución (REL-01): `.goreleaser.yaml` (linux/darwin/windows ×
+  amd64/arm64, `CGO_ENABLED=0`, ldflags con `-X main.version`), el workflow
+  `release.yml` con tags `v*`, `scripts/install.sh`, plantillas de Homebrew
+  y Scoop en `packaging/`, `LICENSE` (MIT, «alicante-cli contributors») y
+  este `CHANGELOG.md`.
+- **Tramitar** completo (Ola 2B): política pura con su tabla de tests en
+  castellano y valenciano (P-13), navegador con chromedp (`local` y `cdp`),
+  las seis sesiones `procedures do start|status|fill|click|shot|close` con
+  sesiones `0700`/`0600` y caducidad, la pantalla de la sesión en la TUI
+  (TRAMITA-07) y las seis herramientas MCP tras `--allow-tramitar` con
+  elicitation para presentar (MCP-04). Primeras dos entradas reales del
+  catálogo (DEP-08), de Deportes en `w2.alicante.es`: reserva de instalaciones
+  e inscripción en actividades, con la regla de identificación de `w2` acotada
+  al subárbol observado `/ciudadano/deportes/…` (el pago y el justificante no
+  se observaron: no se pulsó «Pagar»).
+- **TUI**: buscador universal en la TUI (TUI-03) y pantalla de la sesión de
+  tramitar (TRAMITA-07).
+- **Operación**: `ALICANTE_DEBUG=1` (diagnóstico solo a stderr, con `--token`
+  enmascarado en el `argv`), vigilancia `ecopoint` activada con su sonda real
+  y `water` con nota honesta (sin sonda: la fuente no publica cortes), y
+  `docs/sources.md`, `cli-spec.md`, `mcp.md`, `docs/adr/` (D-01..D-22) y
+  `docs/glossary.md`.
+
+### Changed
+
+- `alicante schema` dejó de ser un stub (OPS-02): sirve cada esquema byte a
+  byte y lista los disponibles cuando falta el nombre.
+
+### Pendiente (se dice, no se inventa)
+
+- El catálogo de `tramitar` tiene hoy los dos trámites de Deportes de
+  `w2.alicante.es` (DEP-08); el certificado de empadronamiento (TRAMITA-05) y
+  el resto del catálogo esperan el recorrido real del dueño, y la fila legal
+  de SRC-BPM sigue pendiente de firma. En esos dos trámites, la pasarela de
+  pago y el justificante no se observaron (no se pulsó «Pagar») y nada queda
+  registrado hasta pagar. El proveedor `browserbase` (TRAMITA-06) espera
+  SPIKE-10/H-01.
+- Fuentes y comandos pendientes declarados en el backlog: BOP (PUB-02),
+  `parking` (MOV-03), Deporte Escolar (DEP-05), la plataforma de datos
+  abiertos (SRC-01) y los índices de búsqueda que faltan.
+- La versión del binario es `0.1.0` (primera release, tag `v0.1.0`).

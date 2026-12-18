@@ -1,0 +1,50 @@
+[
+  {
+    "id": "B",
+    "nombre": "Biciescuela/Taller patinetes eléctricos",
+    "nombreValenciano": "Biciescola/Taller patinets elèctrics",
+    "nombreIngles": "Bike school/Electric scooter workshop",
+    "direccion": "C/ Arzobispo Loaces 13, 4ª planta",
+    "direccionValenciano": "Carrer Arquebisbe Loaces 13, 4ª planta",
+    "direccionIngles": "13 Arzobispo Loaces Street, 4th floor",
+    "codigoPostal": "03003",
+    "email": "[[CORREO_OCULTO]]",
+    "telefono": "[[TELEFONO_OCULTO]]"
+  },
+  {
+    "id": "A",
+    "nombre": "Bomberos",
+    "nombreValenciano": "Bombers",
+    "nombreIngles": "Firefighters",
+    "direccion": "Av Locutor Vicente Hipólito, 7",
+    "direccionValenciano": "Av Locutor Vicente Hipólito, 7",
+    "direccionIngles": "Av Locutor Vicente Hipólito, 7",
+    "codigoPostal": "03540",
+    "email": null,
+    "telefono": "[[TELEFONO_OCULTO]]"
+  },
+  {
+    "id": "D",
+    "nombre": "Deportes",
+    "nombreValenciano": "Esports",
+    "nombreIngles": "Sports",
+    "direccion": "Calle Foguerer Romeu Zarandieta 2",
+    "direccionValenciano": "Carrer Foguerer Romeu Zarandieta 2",
+    "direccionIngles": "2 Foguerer Romeu Zarandieta Street",
+    "codigoPostal": "03005",
+    "email": "[[CORREO_OCULTO]]",
+    "telefono": "[[TELEFONO_OCULTO]]"
+  },
+  {
+    "id": "P",
+    "nombre": "Distritos (Participación Ciudadana)",
+    "nombreValenciano": "Districtes (Participació ciutadana)",
+    "nombreIngles": "Districts (Citizen Participation)",
+    "direccion": ".",
+    "direccionValenciano": ".",
+    "direccionIngles": ".",
+    "codigoPostal": ".    ",
+    "email": ".",
+    "telefono": "."
+  }
+]

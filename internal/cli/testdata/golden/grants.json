@@ -1,0 +1,34 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "999001",
+      "source": "EXT-BDNS",
+      "source_url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/busqueda",
+      "retrieved_at": "2026-12-10T09:00:00+01:00",
+      "bdns_code": "948001",
+      "title": "Convocatoria de subvenciones a proyectos culturales del Ayuntamiento de Alicante",
+      "organ": "AYUNTAMIENTO DE ALICANTE",
+      "municipality": "ALICANTE",
+      "received_at": "2026-12-10",
+      "budget": 25000.5,
+      "open_from": "2026-12-15",
+      "open_to": "2027-01-31",
+      "beneficiaries": [
+        "ENTIDADES SIN ÁNIMO DE LUCRO"
+      ],
+      "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/948001"
+    }
+  ],
+  "meta": {
+    "source": "EXT-BDNS",
+    "source_url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/busqueda",
+    "retrieved_at": "2026-12-10T09:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Origen de los datos: Intervención General de la Administración del Estado",
+    "notice": "Se leyeron las dos primeras páginas de la búsqueda de convocatorias (las más recientes). Fuente de los datos: Base de Datos Nacional de Subvenciones (SNPSAP). El API advierte que la información es dinámica: los datos pueden corregirse, modificarse o eliminarse después de su extracción."
+  }
+}

@@ -1,0 +1,5 @@
+DNI con separadores (sintético, inventado): 87.654.321-X
+Con guiones: 87-654-321-X
+Con espacio antes de la letra: 87654321 X
+Nota: el separador de «87654321 - X» (con espacios alrededor del guion) no
+entra en la forma tolerada de un solo carácter y se queda en silencio.

@@ -1,0 +1,7 @@
+Rellenado · sesión 0123456789abcdef0123456789abcdef · trámite tramen-de-prueba
+
+Campos rellenados: [f0] Nombre; [f1] Apellidos
+Fase: form
+Ahora toca: Rellena los campos del formulario y revisa, con una captura, el botón que presenta antes de pulsarlo con --confirm.
+
+Fuente: tramitar · Ayuntamiento de Alicante · consultado hace menos de un minuto

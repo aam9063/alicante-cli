@@ -1,0 +1,20 @@
+HTTP/1.1 200 200 OK
+Date: Sat, 12 Dec 2026 09:01:07 GMT
+X-Generator: Drupal 10 (https://www.drupal.org)
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1797066067-1"
+Cache-Control: public, max-age=3600
+Last-Modified: Sat, 12 Dec 2026 09:01:07 GMT
+Server: Apache
+X-Drupal-Cache: MISS
+Content-Location: https://www.alicante.es/es/es/contenidos/aviso-legal
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+Link: <https://www.alicante.es/es/contenidos/aviso-legal>; rel="canonical",<https://www.alicante.es/es/node/1265>; rel="shortlink"
+Set-Cookie: device=3; expires=Sat, 12-Dec-2026 11:01:07 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: device_type=0; expires=Sat, 12-Dec-2026 11:01:07 GMT; Max-Age=7200; path=/; domain=www.alicante.es; secure; HttpOnly
+Set-Cookie: cookiesession1=678A3F3CD0181C13385A99CE767CC697;Expires=Sun, 12 Dec 2027 09:01:07 GMT;Path=/;Secure;HttpOnly
+Content-Type: text/html; charset=utf-8
+X-Content-Type-Options: nosniff

@@ -1,0 +1,14 @@
+Equipamientos municipales · 2 equipamientos
+
+ 1  Biblioteca Central Florida-Babel
+    Bibliotecas · barrio Florida Baja, Polígono Babel
+    Calle Vicente Chávarri, 47, 1º, 03007
+    alicante equipamientos show biblioteca-central-florida-babel
+
+ 2  Polideportivo Pla del Bon Repós
+    Polideportivos
+    Avenida de Denia, 47
+    alicante equipamientos show polideportivo-pla-del-bon-repos
+
+Fuente: Ayuntamiento de Alicante · Portal del Ayuntamiento · consultado hace 5 min
+El portal no publica un listado de equipamientos: este índice lo rellena `places sync` desde las fichas y sus enlaces hermanos. El horario es texto libre y el portal no da ningún estado «abierto ahora»: cuando se pide, open_now es aritmética sobre el texto publicado y no detecta festivos.

@@ -1,0 +1,53 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "biblioteca-central-florida-babel",
+      "source": "SRC-EQUIP",
+      "source_url": "https://www.alicante.es/es/equipamientos/biblioteca-central-florida-babel",
+      "retrieved_at": "2026-12-13T12:00:00+01:00",
+      "name": "Biblioteca Central Florida-Babel",
+      "kind": "Bibliotecas",
+      "lineage": [
+        "Equipamientos culturales",
+        "Bibliotecas"
+      ],
+      "address": "Calle Vicente Chávarri, 47, 1º, 03007",
+      "phones": [
+        "[[TELEFONO_OCULTO]]"
+      ],
+      "email": "[[CORREO_OCULTO]]",
+      "schedule": [
+        "Invierno",
+        "Sala adultos:",
+        "De lunes a viernes, de 9:30 h a 20:00 h",
+        "Sábados, domingos y festivos, cerrado",
+        "Sala infantil-juvenil:",
+        "De lunes a viernes, de 16:30 h a 20:00 h",
+        "Mañanas, sábados, domingos y festivos, cerrado.",
+        "Verano (desde 15 de junio, julio, agosto y hasta 15 de septiembre)",
+        "Salas adultos e infantil-juvenil:",
+        "Lunes a viernes: mañanas, de 9:00 h a 13:45 h"
+      ],
+      "description": "En esta Biblioteca Pública Municipal, puedes encontrar servicios de lectura en sala, préstamo interbibliotecario y talleres.",
+      "district": "Florida Baja, Polígono Babel",
+      "map_url": "https://guiaurbana.alicante.es?lat=38.3388381&lon=-0.513913099999968&z=8",
+      "latitude": 38.3388381,
+      "longitude": -0.513913099999968,
+      "published_at": "2024-07-10T10:53:42+02:00",
+      "changed_at": "2024-07-10",
+      "open_now": true
+    }
+  ],
+  "meta": {
+    "source": "SRC-EQUIP",
+    "source_url": "https://www.alicante.es/es/equipamientos/biblioteca-central-florida-babel",
+    "retrieved_at": "2026-12-13T12:05:00+01:00",
+    "published_at": "2024-07-10T10:53:42+02:00",
+    "age_seconds": 300,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El portal no publica un listado de equipamientos: este índice lo rellena `places sync` desde las fichas y sus enlaces hermanos. El horario es texto libre y el portal no da ningún estado «abierto ahora»: cuando se pide, open_now es aritmética sobre el texto publicado y no detecta festivos."
+  }
+}

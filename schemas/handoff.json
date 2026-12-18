@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/handoff.json",
+  "title": "Handoff",
+  "description": "What only the person can do: identify, sign or attach (ARRANQUE §6.4). It is data, never an action the program takes (P-03).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["required","level","methods","instructions"],
+  "properties": {
+    "required": {
+      "type": "boolean"
+    },
+    "level": {
+      "description": "high | low",
+      "type": "string"
+    },
+    "methods": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "url": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "alternatives": {
+      "type": ["array","null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["method","url"],
+        "properties": {
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "instructions": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clave_status": {
+      "description": "ok | degraded | down | unknown",
+      "type": ["string","null"]
+    },
+    "checked_at": {
+      "type": ["string","null"],
+      "format": "date-time"
+    }
+  }
+}

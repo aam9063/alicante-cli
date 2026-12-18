@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/job_cross.json",
+  "title": "Job cross",
+  "description": "One item of `jobs cross` (OPO-04, ARRANQUE §5.1): the cross of one convocatoria with the tablon of edictos, the BOE and the DOGV. Every match is explainable — by identifier (AÑO/NCONV) or by normalized title — and says how it matched; a title similarity below the rule is silence, never a maybe. The BOP is never requested: the only BOP material is the links the ficha itself publishes, classified with their date and reference. A source that does not answer reports checked=false with a note and never breaks the cross; in batch mode a call whose ficha cannot be read carries the failure in error and no checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["year", "nconv", "title", "status", "ficha_url", "links", "checks"],
+  "properties": {
+    "year": {
+      "description": "the convocatoria year (the anyo of the card link)",
+      "type": "integer",
+      "minimum": 2000
+    },
+    "nconv": {
+      "description": "the nconv of the card link",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "description": "the title of the card of the listing",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "description": "publication state as the source gives it: publicacion_bases, plazo_instancias, fin_plazo_instancias, listas_provisionales, listas_definitivas, fecha_primer_examen, calificacion_oposicion, calificacion_global",
+      "type": "string",
+      "minLength": 1
+    },
+    "ficha_url": {
+      "description": "the canonical URL of the ficha the cross read; empty in a batch item whose ficha could not be read (then error carries the failure)",
+      "type": "string"
+    },
+    "links": {
+      "description": "the bulletin references the ficha itself publishes, in document order, deduplicated by URL, with the date and number the link stamps and the reference the ficha prints; the BOP links are shown, never requested (S3)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bulletin", "reference", "number", "date", "url"],
+        "properties": {
+          "bulletin": {
+            "description": "bop, boe or dogv",
+            "type": "string",
+            "enum": ["bop", "boe", "dogv"]
+          },
+          "reference": {
+            "description": "the text the ficha printed for the link, or the URL when it printed none",
+            "type": "string",
+            "minLength": 1
+          },
+          "number": {
+            "description": "the bulletin number the link names (BOP nº 95, BOE nº 255, DOGV nº 10466), or null when neither the link nor its text carries one",
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "date": {
+            "description": "the day the link itself stamps (YYYY-MM-DD), from its URL or its text; null when it stamps none (never guessed)",
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "url": {
+            "description": "the link the ficha publishes, byte for byte",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "checks": {
+      "description": "one check per source, in the fixed order BOE, DOGV, edictos; a batch item whose ficha could not be read carries none (its error says so)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "checked", "matches"],
+        "properties": {
+          "source": {
+            "description": "the source identifier: EXT-BOE, EXT-DOGV or SRC-EDICTOS",
+            "type": "string",
+            "minLength": 1
+          },
+          "checked": {
+            "description": "true when the check ran to its end; false means this part of the cross could not be verified (S6) and meta.notice says so",
+            "type": "boolean"
+          },
+          "consulted": {
+            "description": "the days that were asked (YYYY-MM-DD), exactly the ones the ficha links; absent when the ficha carries no link for this source",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "matches": {
+            "description": "the announcements that matched, in source order; empty means checked and no match — silence with its explanation in note, never a maybe",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source", "id", "title", "url", "matched_by", "detail"],
+              "properties": {
+                "source": {
+                  "description": "the source identifier of the announcement",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "description": "the identifier of the announcement in its source",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "description": "the title the source published",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "url": {
+                  "description": "the link of the announcement",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "published_at": {
+                  "description": "the publication day the source stamped (YYYY-MM-DD), or absent when it stamped none",
+                  "type": "string",
+                  "format": "date"
+                },
+                "matched_by": {
+                  "description": "identificador when the announcement title carries the AÑO/NCONV reference, titulo when its normalized title contains every significant term of the call title",
+                  "type": "string",
+                  "enum": ["identificador", "titulo"]
+                },
+                "detail": {
+                  "description": "how the match was made, in words",
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "note": {
+            "description": "why nothing matched or why the check could not run, in words; absent when matches exist",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "error": {
+      "description": "batch mode only: the typed error and message of the ficha fetch (S6); a batch item with error carries no links and no checks, and meta.notice counts it",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,0 +1,35 @@
+# alicante.rb.tmpl — Homebrew formula template for alicante-cli.
+# Placeholders in <> are rendered by packaging/render.sh from the release
+# checksums (see packaging/homebrew/README.md).
+class Alicante < Formula
+  desc "El Ayuntamiento de Alicante desde la terminal: JSON estable para personas y agentes"
+  homepage "https://github.com/aam9063/alicante-cli"
+  version "<VERSION>"
+  license "MIT"
+
+  on_macos do
+    if Hardware::CPU.arm?
+      url "https://github.com/aam9063/alicante-cli/releases/download/<TAG>/alicante_<TAG>_darwin_arm64.tar.gz"
+      sha256 "<SHA256_DARWIN_ARM64>"
+    else
+      url "https://github.com/aam9063/alicante-cli/releases/download/<TAG>/alicante_<TAG>_darwin_amd64.tar.gz"
+      sha256 "<SHA256_DARWIN_AMD64>"
+    end
+  end
+
+  on_linux do
+    if Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
+      url "https://github.com/aam9063/alicante-cli/releases/download/<TAG>/alicante_<TAG>_linux_arm64.tar.gz"
+      sha256 "<SHA256_LINUX_ARM64>"
+    else
+      url "https://github.com/aam9063/alicante-cli/releases/download/<TAG>/alicante_<TAG>_linux_amd64.tar.gz"
+      sha256 "<SHA256_LINUX_AMD64>"
+    end
+  end
+
+  def install
+    # The archive carries the binary at its root, next to README.md, LICENSE
+    # and CHANGELOG.md.
+    bin.install "alicante"
+  end
+end

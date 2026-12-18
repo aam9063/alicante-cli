@@ -1,0 +1,3 @@
+regs search numerosa --json
+buscar bonificación IBI familias numerosas --json
+regs show normativa-90 --article 4 --json

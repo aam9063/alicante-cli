@@ -1,0 +1,36 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "<VERSION>",
+    "description": "El Ayuntamiento de Alicante desde la terminal: JSON estable para personas y agentes",
+    "homepage": "https://github.com/aam9063/alicante-cli",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/aam9063/alicante-cli/releases/download/<TAG>/alicante_<TAG>_windows_amd64.zip",
+            "hash": "<SHA256_WINDOWS_AMD64>",
+            "bin": [
+                "alicante.exe"
+            ]
+        },
+        "arm64": {
+            "url": "https://github.com/aam9063/alicante-cli/releases/download/<TAG>/alicante_<TAG>_windows_arm64.zip",
+            "hash": "<SHA256_WINDOWS_ARM64>",
+            "bin": [
+                "alicante.exe"
+            ]
+        }
+    },
+    "checkver": {
+        "github": "https://github.com/aam9063/alicante-cli"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/aam9063/alicante-cli/releases/download/v$version/alicante_v$version_windows_amd64.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/aam9063/alicante-cli/releases/download/v$version/alicante_v$version_windows_arm64.zip"
+            }
+        }
+    }
+}

@@ -1,0 +1,35 @@
+{
+ "total": 6568,
+ "ejemplos": [
+  {
+   "id": 10788,
+   "descripcion": " Caixa Rural Sant Josep de Vilavella, SCOOP Crèd. V.",
+   "tipoOrganismo": "A",
+   "fechaAlta": "04/04/2025",
+   "fechaBaja": null
+  },
+  {
+   "id": 17287,
+   "descripcion": " Consell Agrari de València",
+   "tipoOrganismo": "A",
+   "fechaAlta": "30/11/2026",
+   "fechaBaja": null
+  },
+  {
+   "id": 4578,
+   "descripcion": "A. A. Informatica Analisis y Aplicaciones Informaticas, COOP V.",
+   "tipoOrganismo": "",
+   "fechaAlta": null,
+   "fechaBaja": null
+  }
+ ],
+ "ayuntamiento_de_alicante": [
+  {
+   "id": 8720,
+   "descripcion": "Ayuntamiento de Alicante",
+   "tipoOrganismo": "A",
+   "fechaAlta": "17/02/2023",
+   "fechaBaja": null
+  }
+ ]
+}

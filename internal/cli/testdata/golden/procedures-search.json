@@ -1,0 +1,70 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "1793",
+      "source": "SRC-TRAMITES",
+      "source_url": "https://www.alicante.es/es/node/1793",
+      "retrieved_at": "2026-12-10T12:48:00+01:00",
+      "title": "Altas y modificaciones en el Padrón Municipal de Habitantes",
+      "area": "Padrón de habitantes",
+      "description": null,
+      "documents": null,
+      "places": null,
+      "online_url": null,
+      "auth": null,
+      "handoff": null
+    },
+    {
+      "id": "1747",
+      "source": "SRC-TRAMITES",
+      "source_url": "https://www.alicante.es/es/node/1747",
+      "retrieved_at": "2026-12-10T12:48:00+01:00",
+      "title": "Certificado de empadronamiento",
+      "area": "Padrón de habitantes",
+      "description": null,
+      "documents": null,
+      "places": null,
+      "online_url": null,
+      "auth": null,
+      "handoff": null
+    },
+    {
+      "id": "https://bpm.alicante.es/OAC/TramitadorExt.jsp?useClave=true&texpcod=URBA&idioma=es",
+      "source": "SRC-TRAMITES",
+      "source_url": "https://bpm.alicante.es/OAC/TramitadorExt.jsp?useClave=true&texpcod=URBA&idioma=es",
+      "retrieved_at": "2026-12-10T12:48:00+01:00",
+      "title": "Trámites Concejalía de Urbanismo",
+      "area": "Urbanismo",
+      "description": null,
+      "documents": null,
+      "places": null,
+      "online_url": "https://bpm.alicante.es/OAC/TramitadorExt.jsp?useClave=true&texpcod=URBA&idioma=es",
+      "auth": "clave",
+      "handoff": {
+        "required": true,
+        "level": "high",
+        "methods": [
+          "clave",
+          "certificate"
+        ],
+        "url": "https://bpm.alicante.es/OAC/TramitadorExt.jsp?useClave=true&texpcod=URBA&idioma=es",
+        "alternatives": [],
+        "instructions": "Abre este enlace e identifícate tú. Este programa no puede hacerlo por ti.",
+        "clave_status": "unknown",
+        "checked_at": null
+      }
+    }
+  ],
+  "meta": {
+    "source": "SRC-TRAMITES",
+    "source_url": "https://sedeelectronica.alicante.es/servicios.php",
+    "retrieved_at": "2026-12-10T12:48:00+01:00",
+    "published_at": null,
+    "age_seconds": 30,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": null
+  }
+}

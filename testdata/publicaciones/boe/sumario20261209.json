@@ -1,0 +1,53 @@
+{
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "metadatos": {
+  "publicacion": "BOE",
+  "fecha_publicacion": "20261209"
+ },
+ "diario": {
+  "numero": "305",
+  "identificador": "BOE-S-2026-305",
+  "url_pdf": "https://www.boe.es/boe/dias/2026/12/09/pdfs/BOE-S-2026-305.pdf"
+ },
+ "resumen_secciones": [
+  {
+   "codigo": "1",
+   "nombre": "I. Disposiciones generales",
+   "n_items": 2
+  },
+  {
+   "codigo": "2A",
+   "nombre": "II. Autoridades y personal. - A. Nombramientos, situaciones e incidencias",
+   "n_items": 4
+  },
+  {
+   "codigo": "2B",
+   "nombre": "II. Autoridades y personal. - B. Oposiciones y concursos",
+   "n_items": 4
+  },
+  {
+   "codigo": "3",
+   "nombre": "III. Otras disposiciones",
+   "n_items": 16
+  },
+  {
+   "codigo": "5A",
+   "nombre": "V. Anuncios. - A. Contratación del Sector Público",
+   "n_items": 0
+  },
+  {
+   "codigo": "5B",
+   "nombre": "V. Anuncios. - B. Otros anuncios oficiales",
+   "n_items": 0
+  },
+  {
+   "codigo": "5C",
+   "nombre": "V. Anuncios. - C. Anuncios particulares",
+   "n_items": 0
+  }
+ ],
+ "total_items": 26
+}

@@ -1,0 +1,8 @@
+  AYUNTAMIENTO Y DINERO PÚBLICO
+   18  pleno       Próximo pleno y órdenes del día
+   19  contratos   Licitaciones (PLACSP)
+   20  subvenciones Convocatorias (BDNS)
+   21  presupuesto Presupuesto y modificaciones
+   22  tributos    Calendario del contribuyente
+   23  plazo       Días inhábiles y cómputo de plazos
+       inhabiles   Días inhábiles en Alicante

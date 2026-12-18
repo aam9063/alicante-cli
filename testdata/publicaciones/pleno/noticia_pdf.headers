@@ -1,0 +1,20 @@
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 16:45:54 GMT
+Server: Apache
+X-Drupal-Cache: HIT
+Content-Location: https://www.alicante.es/es/es/noticias/pleno-ordinario-26-noviembre-2026
+Content-Language: es
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+X-Generator: Drupal 10 (https://www.drupal.org)
+Link: <https://www.alicante.es/es/noticias/pleno-ordinario-26-noviembre-2026>; rel="canonical",<https://www.alicante.es/es/node/50299>; rel="shortlink"
+Cache-Control: public, max-age=3600
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie,Accept-Encoding
+Strict-Transport-Security: max-age=63072000; includeSubdomains;
+Etag: "1796919503-0"
+Last-Modified: Thu, 10 Dec 2026 16:18:23 GMT
+Content-Type: text/html; charset=utf-8
+Set-Cookie: cookiesession1=678A3F3CB0997F64D4CA122A7E82EB9A;Expires=Fri, 10 Dec 2027 16:45:54 GMT;Path=/;Secure;HttpOnly
+content-length: 78583
+

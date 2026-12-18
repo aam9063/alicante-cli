@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/holiday-check.json",
+  "title": "Holiday check",
+  "description": "The verdict of one calendar date against the published calendar of non-working days (ARRANQUE §5.1, SEDE-02).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["date", "verdict", "weekend", "holiday"],
+  "properties": {
+    "date": {
+      "type": "string",
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["inhabil", "habil"],
+      "description": "inhabil: the page lists the day or the weekend rule the page states covers it; habil: a working day of a published year."
+    },
+    "weekend": {
+      "type": "boolean",
+      "description": "True only when the day is inhábil because of the Saturday/Sunday rule the page itself states."
+    },
+    "holiday": {
+      "type": ["object", "null"],
+      "description": "The listed non-working day when the date is one (null otherwise, P-04). Shape: schemas/holiday.json."
+    }
+  }
+}

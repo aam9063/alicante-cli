@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/sports-courses.json",
+  "title": "SportsCourses",
+  "description": "The catalogue of municipal sports activities of the season (DEP-02, SRC-DEP-WEB): the activities of the two description PDFs (aquatic and physical) with the age phrase each one publishes, the level when the source names one and the description verbatim, plus the price table of the price calendar (without bonification). Nothing here preinscribes, enrols or books (ARRANQUE §6), no age is invented where the source names none, and nothing here names a person.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["season", "courses", "prices"],
+  "properties": {
+    "season": {
+      "description": "The season the price calendar names (AAAA/AAAA); null when it names none.",
+      "type": ["string", "null"]
+    },
+    "courses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "source", "source_url", "family", "title", "level", "ages_text", "age_min_months", "age_max_months", "description"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "source": { "const": "SRC-DEP-WEB" },
+          "source_url": { "type": "string", "minLength": 1 },
+          "family": { "enum": ["acuaticas", "fisicas"] },
+          "title": { "type": "string", "minLength": 1 },
+          "level": { "type": ["string", "null"] },
+          "ages_text": { "type": ["string", "null"] },
+          "age_min_months": { "type": ["integer", "null"] },
+          "age_max_months": { "type": ["integer", "null"] },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "prices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "days", "sessions", "price_eur", "source_url"],
+        "properties": {
+          "kind": { "enum": ["acuatica", "seco"] },
+          "days": { "type": "string", "minLength": 1 },
+          "sessions": { "type": "integer", "minimum": 0 },
+          "price_eur": { "type": "number" },
+          "source_url": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

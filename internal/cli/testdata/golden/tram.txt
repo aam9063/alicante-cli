@@ -1,0 +1,5 @@
+Paradas del TRAM · 2 paradas
+
+ 1  Alicante - Luceros · id 2 · zona A · líneas 1, 2
+ 2  Benidorm · id 33 · zona B · líneas 1
+Fuente: Horario del TRAM: lo publica el operador en tramalicante.es (GTFS) · consultado hace menos de un minuto

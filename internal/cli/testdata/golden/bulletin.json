@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "BOE-A-2026-21368",
+      "source": "EXT-BOE",
+      "source_url": "https://www.boe.es/datosabiertos/api/boe/sumario/20261014",
+      "retrieved_at": "2026-12-10T09:12:03+01:00",
+      "bulletin": "BOE",
+      "number": "255",
+      "date": "2026-10-14",
+      "issuer": "Ayuntamiento de Alicante/Alacant",
+      "title": "Resolución de 8 de octubre de 2026, del Ayuntamiento de Alicante/Alacant, referente a la convocatoria para proveer varias plazas.",
+      "kind": "II. Autoridades y personal. - B. Oposiciones y concursos · Personal funcionario y laboral",
+      "url": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21368",
+      "pdf_url": "https://www.boe.es/boe/dias/2026/10/14/pdfs/BOE-A-2026-21368.pdf"
+    }
+  ],
+  "meta": {
+    "source": "EXT-BOE",
+    "source_url": "https://www.boe.es/datosabiertos/api/boe/sumario",
+    "retrieved_at": "2026-12-10T09:12:03+01:00",
+    "published_at": null,
+    "age_seconds": 60,
+    "stale": false,
+    "license": null,
+    "attribution": "Agencia Estatal Boletín Oficial del Estado",
+    "notice": "Se consultó el sumario del BOE del 2026-10-14. Fuente de los datos: Agencia Estatal Boletín Oficial del Estado. Los anuncios se muestran al vuelo y no se guardan en el equipo."
+  }
+}

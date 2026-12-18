@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "data": [
+    {
+      "id": "bop-normativa-90",
+      "source": "SRC-NORMA",
+      "source_url": "https://www.alicante.es/es/normativa/impuesto-bienes-inmuebles",
+      "retrieved_at": "2026-12-13T09:00:00+01:00",
+      "bulletin": "BOP",
+      "number": "227",
+      "date": "2026-11-27",
+      "issuer": "Ayuntamiento de Alicante",
+      "title": "Impuesto sobre bienes inmuebles",
+      "kind": "ordenanza_fiscal",
+      "url": "https://www.alicante.es/sites/default/files/documentos/202611/modif-ordenanza-ibi-2026.pdf",
+      "pdf_url": null
+    }
+  ],
+  "meta": {
+    "source": "SRC-NORMA",
+    "source_url": "https://www.alicante.es/es/normativa/impuesto-bienes-inmuebles",
+    "retrieved_at": "2026-12-13T09:00:00+01:00",
+    "published_at": null,
+    "age_seconds": 0,
+    "stale": false,
+    "license": null,
+    "attribution": "Ayuntamiento de Alicante",
+    "notice": "El BOP no se lista en origen: su robots.txt prohíbe las rutas del BOP y el portal responde 403 sin identificación. Este comando sirve las referencias al BOP que el propio Ayuntamiento publica en su normativa (número y fecha de cada norma). Los anuncios completos se consultan en el portal del BOP."
+  }
+}

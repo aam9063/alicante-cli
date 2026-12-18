@@ -1,0 +1,2 @@
+Correo de contacto: persona@ejemplo.es
+Copia a: otra.persona@dominio.es

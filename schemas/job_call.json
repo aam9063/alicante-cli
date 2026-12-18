@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/job_call.json",
+  "title": "JobCall",
+  "description": "Call for public employment (ARRANQUE §4, SRC-OPO).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","source","source_url","retrieved_at","year","title","status"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "year": {
+      "type": "integer"
+    },
+    "nconv": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "idconv": {
+      "type": ["string","null"],
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "group": {
+      "description": "A1, A2, B, C1, C2, OAP: the groups the convocatorias listing publishes (the model allows others, e.g. E for future pool sources)",
+      "type": ["string","null"]
+    },
+    "shift": {
+      "description": "libre, promocion_interna, movilidad, estabilizacion, diversidad_funcional...",
+      "type": ["string","null"]
+    },
+    "seats": {
+      "type": ["integer","null"]
+    },
+    "access": {
+      "type": ["string","null"],
+      "enum": ["oposicion","concurso","concurso_oposicion", null]
+    },
+    "status": {
+      "description": "publication state as the source gives it: publicacion_bases, plazo_instancias, listas_provisionales...",
+      "type": "string",
+      "minLength": 1
+    },
+    "status_history": {
+      "type": ["array","null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "description": "publication state as the source gives it: publicacion_bases, plazo_instancias, listas_provisionales...",
+            "type": "string",
+            "minLength": 1
+          },
+          "date": {
+            "type": ["string","null"],
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "documents": {
+      "type": ["array","null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": ["string","null"],
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

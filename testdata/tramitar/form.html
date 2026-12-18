@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Formulario (sede falsa)</title></head>
+<body>
+  <h1>Sede electrónica falsa · formulario</h1>
+  <p>Página sintética de prueba; los datos que se rellenan no salen de aquí.</p>
+  <form action="/justificante" method="post">
+    <!-- JD-A-001: input de contraseña invisible delante de todo el resto.
+         No debe salir en Fields (no es visible) y Fill no debe escribirlo
+         nunca, ni por índice ni por despiste. -->
+    <input name="clave_oculta" type="password" style="display:none">
+
+    <label for="nombre">Nombre</label>
+    <input id="nombre" name="nombre" type="text" autocomplete="name" required>
+
+    <label for="apellidos">Apellidos</label>
+    <input id="apellidos" name="apellidos" type="text">
+
+    <label for="tramite">Trámite</label>
+    <select id="tramite" name="tramite" required>
+      <option value="">Elija una opción</option>
+      <option value="padron">Alta en el padrón</option>
+      <option value="tributos">Consulta de tributos</option>
+    </select>
+
+    <label for="claveacceso">Contraseña del portal</label>
+    <input id="claveacceso" name="claveacceso" type="password" autocomplete="current-password">
+
+    <label for="comentarios">Comentarios</label>
+    <textarea id="comentarios" name="comentarios" rows="2"></textarea>
+
+    <button type="button" id="guardar">Guardar borrador</button>
+    <button type="submit" id="presentar">Presentar</button>
+  </form>
+</body>
+</html>

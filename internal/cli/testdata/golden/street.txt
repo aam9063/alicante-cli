@@ -1,0 +1,18 @@
+Callejero oficial · «MAYOR» · 5 candidatos
+
+ 1  PASEO MAYOR · código C3984 ← geometría servida
+ 2  CALLE MAYOR · código C3985
+ 3  CALLE MAYOR-SANTA FAZ · código C3986
+ 4  CALLE MAYOR-VERDEGAS · código C6008
+ 5  CALLE OSA MAYOR · código C2002
+
+Geometría de PASEO MAYOR (C3984):
+    Tipo: MultiLineString · CRS: EPSG:25830 (UTM huso 30N)
+    Caja: E 719939.1434, N 4247045.1857 → E 720205.9981, N 4247213.413
+    3 líneas · 12 vértices · 9 segmentos
+
+Cerca del trazo (radio 500 m, índice local de `places`):
+    Sin equipamientos cercanos en el índice local.
+
+Fuente: Ayuntamiento de Alicante · Callejero de la Guía Urbana · consultado hace 5 min
+La búsqueda corre sobre el catálogo oficial de vías del callejero de la Guía Urbana. El nombre oficial se sirve tal como lo escribe el callejero: en mayúsculas. El servicio no publica el barrio ni el distrito de la vía: lo que la fuente no publica no se inventa. Las coordenadas de la caja son UTM huso 30N (EPSG:25830), tal como las publica la fuente, sin convertir. El índice local de equipamientos está vacío: ejecuta `places sync` para llenarlo desde las fichas del portal.

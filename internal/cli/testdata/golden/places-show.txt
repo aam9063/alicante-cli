@@ -1,0 +1,27 @@
+Biblioteca Central Florida-Babel
+    Bibliotecas · barrio Florida Baja, Polígono Babel
+    Dirección: Calle Vicente Chávarri, 47, 1º, 03007
+    Teléfono: [[TELEFONO_OCULTO]]
+    Correo: [[CORREO_OCULTO]]
+
+  Horario (tal como lo publica la ficha):
+    Invierno
+    Sala adultos:
+    De lunes a viernes, de 9:30 h a 20:00 h
+    Sábados, domingos y festivos, cerrado
+    Sala infantil-juvenil:
+    De lunes a viernes, de 16:30 h a 20:00 h
+    Mañanas, sábados, domingos y festivos, cerrado.
+    Verano (desde 15 de junio, julio, agosto y hasta 15 de septiembre)
+    Salas adultos e infantil-juvenil:
+    Lunes a viernes: mañanas, de 9:00 h a 13:45 h
+
+  Ahora: abierto
+
+  En esta Biblioteca Pública Municipal, puedes encontrar servicios de lectura en sala, préstamo interbibliotecario y talleres.
+
+  Guía Urbana: https://guiaurbana.alicante.es?lat=38.3388381&lon=-0.513913099999968&z=8
+  Última actualización de la ficha: 2024-07-10
+
+Fuente: Ayuntamiento de Alicante · Portal del Ayuntamiento · consultado hace 5 min
+El portal no publica un listado de equipamientos: este índice lo rellena `places sync` desde las fichas y sus enlaces hermanos. El horario es texto libre y el portal no da ningún estado «abierto ahora»: cuando se pide, open_now es aritmética sobre el texto publicado y no detecta festivos.

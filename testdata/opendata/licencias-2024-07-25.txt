@@ -1,0 +1,52 @@
+Licencias
+ Home
+Inicio
+Sobre el sitio
+Licencias
+Licencias
+La utilización de las los datos y los servicios provistos en este portal presupone la aceptación de estas condiciones de uso, aunque el hecho de aceptarlas no supone la concesión al usuario de los derechos de autor ni de la propiedad intelectual sobre los conjuntos de datos.
+En todos los conjuntos de datos que se ofrecen en el servicio Alicante Open Data se indica qué condiciones de uso tienen.
+La mayoría de conjuntos de datos se publican bajo los términos de la 
+licencia Creative Commons - Attribution (CC-BY 4.0)
+, que permite:
+que se puedan copiar, distribuir y divulgar públicamente.
+que puedan servir de base para obras derivadas como resultado de su análisis o estudio.
+que puedan ser utilizadas con fines comerciales o no comerciales, siempre que este uso no constituya una actividad administrativa pública.
+que se puedan modificar, transformar y adaptar.
+que se deba mencionar la autoría del 
+Ayuntamiento de Alicante
+ (tal como se indica más adelante).
+Sin embargo, en el caso de tipo de datos en los que hay participación de terceros, la reutilización se vehicula a través de la licencia 
+Creative Commons - Attribution - SinObraDerivada (CC BY-ND 4.0)
+, que permite:
+que se puedan copiar, distribuir y divulgar públicamente.
+que puedan ser utilizadas con fines comerciales o no comerciales, siempre que este uso no constituya una actividad administrativa pública.
+que se puedan modificar, transformar y adaptar.
+que se deba mencionar la autoría de los datos.
+Además, de acuerdo con el artículo 8 de la Ley 37/2007, la reutilización de la información contenida en los conjuntos de datos está sometida a las condiciones generales siguientes:
+que el contenido de la información no sea alterado.
+que no se desnaturalice el sentido de la información.
+que se mencione la fuente.
+que se mencione la fecha de la última actualización.
+Por otra parte, el 
+Ayuntamiento de Alicante
+ se reserva el derecho de publicar conjuntos de datos bajo otras condiciones específicas de reutilización, como la posibilidad de generar el pago de contraprestaciones económicas, de acuerdo con lo previsto en el artículo 7 de la Ley 37/2007, con el fin de cubrir los costes asociados a la recogida, producción, reproducción y difusión de los conjuntos de datos.
+También hay que tener presente que algunos tipos de información tienen legislación específica que los afecta; es el caso, por ejemplo, de la información geográfica o de la información urbanística, entre otros.
+En los casos en los que sea obligado reconocer la autoría y mencionar el 
+Ayuntamiento de Alicante
+ como la fuente de los conjuntos de datos, hay que hacerlo de la manera siguiente:
+Fuente de los datos: 
+Ayuntamiento de Alicante
+Si se incluye esta citación en formato HTML, se puede utilizar el marcaje siguiente:
+Fuente de los datos: <a href="
+http://www.alicante.opendata
+" title="Alicante Open Data">Ayuntamiento de Alicante</a>
+Toda modificación o transformación llevada a cabo sobre los conjuntos de datos que publica el 
+Ayuntamiento de Alicante
+ será identificada como tal en el momento de distribuirlos.
+Se insta al usuario a poner en conocimiento del Ayuntamiento de Alicante todos los proyectos relacionados o derivados del uso de los conjuntos de datos, de manera que sean expuestos de manera pública con la finalidad de estimular las políticas de reutilización de información del sector público.
+Asimismo, el 
+Ayuntamiento de Alicante
+ puede requerir al usuario datos estadísticos relativos a los productos o servicios generados a partir de la información reutilizada, con el fin de conocer el uso real de la reutilización de la información y para mejorar el catálogo de los datos disponibles.
+Desarrollado por 
+© Ayuntamiento de Alicante
