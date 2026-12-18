@@ -2,7 +2,7 @@
 
 ## Estado
 
-Aceptada (tabla de decisiones de `docs/ARRANQUE.md` §16 «Decisiones abiertas»).
+**Superada por decisión del dueño 2026-12-18** (ver [ADR 0023](0023-d-23-paridad-cli-mcp-con-elicitation.md) y `odd/tasks/MCP-05-paridad.md` S1). El texto de abajo se conserva como historia de la decisión original; `docs/ARRANQUE.md` no se edita.
 
 ## Contexto
 
@@ -18,14 +18,16 @@ No en la v1.
 
 ## Consecuencias
 
-- `appointments_book` y `appointments_cancel` no existen como herramientas MCP:
-  `internal/mcp/registry.go` las rechaza siempre (no se registran ni sin ni con
-  `--allow-tramitar`).
-- `internal/mcp/registry_test.go` y `internal/mcp/tools_tramitar_test.go` tienen
-  tests que fijan que esos dos nombres nunca aparecen en el registro.
-- La escritura de citas vive solo en la CLI: `appointments` (alias `cita`) con
-  los subcomandos de reservar y anular, que exigen `--confirm` tras el «sí» de
-  la persona (AGENTS.md §5.1; `internal/cli/appointments.go`,
-  `internal/cli/appointments_test.go`).
-- Las herramientas MCP de citas son de lectura (`readOnlyHint: true`): huecos,
-  días y servicios.
+- (Histórico, superado el 2026-12-18) `appointments_book` y
+  `appointments_cancel` no existían como herramientas MCP.
+- Desde MCP-05 (decisión del dueño 2026-12-18) sí existen, siempre registradas,
+  marcadas `destructiveHint` y con elicitation obligatoria: nunca aceptan un
+  `confirm` del agente, piden el sí de la persona con el resumen (gestión,
+  fecha, hora, oficina y documento enmascarado) y sin soporte de elicitation
+  responden `confirmation_required` (2) con el comando exacto de la CLI. Tras
+  el sí ejecutan el mismo caso de uso de `internal/app` que la CLI, una sola
+  petición y sin reintentos. Ver `internal/mcp/tools_cita_write.go`,
+  `internal/mcp/registry_test.go` y `docs/mcp.md`.
+- La escritura de citas de la CLI sigue viviendo en `appointments` (alias
+  `cita`) con `--confirm` tras el «sí» de la persona (AGENTS.md §5.1;
+  `internal/cli/appointments.go`).

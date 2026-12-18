@@ -86,9 +86,12 @@ type WatchAddQuery struct {
 }
 
 // WatchRunQuery is the query of `watch run [ID]`; empty ID runs every saved
-// vigilance.
+// vigilance. Output, when set, replaces the writer of the stdout sink: the
+// MCP server uses it to keep the protocol channel clean (io.Discard) and
+// the CLI keeps installing its own writer with WithWatchOutput.
 type WatchRunQuery struct {
-	ID string
+	ID     string
+	Output io.Writer
 }
 
 // watchConfigPath resolves the local config path; the tests override it
@@ -410,7 +413,7 @@ func (a *App) WatchRun(ctx context.Context, q WatchRunQuery) ([]WatchRunResult, 
 			return nil, watchErrorFrom(watchUnknown(q.ID))
 		}
 	}
-	return a.watchRunSpecs(ctx, specs)
+	return a.watchRunSpecs(ctx, specs, q.Output)
 }
 
 // WatchRunAll runs every saved vigilance (the `watch run` bare form).
@@ -419,17 +422,29 @@ func (a *App) WatchRunAll(ctx context.Context) ([]WatchRunResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	return a.watchRunSpecs(ctx, specs)
+	return a.watchRunSpecs(ctx, specs, nil)
 }
 
 // watchRunSpecs is the shared run: arm the engine, run, map the errors.
-func (a *App) watchRunSpecs(ctx context.Context, specs []watch.Spec) ([]WatchRunResult, error) {
+func (a *App) watchRunSpecs(ctx context.Context, specs []watch.Spec, output io.Writer) ([]WatchRunResult, error) {
 	if len(specs) == 0 {
 		return nil, errs.New(errs.TypeUsage, "No hay vigilancias guardadas: guarda una con `alicante watch add --type TIPO --subject ASUNTO ...`.")
 	}
 	runner, err := a.watchRunnerFor()
 	if err != nil {
 		return nil, err
+	}
+	if output != nil {
+		// The stdout sink of this run writes to the writer the caller gave,
+		// not the process stdout: on the MCP stdio transport that channel is
+		// the protocol.
+		copyRunner := *runner
+		copyRunner.Sinks = make(map[string]watch.Deliverer, len(runner.Sinks))
+		for name, sink := range runner.Sinks {
+			copyRunner.Sinks[name] = sink
+		}
+		copyRunner.Sinks["stdout"] = watch.StdoutSink{Out: output}
+		runner = &copyRunner
 	}
 	results, runErr := runner.RunAll(ctx, specs)
 	out := make([]WatchRunResult, 0, len(results))

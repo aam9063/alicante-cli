@@ -10,10 +10,12 @@ import (
 // This file holds the prompts of ARRANQUE §9 (MCP-02): three MCP prompt
 // templates that arm the agent's message — what to ask and with which tool
 // or resource — and execute nothing (S6): no data invented, no network, no
-// promise the CLI does not keep. The appointment prompt says the booking is
-// done by the person with the CLI and --confirm (D-05); the oposición prompt
-// says the status history is what this program observed (as OPO-02 does);
-// the normativa prompt points at the search tool and the two resources.
+// promise the CLI does not keep. The appointment prompt says the cita
+// writes always ask the person by elicitation and never take a confirm from
+// the agent (owner decision 2026-12-18, superseding D-05); the oposición
+// prompt says the status history is what this program observed (as OPO-02
+// does); the normativa prompt points at the search tool and the two
+// resources.
 
 // Prompt is one prompt template of the server: a name, its arguments and a
 // handler that renders the message. A prompt never reads data, so its
@@ -152,14 +154,14 @@ func promptOposicion() Prompt {
 	}
 }
 
-// promptCita is «preparar una cita» (S2): it arms the question, walks the
-// agent through the read tools of the cita row, and says the booking is
-// done by the person with the CLI and --confirm (D-05): the agent prepares,
-// never reserves.
+// promptCita is «preparar una cita» (S2, owner decision 2026-12-18): it
+// arms the question, walks the agent through the read tools of the cita row,
+// and states the safeguard preserved in MCP: the writes always ask the
+// person by elicitation and never take a confirm from the agent.
 func promptCita() Prompt {
 	return Prompt{
 		Name:        "cita_preparar",
-		Description: "Arma la petición «prepárame una cita» para el agente: consulta servicios y huecos con las herramientas de lectura y deja la reserva en manos de la persona con el comando de CLI y --confirm. No ejecuta nada.",
+		Description: "Arma la petición «prepárame una cita» para el agente: consulta servicios y huecos con las herramientas de lectura y, si la persona dice sí, reserva o anula con appointments_book/appointments_cancel, que le preguntan por elicitation de MCP y nunca aceptan un confirm del agente. No ejecuta nada.",
 		Args: []PromptArg{
 			{Name: "gestion", Description: "la gestión para la que se prepara la cita (por ejemplo, la renovación del padrón)", Required: true},
 		},
@@ -169,10 +171,10 @@ func promptCita() Prompt {
 				return PromptResult{}, err
 			}
 			text := "Ayúdame a preparar una cita para " + gestion + ".\n\n" +
-				"Este servidor no reserva nada: la reserva la hace la persona con la CLI y `--confirm` tras su «sí», y las herramientas `cita reservar` y `cita anular` no existen en MCP. Prepara la cita así:\n" +
+				"Este servidor reserva y anula solo con el sí de la persona: `appointments_book` y `appointments_cancel` le preguntan por elicitation de MCP enseñando el resumen, y nunca aceptan un `confirm` del agente; si tu cliente no soporta la elicitation, la reserva o la anulación las hace ella con la CLI y `--confirm`. Prepara la cita así:\n" +
 				"1. Lista las gestiones con la herramienta appointments_services y encuentra la que encaja (usa el área si la persona la nombra).\n" +
 				"2. Consulta los huecos con appointments_slots (un día) o appointments_next (el primer hueco).\n" +
-				"3. Enseña a la persona los huecos que hay y el comando exacto para reservar, `alicante cita reservar SERVICIO --date AAAA-MM-DD --time HH:MM --profile NOMBRE --confirm`, y que la reserva la ejecuta ella."
+				"3. Enseña a la persona los huecos que hay; si dice sí, llama a `appointments_book` (o a `appointments_cancel` para anular) y deja que la elicitation le pregunte. Si tu cliente no soporta la elicitation, dale el comando exacto `alicante cita reservar SERVICIO --date AAAA-MM-DD --time HH:MM --profile NOMBRE --confirm` para que lo ejecute ella."
 			return PromptResult{Messages: []PromptMessage{{Role: "user", Text: text}}}, nil
 		},
 	}

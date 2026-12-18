@@ -190,23 +190,29 @@ func promptHandler(p Prompt) mcp.PromptHandler {
 }
 
 // serverInstructions composes the initialize instructions from the
-// registry they describe: the read-only wording while every tool of the
-// registry is read-only, and the tramitar tools with their safeguard when
-// --allow-tramitar opened the door to the mutating ones — never the
-// read-only claim over a server that registers writes.
+// registry they describe: the cita writes and watch subcommands with their
+// safeguards, and the tramitar tools with theirs when --allow-tramitar
+// added them — never the read-only claim over a server that registers
+// writes.
 func serverInstructions(r *Registry) string {
 	const envelope = "Cada respuesta es el JSON del contrato de la CLI (ARRANQUE §6.1 en éxito, §6.3 en error)."
-	mutating := false
+	tramitar := false
 	for _, tool := range r.Tools() {
-		if tool.Mutating {
-			mutating = true
+		if tool.Name == "tramitar_plan" {
+			tramitar = true
 			break
 		}
 	}
-	if !mutating {
-		return "Herramientas de solo lectura del Ayuntamiento de Alicante. " + envelope
+	base := "Herramientas del Ayuntamiento de Alicante. appointments_book y appointments_cancel " +
+		"son escrituras de cita (destructiveHint: true): piden el sí de la persona por " +
+		"elicitation de MCP y no aceptan un confirm del agente; sin soporte de elicitation " +
+		"responden confirmation_required con el comando de la CLI. watch_list es de lectura y " +
+		"watch_add, watch_run y watch_remove escriben la configuración local de vigilancias " +
+		"(destructiveHint: true, sin elicitation porque la CLI tampoco lleva confirm)."
+	if !tramitar {
+		return base + " " + envelope
 	}
-	return "Herramientas del Ayuntamiento de Alicante. Con --allow-tramitar el registro añade " +
+	return base + " Con --allow-tramitar el registro añade " +
 		"tramitar_plan, tramitar_status y tramitar_shot (de lectura) y tramitar_start, " +
 		"tramitar_fill y tramitar_click (destructiveHint: true): tramitar_click sobre un " +
 		"botón que presenta pide el sí de la persona por elicitation de MCP y no acepta " +

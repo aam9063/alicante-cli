@@ -143,10 +143,12 @@ func decodeErrorEnvelope(t *testing.T, text string) (string, int) {
 	return body.Error.Type, body.Error.ExitCode
 }
 
-// TestInitializeListsEveryToolWithReadOnlyHint drives the server over the
+// TestInitializeListsEveryToolWithItsAnnotations drives the server over the
 // SDK client: initialize (inside Connect), tools/list with every tool and
-// its annotation (S2).
-func TestInitializeListsEveryToolWithReadOnlyHint(t *testing.T) {
+// its annotation (S1, S2). Without the flag the five documented mutating
+// tools declare destructiveHint and readOnlyHint false; every other tool is
+// read-only.
+func TestInitializeListsEveryToolWithItsAnnotations(t *testing.T) {
 	session := serverOverPipes(t, app.New("test"))
 	res, err := session.ListTools(context.Background(), nil)
 	if err != nil {
@@ -155,34 +157,59 @@ func TestInitializeListsEveryToolWithReadOnlyHint(t *testing.T) {
 	if len(res.Tools) == 0 {
 		t.Fatal("tools/list returned no tools")
 	}
+	mutatingSeen := map[string]bool{}
 	for _, tool := range res.Tools {
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
-			t.Errorf("tool %s does not declare readOnlyHint: true", tool.Name)
+		if tool.Annotations == nil {
+			t.Errorf("tool %s carries no annotations", tool.Name)
+			continue
+		}
+		if plainMutatingTools[tool.Name] {
+			mutatingSeen[tool.Name] = true
+			if tool.Annotations.ReadOnlyHint {
+				t.Errorf("mutating tool %s declares readOnlyHint: true", tool.Name)
+			}
+			if tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint {
+				t.Errorf("mutating tool %s does not declare destructiveHint: true", tool.Name)
+			}
+			continue
+		}
+		if !tool.Annotations.ReadOnlyHint {
+			t.Errorf("read tool %s does not declare readOnlyHint: true", tool.Name)
+		}
+		if tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint {
+			t.Errorf("read tool %s declares destructiveHint: true", tool.Name)
+		}
+	}
+	for name := range plainMutatingTools {
+		if !mutatingSeen[name] {
+			t.Errorf("mutating tool %s is not in tools/list without --allow-tramitar", name)
 		}
 	}
 }
 
 // TestInitializeInstructionsMatchTheRegistry: the instructions of
-// initialize describe the registry the server serves — the read-only
-// wording while every tool is read-only, and the tramitar tools with their
-// safeguard when --allow-tramitar opened the door to the mutating ones.
+// initialize describe the registry the server serves — the cita writes and
+// watch subcommands with their safeguards in the plain server, and the
+// tramitar tools added only when --allow-tramitar opened their door.
 func TestInitializeInstructionsMatchTheRegistry(t *testing.T) {
 	tramitarTestEnv(t)
 	plain := serverOverPipes(t, app.New("test"))
 	without := plain.InitializeResult().Instructions
-	if !strings.Contains(without, "solo lectura") {
-		t.Errorf("the instructions of a read-only server do not say solo lectura: %q", without)
+	if strings.Contains(without, "solo lectura") {
+		t.Errorf("the instructions of a server with the cita and watch writes claim solo lectura: %q", without)
 	}
 	if strings.Contains(without, "tramitar") {
-		t.Errorf("the instructions of a read-only server name the tramitar tools: %q", without)
+		t.Errorf("the plain instructions name the tramitar tools: %q", without)
+	}
+	for _, want := range []string{"appointments_book", "appointments_cancel", "watch_add", "watch_run", "watch_remove", "elicitation"} {
+		if !strings.Contains(without, want) {
+			t.Errorf("the plain instructions do not name %s: %q", want, without)
+		}
 	}
 
 	withFlag := serverOverPipes(t, app.New("test"), WithAllowTramitar(true))
 	with := withFlag.InitializeResult().Instructions
-	if strings.Contains(with, "solo lectura") {
-		t.Errorf("the instructions of a server with the tramitar writes claim solo lectura: %q", with)
-	}
-	for _, want := range []string{"tramitar_plan", "tramitar_status", "tramitar_shot", "tramitar_start", "tramitar_fill", "tramitar_click", "destructiveHint", "elicitation"} {
+	for _, want := range []string{"appointments_book", "appointments_cancel", "tramitar_plan", "tramitar_status", "tramitar_shot", "tramitar_start", "tramitar_fill", "tramitar_click", "destructiveHint", "elicitation"} {
 		if !strings.Contains(with, want) {
 			t.Errorf("the instructions of a server with --allow-tramitar do not name %s: %q", want, with)
 		}

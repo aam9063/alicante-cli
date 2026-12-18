@@ -442,8 +442,8 @@ func TestTramitarStatusOfAnUnknownSessionIsNotFound(t *testing.T) {
 
 // TestTramitarToolsDeclareTheirAnnotations: with the flag, tools/list
 // answers the six tramitar tools — the three read ones with readOnlyHint
-// and the three writes with destructiveHint — and no cita write ever
-// appears (D-05).
+// and the three writes with destructiveHint — while the cita writes of
+// MCP-05 stay registered with their own annotations.
 func TestTramitarToolsDeclareTheirAnnotations(t *testing.T) {
 	tramitarTestEnv(t)
 	session := tramitarServerOverPipes(t, app.New("test"), nil, WithAllowTramitar(true))
@@ -482,8 +482,13 @@ func TestTramitarToolsDeclareTheirAnnotations(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"appointments_book", "appointments_cancel"} {
-		if _, ok := got[name]; ok {
-			t.Errorf("%s is registered (D-05 forbids it)", name)
+		tool, ok := got[name]
+		if !ok {
+			t.Errorf("%s is not registered with --allow-tramitar", name)
+			continue
+		}
+		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint || tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint {
+			t.Errorf("%s annotations = %+v, want destructiveHint true and readOnlyHint false", name, tool.Annotations)
 		}
 	}
 }

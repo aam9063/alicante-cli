@@ -154,7 +154,7 @@ Las capas 1 y 2 ponen el CI en **rojo**. Las 3 a 5 son blandas: se olvidan. Nada
 | Solo `internal/httpx` importa `net/http`. Solo `internal/source/*` importa `internal/httpx` (dos excepciones fijadas y pinneadas en `internal/archtest`: `internal/mcp` para el transporte HTTP de MCP-03, `internal/watch` para los sinks HTTP de las vigilancias, WATCH-01) | `internal/archtest` |
 | `cli`, `mcp` y `tui` solo hablan con `internal/app` | `internal/archtest` |
 | `internal/deadline` y `internal/model` no importan red, reloj global ni `os` | `internal/archtest` |
-| Sin `--allow-tramitar`, ninguna herramienta MCP es mutante (todas `readOnlyHint: true`); con él, solo aparecen las de tramitar; `book`/`cancel` de cita no se registran nunca; `tramitar_click` que presenta exige elicitation y no acepta un `confirm` del agente | `internal/mcp/registry_test.go` |
+| Sin `--allow-tramitar`, las únicas herramientas MCP mutantes son `appointments_book`/`appointments_cancel` (con elicitation) y `watch_add`/`watch_run`/`watch_remove`; con él solo se añaden las seis de tramitar; `tramitar_click` que presenta, `appointments_book` y `appointments_cancel` exigen elicitation y no aceptan un `confirm` del agente; el test de paridad CLI ↔ MCP falla si una familia de comandos no tiene herramienta MCP salvo las excepciones documentadas | `internal/mcp/registry_test.go`, `internal/mcp/parity_test.go` |
 | Salvaguardas de tramitar (ARRANQUE 5.5): en dominios de identificación no se lee, no se escribe y no se captura; nunca se escribe en campos de contraseña, PIN, PUK, OTP, código, tarjeta, CVV o IBAN; nunca se pulsa un botón de firma; presentar sin `--confirm` sale con código 2; fuera de la sede, fase `outside` y nada más; la URL de conexión no sale nunca en la salida | `internal/tramitar/policy_test.go` (tabla de casos en castellano y valenciano) + `make browser-e2e` |
 | Solo `internal/browser` importa chromedp; `internal/tramitar` es puro (sin navegador ni red) | `internal/archtest` |
 | Todo comando visible está en un grupo del índice; el índice y la ayuda coinciden con su golden | `internal/cli/help_test.go` |
@@ -262,7 +262,7 @@ Escala poco a poco: de 1 agente de confianza a varios en paralelo solo sobre fue
 - Pulsar un botón de firma, aceptar un diálogo de AutoFirma o adjuntar archivos por la persona.
 - Relajar, saltar o poner un flag a una salvaguarda de tramitar.
 - Enviar una petición que escriba (crear o cancelar cita, presentar en tramitar, avisos) contra un servidor real, salvo que la persona lo pida en el chat para lo suyo y con `--confirm` tras su "sí".
-- Registrar herramientas MCP que escriban fuera de `--allow-tramitar`, o dejar que un agente confirme por la persona.
+- Registrar herramientas MCP que escriban contra un tercero sin el sí de la persona por elicitation (las de cita con elicitation y las de watch local son las únicas mutantes sin `--allow-tramitar`; las de tramitar solo con él), o dejar que un agente confirme por la persona: el `confirm` del agente no vale nunca.
 - Guardar o versionar datos personales, propios o de terceros, en `testdata/`, la base local, los avisos o los logs.
 - Copiar código de alc-connect u otro proyecto sin respetar su licencia y anotarlo en `NOTICE`.
 - Hacer peticiones en bucle, saltarse la caché o fingir ser un navegador para esquivar un bloqueo.

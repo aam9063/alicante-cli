@@ -103,8 +103,14 @@ es obligatorio y sin él el comando responde un error de uso sin abrir el
 socket. El token se compara en tiempo constante y nunca se imprime ni se
 registra; el anuncio del puerto va a la salida de error.
 
-` + "`cita reservar`" + ` y ` + "`cita anular`" + ` no existen en MCP (D-05): el agente le da a la
-persona el comando de CLI.`
+` + "`cita reservar`" + ` y ` + "`cita anular`" + ` existen en MCP como
+appointments_book y appointments_cancel: piden el sí de la persona por
+elicitation de MCP con el resumen de la cita (gestión, fecha, hora,
+oficina y documento enmascarado) y nunca aceptan un confirm del agente;
+sin soporte de elicitation responden confirmation_required con el comando
+exacto de la CLI (--confirm). watch_list, watch_add, watch_run y
+watch_remove espejan los subcomandos de watch sin pedir confirmación donde
+la CLI tampoco la lleva.`
 
 // registerMCPBody attaches the real body of the `mcp` row.
 func registerMCPBody(b *builder, _ cmdSpec, cmd *cobra.Command) {

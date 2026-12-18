@@ -26,20 +26,31 @@ func noopHandler() Handler {
 	}
 }
 
-// TestEveryToolIsReadOnlyAndComplete walks the whole registry: without
-// --allow-tramitar every tool is read-only (S2), and every tool a client
-// would call carries the pieces the server needs.
-func TestEveryToolIsReadOnlyAndComplete(t *testing.T) {
+// plainMutatingTools are the only mutating tools the registry may hold
+// without --allow-tramitar (owner decision 2026-12-18, AGENTS.md §5.1):
+// the two cita writes, which always elicit the person's yes, and the three
+// watch subcommands that write the local config (the CLI carries no
+// --confirm for those).
+var plainMutatingTools = map[string]bool{
+	"appointments_book":   true,
+	"appointments_cancel": true,
+	"watch_add":           true,
+	"watch_run":           true,
+	"watch_remove":        true,
+}
+
+// TestPlainRegistryToolContract walks the whole registry without the flag:
+// every tool carries the pieces the server needs, the only mutating tools
+// are the documented five, every other tool is read-only, and the cita
+// writes always carry their elicitation handlers.
+func TestPlainRegistryToolContract(t *testing.T) {
 	r := testRegistry(t)
 	tools := r.Tools()
 	if len(tools) == 0 {
 		t.Fatal("the registry registered no tools")
 	}
 	for _, tool := range tools {
-		if tool.Mutating {
-			t.Errorf("tool %s is mutating without --allow-tramitar", tool.Name)
-		}
-		if tool.Handler == nil {
+		if tool.Handler == nil && tool.SessionHandler == nil {
 			t.Errorf("tool %s has no handler", tool.Name)
 		}
 		if tool.Description == "" {
@@ -55,17 +66,35 @@ func TestEveryToolIsReadOnlyAndComplete(t *testing.T) {
 		if schema.Type != "object" {
 			t.Errorf("tool %s input schema is %q, want object", tool.Name, schema.Type)
 		}
+		if tool.Mutating && !plainMutatingTools[tool.Name] {
+			t.Errorf("tool %s is mutating without --allow-tramitar and is not one of the documented five", tool.Name)
+		}
+		if !tool.Mutating && plainMutatingTools[tool.Name] {
+			t.Errorf("tool %s must be mutating", tool.Name)
+		}
+	}
+	for _, name := range []string{"appointments_book", "appointments_cancel"} {
+		for _, tool := range tools {
+			if tool.Name != name {
+				continue
+			}
+			if tool.SessionHandler == nil || tool.sessionOp == nil {
+				t.Errorf("%s lacks the elicitation handlers that guard its write", name)
+			}
+		}
 	}
 }
 
-// TestTheRegistryAnswersTheReadToolsOfSection9Today pins the exact set of
-// tools the server serves: the read tools of §9 whose use case exists, and
-// never the pending ones (S6: grants_list, air — the `transit_arrivals` row
-// of §9 is served as the three bus_* tools of MOV-01) or the two writes of
-// D-05. `beaches` entered with ENV-02.
-func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
+// TestThePlainRegistryServesTheFullToolSet pins the exact set of tools the
+// server serves without --allow-tramitar: the read tools of §9 plus the
+// parity read gaps of MCP-05 (grants_list, air, tram_stops, tram_arrivals,
+// pools_list, recycling_ecoparks, recycling_bulky, pharmacies), and the
+// five mutating tools of the owner decision (appointments_book,
+// appointments_cancel, watch_add, watch_run, watch_remove). No tramitar
+// tool exists without the flag (D-16).
+func TestThePlainRegistryServesTheFullToolSet(t *testing.T) {
 	r := testRegistry(t)
-	want := map[string]bool{
+	wantRead := map[string]bool{
 		"appointments_services": true,
 		"appointments_slots":    true,
 		"appointments_next":     true,
@@ -81,10 +110,12 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"urban_regs_search":     true,
 		"jobs_list":             true,
 		"job_show":              true,
+		"pools_list":            true,
 		"bulletin_list":         true,
 		"council_next":          true,
 		"council_show":          true,
 		"contracts_list":        true,
+		"grants_list":           true,
 		"budget_show":           true,
 		"taxes_calendar":        true,
 		"holidays":              true,
@@ -94,6 +125,9 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"bus_stops":             true,
 		"bus_arrivals":          true,
 		"bus_route":             true,
+		"tram_stops":            true,
+		"tram_arrivals":         true,
+		"air":                   true,
 		"beaches":               true,
 		"doctor":                true,
 		"search":                true,
@@ -101,6 +135,10 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"places":                true,
 		"place_show":            true,
 		"street":                true,
+		"pharmacies":            true,
+		"recycling_ecoparks":    true,
+		"recycling_bulky":       true,
+		"watch_list":            true,
 		"sports_facilities":     true,
 		"sports_account":        true,
 		"sports_track":          true,
@@ -120,38 +158,39 @@ func TestTheRegistryAnswersTheReadToolsOfSection9Today(t *testing.T) {
 		"lost_found":            true,
 		"report_issue":          true,
 	}
-	got := map[string]bool{}
+	mutatingSeen := map[string]bool{}
+	readSeen := map[string]bool{}
 	for _, tool := range r.Tools() {
-		got[tool.Name] = true
+		if tool.Mutating {
+			if !plainMutatingTools[tool.Name] {
+				t.Errorf("unexpected mutating tool %s without --allow-tramitar", tool.Name)
+			}
+			mutatingSeen[tool.Name] = true
+			continue
+		}
+		if !wantRead[tool.Name] {
+			t.Errorf("unexpected read tool %s", tool.Name)
+			continue
+		}
+		readSeen[tool.Name] = true
+		delete(wantRead, tool.Name)
 	}
-	for _, name := range []string{"grants_list", "transit_arrivals", "air"} {
-		if got[name] {
-			t.Errorf("tool %s is registered but its use case does not exist yet (S6)", name)
+	for name := range wantRead {
+		t.Errorf("tool %s is missing from the plain registry", name)
+	}
+	for name := range plainMutatingTools {
+		if !mutatingSeen[name] {
+			t.Errorf("mutating tool %s is missing from the plain registry", name)
 		}
 	}
-	for name := range want {
-		if !got[name] {
-			t.Errorf("tool %s of §9 is missing from the registry", name)
-		}
-		delete(want, name)
-		delete(got, name)
-	}
-	if len(got) > 0 {
-		t.Errorf("unexpected extra tools: %v", keysOf(got))
+	if len(readSeen) != 62 {
+		t.Errorf("the plain registry serves %d read tools, want 62", len(readSeen))
 	}
 }
 
-func keysOf(m map[string]bool) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
-}
-
-// TestTheRegistryRefusesAMutatingToolWithoutAllowTramitar: the safeguard is
-// the registry itself, not the caller's discipline (S2, S5).
-func TestTheRegistryRefusesAMutatingToolWithoutAllowTramitar(t *testing.T) {
+// TestTheRegistryRefusesAnUnknownMutatingToolWithoutAllowTramitar: the
+// safeguard is the registry itself, not the caller's discipline (S1, S5).
+func TestTheRegistryRefusesAnUnknownMutatingToolWithoutAllowTramitar(t *testing.T) {
 	r := testRegistry(t)
 	err := r.add(Tool{
 		Name:     "tramitar_click",
@@ -163,9 +202,9 @@ func TestTheRegistryRefusesAMutatingToolWithoutAllowTramitar(t *testing.T) {
 	}
 }
 
-// TestWithAllowTramitarAcceptsAMutatingTool: the flag opens the only door a
-// mutating tool may go through; the real tramitar tools of MCP-04 walk
-// through it, and this one pins the gate itself with a synthetic tool.
+// TestWithAllowTramitarAcceptsAMutatingTool: the flag opens the door for the
+// tramitar writes; the real tramitar tools walk through it, and this one
+// pins the gate itself with a synthetic tool.
 func TestWithAllowTramitarAcceptsAMutatingTool(t *testing.T) {
 	r := testRegistry(t, WithAllowTramitar(true))
 	if err := r.add(Tool{Name: "test_mutant", Description: "test", Mutating: true, InputSchema: objectSchema(nil, nil), Handler: noopHandler()}); err != nil {
@@ -175,8 +214,7 @@ func TestWithAllowTramitarAcceptsAMutatingTool(t *testing.T) {
 
 // TestWithAllowTramitarAddsExactlyTheTramitarTools: with the flag the only
 // additions over the plain registry are the six tramitar tools of MCP-04
-// (S2, S4) — three of them read-only and three mutating — and no cita write
-// ever appears (D-05).
+// (S3): three read-only and three mutating.
 func TestWithAllowTramitarAddsExactlyTheTramitarTools(t *testing.T) {
 	plain := testRegistry(t)
 	flagged := testRegistry(t, WithAllowTramitar(true))
@@ -208,33 +246,49 @@ func TestWithAllowTramitarAddsExactlyTheTramitarTools(t *testing.T) {
 			t.Errorf("tool %s mutating = %v, want %v", name, g, mutating)
 		}
 		delete(got, name)
-		delete(plainNames, name)
 	}
 	if len(got) > 0 {
 		t.Errorf("with --allow-tramitar unexpected tools appeared: %v", keysOf(got))
 	}
-	for _, name := range []string{"appointments_book", "appointments_cancel"} {
-		if plainNames[name] {
-			t.Errorf("%s is registered in the plain registry (D-05 forbids it)", name)
-		}
-	}
 }
 
-// TestBookAndCancelAreNeverRegistered: no flag exists that registers the two
-// cita writes in MCP (D-05): the agent hands the person the CLI command.
-func TestBookAndCancelAreNeverRegistered(t *testing.T) {
+// TestAppointmentsWritesAreAlwaysRegisteredWithElicitation: appointments_book
+// and appointments_cancel are always registered (owner decision 2026-12-18),
+// mutating with destructiveHint, and carry the elicitation safeguard; the
+// registry refuses one that lacks the handlers so the safeguard cannot be
+// forgotten when a tool is added.
+func TestAppointmentsWritesAreAlwaysRegisteredWithElicitation(t *testing.T) {
 	for _, opts := range [][]Option{{}, {WithAllowTramitar(true)}} {
 		r := testRegistry(t, opts...)
+		got := map[string]Tool{}
+		for _, tool := range r.Tools() {
+			got[tool.Name] = tool
+		}
 		for _, name := range []string{"appointments_book", "appointments_cancel"} {
-			err := r.add(Tool{Name: name, Mutating: true, Handler: noopHandler()})
-			if err == nil {
-				t.Errorf("the registry accepted %s", name)
+			tool, ok := got[name]
+			if !ok {
+				t.Errorf("%s is not registered with opts %v", name, opts)
+				continue
 			}
-			for _, tool := range r.Tools() {
-				if tool.Name == name {
-					t.Errorf("%s is registered (D-05 forbids it)", name)
-				}
+			if !tool.Mutating {
+				t.Errorf("%s is not mutating", name)
 			}
+			if tool.SessionHandler == nil || tool.sessionOp == nil {
+				t.Errorf("%s lacks the elicitation handlers", name)
+			}
+		}
+	}
+	for _, name := range []string{"appointments_book", "appointments_cancel"} {
+		r := &Registry{}
+		err := r.add(Tool{
+			Name:        name,
+			Description: "test",
+			InputSchema: objectSchema(nil, nil),
+			Mutating:    true,
+			Handler:     noopHandler(),
+		})
+		if err == nil {
+			t.Errorf("the registry accepted %s without its elicitation handlers", name)
 		}
 	}
 }
@@ -248,11 +302,11 @@ func TestTheRegistryRefusesADuplicateName(t *testing.T) {
 	}
 }
 
-// TestWithAllowTramitarLeavesTheReadToolsUntouched: the flag adds the
-// tramitar tools (MCP-04), it never demotes the read ones: every read-only
-// tool of the plain registry keeps its name, description and schema, and
-// the additions are exactly the six tramitar tools.
-func TestWithAllowTramitarLeavesTheReadToolsUntouched(t *testing.T) {
+// TestWithAllowTramitarLeavesThePlainToolsUntouched: the flag adds the
+// tramitar tools (MCP-04), it never changes the plain tools: every plain
+// tool keeps its name, description, schema and mutating state, and the
+// additions are exactly the six tramitar tools.
+func TestWithAllowTramitarLeavesThePlainToolsUntouched(t *testing.T) {
 	plain := testRegistry(t)
 	flagged := testRegistry(t, WithAllowTramitar(true))
 	flaggedNames := map[string]Tool{}
@@ -265,19 +319,27 @@ func TestWithAllowTramitarLeavesTheReadToolsUntouched(t *testing.T) {
 	}
 	for _, tool := range plain.Tools() {
 		if tramitar[tool.Name] {
-			t.Errorf("tool %s was read-only without the flag and tramitar with it", tool.Name)
+			t.Errorf("tool %s was in the plain registry and tramitar with the flag", tool.Name)
 			continue
 		}
 		withFlag, ok := flaggedNames[tool.Name]
 		if !ok {
-			t.Errorf("read tool %s disappeared with --allow-tramitar", tool.Name)
+			t.Errorf("plain tool %s disappeared with --allow-tramitar", tool.Name)
 			continue
 		}
-		if tool.Mutating || withFlag.Mutating {
-			t.Errorf("read tool %s became mutating with --allow-tramitar", tool.Name)
+		if tool.Mutating != withFlag.Mutating {
+			t.Errorf("plain tool %s changed its mutating state with --allow-tramitar", tool.Name)
 		}
 		if string(tool.InputSchema) != string(withFlag.InputSchema) || tool.Description != withFlag.Description {
-			t.Errorf("read tool %s changed with --allow-tramitar", tool.Name)
+			t.Errorf("plain tool %s changed with --allow-tramitar", tool.Name)
 		}
 	}
+}
+
+func keysOf(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }
