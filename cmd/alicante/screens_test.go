@@ -28,6 +28,8 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
+	"github.com/aam9063/alicante-cli/internal/source/placsp"
+	"github.com/aam9063/alicante-cli/internal/source/pleno"
 	"github.com/aam9063/alicante-cli/internal/source/pmva"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
 	"github.com/aam9063/alicante-cli/internal/source/web"
@@ -1229,7 +1231,8 @@ func (f *fakeHousing) FetchBonoBases(context.Context, pmva.Query) (pmva.BonoBase
 	return *f.bonoBases, nil
 }
 
-// fakeGrants feeds the BDNS side of the housing calls crossing.
+// fakeGrants feeds the BDNS side of the housing calls crossing and the
+// `subvenciones` screen; it records the queries it receives.
 type fakeGrants struct {
 	feed    bdns.Feed
 	err     error
@@ -1241,7 +1244,11 @@ func (f *fakeGrants) Grants(_ context.Context, q bdns.Query) (bdns.Feed, error) 
 	if f.err != nil {
 		return bdns.Feed{}, f.err
 	}
-	return f.feed, nil
+	feed := f.feed
+	if q.Limit > 0 && len(feed.Grants) > q.Limit {
+		feed.Grants = feed.Grants[:q.Limit]
+	}
+	return feed, nil
 }
 
 // housingScreenRetrieved is the fixed retrieval instant of the housing
@@ -3481,5 +3488,709 @@ func TestDevolucionesScreenPropagatesErrors(t *testing.T) {
 	}
 	if node.Title != "Devoluciones" {
 		t.Errorf("error title = %q, want %q", node.Title, "Devoluciones")
+	}
+}
+
+// ---------- AYUNTAMIENTO Y DINERO PÚBLICO (1/2): pleno, contratos, subvenciones ----------
+
+// fakeCouncil feeds the pleno use case and records the queries it receives.
+type fakeCouncil struct {
+	sessions    pleno.SessionList
+	agenda      pleno.Agenda
+	sessionsErr error
+	agendaErr   error
+	sessionsQ   []pleno.Query
+	agendaQ     []pleno.Query
+	agendaAsked []pleno.Session
+}
+
+func (f *fakeCouncil) FetchSessions(_ context.Context, q pleno.Query) (pleno.SessionList, error) {
+	f.sessionsQ = append(f.sessionsQ, q)
+	if f.sessionsErr != nil {
+		return pleno.SessionList{}, f.sessionsErr
+	}
+	return f.sessions, nil
+}
+
+func (f *fakeCouncil) FetchAgenda(_ context.Context, s pleno.Session, q pleno.Query) (pleno.Agenda, error) {
+	f.agendaQ = append(f.agendaQ, q)
+	f.agendaAsked = append(f.agendaAsked, s)
+	if f.agendaErr != nil {
+		return pleno.Agenda{}, f.agendaErr
+	}
+	return f.agenda, nil
+}
+
+// fakePlacsp feeds the PLACSP use case and records the queries it receives.
+type fakePlacsp struct {
+	feed    placsp.Feed
+	err     error
+	queries []placsp.Query
+}
+
+func (f *fakePlacsp) Tenders(_ context.Context, q placsp.Query) (placsp.Feed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return placsp.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// plenoScreenRetrieved is the fixed retrieval instant of the pleno fake.
+func plenoScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 10, 16, 18, 12, 0, time.FixedZone("CET", 3600))
+}
+
+// plenoScreenSessionsFixture is the sessions index in miniature: two cards of
+// the capture, one of them with its acta published.
+func plenoScreenSessionsFixture() pleno.SessionList {
+	return pleno.SessionList{
+		Year: 2026,
+		Sessions: []pleno.Session{
+			{
+				ID:          "pleno-2026-11-26-s1",
+				Date:        model.NewDate(2026, 11, 26),
+				Kind:        model.KindOrdinaria,
+				Sesion:      1,
+				ExtractoURL: "https://w3.alicante.es/ayuntamiento/plenos/",
+				AgendaURL:   "https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=1&fecha=26%2F11%2F2026&sesion=1",
+			},
+			{
+				ID:          "pleno-2026-10-08-s3",
+				Date:        model.NewDate(2026, 10, 8),
+				Kind:        model.KindUrgente,
+				Sesion:      3,
+				ExtractoURL: "https://w3.alicante.es/ayuntamiento/plenos/",
+				AgendaURL:   "https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=1&fecha=08%2F10%2F2026&sesion=3",
+				MinutesURL:  "https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=2&fecha=08%2F10%2F2026&sesion=3",
+			},
+		},
+		RetrievedAt: plenoScreenRetrieved(),
+		AgeSeconds:  360,
+	}
+}
+
+// plenoScreenAgendaFixture is the orden del día of the captured session in
+// miniature: two points as the PDF numbers them and the session number the
+// PDF states.
+func plenoScreenAgendaFixture() pleno.Agenda {
+	number := 16
+	return pleno.Agenda{
+		Points: []string{
+			"I-1. ACTA DE LA SESIÓN ANTERIOR",
+			"II-3.1. Ruego del Grupo Vox por el que se solicita el mantenimiento urgente de la calzada.",
+		},
+		Number:      &number,
+		RetrievedAt: plenoScreenRetrieved(),
+		AgeSeconds:  360,
+	}
+}
+
+// TestPlenoScreenListsSessionsAndOpensSessionWithAgenda: the row `pleno`
+// renders the sessions listing with the CLI facts (kind, date, index link and
+// acta when published), each session opens its detail through `show` with
+// the orden del día read from the PDF, the session number and the notice.
+func TestPlenoScreenListsSessionsAndOpensSessionWithAgenda(t *testing.T) {
+	fake := &fakeCouncil{sessions: plenoScreenSessionsFixture(), agenda: plenoScreenAgendaFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlenoSource(fake))
+
+	node, err := loadKey(t, a, "pleno")
+	if err != nil {
+		t.Fatalf("loading pleno: %v", err)
+	}
+	if node.Title != "Sesiones del Pleno Municipal · 2 sesiones" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PLENO") || !strings.Contains(node.Note, "leído: 2026-12-10T16:18:12+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.sessionsQ) != 1 || fake.sessionsQ[0].Year != 0 {
+		t.Errorf("sessions queries = %+v, want one listing of the default year", fake.sessionsQ)
+	}
+	for _, want := range []string{
+		"pleno-2026-11-26-s1 · ordinaria",
+		"Fecha: 26 de noviembre de 2026",
+		"Índice de sesiones: https://w3.alicante.es/ayuntamiento/plenos/",
+		"pleno-2026-10-08-s3 · extraordinaria y urgente",
+		"Fecha: 8 de octubre de 2026",
+		"Acta (PDF): https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=2&fecha=08%2F10%2F2026&sesion=3",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the pleno screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 2 {
+		t.Fatalf("items = %d, want the two sessions of the listing", len(node.Items))
+	}
+	if node.Items[0].Label != "pleno-2026-11-26-s1" {
+		t.Errorf("first item label = %q, want the session identifier", node.Items[0].Label)
+	}
+	if node.Items[0].Next == nil {
+		t.Fatal("the first session has no detail screen")
+	}
+
+	detail, err := node.Items[0].Next(context.Background())
+	if err != nil {
+		t.Fatalf("opening the session: %v", err)
+	}
+	if detail.Title != "Sesión del Pleno Municipal · pleno-2026-11-26-s1" {
+		t.Errorf("detail title = %q, want the CLI heading", detail.Title)
+	}
+	if len(fake.agendaQ) != 1 {
+		t.Errorf("agenda queries = %d, want one agenda fetch for the opened session", len(fake.agendaQ))
+	}
+	for _, want := range []string{
+		"pleno-2026-11-26-s1 · ordinaria",
+		"Fecha: 26 de noviembre de 2026",
+		"Sesión nº 16 del año",
+		"Orden del día (PDF): https://w3.alicante.es/ayuntamiento/plenos/descarga-documento.php?tipo=1&fecha=26%2F11%2F2026&sesion=1",
+		"Orden del día:",
+		"  - I-1. ACTA DE LA SESIÓN ANTERIOR",
+		"  - II-3.1. Ruego del Grupo Vox por el que se solicita el mantenimiento urgente de la calzada.",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(detail.Lines, want) {
+			t.Errorf("the session detail lost the line %q:\n%q", want, detail.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(detail), "El orden del día se lee del PDF firmado de la sesión: este programa no lo guarda ni lo enriquece.") {
+		t.Errorf("the session detail lost the notice of the use case: %q", nodeText(detail))
+	}
+	if len(detail.Items) != 0 {
+		t.Errorf("detail items = %d, want the session rendered as lines", len(detail.Items))
+	}
+}
+
+// TestPlenoScreenDoesNotInventAgendaOrNumber: a session whose PDF publishes
+// neither a number nor points renders neither the session number nor the
+// orden del día block; nothing is invented (S4, P-04).
+func TestPlenoScreenDoesNotInventAgendaOrNumber(t *testing.T) {
+	fake := &fakeCouncil{
+		sessions: plenoScreenSessionsFixture(),
+		agenda:   pleno.Agenda{RetrievedAt: plenoScreenRetrieved()},
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlenoSource(fake))
+	listing, err := loadKey(t, a, "pleno")
+	if err != nil {
+		t.Fatalf("loading pleno: %v", err)
+	}
+	detail, err := listing.Items[0].Next(context.Background())
+	if err != nil {
+		t.Fatalf("opening the session: %v", err)
+	}
+	if hasLine(detail.Lines, "Orden del día:") {
+		t.Errorf("the detail invented an orden del día block: %q", detail.Lines)
+	}
+	for _, line := range detail.Lines {
+		if strings.HasPrefix(line, "Sesión nº ") {
+			t.Errorf("the detail invented a session number: %q", line)
+		}
+	}
+}
+
+// TestPlenoScreenEmptyState: an empty index says so honestly and keeps the
+// meta note; there is no session to open.
+func TestPlenoScreenEmptyState(t *testing.T) {
+	fake := &fakeCouncil{sessions: pleno.SessionList{RetrievedAt: plenoScreenRetrieved(), AgeSeconds: 360}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlenoSource(fake))
+	node, err := loadKey(t, a, "pleno")
+	if err != nil {
+		t.Fatalf("loading pleno: %v", err)
+	}
+	if node.Title != "Sesiones del Pleno Municipal · 0 sesiones" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "sin sesiones publicadas") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PLENO") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want none when the index is empty", len(node.Items))
+	}
+}
+
+// TestPlenoScreenPropagatesErrors: a failing index and a failing agenda
+// answer with the error of the use case, never an invented session or
+// orden del día.
+func TestPlenoScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("pleno boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlenoSource(&fakeCouncil{sessionsErr: boom}))
+	node, err := loadKey(t, a, "pleno")
+	if !errors.Is(err, boom) {
+		t.Fatalf("listing error = %v, want %v", err, boom)
+	}
+	if node.Title != "Pleno" {
+		t.Errorf("listing error title = %q, want %q", node.Title, "Pleno")
+	}
+
+	fake := &fakeCouncil{sessions: plenoScreenSessionsFixture(), agendaErr: boom}
+	a = app.New("0.1-test", app.WithClock(screenClock), app.WithPlenoSource(fake))
+	listing, err := loadKey(t, a, "pleno")
+	if err != nil {
+		t.Fatalf("loading pleno: %v", err)
+	}
+	detail, err := listing.Items[0].Next(context.Background())
+	if !errors.Is(err, boom) {
+		t.Fatalf("agenda error = %v, want %v", err, boom)
+	}
+	if detail.Title != "pleno-2026-11-26-s1" {
+		t.Errorf("agenda error title = %q, want the identifier that was asked for", detail.Title)
+	}
+}
+
+// TestPlenoScreenCapsTheListAtListLimit: the screen asks for the listing
+// with the shared limit, so one key press never renders more than listLimit
+// sessions.
+func TestPlenoScreenCapsTheListAtListLimit(t *testing.T) {
+	listing := pleno.SessionList{RetrievedAt: plenoScreenRetrieved(), AgeSeconds: 360}
+	for i := 0; i < listLimit+5; i++ {
+		listing.Sessions = append(listing.Sessions, pleno.Session{
+			ID:     fmt.Sprintf("pleno-2026-01-%02d-s1", i+1),
+			Date:   model.NewDate(2026, 1, 1),
+			Kind:   model.KindOrdinaria,
+			Sesion: 1,
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlenoSource(&fakeCouncil{sessions: listing}))
+	node, err := loadKey(t, a, "pleno")
+	if err != nil {
+		t.Fatalf("loading pleno: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Sesiones del Pleno Municipal · %d sesiones", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if len(node.Items) != listLimit {
+		t.Errorf("items = %d, want the listing capped at %d", len(node.Items), listLimit)
+	}
+	if want := fmt.Sprintf("pleno-2026-01-%02d-s1", listLimit); !hasLine(node.Lines, want+" · ordinaria") {
+		t.Errorf("the screen lost the last capped session %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("pleno-2026-01-%02d-s1", listLimit+1); hasLine(node.Lines, extra+" · ordinaria") {
+		t.Errorf("the screen rendered the session beyond the cap: %q", extra)
+	}
+}
+
+// TestCouncilSessionCountSpanishAgreement: the sessions header counts with
+// Spanish agreement, covering the singular branch and the plural at zero and
+// two.
+func TestCouncilSessionCountSpanishAgreement(t *testing.T) {
+	cases := []struct {
+		n    int
+		want string
+	}{
+		{n: 0, want: "0 sesiones"},
+		{n: 1, want: "1 sesión"},
+		{n: 2, want: "2 sesiones"},
+	}
+	for _, tc := range cases {
+		if got := councilSessionCount(tc.n); got != tc.want {
+			t.Errorf("councilSessionCount(%d) = %q, want %q", tc.n, got, tc.want)
+		}
+	}
+}
+
+// contractsScreenRetrieved is the fixed retrieval instant of the contracts
+// and grants fakes.
+func contractsScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 11, 14, 10, 14, 0, time.FixedZone("CET", 3600))
+}
+
+// contractsScreenFeedFixture is the PLACSP feed in miniature: the one tender
+// of the Ayuntamiento of the golden, with an interior line break in its title
+// so the screen folds it the way the CLI readable render does.
+func contractsScreenFeedFixture() placsp.Feed {
+	date, hour := "2026-08-31", "13:00:00"
+	typeCode, budget, currency := "2", "42510.69", "EUR"
+	return placsp.Feed{
+		Tenders: []placsp.Tender{{
+			ID:           "https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/20067846",
+			Source:       "EXT-PLACSP",
+			SourceURL:    placsp.FeedURL,
+			RetrievedAt:  contractsScreenRetrieved(),
+			Expediente:   "69/26",
+			Title:        "Servicio transporte discrecional de autobús\ncon conductor para salidas culturales",
+			Organ:        "Junta de Gobierno Local del Ayuntamiento de Alicante",
+			DIR3:         "L01030149",
+			TypeCode:     &typeCode,
+			BudgetAmount: &budget,
+			Currency:     &currency,
+			Status:       "PUB",
+			PublishedAt:  "2026-12-11T14:10:14.290+01:00",
+			DeadlineDate: &date,
+			DeadlineTime: &hour,
+			URL:          "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=Ylxvkifs5wQ4NavIWzMcHA%3D%3D",
+		}},
+		Total:       5,
+		RetrievedAt: contractsScreenRetrieved(),
+	}
+}
+
+// TestContratosScreenListsTendersAndNotice: the row `contratos` renders the
+// same facts and wording the CLI readable output renders (expediente, title,
+// órgano and DIR3, state, type, budget with its currency, publication day,
+// deadline and URL), the meta note, the attribution and the notice of the
+// use case; every tender is a leaf.
+func TestContratosScreenListsTendersAndNotice(t *testing.T) {
+	fake := &fakePlacsp{feed: contractsScreenFeedFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacspSource(fake))
+
+	node, err := loadKey(t, a, "contratos")
+	if err != nil {
+		t.Fatalf("loading contratos: %v", err)
+	}
+	if node.Title != "Licitaciones del Ayuntamiento · 1 licitación" {
+		t.Errorf("title = %q, want the CLI header with the singular count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-PLACSP") || !strings.Contains(node.Note, "leído: 2026-12-11T14:10:14+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 {
+		t.Errorf("placsp queries = %d, want one fetch of the channel", len(fake.queries))
+	}
+	for _, want := range []string{
+		"1  69/26 · Servicio transporte discrecional de autobús con conductor para salidas culturales",
+		"Órgano: Junta de Gobierno Local del Ayuntamiento de Alicante · DIR3 L01030149",
+		"Estado: PUB · Tipo: 2 · Presupuesto: 42510.69 EUR",
+		"Publicado: 2026-12-11 · Plazo: 2026-08-31 13:00:00",
+		"https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=Ylxvkifs5wQ4NavIWzMcHA%3D%3D",
+		"Fuente: Plataforma de Contratación del Sector Público · Dirección General del Patrimonio del Estado (Ministerio de Hacienda)",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the contracts screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "Se leyó la primera página del canal de sindicación") {
+		t.Errorf("the contracts screen lost the notice of the use case: %q", nodeText(node))
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the tenders rendered as lines", len(node.Items))
+	}
+}
+
+// TestContratosScreenRendersDashForAbsentFields: an entry whose source
+// publishes no type, budget, currency or deadline shows the neutral dash or
+// the date alone, exactly as the CLI renders it (P-04).
+func TestContratosScreenRendersDashForAbsentFields(t *testing.T) {
+	date := "2027-01-15"
+	typeCode := "1"
+	budget := "1000.00"
+	feed := placsp.Feed{
+		Tenders: []placsp.Tender{
+			{
+				Expediente:  "1/26",
+				Title:       "Obra sin datos opcionales",
+				Organ:       "Junta de Gobierno Local del Ayuntamiento de Alicante",
+				DIR3:        "L01030149",
+				Status:      "PUB",
+				PublishedAt: "2026-12-10T08:00:00+01:00",
+				URL:         "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=one",
+			},
+			{
+				Expediente:   "2/26",
+				Title:        "Servicio con fecha de plazo sin hora",
+				Organ:        "Junta de Gobierno Local del Ayuntamiento de Alicante",
+				DIR3:         "L01030149",
+				TypeCode:     &typeCode,
+				BudgetAmount: &budget,
+				Status:       "EV",
+				PublishedAt:  "2026-12-09T08:00:00+01:00",
+				DeadlineDate: &date,
+				URL:          "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=two",
+			},
+		},
+		RetrievedAt: contractsScreenRetrieved(),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacspSource(&fakePlacsp{feed: feed}))
+
+	node, err := loadKey(t, a, "contratos")
+	if err != nil {
+		t.Fatalf("loading contratos: %v", err)
+	}
+	for _, want := range []string{
+		"1  1/26 · Obra sin datos opcionales",
+		"Estado: PUB · Tipo: — · Presupuesto: —",
+		"Publicado: 2026-12-10 · Plazo: —",
+		"2  2/26 · Servicio con fecha de plazo sin hora",
+		"Estado: EV · Tipo: 1 · Presupuesto: —",
+		"Publicado: 2026-12-09 · Plazo: 2027-01-15",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the contracts screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+}
+
+// TestContratosScreenEmptyState: an empty result after filtering says so
+// honestly, keeps the notice of the use case and the meta note.
+func TestContratosScreenEmptyState(t *testing.T) {
+	feed := placsp.Feed{RetrievedAt: contractsScreenRetrieved()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacspSource(&fakePlacsp{feed: feed}))
+	node, err := loadKey(t, a, "contratos")
+	if err != nil {
+		t.Fatalf("loading contratos: %v", err)
+	}
+	if node.Title != "Licitaciones del Ayuntamiento · 0 licitaciones" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin licitaciones del Ayuntamiento con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-PLACSP") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "Se leyó la primera página del canal de sindicación") {
+		t.Errorf("the empty contracts screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestContratosScreenPropagatesErrors: a failing PLACSP fetch answers with
+// the error of the use case.
+func TestContratosScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("placsp boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacspSource(&fakePlacsp{err: boom}))
+	node, err := loadKey(t, a, "contratos")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Contratos" {
+		t.Errorf("error title = %q, want %q", node.Title, "Contratos")
+	}
+}
+
+// TestContratosScreenCapsTheListAtListLimit: the screen asks for the listing
+// with the shared limit, so one key press never renders more tenders than
+// listLimit.
+func TestContratosScreenCapsTheListAtListLimit(t *testing.T) {
+	feed := placsp.Feed{RetrievedAt: contractsScreenRetrieved()}
+	for i := 0; i < listLimit+5; i++ {
+		feed.Tenders = append(feed.Tenders, placsp.Tender{
+			Expediente: fmt.Sprintf("EX-%d", i),
+			Title:      fmt.Sprintf("Licitación %d", i),
+			Organ:      "Junta de Gobierno Local del Ayuntamiento de Alicante",
+			DIR3:       "L01030149",
+			Status:     "PUB",
+			URL:        fmt.Sprintf("https://contrataciondelestado.es/wps/poc?id=%d", i),
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacspSource(&fakePlacsp{feed: feed}))
+	node, err := loadKey(t, a, "contratos")
+	if err != nil {
+		t.Fatalf("loading contratos: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Licitaciones del Ayuntamiento · %d licitaciones", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  EX-%d · Licitación %d", listLimit, listLimit-1, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the contracts screen lost the last tender kept under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  EX-%d · Licitación %d", listLimit+1, listLimit, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the contracts screen served a tender past the limit: %q", extra)
+	}
+}
+
+// grantsScreenRetrieved is the fixed retrieval instant of the grants fake.
+func grantsScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 10, 16, 18, 12, 0, time.FixedZone("CET", 3600))
+}
+
+// grantsScreenFeedFixture is the BDNS feed in miniature: the convocatoria of
+// the golden with its published budget, window and beneficiaries.
+func grantsScreenFeedFixture() bdns.Feed {
+	from, to := "2026-12-15", "2027-01-31"
+	budget := 25000.5
+	return bdns.Feed{
+		Grants: []bdns.Grant{{
+			ID:            "1",
+			Source:        "EXT-BDNS",
+			SourceURL:     bdns.SourceURL,
+			RetrievedAt:   grantsScreenRetrieved(),
+			BDNSCode:      "948001",
+			Title:         "Convocatoria de subvenciones a proyectos culturales del Ayuntamiento de Alicante",
+			Organ:         "AYUNTAMIENTO DE ALICANTE",
+			Municipality:  "ALICANTE",
+			ReceivedAt:    "2026-12-10",
+			Budget:        &budget,
+			OpenFrom:      &from,
+			OpenTo:        &to,
+			Beneficiaries: []string{"ENTIDADES SIN ÁNIMO DE LUCRO"},
+			URL:           bdns.PortalURL("948001"),
+		}},
+		Total:       12,
+		PagesRead:   1,
+		RetrievedAt: grantsScreenRetrieved(),
+		AgeSeconds:  60,
+	}
+}
+
+// TestSubvencionesScreenListsGrantsAndNotice: the row `subvenciones` renders
+// the same facts and wording the CLI readable output renders (title and BDNS
+// code, órgano and municipio, reception day, budget, application window,
+// beneficiaries and URL), the meta note, the attribution and the notice of
+// the use case; every grant is a leaf.
+func TestSubvencionesScreenListsGrantsAndNotice(t *testing.T) {
+	fake := &fakeGrants{feed: grantsScreenFeedFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithGrantsSource(fake))
+
+	node, err := loadKey(t, a, "subvenciones")
+	if err != nil {
+		t.Fatalf("loading subvenciones: %v", err)
+	}
+	if node.Title != "Convocatorias del Ayuntamiento · 1 convocatoria" {
+		t.Errorf("title = %q, want the CLI header with the singular count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-BDNS") || !strings.Contains(node.Note, "leído: 2026-12-10T16:18:12+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 {
+		t.Errorf("bdns queries = %d, want one bounded read", len(fake.queries))
+	}
+	for _, want := range []string{
+		"1  Convocatoria de subvenciones a proyectos culturales del Ayuntamiento de Alicante · BDNS 948001",
+		"Órgano: AYUNTAMIENTO DE ALICANTE · ALICANTE",
+		"Recibida: 2026-12-10 · Presupuesto: 25000.5",
+		"Plazo de solicitud: 2026-12-15 → 2027-01-31",
+		"Beneficiarios: ENTIDADES SIN ÁNIMO DE LUCRO",
+		"https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/948001",
+		"Fuente: Origen de los datos: Intervención General de la Administración del Estado",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the grants screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "Se leyó la primera página de la búsqueda de convocatorias") {
+		t.Errorf("the grants screen lost the notice of the use case: %q", nodeText(node))
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the grants rendered as lines", len(node.Items))
+	}
+}
+
+// TestSubvencionesScreenRendersAbsentFieldsAndWindowBranches: a convocatoria
+// whose source publishes no budget, window or beneficiaries shows the dash,
+// the honest sentence and omits the beneficiaries line; a window with only
+// its end published renders exactly as the CLI does (P-04).
+func TestSubvencionesScreenRendersAbsentFieldsAndWindowBranches(t *testing.T) {
+	onlyTo := "2027-02-01"
+	feed := bdns.Feed{
+		Grants: []bdns.Grant{
+			{
+				ID:           "2",
+				BDNSCode:     "948002",
+				Title:        "Ayuda sin plazo\npublicado",
+				Organ:        "AYUNTAMIENTO DE ALICANTE",
+				Municipality: "ALICANTE",
+				ReceivedAt:   "2026-12-09",
+				URL:          bdns.PortalURL("948002"),
+			},
+			{
+				ID:           "3",
+				BDNSCode:     "948003",
+				Title:        "Ayuda con fin publicado",
+				Organ:        "AYUNTAMIENTO DE ALICANTE",
+				Municipality: "ALICANTE",
+				ReceivedAt:   "2026-12-08",
+				OpenTo:       &onlyTo,
+				URL:          bdns.PortalURL("948003"),
+			},
+		},
+		Total:       2,
+		PagesRead:   1,
+		RetrievedAt: grantsScreenRetrieved(),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithGrantsSource(&fakeGrants{feed: feed}))
+	node, err := loadKey(t, a, "subvenciones")
+	if err != nil {
+		t.Fatalf("loading subvenciones: %v", err)
+	}
+	for _, want := range []string{
+		"1  Ayuda sin plazo publicado · BDNS 948002",
+		"Recibida: 2026-12-09 · Presupuesto: —",
+		"Plazo de solicitud: la fuente no publica el plazo de solicitud",
+		"2  Ayuda con fin publicado · BDNS 948003",
+		"Plazo de solicitud: — → 2027-02-01",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the grants screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if strings.Contains(nodeText(node), "Beneficiarios:") {
+		t.Errorf("the grants screen invented a beneficiaries line: %q", nodeText(node))
+	}
+}
+
+// TestSubvencionesScreenEmptyState: an empty result after filtering says so
+// honestly, keeps the notice of the use case and the meta note.
+func TestSubvencionesScreenEmptyState(t *testing.T) {
+	feed := bdns.Feed{PagesRead: 1, RetrievedAt: grantsScreenRetrieved()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithGrantsSource(&fakeGrants{feed: feed}))
+	node, err := loadKey(t, a, "subvenciones")
+	if err != nil {
+		t.Fatalf("loading subvenciones: %v", err)
+	}
+	if node.Title != "Convocatorias del Ayuntamiento · 0 convocatorias" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin convocatorias del Ayuntamiento con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-BDNS") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "Se leyó la primera página de la búsqueda de convocatorias") {
+		t.Errorf("the empty grants screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestSubvencionesScreenPropagatesErrors: a failing BDNS fetch answers with
+// the error of the use case.
+func TestSubvencionesScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("bdns boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithGrantsSource(&fakeGrants{err: boom}))
+	node, err := loadKey(t, a, "subvenciones")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Subvenciones" {
+		t.Errorf("error title = %q, want %q", node.Title, "Subvenciones")
+	}
+}
+
+// TestSubvencionesScreenCapsTheListAtListLimit: the screen asks the source
+// for the shared limit, so one key press never walks further than listLimit
+// convocatorias.
+func TestSubvencionesScreenCapsTheListAtListLimit(t *testing.T) {
+	feed := bdns.Feed{PagesRead: 1, RetrievedAt: grantsScreenRetrieved()}
+	for i := 0; i < listLimit+5; i++ {
+		feed.Grants = append(feed.Grants, bdns.Grant{
+			ID:           fmt.Sprintf("%d", i),
+			BDNSCode:     fmt.Sprintf("948%03d", i),
+			Title:        fmt.Sprintf("Convocatoria %d", i),
+			Organ:        "AYUNTAMIENTO DE ALICANTE",
+			Municipality: "ALICANTE",
+			ReceivedAt:   "2026-12-10",
+			URL:          bdns.PortalURL("948001"),
+		})
+	}
+	feed.Total = len(feed.Grants)
+	fake := &fakeGrants{feed: feed}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithGrantsSource(fake))
+	node, err := loadKey(t, a, "subvenciones")
+	if err != nil {
+		t.Fatalf("loading subvenciones: %v", err)
+	}
+	if len(fake.queries) != 1 || fake.queries[0].Limit != listLimit {
+		t.Errorf("bdns queries = %+v, want one read capped at %d", fake.queries, listLimit)
+	}
+	if node.Title != fmt.Sprintf("Convocatorias del Ayuntamiento · %d convocatorias", listLimit) {
+		t.Errorf("title = %q, want the count of the capped read", node.Title)
+	}
+	if want := fmt.Sprintf("%d  Convocatoria %d · BDNS 948%03d", listLimit, listLimit-1, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the grants screen lost the last convocatoria %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Convocatoria %d · BDNS 948%03d", listLimit+1, listLimit, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the grants screen rendered the convocatoria beyond the cap: %q", extra)
 	}
 }
