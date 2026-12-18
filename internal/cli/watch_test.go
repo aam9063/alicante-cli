@@ -110,16 +110,17 @@ func TestWatchAddSavesAndRejectsBadSpecs(t *testing.T) {
 	}
 }
 
-// TestWatchAddPendingKindSaves pins L3: a pending kind saves and the
-// readable answer marks the pending task.
+// TestWatchAddPendingKindSaves pins that a kind without a probe still saves:
+// water's task DIA-04 is done and the source publishes no outage list, so
+// the readable answer marks the honest note, never a task that would come.
 func TestWatchAddPendingKindSaves(t *testing.T) {
 	watchCliHome(t)
 	stdout, stderr, code := watchAddThroughTree(t, "--type", "water", "--subject", "calle", "--every", "6h", "--sink", "stdout")
 	if code != 0 {
 		t.Fatalf("add water: exit %d, stderr %q", code, stderr)
 	}
-	if !strings.Contains(stdout, "DIA-04") {
-		t.Errorf("stdout %q does not name the pending task", stdout)
+	if !strings.Contains(stdout, "DIA-04") || !strings.Contains(stdout, "sin sonda") {
+		t.Errorf("stdout %q does not name the honest note", stdout)
 	}
 }
 
@@ -184,20 +185,64 @@ func TestWatchRmPinsNotFound(t *testing.T) {
 	}
 }
 
-// TestWatchRunPendingKindClosed pins L3 through the tree: run of a pending
-// kind answers the usage error naming the task, in text and in --json.
-func TestWatchRunPendingKindClosed(t *testing.T) {
+// TestWatchRunEcopointProbesTheMunicipalPage pins the activated kind end to
+// end (DEUDA-01 T3): a run of ecopoint reads the eco page through the
+// loopback double built from the committed capture, stores the baseline and
+// delivers nothing, and a second run after the page changes its schedule
+// delivers the digest event.
+func TestWatchRunEcopointProbesTheMunicipalPage(t *testing.T) {
 	watchCliHome(t)
-	if _, _, code := watchAddThroughTree(t, "--type", "ecopoint", "--subject", "barrio", "--every", "24h", "--sink", "stdout"); code != 0 {
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "eco", "ecoparque-y-ecopuntos.html"))
+	if err != nil {
+		t.Fatalf("reading the eco capture: %v", err)
+	}
+	mutable := string(body)
+	eco := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(mutable))
+	}))
+	defer eco.Close()
+	t.Setenv("ALICANTE_BASE_URL_ECO", eco.URL)
+	if _, _, code := watchAddThroughTree(t, "--type", "ecopoint", "--subject", "elche", "--every", "24h", "--sink", "stdout"); code != 0 {
 		t.Fatal("add failed")
 	}
-	_, stderr, code := runMain("watch", "run", "vigilancia-ecopoint-barrio")
-	if code != 2 || !strings.Contains(stderr, "DIA-01") {
-		t.Errorf("run pending: exit %d stderr %q, want 2 naming DIA-01", code, stderr)
+	stdout, _, code := runMain("watch", "run", "vigilancia-ecopoint-elche")
+	if code != 0 {
+		t.Fatalf("baseline run: exit %d", code)
 	}
-	stdout, _, code := runMain("watch", "run", "vigilancia-ecopoint-barrio", "--json")
+	if !strings.Contains(stdout, "Primera ejecución") || strings.Contains(stdout, "cambió") {
+		t.Errorf("baseline run stdout %q, want the stored baseline and no event", stdout)
+	}
+	// The page moves its schedule: the digest of the set changes and the
+	// event carries the count of the entries.
+	moved := strings.Replace(mutable, "de 09:00 a 20:00 horas", "de 09:00 a 21:00 horas", 1)
+	if moved == mutable {
+		t.Fatalf("the capture does not carry the schedule fragment the test expected")
+	}
+	mutable = moved
+	stdout, _, code = runMain("watch", "run", "vigilancia-ecopoint-elche")
+	if code != 0 {
+		t.Fatalf("changed run: exit %d", code)
+	}
+	if !strings.Contains(stdout, "cambió") {
+		t.Errorf("changed run stdout %q, want the delivered event", stdout)
+	}
+}
+
+// TestWatchRunWaterAnswersItsNote pins the probe-less kind end to end
+// (DEUDA-01 T3): the run of water consults nothing and answers the honest
+// note in text and in the --json envelope (usage, 2).
+func TestWatchRunWaterAnswersItsNote(t *testing.T) {
+	watchCliHome(t)
+	if _, _, code := watchAddThroughTree(t, "--type", "water", "--subject", "calle", "--every", "6h", "--sink", "stdout"); code != 0 {
+		t.Fatal("add failed")
+	}
+	_, stderr, code := runMain("watch", "run", "vigilancia-water-calle")
+	if code != 2 || !strings.Contains(stderr, "no tiene sonda") || !strings.Contains(stderr, "DIA-04") {
+		t.Errorf("run water: exit %d stderr %q, want 2 naming the note and DIA-04", code, stderr)
+	}
+	stdout, _, code := runMain("watch", "run", "vigilancia-water-calle", "--json")
 	if code != 2 {
-		t.Fatalf("run pending --json: exit %d", code)
+		t.Fatalf("run water --json: exit %d", code)
 	}
 	var envelope struct {
 		Error struct {

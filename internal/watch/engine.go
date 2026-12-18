@@ -79,6 +79,12 @@ func (r *Runner) Run(ctx context.Context, spec Spec) (RunResult, error) {
 	if pending {
 		return res, pendingSource(spec.Kind, task)
 	}
+	// A kind whose task is done but whose source publishes nothing to watch
+	// (water, DIA-04) stays registered without a probe: the run answers with
+	// its note, the honest «nothing is consulted», never a composition error.
+	if note, ok := PendingNote(spec.Kind); ok {
+		return res, noteSource(spec.Kind, note)
+	}
 	probe, ok := r.Probes[spec.Kind]
 	if !ok {
 		// A served kind without a wired probe is a composition bug, not a

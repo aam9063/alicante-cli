@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/aam9063/alicante-cli/internal/output"
 )
 
 // Defaults for Options zero values.
@@ -253,12 +255,23 @@ func (c *Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	now := c.clock.Now()
 
 	if req.Offline {
+		_, cached := c.cachePeekForDebug(req, now)
+		if cached {
+			output.Debugf("httpx: %s %s: modo sin red: la caché sirve la respuesta", method, redactedURL(req.URL))
+		} else {
+			output.Debugf("httpx: %s %s: modo sin red: la caché no tiene nada que servir", method, redactedURL(req.URL))
+		}
 		return c.fetchOffline(req, now)
 	}
 	if !isWrite && !req.Refresh && req.TTL > 0 && c.cache != nil {
 		if res, ok := c.cache.get(req.Source, req.URL, req.TTL, now); ok {
+			output.Debugf("httpx: %s %s: la caché sirve la respuesta (TTL %s, sin red)", method, redactedURL(req.URL), req.TTL)
 			return res, nil
 		}
+		output.Debugf("httpx: %s %s: sin respuesta en caché dentro de su TTL: se consulta la fuente", method, redactedURL(req.URL))
+	}
+	if req.Refresh {
+		output.Debugf("httpx: %s %s: --refresh: se ignora la caché y se vuelve a consultar la fuente", method, redactedURL(req.URL))
 	}
 
 	res, err := c.doWithRetries(ctx, req, method, isWrite)
@@ -271,8 +284,19 @@ func (c *Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	// server, not a document of the source (CITA-03).
 	if !isWrite && req.TTL > 0 && c.cache != nil && res.StatusCode >= 200 && res.StatusCode < 300 {
 		c.cache.set(req.Source, req.URL, res)
+		output.Debugf("httpx: %s %s: respuesta HTTP %d guardada en caché (TTL %s)", method, redactedURL(req.URL), res.StatusCode, req.TTL)
 	}
 	return res, nil
+}
+
+// cachePeekForDebug answers whether --offline would find something in the
+// cache, so the debug line can say what the decision was before fetchOffline
+// makes it. It reads the same entries fetchOffline reads and changes nothing.
+func (c *Client) cachePeekForDebug(req Request, now time.Time) (Result, bool) {
+	if c.cache == nil {
+		return Result{}, false
+	}
+	return c.cache.peek(req.Source, req.URL, req.TTL, now)
 }
 
 // fetchOffline serves the cache without touching the network: stale data with
@@ -355,6 +379,16 @@ func (c *Client) doOnce(ctx context.Context, req Request, method, hostname strin
 	held.host = hostname
 	held.release = release
 	defer held.releaseSlot()
+	// The debug log of the attempt (AGENTS.md §2, DEUDA-01 S1): the method,
+	// the redacted URL (no userinfo, P-07 values masked) and, at the end,
+	// the status and the duration of the attempt. Nothing of the request
+	// body or the headers ever travels here: the body of a write carries
+	// the data of the person.
+	start := c.clock.Now()
+	output.Debugf("httpx: %s %s: petición (intento)", method, redactedURL(req.URL))
+	defer func() {
+		output.Debugf("httpx: %s %s: intento terminado en %s", method, redactedURL(req.URL), c.clock.Now().Sub(start).Round(time.Millisecond))
+	}()
 
 	var reqBody io.Reader
 	if len(req.Body) > 0 {
@@ -395,6 +429,8 @@ func (c *Client) doOnce(ctx context.Context, req Request, method, hostname strin
 			Err:        err,
 		}
 	}
+	// The status of the attempt, next to its duration (AGENTS.md §2).
+	output.Debugf("httpx: %s %s: HTTP %d", method, redactedURL(req.URL), resp.StatusCode)
 
 	switch {
 	case resp.StatusCode == http.StatusForbidden:

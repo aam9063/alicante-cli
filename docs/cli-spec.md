@@ -69,8 +69,7 @@ Flags y variables de entorno específicas de `mcp`: [docs/mcp.md](mcp.md).
 | `ALICANTE_NO_BANNER` | A cualquier valor quita el banner de la pantalla de inicio de la TUI, nombre incluido; nunca quita el índice. Solo afecta a la TUI. | `internal/tui/banner.go` |
 | `ALICANTE_MCP_TOKEN` | Token del transporte HTTP del servidor MCP cuando no se pasa `--token`. | `internal/cli/mcp.go` |
 | `ALICANTE_BROWSER_CDP` | Endpoint `ws://…` del proveedor de navegador `cdp` en tramitar. | `internal/browser/browser.go` |
-
-**Pendiente, se dice honestamente:** `ALICANTE_DEBUG` aparece en [AGENTS.md](../AGENTS.md) §2 («Logs: stderr con `ALICANTE_DEBUG=1`») pero **no está implementado**: no hay ninguna referencia en el código ni flag `--debug` en la raíz. El diagnóstico de hoy va siempre a stderr vía `internal/output.Warnf`; cuando exista el log de depuración, esta fila se actualizará.
+| `ALICANTE_DEBUG` | Activa el log de depuración con el valor `1` o `true` (sin distinguir mayúsculas en `true`); cualquier otro valor lo deja apagado. Las líneas de diagnóstico van **solo a stderr**, nunca a stdout (§8); con la variable sin poner, la salida de hoy queda byte a byte igual. La línea de arranque repite el argv con los valores de los flags con secreto enmascarados (`--token ***`, también en la forma `--token=…`; por defensa, cualquier flag cuyo nombre lleve token/secret/password queda enmascarado) y nunca imprime el valor. Puntos cableados: el arranque del proceso (versión y argv, en `Main`), la resolución de la ruta de la base local (índice de normativa y estado de las vigilancias, en `internal/app`), y el cliente HTTP de las fuentes (`internal/httpx`): decisión de caché y de `--offline`, inicio y fin de cada intento con método, URL recortada (sin userinfo y con los valores P-07 de la consulta enmascarados), estado HTTP y duración. | `internal/output/debug.go`, `internal/cli/cli.go`, `internal/app/regs_index.go`, `internal/app/watch.go`, `internal/httpx/httpx.go` |
 
 **Pendiente también:** ARRANQUE §5.2 menciona `--allow-tramitar` como flag global del CLI; hoy solo existe como flag de `mcp` (`internal/cli/mcp.go`). No hay flag global `--allow-tramitar` en `addCommonFlags`.
 
@@ -188,6 +187,5 @@ Regla (§6.1 y AGENTS §5.1): **stdout solo lleva el resultado; el diagnóstico 
 
 Nada inventado; lo que el binario no hace, se dice:
 
-- `ALICANTE_DEBUG` / log de depuración: **no implementado** (§3).
 - `--allow-tramitar` como flag global del CLI: **no implementado**; solo existe en `mcp` (§3 y [docs/mcp.md](mcp.md)).
 - El código 7 (`source_changed`) con enlace a issue prellenada es el contrato de §6.3; su verificación punta a punta depende del recorrido en vivo, no se cubre aquí.
