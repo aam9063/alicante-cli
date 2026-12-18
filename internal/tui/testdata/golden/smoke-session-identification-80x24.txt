@@ -1,0 +1,15 @@
+
+  Sesión de tramitar · Certificado de empadronamiento
+
+  El trámite está en identificación (Cl@ve, eIDAS, FNMT, AutoFirma): no se lee, no se escribe y no se hace captura.
+  Trámite: Certificado de empadronamiento (empadronamiento)
+  Sesión: 0123456789abcdef0123456789abcdef
+  Proveedor: local
+  Fase: identification
+  Caduca: 2026-12-18T10:30:00+01:00 (20 minutos)
+
+  Ahora toca: El CLI se para aquí: la persona sigue en la ventana.
+  Para la persona: Identifícate tú en la ventana con Cl@ve, certificado o AutoFirma. Mientras te identificas no miro ni escribo nada.
+
+  (en esta fase la página no se lee: nada de campos ni botones)
+  s estado · r rellenar · p pulsar · c captura · x cerrar       esc  volver       q  salir

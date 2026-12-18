@@ -20,15 +20,23 @@ import (
 // quit, 1 when the program cannot start. The cli package calls it through
 // the composition root (cmd/alicante) only after checking that both stdio
 // ends are terminals and that the JSON contract flags are unset (S8). The
-// search screen of TUI-03 reads through the use-case layer too: when the
-// options carry no searcher, Run installs the default one over internal/app
-// and closes its App when the program ends.
+// search screen of TUI-03 and the tramitar session screen of TRAMITA-07
+// read through the use-case layer too: when the options carry none, Run
+// installs the default ones over internal/app and closes their App when the
+// program ends.
 func Run(stdin io.Reader, stdout, stderr io.Writer, sections []Section, usage func(string) string, opts ...Option) int {
 	m := NewHome(sections, usage, opts...)
-	if model, ok := m.(*homeModel); ok && model.search == nil {
-		searcher, closeSearcher := defaultSearcher(sections)
-		defer closeSearcher()
-		model.search = searcher
+	if model, ok := m.(*homeModel); ok {
+		if model.search == nil {
+			searcher, closeSearcher := defaultSearcher(sections)
+			defer closeSearcher()
+			model.search = searcher
+		}
+		if model.sessions == nil {
+			sessions, closeSessions := defaultSessions()
+			defer closeSessions()
+			model.sessions = sessions
+		}
 	}
 	p := tea.NewProgram(m, tea.WithInput(stdin), tea.WithOutput(stdout))
 	if _, err := p.Run(); err != nil {

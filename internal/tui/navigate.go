@@ -106,6 +106,9 @@ func (m *homeModel) enter() tea.Cmd {
 			return nil
 		}
 		key := s.Rows[m.cursor].Keys[0]
+		if m.isTramitarRow(key) {
+			return m.openTramitar()
+		}
 		if m.loader == nil {
 			m.openRowUsage(key)
 			return nil
@@ -127,7 +130,13 @@ func (m *homeModel) enter() tea.Cmd {
 }
 
 // load starts the loader of one row and shows the loading state meanwhile.
+// The tramitar row is the exception of TRAMITA-07: its screen is the
+// session screen of tramitar, driven by the Sessions seam instead of the
+// loader, so it opens even when the row has no loader screen.
 func (m *homeModel) load(key string) tea.Cmd {
+	if m.isTramitarRow(key) {
+		return m.openTramitar()
+	}
 	loader := m.loader
 	if loader == nil {
 		return nil
@@ -178,6 +187,11 @@ func (m *homeModel) selectable() int {
 		return len(m.node.Items)
 	case viewSearch:
 		return len(m.searchResult.Hits)
+	case viewSession:
+		if m.sesStage == sesCatalog {
+			return len(m.sesCatalog.Entries)
+		}
+		return 0
 	}
 	return 0
 }
@@ -245,6 +259,9 @@ func (m *homeModel) anchorRow(i int) int {
 
 // screenKey handles one key press on a screen below the index.
 func (m *homeModel) screenKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.view == viewSession {
+		return m.sessionKey(msg)
+	}
 	if m.view == viewSearch {
 		return m.searchKey(msg)
 	}

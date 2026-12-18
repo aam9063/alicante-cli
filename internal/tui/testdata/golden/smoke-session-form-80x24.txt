@@ -1,0 +1,22 @@
+
+  Sesión de tramitar · Certificado de empadronamiento
+
+  Trámite: Certificado de empadronamiento (empadronamiento)
+  Sesión: 0123456789abcdef0123456789abcdef
+  Proveedor: cdp
+  Fase: form
+  Caduca: 2026-12-18T10:30:00+01:00 (20 minutos)
+  Página: https://sede.alicante.es/OAC/TramitadorExt.jsp
+  Vista en directo (ábrela en tu navegador): https://live.browserbase.example/s/abc123
+
+  Ahora toca: Rellena los campos del formulario y revisa, con una captura, el botón que presenta antes de pulsarlo con --confirm.
+  Para la persona: Ya estás identificado. Dime qué datos pongo en cada campo o rellénalos tú.
+
+  Campos (nunca se enseña un valor):
+    [ciudad_nombre] Nombre (input text, obligatorio)
+    [ciudad_apellido] Apellido (input text)
+
+  Botones:
+    - Enviar solicitud
+    - Guardar borrador
+  s estado · r rellenar · p pulsar · c captura · x cerrar       esc  volver       q  salir

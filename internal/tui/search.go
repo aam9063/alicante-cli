@@ -243,6 +243,11 @@ func (m *homeModel) openSearchHit() tea.Cmd {
 	switch hit.Type {
 	case app.SearchHitCommand:
 		key := hit.Key
+		// The tramitar row opens the session screen (TRAMITA-07), the same
+		// screen its row of the index opens.
+		if m.isTramitarRow(key) {
+			return m.openTramitar()
+		}
 		if m.loader == nil {
 			m.openRowUsage(key)
 			return nil

@@ -1,0 +1,17 @@
+
+  Sesión de tramitar · Certificado de empadronamiento
+
+  Trámite: Certificado de empadronamiento (empadronamiento)
+  Sesión: 0123456789abcdef0123456789abcdef
+  Proveedor: local
+  Fase: receipt
+  Caduca: 2026-12-18T10:30:00+01:00 (20 minutos)
+
+  Ahora toca: El CLI se para aquí: la persona sigue en la ventana.
+  Para la persona: El trámite se ha presentado. Descarga el justificante en la ventana.
+
+  Campos: (ninguno en la página ahora mismo)
+
+  Botones:
+    - Descargar justificante
+  s estado · r rellenar · p pulsar · c captura · x cerrar       esc  volver       q  salir
