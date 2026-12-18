@@ -48,6 +48,8 @@ func screenLoader(a *app.App) tui.Loader {
 			return urbanList(ctx, a)
 		case "oposiciones":
 			return jobList(ctx, a)
+		case "bolsas":
+			return poolList(ctx, a)
 		case "edictos":
 			return noticeList(ctx, a)
 		case "boletin":
@@ -390,6 +392,129 @@ var jobMonths = []string{
 // the same words the CLI prints for the dates of a history entry.
 func spanishDay(t time.Time) string {
 	return fmt.Sprintf("%d de %s de %d", t.Day(), jobMonths[t.Month()-1], t.Year())
+}
+
+// poolList lists the bolsas de empleo temporal (OPO-03): the same facts the
+// CLI readable output renders — the count of the header, and each bolsa
+// with its identity, group, shift, access, the state its ficha publishes,
+// the ficha link and its documents — plus the meta note and the notice when
+// the use case sets one. A bolsa is a list of people: the screen renders
+// convocatorias, states and documents, never the people of the pool (S4).
+// Each bolsa is already the card merged with its ficha, so a row is the
+// whole answer and stays a leaf.
+func poolList(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.JobPools(ctx, app.JobPoolsQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Bolsas"}, err
+	}
+	n := tui.Node{
+		Title: "Bolsas de empleo temporal · " + poolCount(len(res.Pools)),
+		Note:  metaNote(res.Meta),
+	}
+	for i, pool := range res.Pools {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines,
+			fmt.Sprintf("%d  %s", i+1, pool.Title),
+			fmt.Sprintf("Convocatoria %s · Grupo %s · Turno %s", pool.Base.ID, jobGroup(pool.Group), jobShift(pool.Shift)),
+			fmt.Sprintf("%s · Estado: %s", jobAccess(pool.Access), jobState(pool.Status)),
+			"Ficha: "+pool.Base.SourceURL,
+		)
+		if len(pool.Documents) > 0 {
+			n.Lines = append(n.Lines, "Documentos · "+jobCountDocuments(len(pool.Documents)))
+			for _, doc := range pool.Documents {
+				url := ""
+				if doc.URL != nil {
+					url = *doc.URL
+				}
+				n.Lines = append(n.Lines, fmt.Sprintf("  - %s · %s", doc.Title, url))
+			}
+		}
+	}
+	if len(res.Pools) == 0 {
+		n.Lines = append(n.Lines, "Sin bolsas con los filtros indicados.")
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// poolCount is the count phrase of the header with Spanish agreement: one
+// bolsa is «1 bolsa», zero and more are «N bolsas», the same words the CLI
+// renders.
+func poolCount(n int) string {
+	if n == 1 {
+		return "1 bolsa"
+	}
+	return fmt.Sprintf("%d bolsas", n)
+}
+
+// jobCountDocuments is the count phrase of the documents block with Spanish
+// agreement: one document is «1 documento», zero and more are «N
+// documentos», the same words the CLI renders.
+func jobCountDocuments(n int) string {
+	if n == 1 {
+		return "1 documento"
+	}
+	return fmt.Sprintf("%d documentos", n)
+}
+
+// jobGroup renders the group of the card, or a dash when the source gave
+// none (P-04), as the CLI renders it.
+func jobGroup(group *string) string {
+	if group == nil {
+		return "-"
+	}
+	return *group
+}
+
+// jobShift renders the shift of the card, or a dash when the source gave
+// none (P-04), with the same Spanish phrases the CLI renders.
+func jobShift(shift *model.JobCallShift) string {
+	if shift == nil {
+		return "-"
+	}
+	switch *shift {
+	case model.ShiftLibre:
+		return "libre"
+	case model.ShiftPromocionInterna:
+		return "promoción interna"
+	case model.ShiftPromocionInteradministrativa:
+		return "promoción interadministrativa"
+	case model.ShiftMovilidad:
+		return "movilidad"
+	case model.ShiftEstabilizacion:
+		return "estabilización"
+	case model.ShiftLibreDiversidadFuncional:
+		return "libre (diversidad funcional)"
+	case model.ShiftEstabilizacionDiversidadFuncional:
+		return "estabilización (diversidad funcional)"
+	case model.ShiftDiversidadFuncional:
+		return "diversidad funcional"
+	default:
+		return string(*shift)
+	}
+}
+
+// jobAccess renders the access type of the card, or a dash when the source
+// gave none (P-04), with the same Spanish phrases the CLI renders.
+func jobAccess(access *model.JobCallAccess) string {
+	if access == nil {
+		return "-"
+	}
+	switch *access {
+	case model.AccessConcursoOposicion:
+		return "concurso-oposición"
+	case model.AccessConcurso:
+		return "concurso"
+	default:
+		return "oposición"
+	}
 }
 
 // noticeList lists the edictos of the electronic seat. It renders the title

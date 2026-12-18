@@ -235,7 +235,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_BOLSAS=http://127.0.0.1:<puerto>/ bin/alicante bolsas --json` y `bin/alicante jobs pools --json` contra las capturas de `testdata/oposiciones/bolsas/` servidas en loopback (los tests de `internal/cli/pools_test.go` las levantan: listado en la raíz y ficha en `bolsa.php`; el arnés `make e2e` llega con su tarea).
 - Herramienta MCP: `pools_list` (readOnlyHint: true; sirve convocatorias, estados y documentos, nunca los integrantes).
 - Grupo del índice: EMPLEO PÚBLICO · atajo 10.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo EMPLEO PÚBLICO → `enter` en «bolsas» lista las bolsas de empleo temporal con su convocatoria, su grupo, su turno, su acceso, el estado que publica su ficha y el enlace de la ficha, más los documentos que la ficha enlaza y la nota de `meta` (fuente y momento de la lectura); la pantalla no pasa `--year` ni `--grep`, así que hoy el `meta.notice` de filtros del caso de uso no puede salir (la pantalla conserva la rama defensiva por si el caso de uso llega a fijarlo); una lista sin bolsas lo dice («Sin bolsas con los filtros indicados.») y nunca muestra integrantes de la bolsa (TUI-05).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/pools.go` → `internal/source/bolsas/` (client.go, parse.go, ficha.go).
 - Fuente: SRC-BOLSAS · `w3.alicante.es/rrhh/bolsas/` (la página municipal `www.alicante.es/es/contenidos/empleo-temporal-ayuntamiento` enlaza aquí) · caché 1 h **dentro del proceso**, igual que oposiciones (§7.2 deja el TTL sin fijar; la hermana cambia al mismo ritmo).
