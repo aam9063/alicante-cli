@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
@@ -172,14 +173,14 @@ func (a args) cacheFlags() (refresh bool, offline bool, err error) {
 
 // serviceToken is the SERVICE token the cita tools take: `<área>-<cola>`,
 // the union alicante-cli defines because the source has no compound code.
+// It normalises the token exactly like parseServiceToken in the CLI (JD-A-003):
+// trim and upper-case the whole token and each part, so " r-a " books the
+// same gestión R-A the CLI books.
 func serviceToken(raw string) (area, queue string, err error) {
-	for i := 0; i < len(raw); i++ {
-		if raw[i] == '-' {
-			area, queue = raw[:i], raw[i+1:]
-			break
-		}
-	}
-	if area == "" || queue == "" {
+	upper := strings.ToUpper(strings.TrimSpace(raw))
+	area, queue, found := strings.Cut(upper, "-")
+	area, queue = strings.TrimSpace(area), strings.TrimSpace(queue)
+	if !found || area == "" || queue == "" {
 		return "", "", usagef("El servicio %q no tiene la forma ÁREA-COLA (por ejemplo R-A, Sanciones de Tráfico).", raw)
 	}
 	return area, queue, nil

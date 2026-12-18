@@ -120,11 +120,18 @@ func appointmentCancelArgs(raw json.RawMessage) (app.CancelQuery, error) {
 
 // appointmentBookOp snapshots the booking the person is shown: the server
 // requires an exact match on the retry so a token issued for one booking
-// can never execute another the person did not see. The operation travels
-// hashed so no personal datum sits in the pending registry.
-func appointmentBookOp(q app.BookQuery) elicitedOp {
+// can never execute another the person did not see. The snapshot carries the
+// arguments AND the resolved person fields of the summary preview (JD-A-002):
+// the profiles file is re-read on the write, so if its person data changed
+// between the preview and the retry the snapshot differs and the retry is a
+// fresh first pass that sends nothing. Everything travels hashed so no
+// personal datum sits in the pending registry.
+func appointmentBookOp(q app.BookQuery, preview app.BookResult) elicitedOp {
+	p := preview.Person
 	payload := strings.Join([]string{
 		"appointments_book", q.Area, q.Queue, q.Date.String(), string(q.Time), q.Profile, q.FromFile, q.Type,
+		preview.ServiceName, preview.Office,
+		p.Document, string(p.DocumentType), p.GivenName, p.FamilyName, p.SecondFamily, p.Phone, p.Email, p.Reason,
 	}, "\x00")
 	sum := sha256.Sum256([]byte(payload))
 	return elicitedOp{Session: "appointments_book", Text: hex.EncodeToString(sum[:])}
@@ -217,12 +224,16 @@ func toolAppointmentsBook(a *app.App) Tool {
 			_, err := appointmentBookArgs(raw)
 			return err
 		},
-		sessionOp: func(raw json.RawMessage) (elicitedOp, error) {
+		sessionOp: func(ctx context.Context, raw json.RawMessage) (elicitedOp, error) {
 			q, err := appointmentBookArgs(raw)
 			if err != nil {
 				return elicitedOp{}, err
 			}
-			return appointmentBookOp(q), nil
+			preview, err := a.AppointmentBook(ctx, q)
+			if err != nil {
+				return elicitedOp{}, err
+			}
+			return appointmentBookOp(q, preview), nil
 		},
 	}
 }
@@ -244,7 +255,7 @@ func toolAppointmentsCancel(a *app.App) Tool {
 			_, err := appointmentCancelArgs(raw)
 			return err
 		},
-		sessionOp: func(raw json.RawMessage) (elicitedOp, error) {
+		sessionOp: func(_ context.Context, raw json.RawMessage) (elicitedOp, error) {
 			q, err := appointmentCancelArgs(raw)
 			if err != nil {
 				return elicitedOp{}, err
@@ -278,6 +289,7 @@ func appointmentsBookHandler(a *app.App) SessionHandler {
 			return errorResult(err), nil
 		}
 		message := appointmentBookMessage(preview, q)
+		op := appointmentBookOp(q, preview)
 		return ToolResult{
 			InputRequests: mcp.InputRequestMap{
 				appointmentsElicitationID: &mcp.ElicitParams{
@@ -286,6 +298,7 @@ func appointmentsBookHandler(a *app.App) SessionHandler {
 				},
 			},
 			RequestState: message,
+			elicitedOp:   &op,
 		}, nil
 	}
 }
@@ -342,6 +355,7 @@ func appointmentsCancelHandler(a *app.App) SessionHandler {
 			return errorResult(err), nil
 		}
 		message := appointmentCancelMessage(preview)
+		op := appointmentCancelOp(q)
 		return ToolResult{
 			InputRequests: mcp.InputRequestMap{
 				appointmentsElicitationID: &mcp.ElicitParams{
@@ -350,6 +364,7 @@ func appointmentsCancelHandler(a *app.App) SessionHandler {
 				},
 			},
 			RequestState: message,
+			elicitedOp:   &op,
 		}, nil
 	}
 }

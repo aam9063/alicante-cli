@@ -250,7 +250,7 @@ func toolTramitarClick(a *app.App) Tool {
 		// requires the exact match on the retry (JD-A-001), so a token
 		// issued for one click can never press a button of another session,
 		// or another button, that the person was not shown.
-		sessionOp: func(raw json.RawMessage) (elicitedOp, error) {
+		sessionOp: func(_ context.Context, raw json.RawMessage) (elicitedOp, error) {
 			q, err := tramitarClickArgs(raw)
 			if err != nil {
 				return elicitedOp{}, err

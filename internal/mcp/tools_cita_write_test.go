@@ -551,3 +551,95 @@ func TestAppointmentsBookRetryWithoutTheAnswerNamesTheCLICommand(t *testing.T) {
 		t.Errorf("a cancellation of the elicitation sent a booking: %d", f.bookingCount())
 	}
 }
+
+// TestAppointmentsBookRetryAfterProfileChangeSendsNothingAndAsksAgain
+// (JD-A-002): the elicited snapshot includes the resolved person fields, so a
+// profile edited between the preview the person saw and the honored retry
+// cannot be sent unconfirmed: the retry is a fresh first pass, nothing is
+// sent, and the person is asked again with the new summary.
+func TestAppointmentsBookRetryAfterProfileChangeSendsNothingAndAsksAgain(t *testing.T) {
+	f := newCitaWriteFixture(t)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ALICANTE_BASE_URL_CITA", f.srv.URL)
+	profilePath := citaWriteProfile(t)
+	a := app.New("test",
+		app.WithProfilesPath(profilePath),
+		app.WithClock(func() time.Time { return time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC) }),
+	)
+	session := tramitarServerOverPipes(t, a, tramitarManualElicitingClient(t))
+	args := citaWriteArgs()
+	first, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "appointments_book", Arguments: args})
+	if err != nil {
+		t.Fatalf("tools/call (first pass): %v", err)
+	}
+	if !first.NeedsInput() || first.RequestState == "" {
+		t.Fatalf("the first pass did not ask the elicitation: %+v", first)
+	}
+	firstParams, ok := first.InputRequests[appointmentsElicitationID].(*mcp.ElicitParams)
+	if !ok {
+		t.Fatalf("the first input request is not the confirm elicitation: %+v", first.InputRequests)
+	}
+	body := "[[profiles]]\n" +
+		"name = \"persona\"\n" +
+		"document = \"87654321X\"\n" +
+		"given_name = \"Persona\"\n" +
+		"family_name = \"Prueba\"\n" +
+		"phone = \"965123123\"\n" +
+		"email = \"persona@ejemplo.es\"\n"
+	if err := os.WriteFile(profilePath, []byte(body), 0o600); err != nil {
+		t.Fatalf("editing the profiles file: %v", err)
+	}
+	retry, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "appointments_book",
+		Arguments: args,
+		InputResponses: mcp.InputResponseMap{
+			appointmentsElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: first.RequestState,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (retry after profile change): %v", err)
+	}
+	if f.bookingCount() != 0 {
+		t.Fatalf("the retry sent a booking with the edited profile: %d", f.bookingCount())
+	}
+	if !retry.NeedsInput() || len(retry.InputRequests) != 1 {
+		t.Fatalf("the retry with an edited profile was not a fresh first pass: %+v", retry)
+	}
+	if retry.RequestState == "" || retry.RequestState == first.RequestState {
+		t.Errorf("the fresh first pass did not mint its own token: %q", retry.RequestState)
+	}
+	retryParams, ok := retry.InputRequests[appointmentsElicitationID].(*mcp.ElicitParams)
+	if !ok {
+		t.Fatalf("the retry input request is not the confirm elicitation: %+v", retry.InputRequests)
+	}
+	if retryParams.Message == firstParams.Message {
+		t.Errorf("the new summary did not change with the edited profile: %q", retryParams.Message)
+	}
+	if !strings.Contains(retryParams.Message, "***321X*") {
+		t.Errorf("the new summary does not carry the edited document mask: %q", retryParams.Message)
+	}
+}
+
+// TestAppointmentsBookNormalisesTheServiceTokenLikeTheCLI (JD-A-003): the
+// MCP reader applies the same trim and upper-case as parseServiceToken in the
+// CLI, so "r-a" books the same gestión the CLI books.
+func TestAppointmentsBookNormalisesTheServiceTokenLikeTheCLI(t *testing.T) {
+	f := newCitaWriteFixture(t)
+	var records []elicitationRecord
+	client := tramitarElicitingClient(t, "accept", map[string]any{"confirm": true}, &records)
+	session := tramitarServerOverPipes(t, newCitaWriteApp(t, f), client)
+	args := citaWriteArgs()
+	args["service"] = " r-a "
+	text := tramitarCall(t, session, "appointments_book", args)
+	if f.bookingCount() != 1 {
+		t.Fatalf("the lower-case service token sent %d requests, want exactly one:\n%s", f.bookingCount(), text)
+	}
+	if len(records) != 1 {
+		t.Fatalf("the client got %d elicitations, want exactly one", len(records))
+	}
+	if !strings.Contains(records[0].message, "R-A") {
+		t.Errorf("the elicitation summary does not name the normalised R-A: %q", records[0].message)
+	}
+}

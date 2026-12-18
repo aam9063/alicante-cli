@@ -82,11 +82,11 @@ func TestTheOposicionPromptSaysTheHistoryIsObserved(t *testing.T) {
 	}
 }
 
-// TestTheCitaPromptSaysThePersonBooksWithConfirm (S6, owner decision
+// TestTheCitaPromptSaysTheWritesAskByElicitation (S6, owner decision
 // 2026-12-18): the template says the cita writes ask the person by
 // elicitation, never take a confirm from the agent, and name the CLI command
 // when the client has no elicitation.
-func TestTheCitaPromptSaysThePersonBooksWithConfirm(t *testing.T) {
+func TestTheCitaPromptSaysTheWritesAskByElicitation(t *testing.T) {
 	got := getPromptText(t, testRegistry(t), "cita_preparar", map[string]string{"gestion": "la renovación del padrón"})
 	if got != citaPromptRendered {
 		t.Errorf("the rendered prompt is not the pinned template:\ngot:\n%s\n\nwant:\n%s", got, citaPromptRendered)
