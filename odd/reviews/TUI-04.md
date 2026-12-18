@@ -25,6 +25,9 @@ antes de la ronda de correcciones; repetido antes del PR).
 
 **Aprobado tras corregir. Listo para mergear.** La revisión adversarial
 encontró un defecto material medio y dos nimiedades; no hay BLOCKER/CRITICAL.
+
+## Hallazgos
+
 Los hallazgos corregidos y verificados en la ronda 2:
 
 - **JD-A-001 (MEDIUM, corregido)** — `cmd/alicante/screens_test.go` tenía un
