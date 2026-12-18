@@ -133,8 +133,11 @@ const (
 )
 
 // sesMsg carries one answer of the seam back to the model. seq is the screen
-// generation that started the call, so an answer that arrives after the
-// person left that screen is dropped instead of landing on another one.
+// generation that started the call: any answer that arrives under a newer
+// generation — the person left the screen, or the screen was opened again —
+// is dropped instead of landing on another one. openTramitar bumps the
+// generation itself, so the drop also holds for an answer that arrives
+// between leaving the screen and opening it again (JD-A-005).
 type sesMsg struct {
 	seq    int
 	kind   sesKind
@@ -174,18 +177,37 @@ func (m *homeModel) isTramitarRow(key string) bool {
 // openTramitar opens the tramitar session screen for the `tramitar` row (or
 // its search hit): the screen starts at the catalog of trámites, honestly,
 // and it holds the session it starts. A re-entry starts again at the
-// catalog: a session a previous visit opened keeps living on the machine
-// and the CLI still reaches it by its identifier, so the screen does not
-// pretend to own it.
+// catalog: a session a previous visit opened keeps living on the machine —
+// the screen names it in a note with the CLI commands that consult it or
+// close it, because hiding it would let its TTL run in silence (JD-A-006).
 func (m *homeModel) openTramitar() tea.Cmd {
+	previous := m.sesID
 	m.push()
+	// The explicit bump of the screen generation (push already raises it)
+	// pins the guard of sesMsg: an answer of a previous visit is dropped,
+	// even if it arrives after this screen has opened again (JD-A-005).
+	m.loadSeq++
 	m.view = viewSession
 	m.sesStage = sesCatalog
 	m.cursor, m.offset = 0, 0
 	m.sesLoading, m.sesErr, m.sesNote, m.sesAction = false, "", "", ""
 	m.sesStatus, m.sesID, m.sesLiveURL = app.TramitarStatusResult{}, "", ""
+	m.sesPrevNote = sessionPreviousNote(previous)
 	m.closeSessionPrompt()
 	return m.loadSessionCatalog()
+}
+
+// sessionPreviousNote is the honest line of a re-entry when a previous
+// visit left a session behind: the identifier survives the visit, so the
+// note names the CLI commands that consult it or close it. Without one
+// there is nothing to say (JD-A-006).
+func sessionPreviousNote(id string) string {
+	if id == "" {
+		return ""
+	}
+	return "De una visita anterior quedó la sesión " + id + ", que puede seguir viva: " +
+		"consúltala con `alicante procedures do status " + id + "` o ciérrala con " +
+		"`alicante procedures do close " + id + "` (si no, caduca sola)."
 }
 
 // loadSessionCatalog reads the catalog of trámites through the seam.
@@ -377,9 +399,12 @@ func (m *homeModel) sessionKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch msg.String() {
-	case "r":
+	case "s":
+		// The keys say what the footer shows (JD-A-001): s refreshes the
+		// status, r opens the fill prompt (f stays as its alias), p the
+		// click prompt, c takes the capture and x asks before closing.
 		return m, m.sesStatusCmd()
-	case "f":
+	case "r", "f":
 		m.sesPrompt = sesPromptField
 		m.sesBuf = nil
 		return m, nil
@@ -542,6 +567,9 @@ func (m *homeModel) sessionView() string {
 // selectable line per trámite, with the cursor row it points at.
 func (m *homeModel) sessionCatalogBody(body []string) ([]string, int) {
 	cursorRow := 0
+	if m.sesPrevNote != "" {
+		body = append(body, "  "+m.sesPrevNote)
+	}
 	if m.sesNote != "" {
 		body = append(body, "  "+m.sesNote)
 	}

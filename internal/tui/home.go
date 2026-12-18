@@ -106,9 +106,13 @@ type homeModel struct {
 	sesStatus  app.TramitarStatusResult
 	sesID      string
 	sesLiveURL string
-	sesPrompt  sesPrompt
-	sesBuf     []rune
-	sesRef     string
+	// sesPrevNote is the one-line note of a session a previous visit of the
+	// screen left behind (JD-A-006): it names the session and the CLI
+	// commands that consult or close it.
+	sesPrevNote string
+	sesPrompt   sesPrompt
+	sesBuf      []rune
+	sesRef      string
 }
 
 // Option tunes the home screen.
