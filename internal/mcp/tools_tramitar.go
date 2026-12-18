@@ -241,7 +241,36 @@ func toolTramitarClick(a *app.App) Tool {
 		}),
 		Mutating:       true,
 		SessionHandler: tramitarClickHandler(a),
+		sessionArgs: func(raw json.RawMessage) error {
+			_, err := tramitarClickArgs(raw)
+			return err
+		},
 	}
+}
+
+// tramitarClickArgs validates and reads the arguments of the click: the
+// same reader on the first pass and on a retry. The server runs it on a
+// retry before consuming the pending elicitation (JD-A-R2-002), so an
+// invalid-argument retry answers its usage error without burning the
+// confirmation the person already gave; the valid retry with the same
+// state token still presses once. A confirm of the agent is refused here
+// as unknown, whatever its value (S2, S7).
+func tramitarClickArgs(raw json.RawMessage) (app.TramitarClickQuery, error) {
+	av, err := decodeArgs(raw)
+	if err != nil {
+		return app.TramitarClickQuery{}, err
+	}
+	if err := av.check("session", "text"); err != nil {
+		return app.TramitarClickQuery{}, err
+	}
+	q := app.TramitarClickQuery{}
+	if q.Session, err = readRequiredString(av, "session"); err != nil {
+		return app.TramitarClickQuery{}, err
+	}
+	if q.Text, err = readRequiredString(av, "text"); err != nil {
+		return app.TramitarClickQuery{}, err
+	}
+	return q, nil
 }
 
 // tramitarClickHandler is the session handler of the click: the sí of the
@@ -269,20 +298,8 @@ func toolTramitarClick(a *app.App) Tool {
 // decides nothing of the policy.
 func tramitarClickHandler(a *app.App) SessionHandler {
 	return func(ctx context.Context, raw json.RawMessage, call CallSession) (ToolResult, error) {
-		av, err := decodeArgs(raw)
+		q, err := tramitarClickArgs(raw)
 		if err != nil {
-			return errorResult(err), nil
-		}
-		// Known arguments are session and text only: a confirm of the agent
-		// is refused as unknown, whatever its value.
-		if err := av.check("session", "text"); err != nil {
-			return errorResult(err), nil
-		}
-		q := app.TramitarClickQuery{}
-		if q.Session, err = readRequiredString(av, "session"); err != nil {
-			return errorResult(err), nil
-		}
-		if q.Text, err = readRequiredString(av, "text"); err != nil {
 			return errorResult(err), nil
 		}
 		// A retry after an input-required answer: the elicitation is already
@@ -318,7 +335,7 @@ func tramitarClickHandler(a *app.App) SessionHandler {
 			if call.Session == nil || !call.Session.SupportsElicitation() {
 				return errorResult(errs.Newf(errs.TypeConfirmationRequired,
 					"El botón «%s» presenta el trámite y hace falta el sí de la persona, pero tu cliente MCP no soporta la elicitation. Pídele que ejecute en la CLI: alicante procedures do click %s %s --confirm (tras revisar lo que se va a presentar). %s",
-					q.Text, q.Session, q.Text, e.Message)), nil
+					q.Text, q.Session, cliQuote(q.Text), e.Message)), nil
 			}
 			// The input-required answer of SEP-2322: the elicitation travels
 			// as an input request and the retry brings the answer; the
@@ -350,7 +367,7 @@ func tramitarClickAfterElicitation(ctx context.Context, a *app.App, call CallSes
 		// is pressed, and the answer asks for the CLI command of the person.
 		return errorResult(errs.Newf(errs.TypeConfirmationRequired,
 			"El botón «%s» presenta el trámite, pero la respuesta de la elicitation no llegó con la llamada repetida. Pídele a la persona que ejecute en la CLI: alicante procedures do click %s %s --confirm.",
-			q.Text, q.Session, q.Text)), nil
+			q.Text, q.Session, cliQuote(q.Text))), nil
 	}
 	if el.Action == "accept" {
 		if confirm, ok := el.Content["confirm"].(bool); ok && confirm {
@@ -386,7 +403,19 @@ func tramitarElicitationMessage(session, text, refusedMessage string) string {
 	if path := capturePathOf(refusedMessage); path != "" {
 		message += " (" + path + ")"
 	}
-	return message + ". Marca confirm solo tras el sí de la persona; si lo prefiere, ella lo hace desde la CLI: alicante procedures do click " + session + " " + text + " --confirm."
+	return message + ". Marca confirm solo tras el sí de la persona; si lo prefiere, ella lo hace desde la CLI: alicante procedures do click " + session + " " + cliQuote(text) + " --confirm."
+}
+
+// cliQuote renders one argument of the CLI command the messages suggest,
+// quoted when it carries spaces so the command can be pasted as it is
+// (JD-A-R2-003): `alicante procedures do click <sesión> 'Presentar
+// solicitud' --confirm`. A label without spaces travels as it is; the
+// session id never needs quoting (it is 32 hex characters).
+func cliQuote(text string) string {
+	if strings.Contains(text, " ") {
+		return "'" + text + "'"
+	}
+	return text
 }
 
 // capturePathOf extracts the path of the capture the refusal named

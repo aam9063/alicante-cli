@@ -167,7 +167,16 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 	}
 	// The identity of the page before the click: the page is a sede page
 	// here (GuardClick refused anything else), so this DOM read is the
-	// policy's to allow. The URL alone is not a verdict (JD-A-003).
+	// policy's to allow. The URL alone is not a verdict (JD-A-003). The
+	// sub-second window between GuardClick and this probe is closed the
+	// same way the reads of Fields and Buttons close theirs (TRAMITA-04,
+	// JD-A-R2-001): the URL is re-classified at the moment of the read, and
+	// a page that navigated to an identification screen or out of the sede
+	// is not read — the typed error comes back with nothing pressed.
+	beforeURL, err := s.guardSedeReadNow()
+	if err != nil {
+		return false, err
+	}
 	before, err := runJS[*pageSignature](s.ctx, signatureJS)
 	if err != nil {
 		return false, s.browserGone(err)
@@ -205,7 +214,18 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 	defer waitCancel()
 	_, _ = runJS[bool](waitCtx, settleJS)
 	// The identity of the page after the click, read on the sede page it
-	// landed on: URL and text signature together (JD-A-003).
+	// landed on: URL and text signature together (JD-A-003). The settle
+	// wait is another window in which a navigation must not be read
+	// (TRAMITA-04, JD-A-R2-001): the URL is re-classified at the moment of
+	// the read. The press already happened, so the verdict of a click that
+	// left the sede stays the one above: a change.
+	afterURL, err := chromedp.Run(s.ctx, chromedp.Location())
+	if err != nil {
+		return false, s.browserGone(err)
+	}
+	if tramitar.ClassifyURL(afterURL, s.sede) != tramitar.URLSede {
+		return true, nil
+	}
 	after, err := runJS[*pageSignature](s.ctx, signatureJS)
 	if err != nil {
 		return false, s.browserGone(err)
@@ -215,7 +235,7 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 		// the honest verdict is a change.
 		return true, nil
 	}
-	before.URL, after.URL = url, current
+	before.URL, after.URL = beforeURL, afterURL
 	return *before != *after, nil
 }
 

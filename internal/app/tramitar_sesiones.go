@@ -485,6 +485,21 @@ func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSes
 // cannot be read (JD-A-005): the endpoint a local browser publishes in its
 // DevToolsActivePort file is a ws/wss URL on the loopback of this machine;
 // anything else was attached from outside and is not this CLI's to stop.
+//
+// The tradeoff, spelled out (RES-01): a loopback endpoint is only proof of
+// where a local browser publishes its endpoint, never of who opened it — a
+// corrupt record whose connection file names ws://127.0.0.1:… may equally
+// be a `cdp` session the person pointed at her own loopback browser (the
+// provider was cdp, the ficha is unreadable, and the endpoint looks local).
+// The cleanup of such a record terminates that browser too. It is accepted
+// on purpose, in favour of safeguard 7: the record is already unreadable
+// and the cleanup deletes the 0600 connection file with the directory, so
+// after it nothing could stop that browser any more — an orphaned Chrome
+// holding the session's page would survive its own record. The tradeoff is
+// bounded both ways: only a loopback endpoint (the one shape a local
+// browser publishes, never reachable from outside) leads to a Terminate,
+// and only a record that cannot be read takes this path — a readable
+// record stops exactly the provider it names.
 func tramitarStoredProviderOf(connPath string) string {
 	raw, err := os.ReadFile(connPath)
 	if err != nil {
