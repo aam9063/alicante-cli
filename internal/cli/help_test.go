@@ -106,7 +106,13 @@ func TestGoldenCommandHelp(t *testing.T) {
 // finished, and this test fails. The root itself and the help command are the
 // only exceptions: the root is the index, and the help command is the index
 // presenter named in the footer hint.
+//
+// The loop types every row bare, and a few rows (zbe, grua) open the local
+// SQLite index through internal/app; the data and config dirs are pinned to
+// temp dirs so the test never opens the owner's real database.
 func TestEveryVisibleCommandHasGroupAndIndexRow(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	root := New("0.1.0")
 	indexed := rowKeys()
 	visit := func(c *cobra.Command) {
