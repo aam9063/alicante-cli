@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -40,5 +41,66 @@ func TestMainDebugStderrNeverStdout(t *testing.T) {
 	}
 	if !strings.Contains(debugErr.String(), "debug: alicante 0.1.0-test: argv [help]") {
 		t.Errorf("stderr %q does not carry the startup debug line", debugErr.String())
+	}
+}
+
+// TestMainDebugRedactsSecretFlags pins the redaction of JD-A-001: the
+// startup debug line repeats the argv, so a secret flag value — the MCP
+// bearer token of `mcp --http --token …` — must never reach stderr. Both
+// flag forms are covered: the separated value and the inline one. With the
+// variable off, nothing is written at all (the stderr of today stays byte
+// for byte empty on a successful run).
+func TestMainDebugRedactsSecretFlags(t *testing.T) {
+	for _, args := range [][]string{
+		{"mcp", "--http", "--token", "S3CR3T"},
+		{"mcp", "--http", "--token=S3CR3T"},
+	} {
+		t.Setenv("ALICANTE_DEBUG", "1")
+		var (
+			debugOut, debugErr bytes.Buffer
+			plainOut, plainErr bytes.Buffer
+		)
+		if code := Main("0.1.0-test", args, &debugOut, &debugErr); code == 0 {
+			t.Fatalf("alicante %v: unexpected exit 0 without the token flag set up", args)
+		}
+		if strings.Contains(debugErr.String(), "S3CR3T") {
+			t.Errorf("alicante %v: stderr leaks the token: %s", args, debugErr.String())
+		}
+		if !strings.Contains(debugErr.String(), "--token ***") && !strings.Contains(debugErr.String(), "--token=***") {
+			t.Errorf("alicante %v: stderr does not mask the token: %s", args, debugErr.String())
+		}
+		os.Unsetenv("ALICANTE_DEBUG")
+		if code := Main("0.1.0-test", args, &plainOut, &plainErr); code == 0 {
+			t.Fatalf("alicante %v without debug: unexpected exit 0", args)
+		}
+		if strings.Contains(plainErr.String(), "S3CR3T") {
+			t.Errorf("alicante %v without debug: stderr leaks the token: %s", args, plainErr.String())
+		}
+	}
+}
+
+// TestRedactArgvMasksSecretFlagValues pins the helper the startup debug line
+// walks the argv through: the value that follows a secret flag (separated or
+// inline) becomes `***`, any other argument travels untouched.
+func TestRedactArgvMasksSecretFlagValues(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"token separated", []string{"mcp", "--http", "--token", "S3CR3T"}, []string{"mcp", "--http", "--token", "***"}},
+		{"token inline", []string{"mcp", "--http", "--token=S3CR3T"}, []string{"mcp", "--http", "--token=***"}},
+		{"token last with nothing after", []string{"mcp", "--token"}, []string{"mcp", "--token"}},
+		{"secret named flag inline", []string{"do", "--api-key=abc"}, []string{"do", "--api-key=***"}},
+		{"password named flag separated", []string{"x", "--password", "p4ss"}, []string{"x", "--password", "***"}},
+		{"ordinary flags untouched", []string{"recycling", "--offline", "--limit=5"}, []string{"recycling", "--offline", "--limit=5"}},
+		{"empty argv", nil, []string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := redactArgv(tc.args)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("redactArgv(%q) = %q, want %q", tc.args, got, tc.want)
+			}
+		})
 	}
 }

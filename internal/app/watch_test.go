@@ -1476,6 +1476,25 @@ func TestWatchSportsGrantProbeAnswersTheHubAndTheRows(t *testing.T) {
 	}
 }
 
+// TestWatchSportsDigestSingularizesOneEntry pins the Spanish pluralization
+// of the digest title (JD-A-003): a set with a single entry says «1 entrada»,
+// not «1 entradas».
+func TestWatchSportsDigestSingularizesOneEntry(t *testing.T) {
+	digest := sportsWithDigest("Catálogo de actividades deportivas", "https://example.invalid/catalogo", []watch.Entry{
+		{ID: "a", State: "fisicas", Title: "Actividad A", URL: "https://example.invalid/a"},
+	})[0]
+	if want := "Catálogo de actividades deportivas · 1 entrada"; digest.Title != want {
+		t.Errorf("digest title = %q, want %q", digest.Title, want)
+	}
+	digestMany := sportsWithDigest("Catálogo de actividades deportivas", "https://example.invalid/catalogo", []watch.Entry{
+		{ID: "a", State: "fisicas", Title: "Actividad A", URL: "https://example.invalid/a"},
+		{ID: "b", State: "fisicas", Title: "Actividad B", URL: "https://example.invalid/b"},
+	})[0]
+	if want := "Catálogo de actividades deportivas · 2 entradas"; digestMany.Title != want {
+		t.Errorf("digest title = %q, want %q", digestMany.Title, want)
+	}
+}
+
 // TestWatchRunSportsDigestDeliversAMidListChange pins the digest anchor with
 // the engine: a new activity added in the middle of the catalogue (the
 // normal case, appended by the page) changes entries[0] and delivers, while
@@ -1622,7 +1641,7 @@ func TestWatchEcopointRunDeliversWhenTheScheduleMoves(t *testing.T) {
 	if len(results) != 1 || !results[0].Changed || len(*events) != 1 {
 		t.Fatalf("the moved schedule delivered changed=%v events=%d, want the digest event", results[0].Changed, len(*events))
 	}
-	if e := (*events)[0]; !strings.Contains(e.Title, "entradas") {
-		t.Errorf("event title = %q, want the digest title with the count", e.Title)
+	if e := (*events)[0]; !strings.Contains(e.Title, "1 entrada") || strings.Contains(e.Title, "entradas") {
+		t.Errorf("event title = %q, want the digest title with the singular count (the subject «elche» narrows the set to one location)", e.Title)
 	}
 }

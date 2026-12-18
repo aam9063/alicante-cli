@@ -1558,12 +1558,41 @@ func TestHousingPromotionsServesOnBothPaths(t *testing.T) {
 	}
 	rowOut, rowErr, _ := runMain("housing", "promotions", "--json")
 	aliasOut, aliasErr, code := runMain("vivienda", "promociones", "--json")
-	if rowOut != aliasOut || rowErr != aliasErr {
-		t.Errorf("the Spanish alias does not answer the same as the English row")
-	}
 	if code != 0 {
 		t.Fatalf("vivienda promociones --json: exit %d, stderr %q", code, aliasErr)
 	}
+	// The two envelopes must answer the same, except for age_seconds: the
+	// freshness age is computed from the wall clock at serve time (JD-A-002,
+	// a pre-existing flake surfaced by the review), so two runs a moment
+	// apart legitimately differ there. retrieved_at is the review stamp of
+	// the repository data, not a fetch, so it stays compared.
+	if rowErr != aliasErr {
+		t.Errorf("the Spanish alias does not answer the same stderr as the English row")
+	}
+	if jsonWithoutAgeSeconds(t, rowOut) != jsonWithoutAgeSeconds(t, aliasOut) {
+		t.Errorf("the Spanish alias does not answer the same --json as the English row")
+	}
+}
+
+// jsonWithoutAgeSeconds parses a §6.1 envelope and renders it back with
+// meta.age_seconds removed, so two serves on different wall-clock ticks
+// compare equal outside the freshness field that legitimately differs.
+func jsonWithoutAgeSeconds(t *testing.T, raw string) string {
+	t.Helper()
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &envelope); err != nil {
+		t.Fatalf("--json stdout is not an envelope: %v\n%s", err, raw)
+	}
+	var metaFields map[string]json.RawMessage
+	if err := json.Unmarshal(envelope["meta"], &metaFields); err != nil {
+		t.Fatalf("meta is not an object: %v", err)
+	}
+	delete(metaFields, "age_seconds")
+	cleaned, err := json.Marshal(metaFields)
+	if err != nil {
+		t.Fatalf("re-encoding meta: %v", err)
+	}
+	return string(cleaned) + "|" + string(envelope["data"])
 }
 
 // TestHousingPromotionsJSONEnvelopeCarriesTheContract: with --json the

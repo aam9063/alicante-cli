@@ -1354,10 +1354,16 @@ func sportsWithDigest(label, url string, entries []watch.Entry) []watch.Entry {
 	}
 	sort.Strings(ids)
 	sum := sha256.Sum256([]byte(strings.Join(ids, "\n")))
+	// The digest title counts the set in Spanish (JD-A-003): one entry is
+	// «1 entrada», the plural stays «N entradas».
+	count := fmt.Sprintf("%d entradas", len(entries))
+	if len(entries) == 1 {
+		count = "1 entrada"
+	}
 	digest := watch.Entry{
 		ID:    "resumen",
 		State: fmt.Sprintf("%d|%x", len(entries), sum[:8]),
-		Title: fmt.Sprintf("%s · %d entradas", label, len(entries)),
+		Title: label + " · " + count,
 		URL:   url,
 	}
 	out := make([]watch.Entry, 0, len(entries)+1)
