@@ -138,7 +138,9 @@ func (s *Session) Phase() (tramitar.Phase, error) {
 
 // Fields reads the editable fields of the current page live. On an
 // identification or outside page GuardRead refuses the read
-// (person_action_required / outside_sede).
+// (person_action_required / outside_sede). The URL is re-classified at the
+// moment of the read (TRAMITA-04, JD-A-R2-001): the guard runs on the URL
+// as it is now, not on the verdict of an instant ago.
 func (s *Session) Fields() ([]Field, error) {
 	if err := s.alive(); err != nil {
 		return nil, err
@@ -172,7 +174,9 @@ func (s *Session) Fields() ([]Field, error) {
 
 // Buttons reads the visible buttons of the current page (button elements and
 // submit inputs), with the label the person sees. On an identification or
-// outside page GuardRead refuses the read.
+// outside page GuardRead refuses the read. The URL is re-classified at the
+// moment of the read (TRAMITA-04, JD-A-R2-001), the same window Fields
+// closes.
 func (s *Session) Buttons() ([]Button, error) {
 	if err := s.alive(); err != nil {
 		return nil, err
@@ -193,6 +197,31 @@ func (s *Session) Buttons() ([]Button, error) {
 		out = append(out, Button{Label: label, Ref: fmt.Sprintf("b%d", i)})
 	}
 	return out, nil
+}
+
+// guardSedeRead re-classifies a URL at the moment of a DOM read
+// (TRAMITA-04, JD-A-R2-001): the guards of an action ran on the URL of an
+// instant ago, and a page that navigated in the sub-second window since —
+// to a Cl@ve identification screen, or out of the sede — must not be read.
+// The decision is the policy's own guard, so the typed error is the one it
+// always answers (person_action_required for identification, outside_sede
+// for outside), never a local copy of it.
+func (s *Session) guardSedeRead(rawURL string) error {
+	return tramitar.GuardRead(rawURL, s.sede)
+}
+
+// guardSedeReadNow reads the URL of the page as it is right now and
+// re-classifies it for a DOM read: the caller evaluates no script until
+// this guard passes. The fresh URL comes back for the caller's bookkeeping.
+func (s *Session) guardSedeReadNow() (string, error) {
+	url, err := chromedp.Run(s.ctx, chromedp.Location())
+	if err != nil {
+		return "", s.browserGone(err)
+	}
+	if err := s.guardSedeRead(url); err != nil {
+		return "", err
+	}
+	return url, nil
 }
 
 // domField mirrors one row of fieldsJS; the JSON keys are fixed by the script.

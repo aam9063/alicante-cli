@@ -180,13 +180,20 @@ func TestRunHTTPRefusesAMalformedAddressWithoutASocket(t *testing.T) {
 // at cleanup, which shuts the server down gracefully.
 func serverOverHTTP(t *testing.T, diag *strings.Builder, token string) string {
 	t.Helper()
+	return serverOverHTTPRegistry(t, diag, token, registryForFixtures(t))
+}
+
+// serverOverHTTPRegistry is serverOverHTTP for a registry the test built
+// (the tramitar tests of the stateless retry serve their own fixture).
+func serverOverHTTPRegistry(t *testing.T, diag *strings.Builder, token string, r *Registry) string {
+	t.Helper()
 	addr := net.JoinHostPort("127.0.0.1", itoa(freePort(t)))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		if _, err := RunHTTP(ctx, registryForFixtures(t), "test", HTTPOptions{
+		if _, err := RunHTTP(ctx, r, "test", HTTPOptions{
 			Addr:  addr,
 			Token: token,
 			Diag:  diag,

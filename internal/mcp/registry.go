@@ -65,11 +65,14 @@ type CallSession struct {
 	// checks its support before asking anything.
 	Session ToolSession
 	// InputResponses carries the fulfilled input requests of a retry, and
-	// it is populated only when the retry matched the pending one-shot
-	// elicitation of the same session and state token: the server enforces
-	// it, so a first call that arrives with answers of its own, a replayed
-	// retry or another session's state reaches the handler as a fresh
-	// first pass with none.
+	// it is populated only when the retry echoed the pending one-shot
+	// elicitation's state token, the one this server issued with its
+	// input-required answer: the server enforces it, so a first call that
+	// arrives with answers of its own, a replayed retry or a forged state
+	// reaches the handler as a fresh first pass with none. The token alone
+	// is the key, so the retry is honored on the stateless HTTP transport
+	// too, where it arrives on another POST with no session identity
+	// (JD-A-R2-001).
 	InputResponses mcp.InputResponseMap
 	// RequestState is the state the handler put in its input-required
 	// answer — its informational context, the refusal that names the
@@ -101,6 +104,14 @@ type Tool struct {
 	// receives the client session of the call (MCP-04): only the tramitar
 	// tools set it, for the elicitation of the person.
 	SessionHandler SessionHandler
+	// sessionArgs validates the arguments of a session tool with the same
+	// shared reader its SessionHandler runs. The server runs it on a retry
+	// — a call that arrives with input responses — before consuming the
+	// pending elicitation, so an invalid-argument retry does not burn the
+	// confirmation the person already gave (JD-A-R2-002): the valid retry
+	// with the same state token still presses once. Only the session
+	// tools set it; nil means there is nothing to pre-validate.
+	sessionArgs func(args json.RawMessage) error
 }
 
 // Option configures the registry in tests and the server builder.

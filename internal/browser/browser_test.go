@@ -358,3 +358,23 @@ func TestTempProfileRemovedOnClose(t *testing.T) {
 		t.Fatalf("Close must not remove a caller-given WorkDir: %v", err)
 	}
 }
+
+// TestGuardSedeReadDecidesAtTheMomentOfTheRead pins the read-time
+// re-classification of TRAMITA-04 JD-A-R2-001 (RES-01): the helper that
+// guards every DOM read — the signature probes before and after a click —
+// decides with the URL of the moment, not with the verdict of an instant
+// ago: a sede page may be read, a Cl@ve identification screen is
+// person_action_required (3) and anything outside the sede is outside_sede
+// (2). The Session is built bare: the decision needs no browser.
+func TestGuardSedeReadDecidesAtTheMomentOfTheRead(t *testing.T) {
+	s := &Session{sede: []string{"sede.ejemplo.es"}}
+	if err := s.guardSedeRead("https://sede.ejemplo.es/form"); err != nil {
+		t.Errorf("a sede page must stay readable, got %v", err)
+	}
+	err := s.guardSedeRead("https://clave.gob.es/entrada")
+	errType(t, err, errs.TypePersonActionRequired, 3)
+	err = s.guardSedeRead("https://otro.ejemplo.es/form")
+	errType(t, err, errs.TypeOutsideSede, 2)
+	err = s.guardSedeRead("https://sede.ejemplo.es/autofirma")
+	errType(t, err, errs.TypePersonActionRequired, 3)
+}

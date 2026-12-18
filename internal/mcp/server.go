@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 
@@ -221,16 +220,29 @@ func serverInstructions(r *Registry) string {
 // the person (MCP-04).
 func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		// A retry is honored only when it matches the pending one-shot
-		// elicitation of this session and the state token this server
-		// generated: any other call that arrives with input responses — a
-		// first call that never saw the input-required answer, a replayed
-		// retry, the state of another session — is served as a fresh first
-		// pass and sees no answers at all.
+		// A retry is honored only when it echoes the state token this server
+		// generated with its input-required answer: any other call that
+		// arrives with input responses — a first call that never saw the
+		// input-required answer, a replayed retry, a forged state — is
+		// served as a fresh first pass and sees no answers at all. The
+		// token alone is the key, so the retry is honored on the stateless
+		// HTTP transport too, where it arrives on another POST with no
+		// session identity (JD-A-R2-001).
 		var inputResponses mcp.InputResponseMap
 		var state string
 		if t.SessionHandler != nil && len(req.Params.InputResponses) > 0 {
-			if pending, ok := tracker.take(callSessionKey(req), req.Params.RequestState); ok {
+			// The arguments are validated before the token is consumed
+			// (JD-A-R2-002): a retry with invalid arguments answers its
+			// usage error without burning the confirmation the person
+			// already gave, and the valid retry with the same token still
+			// presses once. The validation is the shared reader of the
+			// tool, the one its handler also runs.
+			if t.sessionArgs != nil {
+				if err := t.sessionArgs(req.Params.Arguments); err != nil {
+					return toolResultCall(errorResult(err)), nil
+				}
+			}
+			if pending, ok := tracker.take(req.Params.RequestState); ok {
 				inputResponses = req.Params.InputResponses
 				state = pending.context
 			}
@@ -258,7 +270,7 @@ func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 		if res.InputRequests != nil || res.RequestState != "" {
 			wireState := res.RequestState
 			if res.InputRequests != nil {
-				token, err := tracker.issue(callSessionKey(req), res.RequestState)
+				token, err := tracker.issue(res.RequestState)
 				if err != nil {
 					return nil, err
 				}
@@ -269,26 +281,17 @@ func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 				RequestState:  wireState,
 			}, nil
 		}
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{&mcp.TextContent{Text: res.Text}},
-			IsError: res.IsError,
-		}, nil
+		return toolResultCall(res), nil
 	}
 }
 
-// callSessionKey answers the stable key of the client session serving the
-// call, the session half of the pending-elicitation registry: the session
-// id when the transport assigns one, and the identity of the session
-// object itself over the stdio pipes, which carry none. Empty when the SDK
-// session is absent, which never matches anything.
-func callSessionKey(req *mcp.CallToolRequest) string {
-	if req.Session == nil {
-		return ""
+// toolResultCall converts one ToolResult into the SDK answer: the text of
+// the JSON contract as one content, and the IsError of the §6.3 envelope.
+func toolResultCall(res ToolResult) *mcp.CallToolResult {
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{&mcp.TextContent{Text: res.Text}},
+		IsError: res.IsError,
 	}
-	if id := req.Session.ID(); id != "" {
-		return id
-	}
-	return fmt.Sprintf("session-%p", req.Session)
 }
 
 // sdkToolSession adapts an SDK tool request to the ToolSession a session
