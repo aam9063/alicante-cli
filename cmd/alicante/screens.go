@@ -44,10 +44,18 @@ func screenLoader(a *app.App) tui.Loader {
 			return procedureCatalog(ctx, a)
 		case "normativa":
 			return regulationList(ctx, a)
+		case "urbanismo":
+			return urbanList(ctx, a)
 		case "oposiciones":
 			return jobList(ctx, a)
 		case "edictos":
 			return noticeList(ctx, a)
+		case "boletin":
+			return bulletinMenu(ctx, a)
+		case "noticias":
+			return newsList(ctx, a)
+		case "agenda":
+			return eventList(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -403,6 +411,400 @@ func noticeList(ctx context.Context, a *app.App) (tui.Node, error) {
 		n.Lines = append(n.Lines, "la fuente no devolvió edictos")
 	}
 	return n, nil
+}
+
+// urbanSlugPrefix is the prefix internal/app gives the id of an urban norm
+// (urban-<slug>): the slug is the ficha the contents page names, the one
+// `alicante urbanismo show SLUG` asks for. The composition root keeps its own
+// mirror because the use case does not export the constant.
+const urbanSlugPrefix = "urban-"
+
+// urbanGroupLabels are the names of the contents page sections, the group of
+// each row, keyed by the kind the section maps onto in ARRANQUE §4: the same
+// words the CLI prints for the group of a row.
+var urbanGroupLabels = map[model.RegulationKind]string{
+	model.KindOrdenanza:   "Ordenanzas",
+	model.KindInstruccion: "Instrucciones",
+	model.KindCriterioUrb: "Criterios interpretativos",
+}
+
+// regsKindLabels are the readable Spanish names of the kinds of a norm, the
+// same words the CLI prints for it.
+var regsKindLabels = map[model.RegulationKind]string{
+	model.KindOrdenanzaFiscal: "ordenanza fiscal",
+	model.KindOrdenanza:       "ordenanza",
+	model.KindReglamento:      "reglamento",
+	model.KindEstatutos:       "estatutos",
+	model.KindInstruccion:     "instrucción",
+	model.KindCriterioUrb:     "criterio urbanístico",
+	model.KindDecreto:         "decreto",
+	model.KindOtra:            "otra norma",
+}
+
+// regsSubkindLabels are the readable Spanish words of the subkinds the
+// sources answer, the same list the CLI renders.
+var regsSubkindLabels = map[string]string{
+	"impuesto":              "impuesto",
+	"tasa":                  "tasa",
+	"precio_publico":        "precio público",
+	"contribucion_especial": "contribución especial",
+}
+
+// urbanList lists the norms of the municipal urban planning contents page
+// (URB-01), each with its group and type as the CLI prints them and its
+// ficha one Enter away. The annotation the contents page writes after each
+// row travels to the ficha, and the P-05 notice says the BOP reference is
+// still unverified.
+func urbanList(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Urban(ctx, app.UrbanQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Urbanismo"}, err
+	}
+	n := tui.Node{Title: "Urbanismo · normas", Note: metaNote(res.Meta)}
+	for _, norm := range res.Norms {
+		row := norm
+		item := tui.Item{
+			Label: row.Title,
+			Hint:  fmt.Sprintf("grupo %s · tipo %s", urbanGroupLine(row.Kind), regsKindLabels[row.Kind]),
+		}
+		if slug := urbanSlug(row); slug != "" {
+			note := res.Notes[row.ID]
+			item.Next = func(ctx context.Context) (tui.Node, error) {
+				return urbanDetail(ctx, a, slug, note)
+			}
+		}
+		n.Items = append(n.Items, item)
+	}
+	if len(n.Items) == 0 {
+		n.Lines = append(n.Lines, "la fuente no devolvió normas urbanísticas")
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// urbanSlug is the ficha slug an id of the urban listing carries; empty when
+// the id does not carry the prefix, so the row stays a leaf instead of
+// inventing a ficha.
+func urbanSlug(norm model.Regulation) string {
+	if !strings.HasPrefix(norm.ID, urbanSlugPrefix) {
+		return ""
+	}
+	return strings.TrimPrefix(norm.ID, urbanSlugPrefix)
+}
+
+// urbanGroupLine is the group of a row: the section of the contents page the
+// kind came from. A kind outside the mapping is not answerable and names
+// itself, as in the CLI.
+func urbanGroupLine(kind model.RegulationKind) string {
+	if group, ok := urbanGroupLabels[kind]; ok {
+		return group
+	}
+	return string(kind)
+}
+
+// urbanDetail shows the ficha of one urban norm (URB-01): the type and area,
+// the publication reminder (P-05), the Clasificación, the responsable
+// service, the description, the last-update day and the official PDF — the
+// same facts the CLI show renders, plus the annotation the contents page
+// wrote after the row.
+func urbanDetail(ctx context.Context, a *app.App, slug, listingNote string) (tui.Node, error) {
+	res, err := a.UrbanShow(ctx, app.UrbanShowQuery{Slug: slug})
+	if err != nil {
+		return tui.Node{Title: slug}, err
+	}
+	norm := res.Norm
+	n := tui.Node{Title: norm.Title, Note: metaNote(res.Meta)}
+	if listingNote != "" {
+		n.Lines = append(n.Lines, listingNote)
+	}
+	n.Lines = append(n.Lines, regsTypeLine(norm), regsReference(norm))
+	if len(res.Areas) > 0 {
+		n.Lines = append(n.Lines, "Clasificación: "+spanishJoin(res.Areas))
+	}
+	if len(res.Services) > 0 {
+		n.Lines = append(n.Lines, "Servicio: "+spanishJoin(res.Services))
+	}
+	if res.Description != "" {
+		n.Lines = append(n.Lines, "Descripción: "+res.Description)
+	}
+	if res.LastUpdate != nil {
+		n.Lines = append(n.Lines, "Última actualización: "+spanishDay(res.LastUpdate.Time()))
+	}
+	if norm.PDFURL != nil {
+		n.Lines = append(n.Lines, *norm.PDFURL)
+	}
+	if res.Meta.Notice != nil {
+		n.Lines = append(n.Lines, "", *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// regsTypeLine renders the type of a norm as the CLI does: the kind, the
+// subtype when the taxonomy gives it and the area when the ficha carries one.
+func regsTypeLine(norm model.Regulation) string {
+	line := regsKindLabels[norm.Kind]
+	if norm.Subkind != nil {
+		if label, ok := regsSubkindLabels[*norm.Subkind]; ok {
+			line += " · " + label
+		} else {
+			line += " · " + *norm.Subkind
+		}
+	}
+	if norm.Area != nil {
+		line += " · área " + *norm.Area
+	}
+	return line
+}
+
+// spanishJoin writes a list of names the readable way: «a» for one, «a y b»
+// for two, «a, b y c» for more, the same words the CLI renders.
+func spanishJoin(names []string) string {
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return names[0]
+	case 2:
+		return names[0] + " y " + names[1]
+	default:
+		return strings.Join(names[:len(names)-1], ", ") + " y " + names[len(names)-1]
+	}
+}
+
+// bulletinMenu offers the three bulletins the use cases and the CLI drive:
+// the BOE and the DOGV of the day the use case defaults to, and the BOP
+// references the Ayuntamiento publishes in its own normativa.
+func bulletinMenu(_ context.Context, a *app.App) (tui.Node, error) {
+	n := tui.Node{Title: "Boletín · anuncios del Ayuntamiento"}
+	for _, boletin := range []string{"boe", "dogv", "bop"} {
+		name := boletin
+		item := tui.Item{Label: bulletinLabel(name), Hint: bulletinAPILabel(name)}
+		item.Next = func(ctx context.Context) (tui.Node, error) {
+			return bulletinEntries(ctx, a, name)
+		}
+		n.Items = append(n.Items, item)
+	}
+	return n, nil
+}
+
+// bulletinCount is the count phrase of the header with Spanish agreement:
+// one announcement is «1 anuncio», zero and more are «N anuncios».
+func bulletinCount(n int) string {
+	if n == 1 {
+		return "1 anuncio"
+	}
+	return fmt.Sprintf("%d anuncios", n)
+}
+
+// bulletinLabel is the name of each bulletin branch, the same header word
+// the CLI renders.
+func bulletinLabel(boletin string) string {
+	switch boletin {
+	case "dogv":
+		return "DOGV"
+	case "bop":
+		return "BOP"
+	}
+	return "BOE"
+}
+
+// bulletinAPILabel is the footer label of the API each branch reads.
+func bulletinAPILabel(boletin string) string {
+	switch boletin {
+	case "dogv":
+		return "API del DOGV (dogv.gva.es)"
+	case "bop":
+		return "referencias al BOP publicadas por el Ayuntamiento"
+	}
+	return "API de datos abiertos del BOE"
+}
+
+// bulletinEmptyWord is the noun of the empty-day sentence: the BOE serves
+// daily sumarios, the DOGV daily numbers.
+func bulletinEmptyWord(boletin string) string {
+	switch boletin {
+	case "dogv":
+		return "números consultados"
+	case "bop":
+		return "referencias publicadas por el Ayuntamiento"
+	}
+	return "sumarios consultados"
+}
+
+// bulletinEntries loads one bulletin branch and renders the facts the CLI
+// textual output renders: each announcement with its bulletin day, number,
+// kind and URL, the honest empty sentence, the meta note and the notice.
+func bulletinEntries(ctx context.Context, a *app.App, boletin string) (tui.Node, error) {
+	label := bulletinLabel(boletin)
+	q := app.BulletinQuery{Limit: listLimit}
+	var (
+		res app.BulletinResult
+		err error
+	)
+	switch boletin {
+	case "dogv":
+		res, err = a.BulletinDOGV(ctx, q)
+	case "bop":
+		res, err = a.BulletinBOP(ctx, q)
+	default:
+		res, err = a.BulletinBOE(ctx, q)
+	}
+	if err != nil {
+		return tui.Node{Title: label}, err
+	}
+	n := tui.Node{
+		Title: label + " · " + bulletinCount(len(res.Entries)) + " del Ayuntamiento",
+		Note:  metaNote(res.Meta),
+	}
+	for i, e := range res.Entries {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		boletinLine := "Boletín del " + e.Date.String()
+		if e.Number != nil {
+			boletinLine += " (nº " + *e.Number + ")"
+		}
+		n.Lines = append(n.Lines,
+			fmt.Sprintf("%d  %s", i+1, e.Title),
+			boletinLine+" · "+kindOrEmpty(e.Kind),
+			e.URL,
+		)
+	}
+	if len(res.Entries) == 0 {
+		n.Lines = append(n.Lines, "Sin anuncios del Ayuntamiento en los "+bulletinEmptyWord(boletin)+".")
+	}
+	if res.Meta.Notice != nil {
+		n.Lines = append(n.Lines, "", *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// kindOrEmpty renders the kind line: the section and epigraph the item
+// carries, or the neutral dash when the source gave none.
+func kindOrEmpty(kind *string) string {
+	if kind == nil || *kind == "" {
+		return "—"
+	}
+	return *kind
+}
+
+// newsList lists the news of the portal (PUB-01): each item with its title,
+// its publication day or the honest «Sin fecha de publicación», its
+// entradilla and its link, the meta note and the depth notice of the walk.
+func newsList(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.News(ctx, app.NewsQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Noticias"}, err
+	}
+	n := tui.Node{Title: "Noticias del Ayuntamiento", Note: metaNote(res.Meta)}
+	for i, item := range res.Items {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		when := "Sin fecha de publicación"
+		if item.PublishedAt != nil {
+			when = "Publicada el " + spanishDay(*item.PublishedAt)
+		}
+		n.Lines = append(n.Lines, item.Title, when)
+		if item.Summary != nil {
+			n.Lines = append(n.Lines, *item.Summary)
+		}
+		n.Lines = append(n.Lines, item.URL)
+	}
+	if len(res.Items) == 0 {
+		n.Lines = append(n.Lines, "la fuente no devolvió noticias")
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// eventList lists the municipal agenda (PUB-01): each event with its title,
+// its dates and hours as the page publishes them, its category, its
+// description and its link, with the meta note.
+func eventList(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Events(ctx, app.EventsQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Agenda"}, err
+	}
+	n := tui.Node{Title: "Agenda del Ayuntamiento", Note: metaNote(res.Meta)}
+	for i, event := range res.Events {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, event.Title)
+		if line := eventDateLine(event); line != "" {
+			n.Lines = append(n.Lines, line)
+		}
+		if event.Category != nil {
+			n.Lines = append(n.Lines, *event.Category)
+		}
+		if event.Description != nil {
+			n.Lines = append(n.Lines, *event.Description)
+		}
+		n.Lines = append(n.Lines, event.URL)
+	}
+	if len(res.Events) == 0 {
+		n.Lines = append(n.Lines, "la fuente no devolvió eventos")
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// eventDateLine renders the date range of an event as the page publishes it,
+// the same words the CLI prints: the day, or two days joined by «–», plus
+// the free-text hours when they are there.
+func eventDateLine(event model.Event) string {
+	line := ""
+	switch {
+	case event.StartsAt != nil && event.EndsAt != nil:
+		line = spanishDay(*event.StartsAt)
+		if !sameCalendarDay(*event.StartsAt, *event.EndsAt) {
+			line += " – " + spanishDay(*event.EndsAt)
+		}
+	case event.StartsAt != nil:
+		line = spanishDay(*event.StartsAt)
+	case event.EndsAt != nil:
+		line = spanishDay(*event.EndsAt)
+	}
+	hours := ""
+	switch {
+	case event.StartTime != nil && event.EndTime != nil:
+		hours = *event.StartTime + " " + *event.EndTime
+	case event.StartTime != nil:
+		hours = *event.StartTime
+	case event.EndTime != nil:
+		hours = *event.EndTime
+	}
+	if hours == "" {
+		return line
+	}
+	if line == "" {
+		return hours
+	}
+	return line + " · " + hours
+}
+
+// sameCalendarDay reports whether two instants fall on the same calendar day
+// in the zone they carry.
+func sameCalendarDay(a, b time.Time) bool {
+	ay, am, ad := a.Date()
+	by, bm, bd := b.Date()
+	return ay == by && am == bm && ad == bd
 }
 
 // procedureHint is the one-line hint of a row of the catalog: where the
