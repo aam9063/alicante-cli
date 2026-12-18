@@ -81,7 +81,7 @@ func (a *App) SportsCalendar(ctx context.Context, q SportsCalendarQuery) (Sports
 	if q.Season != "" && !sportsSeasonShape.MatchString(q.Season) {
 		return SportsCalendarResult{}, errs.New(errs.TypeUsage, "La opción --season debe tener la forma AAAA-AAAA, como 2026-2027.")
 	}
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	activities, err := src.FetchActivitiesCalendar(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
 	if err != nil {
 		return SportsCalendarResult{}, err

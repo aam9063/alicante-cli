@@ -124,7 +124,7 @@ func (a *App) SportsEntities(ctx context.Context, q SportsEntitiesQuery) (Sports
 		return SportsEntitiesResult{}, errs.New(errs.TypeUsage, "La sección de `sports entities` debe ser una de: "+strings.Join(sportsEntitiesSections, ", ")+".")
 	}
 	query := depweb.Query{Refresh: q.Refresh, Offline: q.Offline}
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	rows, retrievedAt, stale, err := src.FetchTramitesRows(ctx, query)
 	if err != nil {
 		return SportsEntitiesResult{}, err

@@ -98,7 +98,7 @@ func (a *App) SportsCourses(ctx context.Context, q SportsCoursesQuery) (SportsCo
 	if q.Family != "" && !sportsCoursesFamilyKnown(q.Family) {
 		return SportsCoursesResult{}, errs.New(errs.TypeUsage, "La opción --family debe ser una de: acuaticas, fisicas.")
 	}
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	cat, err := src.FetchCoursesCatalog(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
 	if err != nil {
 		return SportsCoursesResult{}, err

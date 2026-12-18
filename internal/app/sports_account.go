@@ -67,7 +67,7 @@ type SportsAccountQuery struct {
 // published for the person, and this program never opens, reads, writes or
 // captures the identification domain (AGENTS.md §5.1).
 func (a *App) SportsAccount(ctx context.Context, q SportsAccountQuery) (SportsAccountResult, error) {
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	parsed, err := src.FetchAccount(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
 	if err != nil {
 		return SportsAccountResult{}, err

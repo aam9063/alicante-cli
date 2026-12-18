@@ -23,6 +23,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/boe"
 	"github.com/aam9063/alicante-cli/internal/source/bolsas"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
+	depweb "github.com/aam9063/alicante-cli/internal/source/dep-web"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
@@ -2039,5 +2040,878 @@ func TestViviendaCallAndPromotionHelpersRenderTheUntestedBranches(t *testing.T) 
 	ev := app.HousingPromotionEvidence{Date: "2026-01-02", Dateline: "2026-01-01"}
 	if got := housingPromotionDates(ev); got != "meta 2026-01-02, texto 2026-01-01" {
 		t.Errorf("promotion dates = %q, want meta and text dates said which is which", got)
+	}
+}
+
+// ---------- deportes (TUI-07) ----------
+
+// fakeSports feeds the dep-web sports use cases (DEP-01, DEP-02, DEP-06,
+// DEP-09) and records the queries each fetch receives. It implements
+// app.SportsSource; no test touches the network.
+type fakeSports struct {
+	activities       depweb.ActivitiesCalendar
+	tramites         depweb.TramitesCalendar
+	courses          depweb.CoursesCatalog
+	trackFicha       depweb.TrackFicha
+	trackProtocol    depweb.TrackProtocol
+	tramiteRows      []depweb.TramitePlazo
+	tramiteRowsAt    time.Time
+	tramiteRowsStale bool
+	bases            depweb.BasesReservas
+	hub              depweb.SubvencionesHub
+
+	activitiesErr error
+	tramitesErr   error
+	coursesErr    error
+	trackFichaErr error
+	protocolErr   error
+	basesErr      error
+	hubErr        error
+	rowsErr       error
+
+	activitiesQ []depweb.Query
+	tramitesQ   []depweb.Query
+	coursesQ    []depweb.Query
+	trackQ      []depweb.Query
+	protocolQ   []depweb.Query
+	rowsQ       []depweb.Query
+	basesQ      []depweb.Query
+	hubQ        []depweb.Query
+}
+
+func (f *fakeSports) FetchGuide(context.Context, depweb.Query) (depweb.Guide, error) {
+	return depweb.Guide{}, nil
+}
+
+func (f *fakeSports) FetchFicha(context.Context, depweb.FichaQuery) (depweb.Ficha, error) {
+	return depweb.Ficha{}, nil
+}
+
+func (f *fakeSports) FetchHoursNews(context.Context, depweb.Query) (depweb.HoursNews, error) {
+	return depweb.HoursNews{}, nil
+}
+
+func (f *fakeSports) FetchAccount(context.Context, depweb.Query) (depweb.Account, error) {
+	return depweb.Account{}, nil
+}
+
+func (f *fakeSports) FetchTrackFicha(_ context.Context, q depweb.Query) (depweb.TrackFicha, error) {
+	f.trackQ = append(f.trackQ, q)
+	if f.trackFichaErr != nil {
+		return depweb.TrackFicha{}, f.trackFichaErr
+	}
+	return f.trackFicha, nil
+}
+
+func (f *fakeSports) FetchTrackContents(_ context.Context, q depweb.Query) (depweb.TrackContents, error) {
+	f.trackQ = append(f.trackQ, q)
+	return depweb.TrackContents{}, nil
+}
+
+func (f *fakeSports) FetchTrackProtocol(_ context.Context, q depweb.Query) (depweb.TrackProtocol, error) {
+	f.protocolQ = append(f.protocolQ, q)
+	if f.protocolErr != nil {
+		return depweb.TrackProtocol{}, f.protocolErr
+	}
+	return f.trackProtocol, nil
+}
+
+func (f *fakeSports) FetchActivitiesCalendar(_ context.Context, q depweb.Query) (depweb.ActivitiesCalendar, error) {
+	f.activitiesQ = append(f.activitiesQ, q)
+	if f.activitiesErr != nil {
+		return depweb.ActivitiesCalendar{}, f.activitiesErr
+	}
+	return f.activities, nil
+}
+
+func (f *fakeSports) FetchTramitesCalendar(_ context.Context, q depweb.Query) (depweb.TramitesCalendar, error) {
+	f.tramitesQ = append(f.tramitesQ, q)
+	if f.tramitesErr != nil {
+		return depweb.TramitesCalendar{}, f.tramitesErr
+	}
+	return f.tramites, nil
+}
+
+func (f *fakeSports) FetchCoursesCatalog(_ context.Context, q depweb.Query) (depweb.CoursesCatalog, error) {
+	f.coursesQ = append(f.coursesQ, q)
+	if f.coursesErr != nil {
+		return depweb.CoursesCatalog{}, f.coursesErr
+	}
+	return f.courses, nil
+}
+
+func (f *fakeSports) FetchPricesNorm(context.Context, depweb.Query) (depweb.PricesNorm, error) {
+	return depweb.PricesNorm{}, nil
+}
+
+func (f *fakeSports) FetchRefundNorm(context.Context, depweb.Query) (depweb.RefundNorm, error) {
+	return depweb.RefundNorm{}, nil
+}
+
+func (f *fakeSports) FetchBasesReservas(_ context.Context, q depweb.Query) (depweb.BasesReservas, error) {
+	f.basesQ = append(f.basesQ, q)
+	if f.basesErr != nil {
+		return depweb.BasesReservas{}, f.basesErr
+	}
+	return f.bases, nil
+}
+
+func (f *fakeSports) FetchSubvencionesHub(_ context.Context, q depweb.Query) (depweb.SubvencionesHub, error) {
+	f.hubQ = append(f.hubQ, q)
+	if f.hubErr != nil {
+		return depweb.SubvencionesHub{}, f.hubErr
+	}
+	return f.hub, nil
+}
+
+func (f *fakeSports) FetchTramitesRows(_ context.Context, q depweb.Query) ([]depweb.TramitePlazo, time.Time, bool, error) {
+	f.rowsQ = append(f.rowsQ, q)
+	if f.rowsErr != nil {
+		return nil, time.Time{}, false, f.rowsErr
+	}
+	return f.tramiteRows, f.tramiteRowsAt, f.tramiteRowsStale, nil
+}
+
+// sportsScreenRetrieved is the fixed retrieval instant of the sports fakes.
+func sportsScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 15, 10, 0, 0, 0, time.FixedZone("CET", 3600))
+}
+
+// sportsCalendarFake is the season timeline in miniature: two windows of
+// the activities page (one for personas, one that names no audience and a
+// one-day span) and one deadline of the listing for menores.
+func sportsCalendarFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	return &fakeSports{
+		activities: depweb.ActivitiesCalendar{
+			Season:    "2026-2027",
+			SourceURL: depweb.ActivitiesURL,
+			Windows: []depweb.CalendarWindow{
+				{
+					Kind:   "preinscripcion",
+					Title:  "Preinscripción online",
+					For:    []string{"personas"},
+					From:   "2026-09-14",
+					To:     "2026-09-19",
+					Season: "2026-2027",
+					Text:   "Preinscripción online: del 14 de septiembre al 19 de septiembre de 2026",
+				},
+				{
+					Kind:  "pago",
+					Title: "Pago de la actividad",
+					From:  "2026-09-25",
+					To:    "2026-09-25",
+				},
+			},
+			RetrievedAt: ret,
+		},
+		tramites: depweb.TramitesCalendar{
+			Rows: []depweb.TramitePlazo{{
+				Title: "Deporte Escolar: calendarios y clasificaciones",
+				URL:   "https://www.alicante.es/es/tramites/deporte-escolar",
+				Plazo: "De 1 Oct 2026 hasta 19 Dic 2026",
+				From:  "2026-10-01",
+				To:    "2026-12-19",
+				For:   []string{"menores"},
+			}},
+			RetrievedAt: ret,
+		},
+	}
+}
+
+// sportsCoursesFake is the catalogue in miniature: one aquatic activity
+// with level and age phrase, one physical activity with neither, and one
+// price row of the calendar.
+func sportsCoursesFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	return &fakeSports{courses: depweb.CoursesCatalog{
+		Season: "2026-2027",
+		Activities: []depweb.CourseActivity{
+			{
+				ID:          "acuaticas-natacion-infantil",
+				Family:      depweb.FamilyAquatic,
+				Title:       "Natación infantil",
+				Level:       "Infantil",
+				AgesText:    "de 6 a 12 años",
+				Description: "Actividad de natación para niños.",
+				SourceURL:   "https://www.alicante.es/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf",
+			},
+			{
+				ID:          "fisicas-padel-iniciacion",
+				Family:      depweb.FamilyPhysical,
+				Title:       "Pádel iniciación",
+				Description: "Actividad de pádel para empezar.",
+				SourceURL:   "https://www.alicante.es/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf",
+			},
+		},
+		Prices: []depweb.CoursePrice{
+			{Kind: "acuatica", Days: "LUNES Y MIÉRCOLES", Sessions: 8, PriceEur: 24.5},
+		},
+		RetrievedAt: ret,
+	}}
+}
+
+// sportsTrackFake is the track in miniature: the sheet with its period
+// and published notice, and the protocol with its tariff and rules.
+func sportsTrackFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	entry := 2.5
+	expiry := 9
+	return &fakeSports{
+		trackFicha: depweb.TrackFicha{
+			Ficha: depweb.Ficha{
+				Slug:        depweb.TrackFichaSlug,
+				Title:       "Estadio de Atletismo Joaquín Villar",
+				Address:     "Calle Foguerer Romeu Zarandieta, 2",
+				Schedule:    []string{"Lunes a viernes: 8:00 a 23:00", "Sábados: 9:00 a 14:00"},
+				RetrievedAt: ret,
+			},
+			Period:      &depweb.TrackPeriod{Kind: "general", From: "10-01", To: "06-15"},
+			Aviso:       []string{"El aforo del gimnasio queda limitado."},
+			AvisoDate:   "2026-07-13",
+			ProtocolURL: "https://www.alicante.es/sites/default/files/documentos/protocolo-uso.pdf",
+			SignupURL:   "https://www.alicante.es/es/tramites/alta-usuario-deportes",
+			PurchaseURL: "https://w2.alicante.es/ciudadano/",
+		},
+		trackProtocol: depweb.TrackProtocol{
+			EffectiveDate: "2026-04-01",
+			EntryPrice:    &entry,
+			Abonos:        []depweb.TrackAbono{{Uses: 10, Price: 20}},
+			ExpiryMonths:  &expiry,
+			Bonuses: []depweb.TrackBonus{{
+				Percent:    50,
+				Who:        "personas empadronadas en Alicante",
+				Conditions: []string{"Padrón municipal vigente."},
+			}},
+			EntitiesNote: "Las entidades no pueden utilizar la plataforma de compra de entradas en línea.",
+			Uses:         []string{"Atletismo y entrenamiento."},
+			Users:        []string{"Personas usuarias del estadio."},
+			Access:       []string{"Entrada con abono o entrada de un uso."},
+			SignupPoints: []string{"Oficina Central de la Concejalía de Deportes."},
+			TrackRules:   []string{"Respetar las calles asignadas."},
+			GymUsers:     []string{"Mayores de 16 años."},
+			GymRules:     []string{"Usar toalla."},
+			GymNotes:     []string{"El aforo del gimnasio es limitado."},
+			RetrievedAt:  ret,
+		},
+	}
+}
+
+// sportsEntitiesFake is the bureaucracy of the entities in miniature: one
+// row of each of the four sections, one row of another kind that the use
+// case leaves out with its count, the bases cover and the hub of grants.
+func sportsEntitiesFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	return &fakeSports{
+		tramiteRows: []depweb.TramitePlazo{
+			{Title: "Reservas de temporada de entidades deportivas", URL: "https://www.alicante.es/es/tramites/reservas", Plazo: "De 1 Sep 2026 hasta 30 Sep 2026", From: "2026-09-01", To: "2026-09-30", For: []string{"entidades"}},
+			{Title: "Organización de eventos deportivos", URL: "https://www.alicante.es/es/tramites/eventos", For: []string{"entidades"}},
+			{Title: "Campus deportivos municipales", URL: "https://www.alicante.es/es/tramites/campus", Plazo: "De 1 May 2026 hasta 31 May 2026", From: "2026-05-01", To: "2026-05-31"},
+			{Title: "Subvenciones a clubes deportivos", URL: "https://www.alicante.es/es/tramites/subvenciones", Plazo: "De 1 Mar 2026 hasta 31 Mar 2026", From: "2026-03-01", To: "2026-03-31"},
+			{Title: "Inscripción escolar 2026", URL: "https://www.alicante.es/es/tramites/escolar"},
+		},
+		tramiteRowsAt: ret,
+		bases: depweb.BasesReservas{
+			Title:       "Bases para el registro del trámite de solicitud de reservas de temporada",
+			Season:      "2026/2027",
+			Sections:    []string{"1. Objeto", "2. Destinatarios"},
+			PDFURL:      depweb.BasesReservasURL,
+			RetrievedAt: ret,
+		},
+		hub: depweb.SubvencionesHub{
+			Title:       "Subvenciones en el ámbito del deporte",
+			Grants:      []depweb.HubGrant{{Label: "Subvenciones Élite", URL: "https://www.alicante.es/es/contenidos/subvenciones-elite"}},
+			PageURL:     depweb.SubvencionesHubURL,
+			RetrievedAt: ret,
+		},
+	}
+}
+
+// TestCalendarioScreenListsTheSeasonTimeline: the row `calendario` renders
+// the CLI timeline facts — date span, title, kind and audience, literal
+// text and link — with the meta note and the notice, and each entry is a
+// leaf of the listing.
+func TestCalendarioScreenListsTheSeasonTimeline(t *testing.T) {
+	fake := sportsCalendarFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "calendario")
+	if err != nil {
+		t.Fatalf("loading calendario: %v", err)
+	}
+	if node.Title != "Calendario de la temporada · 3 ventanas" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.activitiesQ) != 1 || len(fake.tramitesQ) != 1 {
+		t.Errorf("calendar queries = %d activities, %d trámites, want one of each", len(fake.activitiesQ), len(fake.tramitesQ))
+	}
+	for _, want := range []string{
+		"1  2026-09-14 → 2026-09-19  Preinscripción online",
+		"preinscripcion · personas",
+		"Preinscripción online: del 14 de septiembre al 19 de septiembre de 2026",
+		"2  2026-09-25  Pago de la actividad",
+		"pago · todos",
+		"3  2026-10-01 → 2026-12-19  Deporte Escolar: calendarios y clasificaciones",
+		"tramite · menores",
+		"De 1 Oct 2026 hasta 19 Dic 2026",
+		"https://www.alicante.es/es/tramites/deporte-escolar",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the calendar screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the timeline rendered as lines", len(node.Items))
+	}
+	if !strings.Contains(nodeText(node), "Las ventanas de la temporada salen de la página de actividades deportivas municipales") {
+		t.Errorf("the calendar screen lost the sources notice: %q", nodeText(node))
+	}
+}
+
+// TestCalendarioScreenSpansWithoutDatesAndDefaultAudience: an entry with
+// only an end date says «hasta» it and an entry with no dates says «sin
+// fecha»; an entry that names no audience is for everyone, as the CLI
+// renders it.
+func TestCalendarioScreenSpansWithoutDatesAndDefaultAudience(t *testing.T) {
+	to := "2026-10-05"
+	node := sportsCalendarNode(app.SportsCalendarResult{
+		Entries: []app.SportsCalendarEntry{
+			{Kind: "vacantes", Title: "Vacantes de adultos", To: &to, URL: "https://www.alicante.es/es/contenidos/actividades"},
+			{Kind: "tramite", Title: "Trámite sin fecha publicada", URL: "https://www.alicante.es/es/tramites/x"},
+		},
+	})
+	for _, want := range []string{
+		"1  hasta 2026-10-05  Vacantes de adultos",
+		"vacantes · todos",
+		"2  sin fecha  Trámite sin fecha publicada",
+		"tramite · todos",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the calendar screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+}
+
+// TestCalendarioScreenEmptyState: a timeline with no entries says so
+// honestly and keeps the sources notice.
+func TestCalendarioScreenEmptyState(t *testing.T) {
+	ret := sportsScreenRetrieved()
+	fake := &fakeSports{
+		activities: depweb.ActivitiesCalendar{RetrievedAt: ret},
+		tramites:   depweb.TramitesCalendar{RetrievedAt: ret},
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "calendario")
+	if err != nil {
+		t.Fatalf("loading calendario: %v", err)
+	}
+	if node.Title != "Calendario de la temporada · 0 ventanas" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin fechas con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "Las ventanas de la temporada salen de la página") {
+		t.Errorf("the empty calendar lost the sources notice: %q", nodeText(node))
+	}
+}
+
+// TestCalendarioScreenPropagatesErrors: a failing activities page and a
+// failing listing answer with the error of the use case.
+func TestCalendarioScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("calendar boom")
+	cases := []struct {
+		name string
+		fake *fakeSports
+	}{
+		{"activities", &fakeSports{activitiesErr: boom}},
+		{"tramites", &fakeSports{tramitesErr: boom}},
+	}
+	for _, tc := range cases {
+		a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(tc.fake))
+		node, err := loadKey(t, a, "calendario")
+		if !errors.Is(err, boom) {
+			t.Errorf("%s: error = %v, want %v", tc.name, err, boom)
+		}
+		if node.Title != "Calendario" {
+			t.Errorf("%s: error title = %q, want %q", tc.name, node.Title, "Calendario")
+		}
+	}
+}
+
+// TestCursosScreenListsTheCatalogueAndPrices: the row `cursos` renders the
+// facts of the CLI catalogue — the season header with the count, each
+// activity with its family, level, age phrase, description and PDF link,
+// the price table without bonification — with the meta note and notice.
+func TestCursosScreenListsTheCatalogueAndPrices(t *testing.T) {
+	fake := sportsCoursesFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "cursos")
+	if err != nil {
+		t.Fatalf("loading cursos: %v", err)
+	}
+	if node.Title != "Actividades deportivas municipales · temporada 2026-2027 · 2 actividades" {
+		t.Errorf("title = %q, want the CLI header with the season and the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.coursesQ) != 1 {
+		t.Errorf("catalogue queries = %d, want one polite fetch", len(fake.coursesQ))
+	}
+	for _, want := range []string{
+		"1  Natación infantil",
+		"acuaticas · nivel Infantil · de 6 a 12 años",
+		"Actividad de natación para niños.",
+		"https://www.alicante.es/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf",
+		"2  Pádel iniciación",
+		"fisicas",
+		"Actividad de pádel para empezar.",
+		"https://www.alicante.es/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf",
+		"Precios sin bonificar (calendario de gradas):",
+		"  acuatica · LUNES Y MIÉRCOLES · 8 sesiones: 24.50 €",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the catalogue screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the catalogue rendered as lines", len(node.Items))
+	}
+	if !strings.Contains(nodeText(node), "El catálogo sale de los PDF que enlaza la página de actividades deportivas municipales") {
+		t.Errorf("the catalogue screen lost the sources notice: %q", nodeText(node))
+	}
+}
+
+// TestNatacionScreenFiltersTheAquaticFamily: the row `natacion` is the same
+// catalogue with the aquatic family fixed, so the physical activity is not
+// served and the header counts one actividad.
+func TestNatacionScreenFiltersTheAquaticFamily(t *testing.T) {
+	fake := sportsCoursesFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "natacion")
+	if err != nil {
+		t.Fatalf("loading natacion: %v", err)
+	}
+	if node.Title != "Actividades deportivas municipales · temporada 2026-2027 · 1 actividad" {
+		t.Errorf("title = %q, want the CLI header with one actividad", node.Title)
+	}
+	for _, want := range []string{
+		"1  Natación infantil",
+		"acuaticas · nivel Infantil · de 6 a 12 años",
+		"  acuatica · LUNES Y MIÉRCOLES · 8 sesiones: 24.50 €",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the swim screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if strings.Contains(nodeText(node), "Pádel iniciación") {
+		t.Errorf("the swim screen served the physical activity: %q", nodeText(node))
+	}
+}
+
+// TestCursosScreenEmptyState: an empty catalogue says so honestly on both
+// rows and keeps the sources notice.
+func TestCursosScreenEmptyState(t *testing.T) {
+	fake := &fakeSports{courses: depweb.CoursesCatalog{RetrievedAt: sportsScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	for _, key := range []string{"cursos", "natacion"} {
+		node, err := loadKey(t, a, key)
+		if err != nil {
+			t.Fatalf("loading %s: %v", key, err)
+		}
+		if node.Title != "Actividades deportivas municipales · 0 actividades" {
+			t.Errorf("%s: title = %q, want the count at zero", key, node.Title)
+		}
+		if !hasLine(node.Lines, "Sin actividades con los filtros indicados.") {
+			t.Errorf("%s: empty lines = %q, want the honest sentence of the CLI", key, node.Lines)
+		}
+		if !strings.Contains(nodeText(node), "El catálogo sale de los PDF") {
+			t.Errorf("%s: the empty catalogue lost the sources notice: %q", key, nodeText(node))
+		}
+	}
+}
+
+// TestCursosScreenPropagatesErrors: a failing catalogue answers with the
+// error of the use case on both rows.
+func TestCursosScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("catalogue boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(&fakeSports{coursesErr: boom}))
+
+	cursos, err := loadKey(t, a, "cursos")
+	if !errors.Is(err, boom) {
+		t.Fatalf("cursos error = %v, want %v", err, boom)
+	}
+	if cursos.Title != "Cursos" {
+		t.Errorf("cursos error title = %q, want %q", cursos.Title, "Cursos")
+	}
+
+	natacion, err := loadKey(t, a, "natacion")
+	if !errors.Is(err, boom) {
+		t.Fatalf("natacion error = %v, want %v", err, boom)
+	}
+	if natacion.Title != "Natación" {
+		t.Errorf("natacion error title = %q, want %q", natacion.Title, "Natación")
+	}
+}
+
+// TestPistaScreenOffersTheFiveSections: the row `pista` is a menu of the
+// five sections the use case answers, each with its hint and its screen;
+// opening the menu fetches nothing.
+func TestPistaScreenOffersTheFiveSections(t *testing.T) {
+	fake := sportsTrackFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	menu, err := loadKey(t, a, "pista")
+	if err != nil {
+		t.Fatalf("loading pista: %v", err)
+	}
+	if menu.Title != "Pista de atletismo · secciones" {
+		t.Errorf("title = %q, want the menu of the sections", menu.Title)
+	}
+	labels := []string{"status", "hours", "rules", "tickets", "closures"}
+	if len(menu.Items) != len(labels) {
+		t.Fatalf("items = %d, want the five sections", len(menu.Items))
+	}
+	for i, label := range labels {
+		if menu.Items[i].Label != label {
+			t.Errorf("item %d label = %q, want %q", i, menu.Items[i].Label, label)
+		}
+		if menu.Items[i].Hint == "" {
+			t.Errorf("item %d (%s) has no hint", i, label)
+		}
+		if menu.Items[i].Next == nil {
+			t.Errorf("item %d (%s) has no screen", i, label)
+		}
+	}
+	if len(fake.trackQ) != 0 || len(fake.protocolQ) != 0 {
+		t.Errorf("menu fetched %d fichas and %d protocols, want no fetch before a section is opened", len(fake.trackQ), len(fake.protocolQ))
+	}
+}
+
+// openPista opens one section of the track menu through the loader.
+func openPista(t *testing.T, a *app.App, index int) (tui.Node, error) {
+	t.Helper()
+	menu, err := loadKey(t, a, "pista")
+	if err != nil {
+		t.Fatalf("loading pista: %v", err)
+	}
+	if len(menu.Items) != 5 {
+		t.Fatalf("pista menu items = %d, want the five sections", len(menu.Items))
+	}
+	return menu.Items[index].Next(context.Background())
+}
+
+// TestPistaStatusScreenRendersScheduleNoticeAndProtocol: the status section
+// renders the sheet facts the CLI renders — name, address, period, published
+// schedule, the source notice with its date and the protocol link — and the
+// honest notice that open_now is never calculated.
+func TestPistaStatusScreenRendersScheduleNoticeAndProtocol(t *testing.T) {
+	fake := sportsTrackFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := openPista(t, a, 0)
+	if err != nil {
+		t.Fatalf("opening status: %v", err)
+	}
+	if node.Title != "Estadio de Atletismo Joaquín Villar · status" {
+		t.Errorf("title = %q, want the sheet name and the section", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.trackQ) != 1 {
+		t.Errorf("ficha queries = %d, want one polite fetch", len(fake.trackQ))
+	}
+	if len(fake.protocolQ) != 0 {
+		t.Errorf("protocol queries = %d, want none for the status section", len(fake.protocolQ))
+	}
+	for _, want := range []string{
+		"Dirección: Calle Foguerer Romeu Zarandieta, 2",
+		"Periodo del horario: general (10-01 → 06-15)",
+		"Horario publicado:",
+		"  Lunes a viernes: 8:00 a 23:00",
+		"  Sábados: 9:00 a 14:00",
+		"Aviso de la fuente:",
+		"  (a partir del 2026-07-13)",
+		"  El aforo del gimnasio queda limitado.",
+		"Protocolo de uso: https://www.alicante.es/sites/default/files/documentos/protocolo-uso.pdf",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the status screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "La fuente no publica el estado de apertura en vivo de la pista: open_now es null y no se calcula") {
+		t.Errorf("the status screen lost the open-now notice: %q", nodeText(node))
+	}
+}
+
+// TestPistaHoursScreenRendersThePublishedSchedule: the hours section
+// renders the same sheet facts and the honest notice that the source
+// publishes no separate summer schedule.
+func TestPistaHoursScreenRendersThePublishedSchedule(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(sportsTrackFake()))
+
+	node, err := openPista(t, a, 1)
+	if err != nil {
+		t.Fatalf("opening hours: %v", err)
+	}
+	if node.Title != "Estadio de Atletismo Joaquín Villar · hours" {
+		t.Errorf("title = %q, want the sheet name and the section", node.Title)
+	}
+	if !hasLine(node.Lines, "  Lunes a viernes: 8:00 a 23:00") {
+		t.Errorf("the hours screen lost the published schedule: %q", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "la fuente no publica un horario de verano propio ni el estado de apertura en vivo") {
+		t.Errorf("the hours screen lost its honest notice: %q", nodeText(node))
+	}
+}
+
+// TestPistaRulesScreenRendersTheProtocolSections: the rules section renders
+// each protocol block the CLI renders with its title, the published protocol
+// day and the notice that the alta is in person.
+func TestPistaRulesScreenRendersTheProtocolSections(t *testing.T) {
+	fake := sportsTrackFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := openPista(t, a, 2)
+	if err != nil {
+		t.Fatalf("opening rules: %v", err)
+	}
+	if node.Title != "Estadio de Atletismo Joaquín Villar · rules" {
+		t.Errorf("title = %q, want the sheet name and the section", node.Title)
+	}
+	if len(fake.protocolQ) != 1 {
+		t.Errorf("protocol queries = %d, want one polite fetch", len(fake.protocolQ))
+	}
+	for _, want := range []string{
+		"Usos:",
+		"  Atletismo y entrenamiento.",
+		"Personas usuarias:",
+		"  Personas usuarias del estadio.",
+		"Acceso:",
+		"  Entrada con abono o entrada de un uso.",
+		"Puntos de tramitación (el alta es presencial):",
+		"  Oficina Central de la Concejalía de Deportes.",
+		"Normas de la pista:",
+		"  Respetar las calles asignadas.",
+		"Gimnasio: personas usuarias:",
+		"  Mayores de 16 años.",
+		"Gimnasio: normas:",
+		"  Usar toalla.",
+		"Gimnasio: notas:",
+		"  El aforo del gimnasio es limitado.",
+		"Protocolo de uso vigente a partir del 2026-04-01",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the rules screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "Las normas y el registro se citan del protocolo de uso vigente con su fecha") {
+		t.Errorf("the rules screen lost the protocol notice: %q", nodeText(node))
+	}
+}
+
+// TestPistaTicketsScreenRendersTheTariff: the tickets section renders the
+// protocol tariff the CLI renders — entry, abonos and expiry, bonifications
+// verbatim, the entities note and the sign-up and purchase handoffs.
+func TestPistaTicketsScreenRendersTheTariff(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(sportsTrackFake()))
+
+	node, err := openPista(t, a, 3)
+	if err != nil {
+		t.Fatalf("opening tickets: %v", err)
+	}
+	if node.Title != "Estadio de Atletismo Joaquín Villar · tickets" {
+		t.Errorf("title = %q, want the sheet name and the section", node.Title)
+	}
+	for _, want := range []string{
+		"Entrada de un uso: 2.50 €",
+		"Abonos:",
+		"  10 usos: 20.00 €",
+		"  Caducidad: 9 meses",
+		"Bonificación del 50 %: personas empadronadas en Alicante",
+		"  Padrón municipal vigente.",
+		"Las entidades no pueden utilizar la plataforma de compra de entradas en línea.",
+		"Alta de persona usuaria: https://www.alicante.es/es/tramites/alta-usuario-deportes",
+		"Compra de entradas y abonos (la entrada es tuya): https://w2.alicante.es/ciudadano/",
+		"Protocolo de uso vigente a partir del 2026-04-01",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the tickets screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "Los precios y las bonificaciones se citan tal cual el protocolo de uso vigente, con su fecha: el programa no concluye elegibilidad.") {
+		t.Errorf("the tickets screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestPistaClosuresScreenSaysTheSourcePublishesNone: the closures section
+// is the honest empty state of the track: the source publishes no closures
+// and the screen says so instead of inventing one.
+func TestPistaClosuresScreenSaysTheSourcePublishesNone(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(sportsTrackFake()))
+
+	node, err := openPista(t, a, 4)
+	if err != nil {
+		t.Fatalf("opening closures: %v", err)
+	}
+	if node.Title != "Estadio de Atletismo Joaquín Villar · closures" {
+		t.Errorf("title = %q, want the sheet name and the section", node.Title)
+	}
+	if !hasLine(node.Lines, "La fuente no publica cierres de la pista.") {
+		t.Errorf("the closures screen lost the honest sentence: %q", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "La fuente no publica cierres de la pista por competición u obras") {
+		t.Errorf("the closures screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestPistaSectionsPropagateErrors: a failing sheet and a failing protocol
+// answer with the error of the use case and the name of the section asked.
+func TestPistaSectionsPropagateErrors(t *testing.T) {
+	boom := errors.New("track boom")
+
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(&fakeSports{trackFichaErr: boom}))
+	node, err := openPista(t, a, 0)
+	if !errors.Is(err, boom) {
+		t.Fatalf("status error = %v, want %v", err, boom)
+	}
+	if node.Title != "status" {
+		t.Errorf("status error title = %q, want %q", node.Title, "status")
+	}
+
+	fake := sportsTrackFake()
+	fake.protocolErr = boom
+	a = app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+	node, err = openPista(t, a, 2)
+	if !errors.Is(err, boom) {
+		t.Fatalf("rules error = %v, want %v", err, boom)
+	}
+	if node.Title != "rules" {
+		t.Errorf("rules error title = %q, want %q", node.Title, "rules")
+	}
+}
+
+// TestPistaSectionHelperSkipsEmptyBlocksAndFoldsBreaks: a protocol block
+// with no published lines renders nothing, and a published line folds the
+// interior breaks the way the CLI readable render does.
+func TestPistaSectionHelperSkipsEmptyBlocksAndFoldsBreaks(t *testing.T) {
+	if lines := sportsTrackSectionLines("Usos", nil); lines != nil {
+		t.Errorf("empty block lines = %q, want none", lines)
+	}
+	got := sportsTrackSectionLines("Usos", []string{"Uno.\nDos."})
+	if len(got) != 3 || got[0] != "" || got[1] != "Usos:" || got[2] != "  Uno. Dos." {
+		t.Errorf("block lines = %q, want the blank, the title and the folded line", got)
+	}
+}
+
+// TestEntidadesScreenListsTheSectionsBasesAndHub: the row `entidades`
+// renders the CLI table — the four sections with the plazo and link of each
+// trámite, the bases cover with its index and PDF, the hub of grants — plus
+// the meta note and the notice, and leaves out the rows of other kinds.
+func TestEntidadesScreenListsTheSectionsBasesAndHub(t *testing.T) {
+	fake := sportsEntitiesFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "entidades")
+	if err != nil {
+		t.Fatalf("loading entidades: %v", err)
+	}
+	if node.Title != "Entidades deportivas · 4 trámites" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.rowsQ) != 1 {
+		t.Errorf("listing queries = %d, want one polite fetch", len(fake.rowsQ))
+	}
+	if len(fake.basesQ) != 1 || len(fake.hubQ) != 1 {
+		t.Errorf("bases queries = %d, hub queries = %d, want one polite fetch of each", len(fake.basesQ), len(fake.hubQ))
+	}
+	for _, want := range []string{
+		"Reservas de temporada:",
+		"  · Reservas de temporada de entidades deportivas",
+		"    Plazo: De 1 Sep 2026 hasta 30 Sep 2026",
+		"    https://www.alicante.es/es/tramites/reservas",
+		"  Bases de la temporada 2026/2027: Bases para el registro del trámite de solicitud de reservas de temporada",
+		"    1. Objeto",
+		"    2. Destinatarios",
+		"    " + depweb.BasesReservasURL,
+		"Eventos:",
+		"  · Organización de eventos deportivos",
+		"    https://www.alicante.es/es/tramites/eventos",
+		"Campus:",
+		"  · Campus deportivos municipales",
+		"    Plazo: De 1 May 2026 hasta 31 May 2026",
+		"    https://www.alicante.es/es/tramites/campus",
+		"Subvenciones y ayudas:",
+		"  · Subvenciones a clubes deportivos",
+		"    Plazo: De 1 Mar 2026 hasta 31 Mar 2026",
+		"    https://www.alicante.es/es/tramites/subvenciones",
+		"  Hub de subvenciones: Subvenciones en el ámbito del deporte",
+		"    · Subvenciones Élite",
+		"      https://www.alicante.es/es/contenidos/subvenciones-elite",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the entities screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the table rendered as lines", len(node.Items))
+	}
+	text := nodeText(node)
+	if strings.Contains(text, "Inscripción escolar 2026") {
+		t.Errorf("the entities screen served a trámite of another kind: %q", text)
+	}
+	if !strings.Contains(text, "Los plazos y los enlaces salen del listado de trámites de la Concejalía de Deportes") {
+		t.Errorf("the entities screen lost the notice: %q", text)
+	}
+	if !strings.Contains(text, "El listado publica además 1 trámites que no son de estas cuatro secciones") {
+		t.Errorf("the entities screen lost the count of the rows left out: %q", text)
+	}
+}
+
+// TestEntidadesScreenEmptyState: an answer with no trámites, no bases and
+// no hub says so honestly and keeps the meta note and the notice.
+func TestEntidadesScreenEmptyState(t *testing.T) {
+	notice := "aviso de prueba"
+	node := sportsEntitiesNode(app.SportsEntitiesResult{
+		Meta: output.Meta{Source: "SRC-DEP-WEB", RetrievedAt: "2026-12-15T10:00:00+01:00", Notice: &notice},
+	})
+	if node.Title != "Entidades deportivas · 0 trámites" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "La fuente no devolvió trámites de entidades.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), notice) {
+		t.Errorf("the empty entities screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestEntidadesScreenPropagatesErrors: a failing listing answers with the
+// error of the use case.
+func TestEntidadesScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("entities boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(&fakeSports{rowsErr: boom}))
+
+	node, err := loadKey(t, a, "entidades")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Entidades" {
+		t.Errorf("error title = %q, want %q", node.Title, "Entidades")
 	}
 }

@@ -108,7 +108,7 @@ const (
 
 // SportsPrices answers `sports prices` (DEP-04).
 func (a *App) SportsPrices(ctx context.Context, q SportsPricesQuery) (SportsPricesResult, error) {
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	norm, err := src.FetchPricesNorm(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
 	if err != nil {
 		return SportsPricesResult{}, err
@@ -167,7 +167,7 @@ func (a *App) SportsPrices(ctx context.Context, q SportsPricesQuery) (SportsPric
 
 // SportsRefund answers `sports refund` (DEP-04).
 func (a *App) SportsRefund(ctx context.Context, q SportsRefundQuery) (SportsRefundResult, error) {
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	norm, err := src.FetchRefundNorm(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
 	if err != nil {
 		return SportsRefundResult{}, err
