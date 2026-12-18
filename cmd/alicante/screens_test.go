@@ -1,0 +1,935 @@
+package main
+
+// This file pins the screens of the composition root (TUI-01, TUI-02, TUI-04):
+// every screen reads through the use cases of internal/app, the fake sources
+// are injected with the With*Source options of the package and no test touches
+// the network (httpx test mode only allows 127.0.0.1). The tests exercise the
+// loader the way the interface does — the key of the index row in, the node
+// out — so a screen that loses a fact, invents data or drops the meta note
+// fails here.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/source/boe"
+	"github.com/aam9063/alicante-cli/internal/source/cita"
+	"github.com/aam9063/alicante-cli/internal/source/dogv"
+	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/normativa"
+	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
+	"github.com/aam9063/alicante-cli/internal/source/tramites"
+	"github.com/aam9063/alicante-cli/internal/source/web"
+	"github.com/aam9063/alicante-cli/internal/store"
+	"github.com/aam9063/alicante-cli/internal/tui"
+)
+
+// screenClock is the fixed clock every fake App of this file shares, so the
+// freshness meta of the screens is deterministic: 2026-12-13 in Madrid.
+func screenClock() time.Time {
+	return time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+}
+
+// loadKey calls the loader of the composition root the way the interface
+// does, with a bounded context.
+func loadKey(t *testing.T, a *app.App, key string) (tui.Node, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return screenLoader(a)(ctx, key)
+}
+
+// nodeText is everything a person reads on one screen (the meta note and the
+// lines), so a test can assert facts without depending on the line order.
+func nodeText(n tui.Node) string {
+	return n.Note + "\n" + strings.Join(n.Lines, "\n")
+}
+
+// hasLine reports whether the screen carries one line byte for byte.
+func hasLine(lines []string, want string) bool {
+	for _, line := range lines {
+		if line == want {
+			return true
+		}
+	}
+	return false
+}
+
+// ---------- fakes of the four screens of TUI-04 ----------
+
+// fakeUrban feeds the urban use case and records the queries it receives.
+type fakeUrban struct {
+	listing  normativa.UrbanListing
+	ficha    normativa.Ficha
+	listErr  error
+	fichaErr error
+	listQ    []normativa.UrbanQuery
+	fichaQ   []normativa.FichaQuery
+}
+
+func (f *fakeUrban) FetchUrbanList(_ context.Context, q normativa.UrbanQuery) (normativa.UrbanListing, error) {
+	f.listQ = append(f.listQ, q)
+	if f.listErr != nil {
+		return normativa.UrbanListing{}, f.listErr
+	}
+	return f.listing, nil
+}
+
+func (f *fakeUrban) FetchFicha(_ context.Context, q normativa.FichaQuery) (normativa.Ficha, error) {
+	f.fichaQ = append(f.fichaQ, q)
+	if f.fichaErr != nil {
+		return normativa.Ficha{}, f.fichaErr
+	}
+	return f.ficha, nil
+}
+
+// fakeBOE feeds the BOE branch and records the day it was asked for.
+type fakeBOE struct {
+	day   boe.Day
+	err   error
+	dates []string
+}
+
+func (f *fakeBOE) Announcements(_ context.Context, date string, _ boe.Query) (boe.Day, error) {
+	f.dates = append(f.dates, date)
+	if f.err != nil {
+		return boe.Day{}, f.err
+	}
+	d := f.day
+	d.Date = date
+	return d, nil
+}
+
+// fakeDOGV feeds the DOGV branch and records the day it was asked for.
+type fakeDOGV struct {
+	day   dogv.Day
+	err   error
+	dates []string
+}
+
+func (f *fakeDOGV) Announcements(_ context.Context, date string, _ dogv.Query) (dogv.Day, error) {
+	f.dates = append(f.dates, date)
+	if f.err != nil {
+		return dogv.Day{}, f.err
+	}
+	d := f.day
+	if !d.NoPublication {
+		d.Date = date
+	}
+	return d, nil
+}
+
+// fakeNews feeds the portal news listing and records its queries.
+type fakeNews struct {
+	feed    web.NewsFeed
+	err     error
+	queries []web.Query
+}
+
+func (f *fakeNews) FetchNews(_ context.Context, q web.Query) (web.NewsFeed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return web.NewsFeed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// fakeAgenda feeds the portal agenda and records its queries.
+type fakeAgenda struct {
+	feed    web.AgendaFeed
+	err     error
+	queries []web.Query
+}
+
+func (f *fakeAgenda) FetchAgenda(_ context.Context, q web.Query) (web.AgendaFeed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return web.AgendaFeed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// fakeRegsIndex is the local index the BOP branch reads (PUB-02): only the
+// Regulations() half is used here.
+type fakeRegsIndex struct {
+	rows []store.RegulationRow
+	err  error
+}
+
+func (f *fakeRegsIndex) Regulation(string) (app.RegsStored, bool, error) {
+	return app.RegsStored{}, false, nil
+}
+
+func (f *fakeRegsIndex) SearchArticlesIn(string, string, string, int) ([]store.ArticleHit, error) {
+	return nil, nil
+}
+
+func (f *fakeRegsIndex) RegulationKindArea(string) (string, string, string, bool, error) {
+	return "", "", "", false, nil
+}
+
+func (f *fakeRegsIndex) Regulations() ([]store.RegulationRow, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.rows, nil
+}
+
+// ---------- fakes of the screens that already existed (TUI-01, TUI-02) ----------
+
+type fakeCita struct {
+	areas     cita.AreaList
+	gestiones cita.GestionList
+	err       error
+}
+
+func (f *fakeCita) Areas(context.Context, cita.Query) (cita.AreaList, error) {
+	if f.err != nil {
+		return cita.AreaList{}, f.err
+	}
+	return f.areas, nil
+}
+
+func (f *fakeCita) Gestiones(context.Context, string, cita.Query) (cita.GestionList, error) {
+	if f.err != nil {
+		return cita.GestionList{}, f.err
+	}
+	return f.gestiones, nil
+}
+
+func (f *fakeCita) Slots(context.Context, string, string, model.Date, cita.Query) (cita.SlotList, error) {
+	return cita.SlotList{}, nil
+}
+
+func (f *fakeCita) Booking(context.Context, cita.BookingRequest, cita.ConfirmQuery) (cita.BookingResponse, error) {
+	return cita.BookingResponse{}, errors.New("the screens never book")
+}
+
+func (f *fakeCita) Show(context.Context, cita.ConsultRequest, cita.Query) (cita.BookingResponse, error) {
+	return cita.BookingResponse{}, errors.New("the screens never consult")
+}
+
+func (f *fakeCita) Cancellation(context.Context, cita.CancelRequest, cita.ConfirmQuery) (cita.CancelResponse, error) {
+	return cita.CancelResponse{}, errors.New("the screens never cancel")
+}
+
+type fakeTramites struct {
+	catalog tramites.Catalog
+	err     error
+}
+
+func (f *fakeTramites) Catalog(context.Context, tramites.Query) (tramites.Catalog, error) {
+	if f.err != nil {
+		return tramites.Catalog{}, f.err
+	}
+	return f.catalog, nil
+}
+
+func (f *fakeTramites) Sheet(context.Context, tramites.Entry, tramites.Query) (tramites.Sheet, error) {
+	return tramites.Sheet{}, nil
+}
+
+type fakeRegsSource struct {
+	listing normativa.Listing
+	err     error
+}
+
+func (f *fakeRegsSource) FetchList(context.Context, normativa.Query) (normativa.Listing, error) {
+	if f.err != nil {
+		return normativa.Listing{}, f.err
+	}
+	return f.listing, nil
+}
+
+func (f *fakeRegsSource) FetchDrafts(context.Context, normativa.DraftsQuery) (normativa.DraftsListing, error) {
+	return normativa.DraftsListing{}, nil
+}
+
+type fakeJobs struct {
+	listing oposiciones.Listing
+	err     error
+}
+
+func (f *fakeJobs) Fetch(context.Context, oposiciones.Query) (oposiciones.Listing, error) {
+	if f.err != nil {
+		return oposiciones.Listing{}, f.err
+	}
+	return f.listing, nil
+}
+
+func (f *fakeJobs) FetchFicha(context.Context, oposiciones.FichaQuery) (oposiciones.Ficha, error) {
+	return oposiciones.Ficha{}, nil
+}
+
+type fakeEdictos struct {
+	feed edictos.Feed
+	err  error
+}
+
+func (f *fakeEdictos) Fetch(context.Context, edictos.Query) (edictos.Feed, error) {
+	if f.err != nil {
+		return edictos.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// ---------- urbanismo ----------
+
+// urbanListingFixture is the contents page capture in miniature: one row of
+// each of the three sections of the page, all of them with a slug. The row
+// whose id carries no slug is added by
+// TestUrbanismoScreenCannotResolveFichaWithoutSlug.
+func urbanListingFixture() normativa.UrbanListing {
+	ret := time.Date(2026, 12, 11, 8, 0, 0, 0, time.FixedZone("CET", 3600))
+	return normativa.UrbanListing{
+		SourceURL: normativa.UrbanListURL,
+		Entries: []normativa.UrbanEntry{
+			{
+				Section: "Ordenanzas",
+				Title:   "Ordenanza reguladora de instalaciones publicitarias.",
+				Slug:    "ordenanza-municipal-reguladora-instalaciones-publicitarias",
+				URL:     "https://www.alicante.es/es/normativa/ordenanza-municipal-reguladora-instalaciones-publicitarias",
+				Note:    "BOP nº 157, de 18 de agosto de 2008.",
+			},
+			{
+				Section: "Instrucciones",
+				Title:   "Instrucción 1/2021. Modificación proyectos con licencia",
+				Slug:    "instruccion-12021-modificacion-proyectos-licencia",
+				URL:     "/es/normativa/instruccion-12021-modificacion-proyectos-licencia",
+			},
+			{
+				Section: "Criterios interpretativos",
+				Title:   `Criterio de interpretación sobre "Áreas de normativa anterior"`,
+				Slug:    "criterio-interpretacion-referente-areas-normativa-anterior",
+				URL:     "/es/normativa/criterio-interpretacion-referente-areas-normativa-anterior",
+				Note:    "Expediente URCI2024000001",
+			},
+		},
+		RetrievedAt: ret,
+	}
+}
+
+// urbanFichaFixture is the ficha of the first row of the listing.
+func urbanFichaFixture() normativa.Ficha {
+	return normativa.Ficha{
+		ID:          "44289",
+		Slug:        "ordenanza-municipal-reguladora-instalaciones-publicitarias",
+		Title:       "Ordenanza reguladora de instalaciones publicitarias.",
+		Type:        "Ordenanzas fiscales",
+		Subtype:     "Impuestos",
+		Areas:       []normativa.FichaArea{{Slug: "espacios-urbanos", Name: "Espacios urbanos"}, {Slug: "urbanismo", Name: "Urbanismo"}},
+		Services:    []normativa.FichaService{{URL: "https://www.alicante.es/es/servicio/urbanismo", Name: "Servicio de Urbanismo"}},
+		LastUpdate:  model.NewDate(2026, 12, 14),
+		PDFs:        []normativa.FichaPDF{{URL: "https://www.alicante.es/sites/default/files/documentos/ordenanza.pdf", Label: "Texto de la norma", Length: 1024}},
+		Description: "Expediente URCI2024000001",
+		SourceURL:   "https://www.alicante.es/es/normativa/ordenanza-municipal-reguladora-instalaciones-publicitarias",
+		RetrievedAt: time.Date(2026, 12, 11, 8, 5, 0, 0, time.FixedZone("CET", 3600)),
+	}
+}
+
+// TestUrbanismoScreenListsNormsAndOpensFicha: the row `urbanismo` lists the
+// four facts of the CLI listing (title, group and type, annotation, ficha)
+// with the meta note and the P-05 notice, and each norm with a slug opens
+// its ficha with the fields the CLI show renders.
+func TestUrbanismoScreenListsNormsAndOpensFicha(t *testing.T) {
+	fake := &fakeUrban{listing: urbanListingFixture(), ficha: urbanFichaFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithUrbanSource(fake))
+
+	node, err := loadKey(t, a, "urbanismo")
+	if err != nil {
+		t.Fatalf("loading urbanismo: %v", err)
+	}
+	if node.Title != "Urbanismo · normas" {
+		t.Errorf("title = %q, want %q", node.Title, "Urbanismo · normas")
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-URB") || !strings.Contains(node.Note, "leído: 2026-12-11T08:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant of the meta", node.Note)
+	}
+	if len(fake.listQ) != 1 {
+		t.Errorf("urban queries = %+v, want one fetch of the contents page", fake.listQ)
+	}
+	if len(node.Items) != 3 {
+		t.Fatalf("items = %d, want the three norms of the listing", len(node.Items))
+	}
+	if node.Items[0].Label != "Ordenanza reguladora de instalaciones publicitarias." {
+		t.Errorf("first item label = %q, want the title of the norm", node.Items[0].Label)
+	}
+	if node.Items[0].Hint != "grupo Ordenanzas · tipo ordenanza" {
+		t.Errorf("first item hint = %q, want the group and type of the CLI listing", node.Items[0].Hint)
+	}
+	if node.Items[1].Hint != "grupo Instrucciones · tipo instrucción" {
+		t.Errorf("second item hint = %q, want the group and type of the CLI listing", node.Items[1].Hint)
+	}
+	if node.Items[2].Hint != "grupo Criterios interpretativos · tipo criterio urbanístico" {
+		t.Errorf("third item hint = %q, want the group and type of the CLI listing", node.Items[2].Hint)
+	}
+	if node.Items[0].Next == nil || node.Items[1].Next == nil || node.Items[2].Next == nil {
+		t.Fatal("a norm of the listing has no ficha screen")
+	}
+	if !strings.Contains(nodeText(node), "La referencia de publicación (BOP) no sale del listado ni de la ficha urbanística") {
+		t.Errorf("the screen lost the P-05 notice: %q", nodeText(node))
+	}
+
+	ctx := context.Background()
+	ficha, err := node.Items[0].Next(ctx)
+	if err != nil {
+		t.Fatalf("opening the ficha: %v", err)
+	}
+	if len(fake.fichaQ) != 1 || fake.fichaQ[0].Slug != "ordenanza-municipal-reguladora-instalaciones-publicitarias" {
+		t.Errorf("ficha queries = %+v, want the slug the id carries", fake.fichaQ)
+	}
+	if ficha.Title != "Ordenanza reguladora de instalaciones publicitarias." {
+		t.Errorf("ficha title = %q, want the title of the norm", ficha.Title)
+	}
+	if !strings.Contains(ficha.Note, "fuente: SRC-URB") || !strings.Contains(ficha.Note, "leído: 2026-12-11T08:05:00+01:00") {
+		t.Errorf("ficha note = %q, want the source and the retrieval instant of the ficha meta", ficha.Note)
+	}
+	for _, want := range []string{
+		"BOP nº 157, de 18 de agosto de 2008.",
+		"ordenanza fiscal · impuesto · área espacios-urbanos",
+		"Referencia de publicación sin verificar: la versión oficial es la del boletín.",
+		"Clasificación: Espacios urbanos y Urbanismo",
+		"Servicio: Servicio de Urbanismo",
+		"Descripción: Expediente URCI2024000001",
+		"Última actualización: 14 de diciembre de 2026",
+		"https://www.alicante.es/sites/default/files/documentos/ordenanza.pdf",
+	} {
+		if !hasLine(ficha.Lines, want) {
+			t.Errorf("the ficha lost the line %q:\n%q", want, ficha.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(ficha), "La referencia de publicación (BOP) no sale del listado ni de la ficha urbanística") {
+		t.Errorf("the ficha lost the P-05 notice: %q", nodeText(ficha))
+	}
+}
+
+// TestUrbanismoScreenCapsTheListAtListLimit: the screen asks for the listing
+// with the shared limit, so one key press never walks the whole source.
+func TestUrbanismoScreenCapsTheListAtListLimit(t *testing.T) {
+	listing := urbanListingFixture()
+	listing.Entries = nil
+	for i := 0; i < listLimit+5; i++ {
+		listing.Entries = append(listing.Entries, normativa.UrbanEntry{
+			Section: "Ordenanzas",
+			Title:   fmt.Sprintf("Ordenanza %d", i),
+			Slug:    fmt.Sprintf("ordenanza-%d", i),
+			URL:     fmt.Sprintf("https://www.alicante.es/es/normativa/ordenanza-%d", i),
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithUrbanSource(&fakeUrban{listing: listing}))
+	node, err := loadKey(t, a, "urbanismo")
+	if err != nil {
+		t.Fatalf("loading urbanismo: %v", err)
+	}
+	if len(node.Items) != listLimit {
+		t.Errorf("items = %d, want the listing capped at %d", len(node.Items), listLimit)
+	}
+}
+
+// TestUrbanismoScreenEmptyState: an empty listing says so honestly and keeps
+// the P-05 notice.
+func TestUrbanismoScreenEmptyState(t *testing.T) {
+	listing := urbanListingFixture()
+	listing.Entries = nil
+	fake := &fakeUrban{listing: listing}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithUrbanSource(fake))
+	node, err := loadKey(t, a, "urbanismo")
+	if err != nil {
+		t.Fatalf("loading urbanismo: %v", err)
+	}
+	if len(node.Items) != 0 {
+		t.Fatalf("items = %d, want the empty listing", len(node.Items))
+	}
+	if !hasLine(node.Lines, "la fuente no devolvió normas urbanísticas") {
+		t.Errorf("empty listing lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "La referencia de publicación (BOP)") {
+		t.Errorf("the empty screen lost the P-05 notice: %q", nodeText(node))
+	}
+}
+
+// TestUrbanismoScreenCannotResolveFichaWithoutSlug: a row whose id carries an
+// empty urban slug (Slug "" maps to id "urban-", which keeps the prefix) has
+// no ficha to open, so it stays a leaf instead of inventing one.
+func TestUrbanismoScreenCannotResolveFichaWithoutSlug(t *testing.T) {
+	listing := urbanListingFixture()
+	listing.Entries = append(listing.Entries, normativa.UrbanEntry{
+		Section: "Ordenanzas",
+		Title:   "Fila sin ficha enlazada",
+		Slug:    "",
+		URL:     "https://www.alicante.es/es/normativa",
+	})
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithUrbanSource(&fakeUrban{listing: listing}))
+	node, err := loadKey(t, a, "urbanismo")
+	if err != nil {
+		t.Fatalf("loading urbanismo: %v", err)
+	}
+	if len(node.Items) != 4 {
+		t.Fatalf("items = %d, want the three norms plus the row without slug", len(node.Items))
+	}
+	leaf := node.Items[3]
+	if leaf.Label != "Fila sin ficha enlazada" {
+		t.Errorf("leaf label = %q, want the title of the row without slug", leaf.Label)
+	}
+	if leaf.Next != nil {
+		t.Errorf("the row without slug opened a ficha, want it to stay a leaf")
+	}
+}
+
+// TestUrbanismoScreenPropagatesErrors: a failing listing and a failing ficha
+// answer with the error of the use case, never an invented norm.
+func TestUrbanismoScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("urban boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithUrbanSource(&fakeUrban{listErr: boom}))
+	node, err := loadKey(t, a, "urbanismo")
+	if !errors.Is(err, boom) {
+		t.Fatalf("listing error = %v, want %v", err, boom)
+	}
+	if node.Title != "Urbanismo" {
+		t.Errorf("listing error title = %q, want %q", node.Title, "Urbanismo")
+	}
+
+	fake := &fakeUrban{listing: urbanListingFixture(), fichaErr: boom}
+	a = app.New("0.1-test", app.WithClock(screenClock), app.WithUrbanSource(fake))
+	node, err = loadKey(t, a, "urbanismo")
+	if err != nil {
+		t.Fatalf("loading urbanismo: %v", err)
+	}
+	ficha, err := node.Items[0].Next(context.Background())
+	if !errors.Is(err, boom) {
+		t.Fatalf("ficha error = %v, want %v", err, boom)
+	}
+	if ficha.Title != "ordenanza-municipal-reguladora-instalaciones-publicitarias" {
+		t.Errorf("ficha error title = %q, want the slug that was asked for", ficha.Title)
+	}
+}
+
+// ---------- boletin ----------
+
+// TestBoletinScreenCoversTheThreeBulletins: the row `boletin` offers the
+// three bulletins the use cases and the CLI support, each with the entries
+// of the day the use case defaults to, its meta note and its notice.
+func TestBoletinScreenCoversTheThreeBulletins(t *testing.T) {
+	boeFake := &fakeBOE{day: boe.Day{
+		Number: "255",
+		Items: []boe.Announcement{
+			{ID: "BOE-A-2026-21368", Title: "Ordenanza municipal de convivencia", Section: "Administración Local", Epigraph: "Disposiciones generales", Issuer: "Ayuntamiento de Alicante/Alacant", URL: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21368"},
+		},
+		RetrievedAt: time.Date(2026, 12, 13, 8, 0, 0, 0, time.FixedZone("CET", 3600)),
+	}}
+	dogvFake := &fakeDOGV{day: dogv.Day{NoPublication: true, RetrievedAt: time.Date(2026, 12, 13, 8, 0, 0, 0, time.FixedZone("CET", 3600))}}
+	index := &fakeRegsIndex{rows: []store.RegulationRow{
+		{ID: "normativa-1", Title: "Impuesto sobre bienes inmuebles", Kind: "ordenanza_fiscal", BulletinName: "BOP", BulletinNumber: "227", BulletinDate: "2026-11-27", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/ibi", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+		{ID: "normativa-2", Title: "Sin referencia de boletín", Kind: "ordenanza", BulletinName: "BOP", BulletinDate: "2026-10-01", Source: "SRC-NORMA", SourceURL: "https://www.alicante.es/es/normativa/x", RetrievedAt: "2026-12-12T10:00:00+01:00"},
+	}}
+	a := app.New("0.1-test",
+		app.WithClock(screenClock),
+		app.WithBOESource(boeFake),
+		app.WithDOGVSource(dogvFake),
+		app.WithRegsIndex(index, nil),
+	)
+
+	menu, err := loadKey(t, a, "boletin")
+	if err != nil {
+		t.Fatalf("loading boletin: %v", err)
+	}
+	if menu.Title != "Boletín · anuncios del Ayuntamiento" {
+		t.Errorf("title = %q, want the menu of the bulletins", menu.Title)
+	}
+	if len(menu.Items) != 3 {
+		t.Fatalf("items = %d, want the three bulletins (BOE, DOGV, BOP)", len(menu.Items))
+	}
+	labels := []string{"BOE", "DOGV", "BOP"}
+	hints := []string{"API de datos abiertos del BOE", "API del DOGV (dogv.gva.es)", "referencias al BOP publicadas por el Ayuntamiento"}
+	for i, label := range labels {
+		if menu.Items[i].Label != label {
+			t.Errorf("item %d label = %q, want %q", i, menu.Items[i].Label, label)
+		}
+		if menu.Items[i].Hint != hints[i] {
+			t.Errorf("item %d hint = %q, want %q", i, menu.Items[i].Hint, hints[i])
+		}
+		if menu.Items[i].Next == nil {
+			t.Errorf("item %d (%s) has no entries screen", i, label)
+		}
+	}
+
+	ctx := context.Background()
+
+	// BOE: the entries of today (2026-12-13 in Madrid).
+	boeNode, err := menu.Items[0].Next(ctx)
+	if err != nil {
+		t.Fatalf("opening BOE: %v", err)
+	}
+	if len(boeFake.dates) != 1 || boeFake.dates[0] != "20261213" {
+		t.Errorf("BOE days asked = %v, want the day the use case defaults to (20261213)", boeFake.dates)
+	}
+	if boeNode.Title != "BOE · 1 anuncio del Ayuntamiento" {
+		t.Errorf("BOE title = %q, want the CLI header with the count", boeNode.Title)
+	}
+	if !strings.Contains(boeNode.Note, "fuente: EXT-BOE") || !strings.Contains(boeNode.Note, "leído: 2026-12-13T08:00:00+01:00") {
+		t.Errorf("BOE note = %q, want the source and the retrieval instant", boeNode.Note)
+	}
+	for _, want := range []string{
+		"1  Ordenanza municipal de convivencia",
+		"Boletín del 2026-12-13 (nº 255) · Administración Local · Disposiciones generales",
+		"https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21368",
+	} {
+		if !hasLine(boeNode.Lines, want) {
+			t.Errorf("BOE screen lost %q:\n%q", want, boeNode.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(boeNode), "Se consultó el sumario del BOE del 2026-12-13.") {
+		t.Errorf("BOE screen lost the range notice: %q", nodeText(boeNode))
+	}
+
+	// DOGV: a day without publication is an honest empty state plus the
+	// notice that explains there was no number.
+	dogvNode, err := menu.Items[1].Next(ctx)
+	if err != nil {
+		t.Fatalf("opening DOGV: %v", err)
+	}
+	if len(dogvFake.dates) != 1 || dogvFake.dates[0] != "2026-12-13" {
+		t.Errorf("DOGV days asked = %v, want 2026-12-13", dogvFake.dates)
+	}
+	if dogvNode.Title != "DOGV · 0 anuncios del Ayuntamiento" {
+		t.Errorf("DOGV title = %q, want the CLI header with the count", dogvNode.Title)
+	}
+	if !hasLine(dogvNode.Lines, "Sin anuncios del Ayuntamiento en los números consultados.") {
+		t.Errorf("DOGV empty screen lost the honest sentence:\n%q", dogvNode.Lines)
+	}
+	if !strings.Contains(nodeText(dogvNode), "El DOGV no publicó número en 1 de esos días") {
+		t.Errorf("DOGV screen lost the no-publication notice: %q", nodeText(dogvNode))
+	}
+
+	// BOP: the references the Ayuntamiento publishes; a norm without number
+	// or date stays out (S6), and the notice says what this row is.
+	bopNode, err := menu.Items[2].Next(ctx)
+	if err != nil {
+		t.Fatalf("opening BOP: %v", err)
+	}
+	if bopNode.Title != "BOP · 1 anuncio del Ayuntamiento" {
+		t.Errorf("BOP title = %q, want the CLI header with the count", bopNode.Title)
+	}
+	for _, want := range []string{
+		"1  Impuesto sobre bienes inmuebles",
+		"Boletín del 2026-11-27 (nº 227) · ordenanza_fiscal",
+		"https://www.alicante.es/es/normativa/ibi",
+	} {
+		if !hasLine(bopNode.Lines, want) {
+			t.Errorf("BOP screen lost %q:\n%q", want, bopNode.Lines)
+		}
+	}
+	if strings.Contains(nodeText(bopNode), "Sin referencia de boletín") {
+		t.Error("the BOP screen listed a norm without number, which the use case leaves out")
+	}
+	if !strings.Contains(nodeText(bopNode), "no se lista en origen") {
+		t.Errorf("BOP screen lost the honest notice: %q", nodeText(bopNode))
+	}
+}
+
+// TestBoletinScreenPropagatesErrors: a failing branch answers with the error
+// of its use case and the name of the bulletin, never empty entries.
+func TestBoletinScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("bulletin boom")
+	cases := []struct {
+		name  string
+		opts  []app.Option
+		index int
+		title string
+	}{
+		{
+			name:  "BOE",
+			opts:  []app.Option{app.WithBOESource(&fakeBOE{err: boom}), app.WithDOGVSource(&fakeDOGV{}), app.WithRegsIndex(&fakeRegsIndex{}, nil)},
+			index: 0,
+			title: "BOE",
+		},
+		{
+			name:  "DOGV",
+			opts:  []app.Option{app.WithBOESource(&fakeBOE{}), app.WithDOGVSource(&fakeDOGV{err: boom}), app.WithRegsIndex(&fakeRegsIndex{}, nil)},
+			index: 1,
+			title: "DOGV",
+		},
+		{
+			name:  "BOP",
+			opts:  []app.Option{app.WithBOESource(&fakeBOE{}), app.WithDOGVSource(&fakeDOGV{}), app.WithRegsIndex(&fakeRegsIndex{err: boom}, nil)},
+			index: 2,
+			title: "BOP",
+		},
+	}
+	for _, tc := range cases {
+		a := app.New("0.1-test", append([]app.Option{app.WithClock(screenClock)}, tc.opts...)...)
+		menu, err := loadKey(t, a, "boletin")
+		if err != nil {
+			t.Fatalf("%s: loading boletin: %v", tc.name, err)
+		}
+		node, err := menu.Items[tc.index].Next(context.Background())
+		if !errors.Is(err, boom) {
+			t.Errorf("%s: error = %v, want %v", tc.name, err, boom)
+		}
+		if node.Title != tc.title {
+			t.Errorf("%s: error title = %q, want %q", tc.name, node.Title, tc.title)
+		}
+	}
+}
+
+// ---------- noticias ----------
+
+// TestNoticiasScreenListsTheNewsOfThePortal: the row `noticias` renders the
+// facts of the CLI news listing (title, publication day, entradilla, link),
+// the meta note and the depth notice of the walk.
+func TestNoticiasScreenListsTheNewsOfThePortal(t *testing.T) {
+	published := time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
+	summary := "Con juegos infantiles y zona de sombra."
+	fake := &fakeNews{feed: web.NewsFeed{
+		Items: []model.NewsItem{
+			{
+				Base:        model.Base{ID: "news-1", Source: web.SourceID, SourceURL: web.NewsURL, RetrievedAt: published},
+				Title:       "Alicante abre el nuevo parque",
+				Summary:     &summary,
+				PublishedAt: &published,
+				URL:         "https://www.alicante.es/es/noticias/parque",
+			},
+			{
+				Base:  model.Base{ID: "news-2", Source: web.SourceID, SourceURL: web.NewsURL, RetrievedAt: published},
+				Title: "Sin fecha de publicación todavía",
+				URL:   "https://www.alicante.es/es/noticias/sin-fecha",
+			},
+		},
+		PagesRead:   2,
+		PagesTotal:  118,
+		RetrievedAt: time.Date(2026, 12, 13, 8, 0, 0, 0, time.FixedZone("CET", 3600)),
+	}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithNewsSource(fake))
+
+	node, err := loadKey(t, a, "noticias")
+	if err != nil {
+		t.Fatalf("loading noticias: %v", err)
+	}
+	if node.Title != "Noticias del Ayuntamiento" {
+		t.Errorf("title = %q, want %q", node.Title, "Noticias del Ayuntamiento")
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-NEWS") || !strings.Contains(node.Note, "leído: 2026-12-13T08:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 || fake.queries[0].Pages != 2 {
+		t.Errorf("news queries = %+v, want one query for the %d items (2 pages)", fake.queries, listLimit)
+	}
+	for _, want := range []string{
+		"Alicante abre el nuevo parque",
+		"Publicada el 10 de diciembre de 2026",
+		"Con juegos infantiles y zona de sombra.",
+		"https://www.alicante.es/es/noticias/parque",
+		"Sin fecha de publicación todavía",
+		"Sin fecha de publicación",
+		"https://www.alicante.es/es/noticias/sin-fecha",
+	} {
+		if !hasLine(node.Lines, want) && !strings.Contains(nodeText(node), want) {
+			t.Errorf("the screen lost %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "Se leyeron 2 de 118 páginas de la lista de noticias") {
+		t.Errorf("the screen lost the depth notice: %q", nodeText(node))
+	}
+}
+
+// TestNoticiasScreenEmptyState: a listing with no rows says so and invents
+// nothing.
+func TestNoticiasScreenEmptyState(t *testing.T) {
+	fake := &fakeNews{feed: web.NewsFeed{PagesRead: 1, PagesTotal: 1, RetrievedAt: time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithNewsSource(fake))
+	node, err := loadKey(t, a, "noticias")
+	if err != nil {
+		t.Fatalf("loading noticias: %v", err)
+	}
+	if !hasLine(node.Lines, "la fuente no devolvió noticias") {
+		t.Errorf("empty state lines = %q, want the honest sentence", node.Lines)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want none", len(node.Items))
+	}
+}
+
+// TestNoticiasScreenPropagatesErrors: a failing source answers with its error.
+func TestNoticiasScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("news boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithNewsSource(&fakeNews{err: boom}))
+	node, err := loadKey(t, a, "noticias")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Noticias" {
+		t.Errorf("error title = %q, want %q", node.Title, "Noticias")
+	}
+}
+
+// ---------- agenda ----------
+
+// TestAgendaScreenListsTheEvents: the row `agenda` renders the facts of the
+// CLI agenda (title, dates and hours, category, description, link) and the
+// meta note.
+func TestAgendaScreenListsTheEvents(t *testing.T) {
+	starts := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	ends := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	startTime := "10:00 h"
+	endTime := "21:30 h"
+	category := "Cultura"
+	description := "Auditorio municipal."
+	fake := &fakeAgenda{feed: web.AgendaFeed{
+		Events: []model.Event{
+			{
+				Base:        model.Base{ID: "event-1", Source: web.SourceID, SourceURL: web.AgendaURL, RetrievedAt: starts},
+				Title:       "Concierto de Navidad",
+				Category:    &category,
+				StartsAt:    &starts,
+				EndsAt:      &ends,
+				StartTime:   &startTime,
+				EndTime:     &endTime,
+				Description: &description,
+				URL:         "https://www.alicante.es/es/agenda/concierto",
+			},
+			{
+				Base:  model.Base{ID: "event-2", Source: web.SourceID, SourceURL: web.AgendaURL, RetrievedAt: starts},
+				Title: "Actividad sin fecha publicada",
+				URL:   "https://www.alicante.es/es/agenda/sin-fecha",
+			},
+		},
+		RetrievedAt: time.Date(2026, 12, 13, 8, 0, 0, 0, time.FixedZone("CET", 3600)),
+	}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAgendaSource(fake))
+
+	node, err := loadKey(t, a, "agenda")
+	if err != nil {
+		t.Fatalf("loading agenda: %v", err)
+	}
+	if node.Title != "Agenda del Ayuntamiento" {
+		t.Errorf("title = %q, want %q", node.Title, "Agenda del Ayuntamiento")
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-NEWS") || !strings.Contains(node.Note, "leído: 2026-12-13T08:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 {
+		t.Errorf("agenda queries = %d, want one polite fetch", len(fake.queries))
+	}
+	for _, want := range []string{
+		"Concierto de Navidad",
+		"20 de diciembre de 2026 – 21 de diciembre de 2026 · 10:00 h 21:30 h",
+		"Cultura",
+		"Auditorio municipal.",
+		"https://www.alicante.es/es/agenda/concierto",
+		"Actividad sin fecha publicada",
+		"https://www.alicante.es/es/agenda/sin-fecha",
+	} {
+		if !hasLine(node.Lines, want) && !strings.Contains(nodeText(node), want) {
+			t.Errorf("the screen lost %q:\n%q", want, node.Lines)
+		}
+	}
+}
+
+// TestAgendaScreenEmptyState: an empty agenda says so.
+func TestAgendaScreenEmptyState(t *testing.T) {
+	fake := &fakeAgenda{feed: web.AgendaFeed{RetrievedAt: time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAgendaSource(fake))
+	node, err := loadKey(t, a, "agenda")
+	if err != nil {
+		t.Fatalf("loading agenda: %v", err)
+	}
+	if !hasLine(node.Lines, "la fuente no devolvió eventos") {
+		t.Errorf("empty state lines = %q, want the honest sentence", node.Lines)
+	}
+}
+
+// TestAgendaScreenPropagatesErrors: a failing agenda answers with its error.
+func TestAgendaScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("agenda boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAgendaSource(&fakeAgenda{err: boom}))
+	node, err := loadKey(t, a, "agenda")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Agenda" {
+		t.Errorf("error title = %q, want %q", node.Title, "Agenda")
+	}
+}
+
+// ---------- the screens that already existed ----------
+
+// TestScreenLoaderKeepsTheExistingScreens: the rows that had a screen before
+// TUI-04 (cita, tramites, normativa, oposiciones, edictos) still load through
+// the same loader with their titles and their first row, and an unmapped key
+// keeps naming the help command.
+func TestScreenLoaderKeepsTheExistingScreens(t *testing.T) {
+	retrieved := time.Date(2026, 12, 11, 8, 0, 0, 0, time.FixedZone("CET", 3600))
+	published := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	a := app.New("0.1-test",
+		app.WithClock(screenClock),
+		app.WithCitaSource(&fakeCita{
+			areas:     cita.AreaList{Areas: []cita.Area{{ID: "R", Name: "Registro"}}, RetrievedAt: retrieved},
+			gestiones: cita.GestionList{Gestiones: []cita.Gestion{{AreaID: "R", QueueID: "Q1", Name: "Empadronamiento"}}, RetrievedAt: retrieved},
+		}),
+		app.WithProceduresSource(&fakeTramites{catalog: tramites.Catalog{
+			Entries:     []tramites.Entry{{ID: "node-1", Title: "Certificado de empadronamiento", Area: "Padrón", URL: "https://www.alicante.es/es/tramites/empadronamiento"}},
+			URL:         tramites.CatalogURL,
+			RetrievedAt: retrieved,
+		}}),
+		app.WithRegsSource(&fakeRegsSource{listing: normativa.Listing{
+			SourceURL:   normativa.IndexURL,
+			Entries:     []normativa.ListEntry{{ID: "normativa-1", Type: "Ordenanzas reguladoras", Slug: "ordenanza-1", Title: "Ordenanza de prueba", URL: "https://www.alicante.es/es/normativa/ordenanza-1"}},
+			RetrievedAt: retrieved,
+		}}),
+		app.WithJobsSource(&fakeJobs{listing: oposiciones.Listing{
+			Calls:       []model.JobCall{{Base: model.Base{ID: "opo-1", Source: oposiciones.SourceID, SourceURL: oposiciones.ListURL, RetrievedAt: retrieved}, Year: 2026, Title: "Economista", Status: model.JobCallStatePublicacionBases}},
+			RetrievedAt: retrieved,
+		}}),
+		app.WithEdictosSource(&fakeEdictos{feed: edictos.Feed{
+			Notices:     []model.Notice{{Base: model.Base{ID: "notice-1", Source: edictos.SourceID, SourceURL: edictos.FeedURL, RetrievedAt: retrieved}, Title: "Edicto de prueba", PublishedAt: &published}},
+			RetrievedAt: retrieved,
+		}}),
+	)
+
+	cases := []struct {
+		key   string
+		title string
+		label string
+	}{
+		{"cita", "Cita previa · servicios", "Registro · Empadronamiento"},
+		{"tramites", "Trámites · catálogo", "Certificado de empadronamiento"},
+		{"normativa", "Normativa · normas", "Ordenanza de prueba"},
+		{"oposiciones", "Oposiciones · convocatorias", "2026  Economista"},
+		{"edictos", "Edictos · tablón", ""},
+	}
+	for _, tc := range cases {
+		node, err := loadKey(t, a, tc.key)
+		if err != nil {
+			t.Errorf("%s: %v", tc.key, err)
+			continue
+		}
+		if node.Title != tc.title {
+			t.Errorf("%s: title = %q, want %q", tc.key, node.Title, tc.title)
+		}
+		if tc.label != "" {
+			if len(node.Items) == 0 || node.Items[0].Label != tc.label {
+				t.Errorf("%s: items = %+v, want the first label %q", tc.key, node.Items, tc.label)
+			}
+		} else if !strings.Contains(nodeText(node), "Edicto de prueba  ·  2026-12-10") {
+			t.Errorf("%s: lines = %q, want the edicto with its date", tc.key, node.Lines)
+		}
+	}
+
+	node, err := loadKey(t, a, "farmacias")
+	if err == nil {
+		t.Fatal("an index row without a screen answered with no error")
+	}
+	want := "«farmacias» todavía no tiene pantalla: usa `alicante farmacias --help`"
+	if err.Error() != want {
+		t.Errorf("unmapped key error = %q, want %q", err.Error(), want)
+	}
+	if node.Title != "" {
+		t.Errorf("unmapped key node = %+v, want the zero node", node)
+	}
+}

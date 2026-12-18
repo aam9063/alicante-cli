@@ -96,7 +96,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante access padron --json`.
 - Herramienta MCP: `access_link` (readOnlyHint: true) — pendiente (MCP-01).
 - Grupo del índice: CITAS Y TRÁMITES · atajo 4.
-- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Pantalla TUI: ninguna todavía (llega con TUI-11).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/access.go` → `internal/source/sede/` (carpeta.go).
 - Fuente: SRC-SEDE (`/carpeta-ciudadana/`) · `sedeelectronica.alicante.es` · caché de 7 días **dentro del proceso** (namespace `sede-carpeta`); sin caché persistente.
@@ -133,7 +133,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_NORMATIVA=<host-de-capturas> bin/alicante urban --json` (la página es una sola; en CI sirve las capturas de `testdata/urbanismo/` por loopback, igual que `make e2e`).
 - Herramienta MCP: ninguna todavía (la fila no tiene búsqueda local).
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 6.
-- Pantalla TUI: ninguna.
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «urbanismo» lista las normas con su grupo y su tipo, y `enter` en una abre su ficha con la clasificación, el servicio, la descripción, la última actualización y el PDF oficial; la anotación de la página y el aviso de que la referencia del BOP sigue sin verificar se muestran tal cual (TUI-04).
 - Buscable con `search`: no (el índice regs de `regs sync` todavía no recorre el listado urbanístico).
 - Código: internal/app/urban.go → internal/source/normativa/ (misma forma Drupal del mismo portal: la fila legal SRC-URB nombra ese paquete compartido; sin paquete nuevo que importe a otro).
 - Fuente: SRC-URB · `www.alicante.es/es/contenidos/normativa-urbanistica-municipal` · caché 24 h.
@@ -165,7 +165,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_WEB=http://127.0.0.1:<puerto> bin/alicante noticias --json` contra las capturas de `testdata/sede/` servidas en loopback.
 - Herramienta MCP: `news` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
-- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «noticias» lista las noticias con su fecha de publicación (o «Sin fecha de publicación»), su entradilla y su enlace, con el aviso de cuántas páginas del listado se leyeron (TUI-04).
 - Buscable con `search`: no (las noticias no están en ningún índice de `search`; lo decidió UX-03: solo entran los índices que existen).
 - Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_news.go).
 - Fuente: SRC-NEWS · `https://www.alicante.es/es/noticias` · TTL de 15 min dentro del proceso; sin caché persistente.
@@ -181,7 +181,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_WEB=http://127.0.0.1:<puerto> bin/alicante agenda --json` contra la captura de `testdata/sede/agenda.html` servida en loopback.
 - Herramienta MCP: `events` (readOnlyHint: true), llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · sin atajo (fila sin número, como `inhabiles`).
-- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «agenda» lista los eventos con sus fechas y horas, su categoría, su descripción y su enlace (TUI-04).
 - Buscable con `search`: no (la agenda no está en ningún índice de `search`; lo decidió UX-03: solo entran los índices que existen).
 - Código: `internal/app/news.go` → `internal/source/web/` (client.go, parse_agenda.go).
 - Fuente: SRC-NEWS · `https://www.alicante.es/es/agenda` · TTL de 6 h dentro del proceso; sin caché persistente.
@@ -197,7 +197,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_BOE=http://127.0.0.1:<puerto>/ bin/alicante bulletin boe --json` y `ALICANTE_BASE_URL_DOGV=http://127.0.0.1:<puerto>/ bin/alicante bulletin dogv --json` contra las capturas de `testdata/publicaciones/boe/` y `testdata/publicaciones/dogv/` servidas en loopback (los arneses de los tests están en `internal/source/boe/client_test.go`, `internal/source/dogv/client_test.go`, `internal/cli/bulletin_test.go` e `internal/cli/bulletin_dogv_test.go`; el arnés `make e2e` llega con su tarea).
 - Herramienta MCP: `bulletin_list` (readOnlyHint: true) · llega con MCP-01.
 - Grupo del índice: NORMATIVA Y PUBLICACIONES · atajo 8.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo NORMATIVA Y PUBLICACIONES → `enter` en «boletin» ofrece BOE, DOGV y BOP; cada uno lista los anuncios del día que el caso de uso consulta por defecto (el BOP, las referencias que publica la normativa municipal) con su número, su tipo, su enlace y el aviso honesto del rango y del día sin número (TUI-04).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/bulletin.go` → `internal/source/boe/` (client.go, parse.go, filter.go) y `internal/source/dogv/` (client.go, parse.go, filter.go); el BOP iría a `internal/source/bop/` (pendiente).
 - Fuente: EXT-BOE · API REST de datos abiertos del BOE (`https://www.boe.es/datosabiertos/api/boe/sumario/AAAAMMDD`, y la tabla auxiliar `/datos-auxiliares/departamentos`) · caché 6 h por día dentro del proceso (§7.2: boletines) y 24 h para el catálogo de departamentos; y EXT-DOGV · API del portal del DOGV (`https://dogv.gva.es/dogv-portal/dogv?date=YYYY-MM-DD&lang=es`) · caché 6 h por día dentro del proceso (§7.2: boletines). Ambas **sin caché persistente** (P-07: nada de los boletines se escribe en disco ni en la base local).
