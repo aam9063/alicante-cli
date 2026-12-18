@@ -21,6 +21,7 @@ const (
 	viewGroup
 	viewNode
 	viewSearch
+	viewSession
 )
 
 // homeFooter is the hint line of the home screen, exactly the footer of the
@@ -92,6 +93,22 @@ type homeModel struct {
 	searching    bool
 	submitted    bool
 	searchErr    string
+	// tramitar session screen (TRAMITA-07): the seam of the session use
+	// cases, the stage (the catalog or the live session it opened), the
+	// state the screen shows and the prompt being answered.
+	sessions   Sessions
+	sesStage   sesStage
+	sesLoading bool
+	sesErr     string
+	sesNote    string
+	sesAction  string
+	sesCatalog app.TramitarListResult
+	sesStatus  app.TramitarStatusResult
+	sesID      string
+	sesLiveURL string
+	sesPrompt  sesPrompt
+	sesBuf     []rune
+	sesRef     string
 }
 
 // Option tunes the home screen.
@@ -177,6 +194,8 @@ func (m *homeModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case searchMsg:
 		m.searchLoaded(msg)
 		return m, nil
+	case sesMsg:
+		return m, m.sesLoaded(msg)
 	case tea.KeyMsg:
 		return m.keyUpdate(msg)
 	}
@@ -192,18 +211,19 @@ func (m *homeModel) keyUpdate(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.quitting = true
 		return m, tea.Quit
 	case "q":
-		// On the search box `q` is a character of the query; searchKey
-		// decides when the results are already on screen.
-		if m.view == viewSearch {
+		// On the search box `q` is a character of the query; on the prompt of
+		// the tramitar session screen too. searchKey and sessionKey decide
+		// when the results or the answer are already being typed.
+		if m.view == viewSearch || m.sessionPromptOpen() {
 			break
 		}
 		m.quitting = true
 		return m, tea.Quit
 	case "?":
 		// In the query box `?` is a character of the query; searchKey takes
-		// it like any other one, and the help opens from the home screen
-		// (JD-A-006).
-		if m.view == viewSearch {
+		// it like any other one, and so does the prompt of the session
+		// screen; the help opens from the home screen (JD-A-006).
+		if m.view == viewSearch || m.sessionPromptOpen() {
 			break
 		}
 		m.push()
@@ -359,6 +379,8 @@ func (m *homeModel) View() string {
 		return m.nodeView()
 	case viewSearch:
 		return m.searchView()
+	case viewSession:
+		return m.sessionView()
 	default:
 		return m.homeView()
 	}

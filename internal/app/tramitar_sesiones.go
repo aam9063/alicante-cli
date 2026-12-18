@@ -137,6 +137,22 @@ type TramitarButton struct {
 	Ref   string `json:"ref"`
 }
 
+// TramitarFieldShowable reports whether a field of the live read may be
+// shown on a screen: the forbidden fields of rule 2 (password, PIN, PUK,
+// OTP, verification code, card, CVV, IBAN) and the file inputs of rule 5
+// never appear in any output — only in the rejection of a fill — so the
+// screens that render fields filter them out with this helper (TRAMITA-07).
+// The judgment is the policy's own, re-exported here so no caller has to
+// import internal/tramitar to show exactly the fields the CLI shows.
+func TramitarFieldShowable(f TramitarField) bool {
+	return tramitar.CheckField(tramitar.Field{
+		Type:         f.Type,
+		Name:         f.Name,
+		Label:        f.Label,
+		Autocomplete: f.Autocomplete,
+	}) == nil
+}
+
 // tramitarChromeDriver adapts a real browser session to TramitarDriver.
 // Whether ending the session stops the browser is the browser session's own
 // semantics: a browser this CLI started (`local`) is stopped by Close, and
