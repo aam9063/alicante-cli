@@ -52,8 +52,8 @@ func TestMainDebugStderrNeverStdout(t *testing.T) {
 // for byte empty on a successful run).
 func TestMainDebugRedactsSecretFlags(t *testing.T) {
 	for _, args := range [][]string{
-		{"mcp", "--http", "--token", "S3CR3T"},
-		{"mcp", "--http", "--token=S3CR3T"},
+		{"mcp", "--http", "--token", "secreto-falso-de-prueba"},
+		{"mcp", "--http", "--token=secreto-falso-de-prueba"},
 	} {
 		t.Setenv("ALICANTE_DEBUG", "1")
 		var (
@@ -63,7 +63,7 @@ func TestMainDebugRedactsSecretFlags(t *testing.T) {
 		if code := Main("0.1.0-test", args, &debugOut, &debugErr); code == 0 {
 			t.Fatalf("alicante %v: unexpected exit 0 without the token flag set up", args)
 		}
-		if strings.Contains(debugErr.String(), "S3CR3T") {
+		if strings.Contains(debugErr.String(), "secreto-falso-de-prueba") {
 			t.Errorf("alicante %v: stderr leaks the token: %s", args, debugErr.String())
 		}
 		if !strings.Contains(debugErr.String(), "--token ***") && !strings.Contains(debugErr.String(), "--token=***") {
@@ -73,7 +73,7 @@ func TestMainDebugRedactsSecretFlags(t *testing.T) {
 		if code := Main("0.1.0-test", args, &plainOut, &plainErr); code == 0 {
 			t.Fatalf("alicante %v without debug: unexpected exit 0", args)
 		}
-		if strings.Contains(plainErr.String(), "S3CR3T") {
+		if strings.Contains(plainErr.String(), "secreto-falso-de-prueba") {
 			t.Errorf("alicante %v without debug: stderr leaks the token: %s", args, plainErr.String())
 		}
 	}
@@ -88,8 +88,8 @@ func TestRedactArgvMasksSecretFlagValues(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"token separated", []string{"mcp", "--http", "--token", "S3CR3T"}, []string{"mcp", "--http", "--token", "***"}},
-		{"token inline", []string{"mcp", "--http", "--token=S3CR3T"}, []string{"mcp", "--http", "--token=***"}},
+		{"token separated", []string{"mcp", "--http", "--token", "secreto-falso-de-prueba"}, []string{"mcp", "--http", "--token", "***"}},
+		{"token inline", []string{"mcp", "--http", "--token=secreto-falso-de-prueba"}, []string{"mcp", "--http", "--token=***"}},
 		{"token last with nothing after", []string{"mcp", "--token"}, []string{"mcp", "--token"}},
 		{"secret named flag inline", []string{"do", "--api-key=abc"}, []string{"do", "--api-key=***"}},
 		{"password named flag separated", []string{"x", "--password", "p4ss"}, []string{"x", "--password", "***"}},
