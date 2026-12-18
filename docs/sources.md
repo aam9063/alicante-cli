@@ -595,7 +595,10 @@ Reglas de este documento:
 ### SRC-DEP-PLAT · Plataforma de gestiones `w2.alicante.es/ciudadano/`
 
 - **Publicador:** Ayuntamiento de Alicante (gestiones deportivas online).
-- **URLs:** `https://w2.alicante.es/ciudadano/` y `/ciudadano/home.php`.
+- **URLs:** `https://w2.alicante.es/ciudadano/` (entrada) y `/ciudadano/home.php`; tras el login
+  de Deportes, `https://w2.alicante.es/ciudadano/deportes/reservas/home.php`,
+  `…/deportes/reservas/instalaciones/`, `…/deportes/reservas/actividades/` (fichas
+  `…/actividades/actividad.php?actividad=<ID>`) y `…/deportes/reservas/pago/home.php`.
 - **Bloqueado / pendiente:** lectura en origen del 15-12-2026 (SPIKE-15): **fetch fallido, estado
   desconocido** (dos recursos); no se insistió por ser dominio de identificación. Los hechos de
   handoff están en la ficha de alta
@@ -603,10 +606,26 @@ Reglas de este documento:
   presencial en 10 instalaciones; la aplicación no admite entidades) y en el PDF
   `…/documentos/202509/guia-basica-preguntas-frecuentes-1.pdf` (974 694 B, 1 página con capa de
   texto). Ninguna página pública de disponibilidad de pistas.
-- **Capturas:** ninguna todavía (el alta de usuario está en `testdata/dep-web/alta-usuario.html`).
+- **Lectura en origen del 2026-12-18 (DEP-08, P-12), recorrido real del propietario con
+  certificado digital:** entrada con usuario + clave + «Entrar» o «Acceder mediante certificado
+  digital» (aviso del nuevo portal: mantendrá usuario/clave y certificado, añadirá Cl@ve y
+  usuario/clave pedirá doble factor por email o SMS). Tras el login, home de Deportes con Reserva
+  de Instalaciones, Inscripción en Actividades, Compra de Abonos, Mi Cuenta y Ayuda; reserva de
+  instalaciones por pasos (fecha, instalación, horario, confirmación con importe) con botones
+  «Continuar >>», «Reservar >>» y «Pagar»; inscripción en actividades con tabla de plazas
+  libres, ficha con periodo, horario y tarifas y botón «Iniciar la inscripción» y «Pagar». Ambos
+  flujos llegan a `pago/home.php` (aviso de 30 minutos para finalizar el pago; nada queda
+  registrado hasta pagar). **El pago y el justificante no se observaron**: no se pulsó «Pagar»,
+  así que el dominio de la pasarela bancaria y el justificante siguen sin observar; tampoco se
+  observó «Inicio» tras el login fuera de Deportes. Capturas no versionadas por llevar datos
+  personales (redactadas como `[oculto]`); el detalle está en SPIKE-15 §8, adenda 2026-12-18.
+- **Capturas:** ninguna de la plataforma (el alta de usuario está en
+  `testdata/dep-web/alta-usuario.html`); las capturas del recorrido del 2026-12-18 no se
+  versionan por llevar datos personales.
 - **Caché:** TTL sin fijar en ARRANQUE §7.2.
-- **Estado legal:** `go condicionado` ([V] existe y es solo con usuario: handoff; candidata a
-  `tramitar` tras SPIKE-15; condiciones de la plataforma por confirmar antes de firmar). Evidencia: fila SRC-DEP-PLAT.
+- **Estado legal:** `go condicionado` ([V] existe y es solo con usuario: handoff; las dos entradas
+  de Deportes ya están en el catálogo de `tramitar` tras el recorrido real del 2026-12-18;
+  condiciones de la plataforma por confirmar antes de firmar). Evidencia: fila SRC-DEP-PLAT.
 
 ### SRC-DEP-ESC · Deporte Escolar Municipal (`deporte-escolar.alicante.es`)
 

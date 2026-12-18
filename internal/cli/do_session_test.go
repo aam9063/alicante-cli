@@ -495,10 +495,11 @@ func sampleTramitarMeta() output.Meta {
 	}.WithAge(tramitarSessionClock.Add(30 * time.Second))
 }
 
-// TestTramitarStartEmptyCatalogExitCodeFour: with the real (empty) catalog,
+// TestTramitarStartEmptyCatalogExitCodeFour: with an injected empty catalog,
 // start answers not_found (4), in text on stderr and as the §6.3 envelope on
 // stdout with --json.
 func TestTramitarStartEmptyCatalogExitCodeFour(t *testing.T) {
+	withEmptyTramitarCatalogApp(t)
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	stdout, stderr, code := runMain("procedures", "do", "start", "empadronamiento")
 	if code != 4 {

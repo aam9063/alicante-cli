@@ -69,9 +69,10 @@ no hay navegador configurado y como cli cuando ALICANTE_BROWSER_CDP lleva
 un punto de conexión. El proveedor browserbase no está disponible todavía
 (es la tarea TRAMITA-06).
 
-El catálogo está vacío hasta que un trámite se recorre de verdad con el
-propietario identificado: hoy list sirve una lista vacía, y plan y start
-responden not_found (código 4) para cualquier identificador.`
+El catálogo sirve los trámites recorridos de verdad con el propietario
+identificado (los dos de Deportes: reserva de instalaciones e inscripción
+en actividades); un identificador desconocido responde not_found
+(código 4) con los identificadores disponibles.`
 
 // registerDoBody attaches the real body of the `do` row: the --browser flag
 // of the plan, the flags of the six session subcommands (TRAMITA-04) and the

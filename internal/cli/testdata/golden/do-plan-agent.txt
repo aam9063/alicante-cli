@@ -11,7 +11,7 @@ Dominios de identificación (no se lee, no se escribe, no se captura):
   - fnmt.es
   - *eidas*
   - *autofirma*
-  - w2.alicante.es/ciudadano
+  - w2.alicante.es (todo camino salvo el subárbol /ciudadano/deportes/, que solo es sede si el trámite declara w2.alicante.es)
   - loopback (localhost, 127.0.0.1, ::1) solo con una ruta que nombra AutoFirma (afirma)
   - id.ejemplo.es
 Dominios de la sede: sede.ejemplo.es

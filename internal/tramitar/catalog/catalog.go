@@ -5,18 +5,17 @@
 //
 // The golden rule of this package (§5.5): a trámite enters the catalog only
 // after it has been walked for real, end to end, with the identified owner
-// (SPIKE-09). The registry starts empty and stays empty until that first
-// real walkthrough — the pilot certified empadronamiento, TRAMITA-05 and
-// DEP-08 — so no trámite is registered here today: no placeholder and no
-// invented trámite may be added to make a command look alive, because a
-// plan that names an unwalked trámite would be inventing its sede domains,
-// its buttons and its data. The owner asked for exactly this (owner scope,
-// 2026-12-16: the catalog is untouched until one real trámite is walked).
+// (SPIKE-09). The registry holds the two Deportes entries walked on
+// 2026-12-18 (DEP-08), and nothing else: no placeholder and no invented
+// trámite may be added to make a command look alive, because a plan that
+// names an unwalked trámite would be inventing its sede domains, its buttons
+// and its data.
 package catalog
 
 import (
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -42,8 +41,9 @@ type Entry struct {
 	SedeDomains []string
 	// IdentificationDomains are extra hosts of this entry that also count
 	// as identification. The policy base of internal/tramitar (Cl@ve, FNMT,
-	// eIDAS, AutoFirma, the w2.alicante.es/ciudadano entry screen) always
-	// applies on top; extras can only widen it, never narrow it. Optional.
+	// eIDAS, AutoFirma, w2.alicante.es except its observed sports subtree)
+	// always applies on top; extras can only widen it, never narrow it.
+	// Optional.
 	IdentificationDomains []string
 	// NeedsSignature says whether the trámite ends in a signature the
 	// person does in the window; the CLI never presses a signature button.
@@ -90,17 +90,19 @@ var allowedMethods = map[string]bool{
 	MethodCertificate: true,
 }
 
-// registry is the whole catalog. It stays empty until a trámite is walked
-// for real with the identified owner (ARRANQUE §5.5): the first entry comes
-// with the pilot walkthrough of TRAMITA-05 and DEP-08.
-var registry []Entry
+// registry is the whole catalog: the entries walked for real with the
+// identified owner (ARRANQUE §5.5), here in deterministic order by ID.
+var registry = []Entry{
+	deportesInscripcionActividades,
+	deportesReservaInstalaciones,
+}
 
-// All returns the entries of the catalog in registration order. The slice is
-// a copy, so a caller cannot mutate the registry. Today it is empty: no
-// trámite enters without a real walkthrough.
+// All returns the entries of the catalog in deterministic order by ID. The
+// slice is a copy, so a caller cannot mutate the registry.
 func All() []Entry {
 	out := make([]Entry, len(registry))
 	copy(out, registry)
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 

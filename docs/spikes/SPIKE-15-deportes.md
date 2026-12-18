@@ -247,6 +247,47 @@ nombre de persona entra en ningún paquete, ni de menores ni de adultos.
   prueba ni se automatiza**.
 - **No hay ninguna página pública de disponibilidad de pistas** en lo leído.
 
+### Adenda 2026-12-18 (DEP-08): observado por el propietario
+
+- **Entrada:** `https://w2.alicante.es/ciudadano/` → Deportes / «Instalaciones
+  deportivas municipales»: formulario **Usuario + Clave + «Entrar»** («No conozco
+  mi clave de acceso») y, a la derecha, **«Acceder mediante certificado digital»**.
+  Aviso «Nuevo portal web de Deportes»: mantendrá usuario/clave y certificado
+  digital, añadirá Cl@ve, y usuario/clave pedirá doble factor (código de un solo
+  uso por email o SMS; hay que tener email o móvil en Mi cuenta > Datos
+  Personales). El propietario entró con **certificado**.
+- **Tras el login:** `https://w2.alicante.es/ciudadano/deportes/reservas/home.php`
+  con los iconos *Reserva de Instalaciones*, *Inscripción en Actividades*, *Compra
+  de Abonos*, *Mi Cuenta* y *Ayuda*; «Inicio» arriba a la izquierda y «Cerrar
+  Sesión» arriba a la derecha.
+- **Reserva de instalaciones:**
+  `https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/`: «Paso 1-
+  Fecha» (calendario), «Paso 2- Instalación», «Paso 3- Horario» (rejilla por pista
+  con horas como 17:00-18:30, 18:30-20:00, 20:00-21:30 y avisos «no disponible»)
+  y «Paso 4- Confirmación» (instalación, dirección, teléfono, fecha y horario,
+  importe y total a pagar; p. ej. Padel 2 · POLIDEPORTIVO TOMBOLA · 18/12/2026 ·
+  18:30-20:00 · 10.80 €). Botones: **«Continuar >>»** y **«Reservar >>»**.
+- **Inscripción en actividades:**
+  `https://w2.alicante.es/ciudadano/deportes/reservas/actividades/`: «Deportes –
+  Actividades», «Actividades con plazas libres», tabla **Actividad | Descripción |
+  Plazas**, enlace «Filtrar resultados»; ficha
+  `…/actividades/actividad.php?actividad=<ID>` con Nombre, Descripción, Periodo
+  (p. ej. 20/10/2026–28/01/2027), Horario (días y centro), Tarifas (importe y
+  €/día) y botón **«Iniciar la inscripción»**.
+- **Pago (ambos flujos):** tras «Reservar >>» / «Iniciar la inscripción» →
+  `https://w2.alicante.es/ciudadano/deportes/reservas/pago/home.php` (la reserva con
+  parámetros `?tipo=1&centro_reserva=6&recurso_reserva=5&division_reserva=0&fecha_reserva=18%2F12%2F2026&hora_inicio_reserva=18%3A30&hora_fin_reserva=20%3A00`):
+  «Deportes – Pago online», datos de la reserva/inscripción, campo «Importe a
+  pagar» y botón **«Pagar»**; aviso de que tras pulsar «Pagar» hay 30 minutos
+  para finalizar el pago (la plaza queda reservada temporalmente; si no se
+  finaliza queda libre; si se paga pasados los 30 minutos la pasarela puede
+  cobrar pero la reserva/inscripción no queda registrada). **No se pulsó
+  «Pagar»**: el dominio de la pasarela bancaria y el justificante **no están
+  observados**, y nada queda registrado hasta pagar.
+- **Sin observar:** la pasarela de pago, el justificante y «Inicio» de la
+  plataforma tras el login fuera del árbol de Deportes. Las capturas del
+  recorrido llevan datos personales: no se versionan (redactadas como `[oculto]`).
+
 ## Decisiones que salen de aquí
 
 1. **Orden de la ola con el alcance que fijó el dueño:** primero instalaciones

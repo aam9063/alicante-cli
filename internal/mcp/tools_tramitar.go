@@ -44,7 +44,7 @@ const tramitarElicitationID = "confirmar"
 func toolTramitarPlan(a *app.App) Tool {
 	return Tool{
 		Name:        "tramitar_plan",
-		Description: "El plan de un trámite del modo tramitar para el navegador de quien llama (none, agent, cli o auto): los pasos, los dominios de identificación y de la sede, lo que la persona debe tener a mano y las diez salvaguardas. El identificador sale de procedures_search o de `procedures do list` de la CLI; con el catálogo vacío responde not_found.",
+		Description: "El plan de un trámite del modo tramitar para el navegador de quien llama (none, agent, cli o auto): los pasos, los dominios de identificación y de la sede, lo que la persona debe tener a mano y las diez salvaguardas. El identificador sale de procedures_search o de `procedures do list` de la CLI; un identificador desconocido responde not_found (4) con los identificadores disponibles.",
 		InputSchema: objectSchema([]string{"id"}, map[string]prop{
 			"id":      stringProp("el identificador del trámite (por ejemplo empadronamiento-certificado)"),
 			"browser": enumProp("el navegador de quien llama: none (handoff para la persona), agent (el agente mueve su propio navegador), cli (el CLI conduce la sesión con tramitar_start/status/fill/shot/click) o auto (por defecto)", "none", "agent", "cli", "auto"),

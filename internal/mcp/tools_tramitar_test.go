@@ -7,8 +7,9 @@ package mcp
 // protocol (SEP-2322) — never a confirm argument of the agent.
 //
 // Two levels, because internal/mcp cannot import internal/tramitar or its
-// catalog (archtest): with the real (and empty) catalog, the stdio calls
-// prove the honesty of the answers (not_found 4 for every id and session).
+// catalog (archtest): with the real catalog the stdio calls prove the plan
+// and the honest start of a real entry, and an injected empty catalog keeps
+// the not_found (4) answers of the empty case covered.
 // The session flows use a handcrafted record in a temporary sessions dir
 // (the store format the use cases read; if it moves, these tests say so
 // loudly) and a test-double driver that answers the typed rejections of
@@ -201,10 +202,10 @@ func tramitarTestEnv(t *testing.T) {
 }
 
 // tramitarFixture is one test world: temporary sessions dir, fake driver
-// and a fixed clock. The sessions are handcrafted with makeSession: the
-// use cases cannot start one, because the real catalog is empty (DEP-08:
-// no trámite enters until the owner walks one) and a fake one would need
-// internal/tramitar/catalog, off limits here.
+// and a fixed clock. Most session tests handcraft the session with
+// makeSession; the catalog is the real one (the two Deportes entries walked
+// on 2026-12-18), and a fake catalog would need internal/tramitar/catalog,
+// off limits here.
 type tramitarFixture struct {
 	dir    string
 	clock  time.Time
@@ -342,12 +343,52 @@ const unknownSession = "00000000000000000000000000000000"
 // fixtureSession is the id of the handcrafted session of the fixture.
 const fixtureSession = "abcdef0123456789abcdef0123456789"
 
-// TestTramitarPlanAnswersTheEmptyCatalogHonestly: with the catalog empty,
-// the plan tool answers not_found (4) with the honest notice of the
+// TestTramitarPlanOfARealIDAnswersThePlan: with the real catalog, the plan
+// tool answers the §6.4 handoff of one of the two walked Deportes entries.
+func TestTramitarPlanOfARealIDAnswersThePlan(t *testing.T) {
+	tramitarTestEnv(t)
+	session := tramitarServerOverPipes(t, app.New("test"), nil, WithAllowTramitar(true))
+	text := tramitarCall(t, session, "tramitar_plan", map[string]any{"id": "deportes-reserva-instalaciones", "browser": "none"})
+	plan := tramitarOKEnvelope(t, "tramitar_plan", text)
+	if plan["id"] != "deportes-reserva-instalaciones" {
+		t.Errorf("plan id = %v, want the real entry", plan["id"])
+	}
+	handoff, _ := plan["handoff"].(map[string]any)
+	if handoff == nil || handoff["url"] != "https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/" {
+		t.Errorf("plan handoff = %v, want the StartURL", plan["handoff"])
+	}
+	rules, _ := plan["rules"].([]any)
+	if len(rules) != 10 {
+		t.Errorf("plan carries %d rules, want the ten safeguards", len(rules))
+	}
+}
+
+// TestTramitarStartOfARealIDStartsWithTheCatalogEntry: with the real catalog
+// and an injected driver, start opens the session of the real entry on its
+// deep link.
+func TestTramitarStartOfARealIDStartsWithTheCatalogEntry(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	session := tramitarServerOverPipes(t, f.app, nil, WithAllowTramitar(true))
+	text := tramitarCall(t, session, "tramitar_start", map[string]any{"id": "deportes-reserva-instalaciones"})
+	started := tramitarOKEnvelope(t, "tramitar_start", text)
+	if started["tramite_id"] != "deportes-reserva-instalaciones" {
+		t.Errorf("started trámite = %v, want the real entry", started["tramite_id"])
+	}
+	if started["tramite_name"] != "Reserva de instalaciones deportivas municipales" {
+		t.Errorf("started name = %v, want the catalog name", started["tramite_name"])
+	}
+	if f.driver.url != "https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/" {
+		t.Errorf("driver navigated to %q, want the StartURL", f.driver.url)
+	}
+}
+
+// TestTramitarPlanAnswersTheEmptyCatalogHonestly: with an injected empty
+// catalog, the plan tool answers not_found (4) with the honest notice of the
 // walkthrough rule, as the §6.3 envelope of the CLI row (MCP-04).
 func TestTramitarPlanAnswersTheEmptyCatalogHonestly(t *testing.T) {
 	tramitarTestEnv(t)
-	session := tramitarServerOverPipes(t, app.New("test"), nil, WithAllowTramitar(true))
+	session := tramitarServerOverPipes(t, app.New("test", app.WithEmptyTramitarCatalog()), nil, WithAllowTramitar(true))
 	text := tramitarCall(t, session, "tramitar_plan", map[string]any{"id": "empadronamiento"})
 	eType, eCode, message := tramitarErrorEnvelope(t, text)
 	if eType != "not_found" || eCode != 4 {
@@ -358,12 +399,15 @@ func TestTramitarPlanAnswersTheEmptyCatalogHonestly(t *testing.T) {
 	}
 }
 
-// TestTramitarStartAnswersTheEmptyCatalogHonestly: start cannot invent a
-// session for a trámite the catalog does not carry (DEP-08): not_found (4).
+// TestTramitarStartAnswersTheEmptyCatalogHonestly: with an injected empty
+// catalog, start cannot invent a session for a trámite the catalog does not
+// carry (DEP-08): not_found (4).
 func TestTramitarStartAnswersTheEmptyCatalogHonestly(t *testing.T) {
 	tramitarTestEnv(t)
-	f := newTramitarFixture(t)
-	session := tramitarServerOverPipes(t, f.app, nil, WithAllowTramitar(true))
+	a := app.New("test",
+		app.WithEmptyTramitarCatalog(),
+		app.WithTramitarCDPEnv(func() string { return "" }))
+	session := tramitarServerOverPipes(t, a, nil, WithAllowTramitar(true))
 	text := tramitarCall(t, session, "tramitar_start", map[string]any{"id": "tramen-de-prueba"})
 	eType, eCode, message := tramitarErrorEnvelope(t, text)
 	if eType != "not_found" || eCode != 4 {
