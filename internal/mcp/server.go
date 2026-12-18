@@ -258,7 +258,7 @@ func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 			// works exactly once. If the arguments cannot be named at all,
 			// nothing is honored either: no snapshot can match them.
 			if t.sessionOp != nil {
-				if op, opErr := t.sessionOp(req.Params.Arguments); opErr == nil {
+				if op, opErr := t.sessionOp(ctx, req.Params.Arguments); opErr == nil {
 					if pending, ok := tracker.take(req.Params.RequestState, op); ok {
 						inputResponses = req.Params.InputResponses
 						state = pending
@@ -290,15 +290,21 @@ func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 		if res.InputRequests != nil || res.RequestState != "" {
 			wireState := res.RequestState
 			if res.InputRequests != nil {
-				if t.sessionOp == nil {
+				var op elicitedOp
+				switch {
+				case res.elicitedOp != nil:
+					op = *res.elicitedOp
+				case t.sessionOp != nil:
+					var opErr error
+					op, opErr = t.sessionOp(ctx, req.Params.Arguments)
+					if opErr != nil {
+						return nil, errs.New(errs.TypeInternal,
+							"El servidor no puede nombrar la operación de la elicitation que pide la herramienta.")
+					}
+				default:
 					// A handler that asks for input with no way to name the
 					// operation would leave a snapshot nobody can match: it
 					// refuses instead of issuing a dead token.
-					return nil, errs.New(errs.TypeInternal,
-						"El servidor no puede nombrar la operación de la elicitation que pide la herramienta.")
-				}
-				op, opErr := t.sessionOp(req.Params.Arguments)
-				if opErr != nil {
 					return nil, errs.New(errs.TypeInternal,
 						"El servidor no puede nombrar la operación de la elicitation que pide la herramienta.")
 				}

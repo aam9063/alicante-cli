@@ -41,6 +41,11 @@ type ToolResult struct {
 	// RequestState is the opaque state the retry echoes back: the context
 	// of the pending elicitation, informational only.
 	RequestState string
+	// elicitedOp is the snapshot of the operation the handler asked the
+	// person about, when the handler resolved it from its own preview (the
+	// cita writes include the resolved person fields, JD-A-002). When nil,
+	// the server takes the snapshot from the tool's sessionOp.
+	elicitedOp *elicitedOp
 }
 
 // Handler answers one tools/call for a tool. args is the raw JSON object
@@ -128,7 +133,7 @@ type Tool struct {
 	// a token issued for one click can never press a button of another
 	// session, or another button, that the person was not shown. Only the
 	// session tools that elicit set it; nil means the tool never elicits.
-	sessionOp func(args json.RawMessage) (elicitedOp, error)
+	sessionOp func(ctx context.Context, args json.RawMessage) (elicitedOp, error)
 }
 
 // Option configures the registry in tests and the server builder.
