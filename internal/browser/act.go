@@ -199,8 +199,11 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 	// caller reads the phase of the new page. A navigation that does not
 	// settle is not retried: the caller sees the old phase and stops. The
 	// wait itself touches the page, so it runs only when the landed page is
-	// a sede page (JD-A-005): on identification or outside, nothing more.
-	current, err := chromedp.Run(s.ctx, chromedp.Location())
+	// a sede page (JD-A-005): on an identification or outside page nothing
+	// more is evaluated at all.
+	waitCtx, waitCancel := context.WithTimeout(s.ctx, clickSettleTimeout)
+	defer waitCancel()
+	current, err := locateURL(s.ctx)
 	if err != nil {
 		return false, s.browserGone(err)
 	}
@@ -210,16 +213,21 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 		// cannot be compared; a click that leaves the sede is a change.
 		return true, nil
 	}
-	waitCtx, waitCancel := context.WithTimeout(s.ctx, clickSettleTimeout)
-	defer waitCancel()
 	_, _ = runJS[bool](waitCtx, settleJS)
-	// The identity of the page after the click, read on the sede page it
-	// landed on: URL and text signature together (JD-A-003). The settle
-	// wait is another window in which a navigation must not be read
-	// (TRAMITA-04, JD-A-R2-001): the URL is re-classified at the moment of
-	// the read. The press already happened, so the verdict of a click that
-	// left the sede stays the one above: a change.
-	afterURL, err := chromedp.Run(s.ctx, chromedp.Location())
+	// The settle probe is another window in which a navigation must not be
+	// read (TRAMITA-04, JD-A-R2-001; JD-A-003, ronda de corrección de
+	// RES-01): the URL is re-classified immediately after the probe, before
+	// any further read — if the page left the sede while it settled, the
+	// signature below is not evaluated either. The press already happened,
+	// so the verdict of a click that left the sede stays the one above: a
+	// change. Honest limit, stated here once for the whole package: the
+	// guard-then-evaluate window is inherent to any script evaluation — a
+	// navigation that lands between the classification and the eval is a
+	// race no classification can close, in this probe and in every other
+	// one — and what the classification on both sides does is narrow that
+	// window to the instant between two adjacent statements: on an
+	// identification or outside page nothing is evaluated at all.
+	afterURL, err := locateURL(s.ctx)
 	if err != nil {
 		return false, s.browserGone(err)
 	}

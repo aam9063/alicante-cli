@@ -245,6 +245,18 @@ func toolTramitarClick(a *app.App) Tool {
 			_, err := tramitarClickArgs(raw)
 			return err
 		},
+		// The operation this call names, the same reader the handler runs:
+		// the server snapshots it when it issues the elicitation and
+		// requires the exact match on the retry (JD-A-001), so a token
+		// issued for one click can never press a button of another session,
+		// or another button, that the person was not shown.
+		sessionOp: func(raw json.RawMessage) (elicitedOp, error) {
+			q, err := tramitarClickArgs(raw)
+			if err != nil {
+				return elicitedOp{}, err
+			}
+			return elicitedOp{Session: q.Session, Text: q.Text}, nil
+		},
 	}
 }
 
@@ -287,8 +299,13 @@ func tramitarClickArgs(raw json.RawMessage) (app.TramitarClickQuery, error) {
 //     the client fulfils it — its elicitation handler asks the person —
 //     and retries the call with the answer and the state token the server
 //     handed. The server honors the answers of a retry only against the
-//     pending one-shot elicitation it left behind: a call that arrives
-//     with answers but no matching pending one is a fresh first pass, and
+//     pending one-shot elicitation it left behind, and only when the retry
+//     names the operation the person was shown — the same session id and
+//     the same button text, exact match (JD-A-001): a retry for another
+//     session or another button is a fresh first pass, it is never pressed
+//     with an answer given to a click the person did not see, and it does
+//     not consume the pending elicitation. A call that arrives with
+//     answers but no matching pending one is a fresh first pass too, and
 //     the elicitation is asked again instead of anything pressed.
 //  4. The honored retry reads the answer: accept with the boolean marked
 //     presses the button once, anything else refuses with nothing
@@ -406,17 +423,30 @@ func tramitarElicitationMessage(session, text, refusedMessage string) string {
 	return message + ". Marca confirm solo tras el sí de la persona; si lo prefiere, ella lo hace desde la CLI: alicante procedures do click " + session + " " + cliQuote(text) + " --confirm."
 }
 
-// cliQuote renders one argument of the CLI command the messages suggest,
-// quoted when it carries spaces so the command can be pasted as it is
-// (JD-A-R2-003): `alicante procedures do click <sesión> 'Presentar
-// solicitud' --confirm`. A label without spaces travels as it is; the
+// cliQuote renders one argument of the CLI command the messages suggest, so
+// the command can be pasted as it is (JD-A-R2-003, JD-A-002): a label that
+// carries any character a POSIX shell would split or expand — spaces, an
+// apostrophe, quotes, ;, $, backticks — travels inside single quotes, with
+// an embedded apostrophe written the POSIX way: close the quotes, write the
+// apostrophe escaped with a backslash, and reopen them, so `Presentar
+// d'acte final` becomes pasteable and inert. (The literal escape cannot be
+// spelled out in this comment: gofmt rewrites a pair of ASCII apostrophes
+// in prose.) A label with none of those characters travels as it is; the
 // session id never needs quoting (it is 32 hex characters).
 func cliQuote(text string) string {
-	if strings.Contains(text, " ") {
-		return "'" + text + "'"
+	if text != "" && strings.IndexFunc(text, func(r rune) bool {
+		return !strings.ContainsRune(cliQuoteSafe, r)
+	}) < 0 {
+		return text
 	}
-	return text
+	return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'"
 }
+
+// cliQuoteSafe holds the characters a POSIX shell reads as themselves when
+// an argument is left unquoted — the alphabetics, the digits and the small
+// set of punctuation a shell never splits or expands. Any other character in
+// a label forces the single-quoted form of cliQuote.
+const cliQuoteSafe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@%+=:,./-"
 
 // capturePathOf extracts the path of the capture the refusal named
 // («... en la captura <ruta>.»), which the use case appends after taking

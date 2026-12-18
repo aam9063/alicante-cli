@@ -136,6 +136,115 @@ L3 (evidencia observada del worker, 2026-12-18): implementados T1–T4 en
   `staticcheck` en los tres paquetes → OK; `go test ./internal/mcp/...
   ./internal/browser/... ./internal/app/... ./internal/archtest/...
   -count=1` → ok los cuatro; `bash scripts/lint_comments.sh` → OK;
-  `bash scripts/scan_pii.sh` → OK; `make build` → binario generado. No se
-  ejecutó `scripts/check.sh` (orden del dueño para esta tarea) ni se tocó
-  `check.log`, `docs/legal.md` ni `docs/ARRANQUE.md`.
+  `bash scripts/scan_pii.sh` → OK; `make build` → binario generado. El gate
+  completo (`scripts/check.sh`) no corre en este worktree de agente: lo
+  ejecutó el orquestador antes de esta ronda (`bash scripts/check.sh >
+  check.log 2>&1; echo EXIT=$?` → **EXIT=0 en 12m 11s**, sobre el estado
+  previo a esta corrección) y lo volverá a ejecutar al cierre de esta ronda,
+  antes del PR; `check.log` no se toca aquí, ni `docs/legal.md` ni
+  `docs/ARRANQUE.md`.
+
+L4 (ronda de corrección 1 tras la revisión adversaria jd-judge-a, 2026-12-18):
+cerrados los cinco hallazgos de la ronda (JD-A-001..005) en `internal/mcp`,
+`internal/browser`, `docs/feature-map.md` y este fichero.
+
+- **JD-A-001 (HIGH)** — La elicitación pendiente ya no se honra por el token
+  solo: `internal/mcp/elicitation.go` guarda en la entrada, junto al contexto
+  y al TTL, la **foto de la operación que la persona vio** (`elicitedOp`:
+  sesión + texto exacto del botón, los mismos valores que el manejador
+  validó al pedir la elicitación) y `take(token, op)` solo honra y consume
+  cuando el reintento nombra esa misma operación, en exacto. Un reintento
+  con otra sesión u otro botón **no se honra y no consume la entrada**: se
+  sirve como primera pasada (que nunca pulsa un botón que presenta) y el
+  reintento legítimo con la sesión y el texto elicitados sigue funcionando
+  una sola vez; la entrada caduca por su TTL si nadie la reclama.
+  `internal/mcp/server.go` calcula la operación con un lector nuevo de la
+  herramienta (`Tool.sessionOp`, en `internal/mcp/registry.go`, el mismo
+  `tramitarClickArgs` del primer pase) y la usa al emitir el token y al
+  honrar el reintento; si el servidor no puede nombrar los argumentos, no
+  honra nada y no emite un token muerto. RED observado antes del arreglo
+  (`go test ./internal/mcp/ -run 'TestTramitarClickRetryForAnother|...'`):
+  **sobre HTTP sin estado, el reintento con otra sesión PULSABA el botón de
+  esa otra sesión** («the retry for another session pressed the button over
+  HTTP: [Presentar solicitud]», el hallazgo tal cual), y en stdio el
+  reintento legítimo tras uno con otra sesión u otro botón se servía como
+  primera pasada (la prueba falló con «0 text contents», es decir,
+  `input_required` en vez de pulsación). GREEN observado después:
+  `TestTramitarClickRetryForAnotherSessionIsAFirstPass`,
+  `TestTramitarClickRetryForAnotherButtonIsAFirstPass`,
+  `TestTramitarClickStatelessHTTPRetryForAnotherSessionIsAFirstPass` (con
+  dos sesiones reales del almacén y el reintento cruzado de sesión sobre
+  otro POST) y `TestElicitationRegistryKeepsTheEntryWhenTheRetryNamesAnotherOperation`
+  (otra sesión, otro botón y operación vacía: nada se honra, la entrada
+  sigue y el reintento legítimo pulsa exactamente una vez) — todos en verde,
+  y los test de elicitación previos adaptados a la firma nueva siguen en
+  verde (`TestElicitationRegistryHonorsAMatchingRetryOnce`,
+  `TestElicitationRegistryRefusesForgedTokens`,
+  `TestElicitationRegistryMintsDistinctTokens`,
+  `TestElicitationRegistryExpiresTheAnswerWindow`,
+  `TestTramitarClickAcceptedRetryPlaysOnce`,
+  `TestTramitarClickInvalidRetryDoesNotBurnTheConfirmation`,
+  `TestTramitarClickStatelessHTTPRetryPressesOnce`).
+- **JD-A-002 (MEDIUM)** — `cliQuote` (`internal/mcp/tools_tramitar.go`)
+  entrecomilla ahora con comillas simples POSIX cualquier etiqueta que un
+  shell partiría o expandiría (el conjunto seguro es alfabético, dígitos y
+  `_@%+=:,./-`), con el apóstrofe incrustado a la manera POSIX (cerrar,
+  `\'`, reabrir): `Presentar d'acte final` →
+  `'Presentar d'\''acte final'`, pegable e inerte. RED observado:
+  `cliQuote("Presentar d'acte final")` devolvía `'Presentar d'acte final'`
+  (la sugería rota e inyectable) y `cliQuote("")` devolvía la cadena vacía.
+  GREEN: `TestCliQuoteEscapesShellMetacharacters` (apóstrofe, `;`, comillas
+  dobles, `$`, comillas invertidas, espacios, etiqueta plana sin comillas,
+  id de sesión sin comillas, vacío) y
+  `TestTramitarClickNoSupportNamesAnApostropheLabelSafely` (el mensaje de
+  ausencia de soporte nombra el comando pegable con el apóstrofe escapado;
+  la etiqueta entra en `presentingLabels` del doble para que el falso
+  conductor la clasifique como la política).
+- **JD-A-003 (LOW)** — `internal/browser/act.go`: la sonda de settle ya no
+  va rodeada de lecturas: el `waitCtx` se crea antes de la clasificación, de
+  modo que la re-clasificación es la sentencia inmediatamente anterior a la
+  evaluación de `settleJS` (y se salta si la página dejó de ser sede) y hay
+  una segunda re-clasificación inmediatamente después, antes de la firma
+  posterior. El comentario dice honestamente, una vez para todo el paquete,
+  que la ventana guarda-evalúa es inherente a cualquier evaluación de
+  script — una navegación que aterrice entre la clasificación y la
+  evaluación es una carrera que ninguna clasificación cierra — y que lo que
+  hace la clasificación a ambos lados es estrechar esa ventana al instante
+  entre dos sentencias contiguas: en una página de identificación o fuera
+  de la sede no se evalúa nada.
+- **JD-A-005 (LOW)** — `internal/browser`: costura nueva (`read.go`) por la
+  que pasa todo lo que toca la página: `locateURL` (toda lectura de URL:
+  `CurrentURL`, la re-clasificación alrededor del settle, `guardSedeReadNow`)
+  y `evaluateJS` (todo script: `Fields`, `Buttons`, `Fill`, las sondas de
+  firma y la de settle; `runJS` decodifica el valor JSON crudo que la
+  costura devuelve). Con ella, `TestClickNeverEvaluatesAScriptOnAnIdentificationOrOutsidePage`
+  fija de forma determinista, sin navegador, que `Click` nunca evalúa un
+  script en una página que la política clasifica de identificación o fuera:
+  cuatro escenarios (identificación y fuera entre la guarda y la firma
+  previa → error tipado 3/2 y solo la lectura de botones; identificación
+  tras el clic, antes del settle → se pulsa y el veredicto es cambio, sin
+  settle ni firma; fuera durante el settle → sin firma posterior). Dos
+  comprobaciones de mutación sobre el propio arreglo, observadas: quitando
+  la llamada a `guardSedeReadNow` fallan los cuatro escenarios (la firma
+  previa llegaba a evaluarse) y quitando la re-clasificación posterior al
+  settle falla exactamente el escenario de fuera tras el settle («the
+  post-click signature of an outside page must never run»); restaurado el
+  código, los cuatro escenarios vuelven a verde y `git diff` no deja
+  resto de la mutación. La costura mantiene la producción intacta: los test
+  previos del paquete y `make browser-e2e` (Chrome real contra la sede
+  falsa) pasan por ella sin cambio de conducta.
+- **JD-A-004 (LOW)** — L3 corregida arriba: la evidencia del gate la aporta
+  el orquestador (EXIT=0 en 12m 11s antes de esta ronda; lo volverá a
+  ejecutar antes del PR). Este Log (L4) queda como registro de la ronda.
+- **Verificación observada al cierre de la ronda** — `gofmt -w` en los
+  paquetes tocados y `gofmt -l internal/` → vacío; `go vet ./internal/mcp/
+  ./internal/browser/ ./internal/app/` → OK; `staticcheck
+  ./internal/mcp/... ./internal/browser/...` → OK; `go test
+  ./internal/mcp/... ./internal/browser/... ./internal/app/...
+  ./internal/archtest/... -count=1` → ok los cuatro (mcp 1.654s, browser
+  0.524s, app 3.761s, archtest 12.192s); `make browser-e2e` → ok (3.970s);
+  `bash scripts/lint_comments.sh` → OK; `bash scripts/scan_pii.sh` → OK.
+  `docs/feature-map.md`: la trampa de la fila `mcp` describe ahora la foto
+  de la operación (JD-A-001) y el entrecomillado de cualquier metacarácter
+  de shell (JD-A-002). No se tocó `check.log`, `docs/legal.md`,
+  `docs/ARRANQUE.md` ni el catálogo de tramitar.

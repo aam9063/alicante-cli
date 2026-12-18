@@ -67,12 +67,15 @@ type CallSession struct {
 	// InputResponses carries the fulfilled input requests of a retry, and
 	// it is populated only when the retry echoed the pending one-shot
 	// elicitation's state token, the one this server issued with its
-	// input-required answer: the server enforces it, so a first call that
-	// arrives with answers of its own, a replayed retry or a forged state
-	// reaches the handler as a fresh first pass with none. The token alone
-	// is the key, so the retry is honored on the stateless HTTP transport
-	// too, where it arrives on another POST with no session identity
-	// (JD-A-R2-001).
+	// input-required answer, AND named the operation the person was shown —
+	// the same session and button text the handler elicited, exact match:
+	// the server enforces both, so a first call that arrives with answers
+	// of its own, a replayed retry, a forged state or a retry for another
+	// operation reaches the handler as a fresh first pass with none. The
+	// token is what lets the retry be honored on the stateless HTTP
+	// transport too, where it arrives on another POST with no session
+	// identity (JD-A-R2-001); the snapshot of the operation is what keeps
+	// a token from pressing a button the person never saw (JD-A-001).
 	InputResponses mcp.InputResponseMap
 	// RequestState is the state the handler put in its input-required
 	// answer — its informational context, the refusal that names the
@@ -112,6 +115,14 @@ type Tool struct {
 	// with the same state token still presses once. Only the session
 	// tools set it; nil means there is nothing to pre-validate.
 	sessionArgs func(args json.RawMessage) error
+	// sessionOp names the operation a call asks for, with the same shared
+	// reader its SessionHandler runs: the session and the button text of a
+	// presenting click. The server snapshots it when it issues the pending
+	// elicitation and requires the exact match on the retry (JD-A-001), so
+	// a token issued for one click can never press a button of another
+	// session, or another button, that the person was not shown. Only the
+	// session tools that elicit set it; nil means the tool never elicits.
+	sessionOp func(args json.RawMessage) (elicitedOp, error)
 }
 
 // Option configures the registry in tests and the server builder.

@@ -63,6 +63,8 @@ var signatureLabels = map[string]bool{
 
 var presentingLabels = map[string]bool{
 	"Presentar solicitud": true, "Enviar": true,
+	// A label with an apostrophe (JD-A-002): presenting like its plain form.
+	"Presentar d'acte final": true,
 }
 
 func (d *fakeTramitarDriver) alive() error {
@@ -1171,5 +1173,280 @@ func TestTramitarClickStatelessHTTPForgedInputResponsesIsAFirstPass(t *testing.T
 	}
 	if res.RequestState == "" || res.RequestState == "estado-que-el-cliente-se-inventa" {
 		t.Errorf("the server over HTTP did not hand a state token of its own: %q", res.RequestState)
+	}
+}
+
+// otherFixtureSession is a second well-formed session id, different from
+// fixtureSession, for the cross-session retry tests (JD-A-001).
+const otherFixtureSession = "0123456789abcdef0123456789abcdef"
+
+// TestTramitarClickRetryForAnotherSessionIsAFirstPass pins JD-A-001 (RES-01,
+// ronda de corrección): the pending elicitation carries the snapshot of the
+// operation the person was shown — the session id and the button text — and
+// a retry that names another session is not the operation she confirmed. It
+// is served as a fresh first pass, which never presses a presenting button,
+// and it does not consume the pending elicitation: the legitimate retry —
+// the one with the elicited session and text — is still honored exactly
+// once.
+func TestTramitarClickRetryForAnotherSessionIsAFirstPass(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	f.makeSession(t, fixtureSession)
+	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
+	f.driver.nextURL = "https://sede.ejemplo.es/justificante"
+	session := tramitarServerOverPipes(t, f.app, tramitarManualElicitingClient(t), WithAllowTramitar(true))
+
+	first, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Presentar solicitud"},
+	})
+	if err != nil {
+		t.Fatalf("tools/call (first pass): %v", err)
+	}
+	if !first.NeedsInput() {
+		t.Fatalf("the first pass did not ask the elicitation: %+v", first)
+	}
+	token := first.RequestState
+	if token == "" {
+		t.Fatal("the input-required answer carries no state for the retry")
+	}
+
+	// The retry that names another session: nothing may be pressed, and the
+	// pending elicitation must survive untouched.
+	mismatch, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": unknownSession, "text": "Presentar solicitud"},
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (retry for another session): %v", err)
+	}
+	eType, _, _ := tramitarErrorEnvelope(t, tramitarTextOf(t, mismatch))
+	if eType != "not_found" {
+		t.Errorf("the retry for another session answered %s, want not_found (a fresh first pass on a session that does not exist)\nTEXT:\n%s", eType, tramitarTextOf(t, mismatch))
+	}
+	if len(f.driver.clicks) != 0 {
+		t.Errorf("the retry for another session pressed the button: %v", f.driver.clicks)
+	}
+
+	// The elicitation survived the mismatched retry: the legitimate retry
+	// with the elicited session and text presses exactly once.
+	legit, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Presentar solicitud"},
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (legitimate retry): %v", err)
+	}
+	action := tramitarOKEnvelope(t, "tramitar_click", tramitarTextOf(t, legit))
+	if action["clicked"] != "Presentar solicitud" {
+		t.Errorf("the legitimate retry answered clicked %v, want the presenting button\nTEXT:\n%s", action["clicked"], tramitarTextOf(t, legit))
+	}
+	if len(f.driver.clicks) != 1 {
+		t.Errorf("the legitimate retry pressed %d times, want exactly one: %v", len(f.driver.clicks), f.driver.clicks)
+	}
+}
+
+// TestTramitarClickRetryForAnotherButtonIsAFirstPass pins the other half of
+// JD-A-001 (RES-01, ronda de corrección): a retry that keeps the session but
+// names a button the person was not shown is a fresh first pass too — the
+// session and the text are judged together — and the pending elicitation
+// stays answerable for the legitimate retry.
+func TestTramitarClickRetryForAnotherButtonIsAFirstPass(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	f.makeSession(t, fixtureSession)
+	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
+	f.driver.nextURL = "https://sede.ejemplo.es/justificante"
+	session := tramitarServerOverPipes(t, f.app, tramitarManualElicitingClient(t), WithAllowTramitar(true))
+
+	first, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Presentar solicitud"},
+	})
+	if err != nil {
+		t.Fatalf("tools/call (first pass): %v", err)
+	}
+	token := first.RequestState
+	if token == "" {
+		t.Fatal("the input-required answer carries no state for the retry")
+	}
+
+	mismatch, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Otro botón"},
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (retry for another button): %v", err)
+	}
+	eType, _, _ := tramitarErrorEnvelope(t, tramitarTextOf(t, mismatch))
+	if eType != "not_found" {
+		t.Errorf("the retry for another button answered %s, want not_found\nTEXT:\n%s", eType, tramitarTextOf(t, mismatch))
+	}
+	if len(f.driver.clicks) != 0 {
+		t.Errorf("the retry for another button pressed the button: %v", f.driver.clicks)
+	}
+
+	legit, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Presentar solicitud"},
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (legitimate retry): %v", err)
+	}
+	action := tramitarOKEnvelope(t, "tramitar_click", tramitarTextOf(t, legit))
+	if action["clicked"] != "Presentar solicitud" {
+		t.Errorf("the legitimate retry answered clicked %v, want the presenting button\nTEXT:\n%s", action["clicked"], tramitarTextOf(t, legit))
+	}
+	if len(f.driver.clicks) != 1 {
+		t.Errorf("the legitimate retry pressed %d times, want exactly one: %v", len(f.driver.clicks), f.driver.clicks)
+	}
+}
+
+// TestTramitarClickStatelessHTTPRetryForAnotherSessionIsAFirstPass pins
+// JD-A-001 over the real stateless HTTP transport (RES-01, ronda de
+// corrección): the shared stateless process serves several clients, so a
+// token issued for a presenting click on one session must never press the
+// presenting button of another session that the person never saw. The
+// mismatched retry is a fresh first pass on the session it names — which
+// asks her own elicitation for that button — and the legitimate retry with
+// the elicited session presses exactly once.
+func TestTramitarClickStatelessHTTPRetryForAnotherSessionIsAFirstPass(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	f.makeSession(t, fixtureSession)
+	f.makeSession(t, otherFixtureSession)
+	f.driver.buttons = []app.TramitarButton{{Label: "Presentar solicitud", Ref: "b1"}}
+	f.driver.nextURL = "https://sede.ejemplo.es/justificante"
+	r, err := NewRegistry(f.app, WithAllowTramitar(true))
+	if err != nil {
+		t.Fatalf("building the registry: %v", err)
+	}
+	endpoint := serverOverHTTPRegistry(t, &strings.Builder{}, testToken, r)
+	session := httpManualSession(t, endpoint, testToken)
+
+	first, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Presentar solicitud"},
+	})
+	if err != nil {
+		t.Fatalf("tools/call (first pass over HTTP): %v", err)
+	}
+	if !first.NeedsInput() {
+		t.Fatalf("the first pass over HTTP did not ask the elicitation: %+v", first)
+	}
+	token := first.RequestState
+	if token == "" {
+		t.Fatal("the input-required answer carries no state for the retry")
+	}
+
+	// The retry that names another session, over another POST: the button
+	// of that session is never pressed with the answer of the first one.
+	mismatch, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": otherFixtureSession, "text": "Presentar solicitud"},
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (retry for another session over HTTP): %v", err)
+	}
+	if len(f.driver.clicks) != 0 {
+		t.Errorf("the retry for another session pressed the button over HTTP: %v", f.driver.clicks)
+	}
+	if !mismatch.NeedsInput() {
+		t.Errorf("the retry for another session was not served as a fresh first pass: %+v", mismatch)
+	}
+	if mismatch.RequestState == "" || mismatch.RequestState == token {
+		t.Errorf("the fresh first pass did not hand a state token of its own: %q", mismatch.RequestState)
+	}
+
+	// The elicitation of the first session survived: the legitimate retry
+	// presses exactly once.
+	legit, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "tramitar_click",
+		Arguments: map[string]any{"session": fixtureSession, "text": "Presentar solicitud"},
+		InputResponses: mcp.InputResponseMap{
+			tramitarElicitationID: &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}},
+		},
+		RequestState: token,
+	})
+	if err != nil {
+		t.Fatalf("tools/call (legitimate retry over HTTP): %v", err)
+	}
+	action := tramitarOKEnvelope(t, "tramitar_click", tramitarTextOf(t, legit))
+	if action["clicked"] != "Presentar solicitud" {
+		t.Errorf("the legitimate retry answered clicked %v, want the presenting button\nTEXT:\n%s", action["clicked"], tramitarTextOf(t, legit))
+	}
+	if len(f.driver.clicks) != 1 {
+		t.Errorf("the legitimate retry pressed %d times, want exactly one: %v", len(f.driver.clicks), f.driver.clicks)
+	}
+}
+
+// TestCliQuoteEscapesShellMetacharacters pins JD-A-002 (RES-01, ronda de
+// corrección): the CLI command the messages suggest has to be pasteable as
+// it is for any button label, so every character a POSIX shell would split
+// or expand — an apostrophe among them — travels inside single quotes, with
+// an embedded one written the POSIX way (close, escaped, reopen); a label
+// with none of them travels as it is, the session id included.
+func TestCliQuoteEscapesShellMetacharacters(t *testing.T) {
+	for _, tc := range []struct {
+		name, in, want string
+	}{
+		{"plain label stays as it is", "Presentar", "Presentar"},
+		{"session id never needs quoting", "abcdef0123456789abcdef0123456789", "abcdef0123456789abcdef0123456789"},
+		{"spaces", "Presentar solicitud", "'Presentar solicitud'"},
+		{"apostrophe", "Presentar d'acte final", "'Presentar d'\\''acte final'"},
+		{"semicolon", "Presentar; rm -rf /", "'Presentar; rm -rf /'"},
+		{"double quotes", "Presentar \"solicitud\"", "'Presentar \"solicitud\"'"},
+		{"dollar", "Presentar $HOME", "'Presentar $HOME'"},
+		{"backtick", "Presentar `id`", "'Presentar `id`'"},
+		{"empty", "", "''"},
+	} {
+		if got := cliQuote(tc.in); got != tc.want {
+			t.Errorf("%s: cliQuote(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestTramitarClickNoSupportNamesAnApostropheLabelSafely pins JD-A-002 at
+// the message level (RES-01, ronda de corrección): the CLI command the
+// no-support refusal names stays pasteable when the label carries an
+// apostrophe, and nothing is pressed.
+func TestTramitarClickNoSupportNamesAnApostropheLabelSafely(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	f.makeSession(t, fixtureSession)
+	f.driver.buttons = []app.TramitarButton{{Label: "Presentar d'acte final", Ref: "b1"}}
+	session := tramitarServerOverPipes(t, f.app, nil, WithAllowTramitar(true))
+
+	text := tramitarCall(t, session, "tramitar_click", map[string]any{"session": fixtureSession, "text": "Presentar d'acte final"})
+	eType, _, message := tramitarErrorEnvelope(t, text)
+	if eType != "confirmation_required" {
+		t.Errorf("error = %s, want confirmation_required\nTEXT:\n%s", eType, text)
+	}
+	want := "procedures do click " + fixtureSession + " 'Presentar d'\\''acte final' --confirm"
+	if !strings.Contains(message, want) {
+		t.Errorf("the refusal does not carry the pasteable CLI command with the apostrophe escaped:\nwant %q\ngot  %q", want, message)
+	}
+	if len(f.driver.clicks) != 0 {
+		t.Errorf("the button was pressed: %v", f.driver.clicks)
 	}
 }

@@ -470,7 +470,7 @@ func (s *Session) Navigate(rawURL string) error {
 	if _, err := chromedp.Run(s.ctx, chromedp.Navigate(rawURL)); err != nil {
 		return s.browserGone(err)
 	}
-	current, err := chromedp.Run(s.ctx, chromedp.Location())
+	current, err := locateURL(s.ctx)
 	if err != nil {
 		return s.browserGone(err)
 	}
@@ -485,12 +485,13 @@ func (s *Session) Navigate(rawURL string) error {
 
 // CurrentURL returns the URL of the page the session is on. Reading the URL
 // itself is not a DOM read: what the policy does with it (Phase, Fields,
-// Buttons, Shot, Fill, Click) is what goes through the guards.
+// Buttons, Shot, Fill, Click) is what goes through the guards. It reads
+// through the locateURL seam, like every URL read of this package.
 func (s *Session) CurrentURL() (string, error) {
 	if err := s.alive(); err != nil {
 		return "", err
 	}
-	url, err := chromedp.Run(s.ctx, chromedp.Location())
+	url, err := locateURL(s.ctx)
 	if err != nil {
 		return "", s.browserGone(err)
 	}

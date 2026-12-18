@@ -225,9 +225,9 @@ func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 		// arrives with input responses — a first call that never saw the
 		// input-required answer, a replayed retry, a forged state — is
 		// served as a fresh first pass and sees no answers at all. The
-		// token alone is the key, so the retry is honored on the stateless
-		// HTTP transport too, where it arrives on another POST with no
-		// session identity (JD-A-R2-001).
+		// token is what lets the retry be honored on the stateless HTTP
+		// transport too, where it arrives on another POST with no session
+		// identity (JD-A-R2-001).
 		var inputResponses mcp.InputResponseMap
 		var state string
 		if t.SessionHandler != nil && len(req.Params.InputResponses) > 0 {
@@ -242,9 +242,22 @@ func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 					return toolResultCall(errorResult(err)), nil
 				}
 			}
-			if pending, ok := tracker.take(req.Params.RequestState); ok {
-				inputResponses = req.Params.InputResponses
-				state = pending.context
+			// And the retry must name the operation the person was shown
+			// (JD-A-001): the snapshot of session and button text taken at
+			// issue time decides together with the token, exact match. A
+			// retry that names another operation is not honored and does
+			// not consume the pending elicitation — it is served below as a
+			// fresh first pass, which never presses a presenting button, and
+			// the legitimate retry with the elicited session and text still
+			// works exactly once. If the arguments cannot be named at all,
+			// nothing is honored either: no snapshot can match them.
+			if t.sessionOp != nil {
+				if op, opErr := t.sessionOp(req.Params.Arguments); opErr == nil {
+					if pending, ok := tracker.take(req.Params.RequestState, op); ok {
+						inputResponses = req.Params.InputResponses
+						state = pending
+					}
+				}
 			}
 		}
 		var res ToolResult
@@ -264,13 +277,26 @@ func callHandler(t Tool, tracker *elicitationRegistry) mcp.ToolHandler {
 		// An input-required answer (SEP-2322) carries the requests and the
 		// state and no content: the protocol forbids both at once. The state
 		// of the wire is a token this server generated — the client echoes
-		// it back with its answers and the retry is honored against it —
-		// and the context the handler gave when it asked stays inside the
-		// server, with the pending elicitation.
+		// it back with its answers and the retry is honored against it — and
+		// the context the handler gave when it asked stays inside the
+		// server, with the pending elicitation, together with the snapshot
+		// of the operation the handler elicited (JD-A-001).
 		if res.InputRequests != nil || res.RequestState != "" {
 			wireState := res.RequestState
 			if res.InputRequests != nil {
-				token, err := tracker.issue(res.RequestState)
+				if t.sessionOp == nil {
+					// A handler that asks for input with no way to name the
+					// operation would leave a snapshot nobody can match: it
+					// refuses instead of issuing a dead token.
+					return nil, errs.New(errs.TypeInternal,
+						"El servidor no puede nombrar la operación de la elicitation que pide la herramienta.")
+				}
+				op, opErr := t.sessionOp(req.Params.Arguments)
+				if opErr != nil {
+					return nil, errs.New(errs.TypeInternal,
+						"El servidor no puede nombrar la operación de la elicitation que pide la herramienta.")
+				}
+				token, err := tracker.issue(op, res.RequestState)
 				if err != nil {
 					return nil, err
 				}
