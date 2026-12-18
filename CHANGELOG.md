@@ -5,10 +5,16 @@ gestión de versiones sigue [SemVer](https://semver.org/lang/es/). Las entradas
 de los cambios del esquema (`schema_version`, P-09) van en este fichero, en su
 propio grupo cuando aplica.
 
-No hay ninguna fecha de release publicada todavía: nada se ha etiquetado ni
-publicado (la release la dispara el dueño con un tag `v*`, REL-01).
+La primera release es la **0.1.0** (2026-12-18): la dispara el dueño con un
+tag `v*` en `main` (REL-01).
 
 ## [Unreleased]
+
+### Added
+
+- (nada todavía)
+
+## [0.1.0] - 2026-12-18
 
 ### Added
 
@@ -55,6 +61,23 @@ publicado (la release la dispara el dueño con un tag `v*`, REL-01).
   `release.yml` con tags `v*`, `scripts/install.sh`, plantillas de Homebrew
   y Scoop en `packaging/`, `LICENSE` (MIT, «alicante-cli contributors») y
   este `CHANGELOG.md`.
+- **Tramitar** completo (Ola 2B): política pura con su tabla de tests en
+  castellano y valenciano (P-13), navegador con chromedp (`local` y `cdp`),
+  las seis sesiones `procedures do start|status|fill|click|shot|close` con
+  sesiones `0700`/`0600` y caducidad, la pantalla de la sesión en la TUI
+  (TRAMITA-07) y las seis herramientas MCP tras `--allow-tramitar` con
+  elicitation para presentar (MCP-04). Primeras dos entradas reales del
+  catálogo (DEP-08), de Deportes en `w2.alicante.es`: reserva de instalaciones
+  e inscripción en actividades, con la regla de identificación de `w2` acotada
+  al subárbol observado `/ciudadano/deportes/…` (el pago y el justificante no
+  se observaron: no se pulsó «Pagar»).
+- **TUI**: buscador universal en la TUI (TUI-03) y pantalla de la sesión de
+  tramitar (TRAMITA-07).
+- **Operación**: `ALICANTE_DEBUG=1` (diagnóstico solo a stderr, con `--token`
+  enmascarado en el `argv`), vigilancia `ecopoint` activada con su sonda real
+  y `water` con nota honesta (sin sonda: la fuente no publica cortes), y
+  `docs/sources.md`, `cli-spec.md`, `mcp.md`, `docs/adr/` (D-01..D-22) y
+  `docs/glossary.md`.
 
 ### Changed
 
@@ -63,14 +86,15 @@ publicado (la release la dispara el dueño con un tag `v*`, REL-01).
 
 ### Pendiente (se dice, no se inventa)
 
-- El catálogo de `tramitar` está vacío: `procedures do list` sirve una lista
-  vacía con `meta.notice` y `plan`/`start` responden 4 hasta que el dueño
-  recorra un trámite real (TRAMITA-05/DEP-08); la fila legal de SRC-BPM
-  sigue pendiente de firma.
+- El catálogo de `tramitar` tiene hoy los dos trámites de Deportes de
+  `w2.alicante.es` (DEP-08); el certificado de empadronamiento (TRAMITA-05) y
+  el resto del catálogo esperan el recorrido real del dueño, y la fila legal
+  de SRC-BPM sigue pendiente de firma. En esos dos trámites, la pasarela de
+  pago y el justificante no se observaron (no se pulsó «Pagar») y nada queda
+  registrado hasta pagar. El proveedor `browserbase` (TRAMITA-06) espera
+  SPIKE-10/H-01.
 - Fuentes y comandos pendientes declarados en el backlog: BOP (PUB-02),
-  `parking` (MOV-03), Deporte Escolar (DEP-05), reservas de la plataforma de
-  deportes (DEP-08), `grants_list` y otras herramientas MCP, y los índices de
+  `parking` (MOV-03), Deporte Escolar (DEP-05), la plataforma de datos
+  abiertos (SRC-01), `grants_list` y otras herramientas MCP, y los índices de
   búsqueda que faltan.
-- Documentación pública pendiente: `docs/sources.md`, `cli-spec.md`,
-  `mcp.md`, `adr/` y `glossary.md` (docs/glossary.md llega con otra tarea).
-- La versión del binario sigue siendo `0.1.0` hasta la primera release.
+- La versión del binario es `0.1.0` (primera release, tag `v0.1.0`).
