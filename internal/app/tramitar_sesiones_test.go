@@ -806,6 +806,133 @@ func TestTramitarCloseDeletesEverything(t *testing.T) {
 	typedOf(t, err, errs.TypeNotFound, 4)
 }
 
+// TestTramitarCloseRetriesRemovalUntilProfileIsGone: Chrome on Windows keeps
+// flushing its profile for a moment after Terminate, so close retries the
+// deletion with a short sleep until the directory is gone (JD-A-001).
+func TestTramitarCloseRetriesRemovalUntilProfileIsGone(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	res := f.start(t)
+	sessionDir := f.sessionDirOf(res.Session.ID)
+	calls := 0
+	f.app.tramitarRemove = func(dir string) error {
+		calls++
+		if calls < 3 {
+			return &os.PathError{Op: "removeall", Path: dir, Err: os.ErrExist}
+		}
+		return os.RemoveAll(dir)
+	}
+	f.app.tramitarRemoveAttempts = 5
+	f.app.tramitarRemoveDelay = time.Millisecond
+	res2, err := f.app.TramitarClose(context.Background(), TramitarSessionQuery{Session: res.Session.ID})
+	if err != nil {
+		t.Fatalf("TramitarClose: %v", err)
+	}
+	if !res2.Action.Closed {
+		t.Error("the close answer does not say closed")
+	}
+	if calls != 3 {
+		t.Errorf("close called the remover %d times, want 3 (two failures and one success)", calls)
+	}
+	if _, err := os.Stat(sessionDir); !os.IsNotExist(err) {
+		t.Errorf("close left the session dir behind after the retries: %v", err)
+	}
+	if !strings.Contains(res2.Action.Notice, "Se ha cerrado la sesión y se ha borrado todo") {
+		t.Errorf("the success notice changed: %q", res2.Action.Notice)
+	}
+}
+
+// TestTramitarCloseLeftoverDeletesConnectionAndNamesPath: when the directory
+// still cannot be removed after the bounded retry, close removes at least the
+// 0600 connection file and the record and answers an honest typed error that
+// names the leftover path, never a generic internal error (JD-A-001).
+func TestTramitarCloseLeftoverDeletesConnectionAndNamesPath(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	res := f.start(t)
+	sessionDir := f.sessionDirOf(res.Session.ID)
+	calls := 0
+	f.app.tramitarRemove = func(dir string) error {
+		calls++
+		return &os.PathError{Op: "removeall", Path: dir, Err: os.ErrPermission}
+	}
+	f.app.tramitarRemoveAttempts = 3
+	f.app.tramitarRemoveDelay = time.Millisecond
+	_, err := f.app.TramitarClose(context.Background(), TramitarSessionQuery{Session: res.Session.ID})
+	e := typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if !strings.Contains(e.Message, sessionDir) {
+		t.Errorf("the error does not name the leftover path %q: %q", sessionDir, e.Message)
+	}
+	if calls != 3 {
+		t.Errorf("close called the remover %d times, want the bounded 3", calls)
+	}
+	if _, err := os.Stat(filepath.Join(sessionDir, tramitarConnectionFile)); !os.IsNotExist(err) {
+		t.Errorf("the 0600 connection file survived the failed cleanup (safeguard 7): %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sessionDir, tramitarRecordFile)); !os.IsNotExist(err) {
+		t.Errorf("the record survived the failed cleanup: %v", err)
+	}
+}
+
+// TestTramitarExpiredSessionRetriesRemoval: the self-cleanup of an expired
+// session uses the same bounded retry as close (JD-A-001).
+func TestTramitarExpiredSessionRetriesRemoval(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	res := f.start(t)
+	sessionDir := f.sessionDirOf(res.Session.ID)
+	calls := 0
+	f.app.tramitarRemove = func(dir string) error {
+		calls++
+		if calls < 2 {
+			return &os.PathError{Op: "removeall", Path: dir, Err: os.ErrExist}
+		}
+		return os.RemoveAll(dir)
+	}
+	f.app.tramitarRemoveAttempts = 4
+	f.app.tramitarRemoveDelay = time.Millisecond
+	f.advance(20*time.Minute + time.Second)
+	_, err := f.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: res.Session.ID})
+	typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if calls != 2 {
+		t.Errorf("the expiry cleanup called the remover %d times, want 2", calls)
+	}
+	if _, err := os.Stat(sessionDir); !os.IsNotExist(err) {
+		t.Errorf("the expired session dir is still there after the retries: %v", err)
+	}
+}
+
+// TestTramitarCorruptRecordLeftoverDeletesConnection: when the cleanup of an
+// unreadable record cannot delete the whole directory, the 0600 connection
+// file and the record are still gone (JD-A-001, safeguard 7).
+func TestTramitarCorruptRecordLeftoverDeletesConnection(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	id := strings.Repeat("e", 32)
+	sessionDir := f.sessionDirOf(id)
+	if err := os.MkdirAll(filepath.Join(sessionDir, "perfil"), 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, tramitarRecordFile), []byte("{no soy json"), 0o600); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, tramitarConnectionFile), []byte(f.driver.connURL+"\n"), 0o600); err != nil {
+		t.Fatalf("conexion: %v", err)
+	}
+	f.app.tramitarRemove = func(dir string) error {
+		return &os.PathError{Op: "removeall", Path: dir, Err: os.ErrPermission}
+	}
+	f.app.tramitarRemoveAttempts = 2
+	f.app.tramitarRemoveDelay = time.Millisecond
+	_, err := f.app.TramitarStatus(context.Background(), TramitarSessionQuery{Session: id})
+	e := typedOf(t, err, errs.TypeBrowserUnavailable, 6)
+	if !strings.Contains(e.Message, sessionDir) {
+		t.Errorf("the cleanup error does not name the leftover path %q: %q", sessionDir, e.Message)
+	}
+	if _, err := os.Stat(filepath.Join(sessionDir, tramitarConnectionFile)); !os.IsNotExist(err) {
+		t.Errorf("the 0600 connection file survived the failed cleanup (safeguard 7): %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sessionDir, tramitarRecordFile)); !os.IsNotExist(err) {
+		t.Errorf("the record survived the failed cleanup: %v", err)
+	}
+}
+
 // TestTramitarCloseOfAnAttachedBrowserDetachesOnly: the browser of a cdp
 // session was already running and is not ours to kill; close detaches it and
 // deletes the session directory.

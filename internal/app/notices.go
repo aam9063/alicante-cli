@@ -223,6 +223,16 @@ type App struct {
 	// The tests inject a temporary one with WithTramitarSessionsDir, so no
 	// test ever writes the real data dir of the owner.
 	tramitarSessionsDir string
+	// tramitarRemove is the deletion of a session directory (JD-A-001);
+	// nil means os.RemoveAll. The tests inject a deterministic remover with
+	// WithTramitarRemoveRetry, so the bounded retry and the recovery after a
+	// failure are provable without a real locked profile.
+	tramitarRemove func(string) error
+	// tramitarRemoveAttempts and tramitarRemoveDelay bound the retry of the
+	// session directory deletion (JD-A-001): Chrome on Windows keeps
+	// flushing its profile for a moment after Terminate.
+	tramitarRemoveAttempts int
+	tramitarRemoveDelay    time.Duration
 }
 
 // Option configures the app in tests and composition roots.

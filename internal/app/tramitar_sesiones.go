@@ -50,6 +50,14 @@ const (
 	tramitarShotsDirName    = "capturas"
 )
 
+// Bounded retry of the session directory deletion (JD-A-001): Terminate stops
+// Chrome, but on Windows the browser still flushes its profile for a moment
+// and an immediate RemoveAll fails with "directory not empty".
+const (
+	tramitarRemoveAttempts = 20
+	tramitarRemoveDelay    = 250 * time.Millisecond
+)
+
 // TramitarDriver is the browser behind a tramitar session, as the use cases
 // see it. The real driver is a session of internal/browser, which applies
 // every guard of internal/tramitar before it reads, writes, clicks or
@@ -323,6 +331,53 @@ func tramitarSessionPathsOf(root, id string) tramitarSessionPaths {
 	}
 }
 
+// tramitarRemoveDir deletes a path with a bounded retry (JD-A-001): it tries
+// until the removal succeeds or the attempts run out, sleeping a short
+// interval between tries. The remover and the retry bounds are injectable in
+// the tests, so the retry is deterministic without a real locked profile.
+func (a *App) tramitarRemoveDir(dir string) error {
+	remove := a.tramitarRemove
+	if remove == nil {
+		remove = os.RemoveAll
+	}
+	attempts := a.tramitarRemoveAttempts
+	if attempts <= 0 {
+		attempts = tramitarRemoveAttempts
+	}
+	delay := a.tramitarRemoveDelay
+	if delay <= 0 {
+		delay = tramitarRemoveDelay
+	}
+	var err error
+	for i := 0; i < attempts; i++ {
+		if err = remove(dir); err == nil {
+			return nil
+		}
+		if i == attempts-1 {
+			break
+		}
+		time.Sleep(delay)
+	}
+	return err
+}
+
+// tramitarDeleteSessionDir deletes the whole session directory (profile,
+// captures and the 0600 connection file) with the bounded retry of
+// tramitarRemoveDir. When the directory still cannot be removed, it removes
+// at least the 0600 connection file and the record (safeguard 7: the
+// connection URL never survives the session) and answers a typed honest
+// error naming the leftover path, never a generic internal error (JD-A-001).
+func (a *App) tramitarDeleteSessionDir(p tramitarSessionPaths) error {
+	if err := a.tramitarRemoveDir(p.Dir); err == nil {
+		return nil
+	}
+	_ = os.Remove(p.Conn)
+	_ = os.Remove(p.Record)
+	return errs.Newf(errs.TypeBrowserUnavailable,
+		"La sesión se ha cerrado, pero no se ha podido borrar del todo su directorio en %s: el fichero de conexión y la ficha ya se han borrado; borra ese directorio a mano.",
+		p.Dir)
+}
+
 // tramitarCreateSessionDirs creates the session tree with its private
 // permissions: 0700 for the directories (MkdirAll applies the perm to every
 // directory it creates), so only the person reads the profile and the
@@ -458,12 +513,18 @@ func (a *App) tramitarResolveSession(id string) (tramitarSessionRecord, tramitar
 		// JD-A-005: a record that cannot be read is not a session the
 		// caller can resume; it is cleaned like a caducada and the answer
 		// sends the caller back to the handoff. The trámite of the session
-		// is unknown, so this error carries no handoff.
-		a.tramitarCleanupSessionDir(rec, p)
+		// is unknown, so this error carries no handoff. When the cleanup
+		// leaves files behind, its honest error names the leftover path
+		// (JD-A-001).
+		if cleanupErr := a.tramitarCleanupSessionDir(rec, p); cleanupErr != nil {
+			return tramitarSessionRecord{}, tramitarSessionPaths{}, cleanupErr
+		}
 		return tramitarSessionRecord{}, tramitarSessionPaths{}, tramitarUnreadableSessionError(id)
 	}
 	if !a.now().Before(rec.ExpiresAt) {
-		a.tramitarCleanupSessionDir(rec, p)
+		if cleanupErr := a.tramitarCleanupSessionDir(rec, p); cleanupErr != nil {
+			return tramitarSessionRecord{}, tramitarSessionPaths{}, a.tramitarWithHandoff(rec, cleanupErr)
+		}
 		return tramitarSessionRecord{}, tramitarSessionPaths{}, a.tramitarWithHandoff(rec, tramitarExpiredSessionError(id))
 	}
 	return rec, p, nil
@@ -473,9 +534,10 @@ func (a *App) tramitarResolveSession(id string) (tramitarSessionRecord, tramitar
 // deletes on its own (a caducada, JD-A-001, or one with an unreadable ficha,
 // JD-A-005): the browser behind it is stopped when it is a local one this
 // CLI launched, an attached one is only detached, and the directory is
-// deleted either way. Nothing here fails the cleanup: the browser may
-// already be gone.
-func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSessionPaths) {
+// deleted either way. Nothing here fails because the browser may already be
+// gone; the only error it answers is the honest one of a directory that could
+// not be fully deleted, naming the leftover path (JD-A-001).
+func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSessionPaths) error {
 	provider := rec.Provider
 	if provider != string(browser.ProviderLocal) && provider != string(browser.ProviderCDP) {
 		provider = tramitarStoredProviderOf(p.Conn)
@@ -483,8 +545,7 @@ func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSes
 			// A connection file that does not name a loopback DevTools
 			// endpoint of this machine was attached from outside: it was
 			// never this CLI's to stop. Delete the session, nothing more.
-			_ = os.RemoveAll(p.Dir)
-			return
+			return a.tramitarDeleteSessionDir(p)
 		}
 	}
 	// The cleanup only needs the browser, not the tab of the record (the
@@ -500,7 +561,7 @@ func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSes
 			_ = driver.Disconnect()
 		}
 	}
-	_ = os.RemoveAll(p.Dir)
+	return a.tramitarDeleteSessionDir(p)
 }
 
 // tramitarStoredProviderOf infers the provider of a session whose record
@@ -629,6 +690,18 @@ func WithTramitarSessionsDir(dir string) Option {
 	return func(a *App) { a.tramitarSessionsDir = dir }
 }
 
+// WithTramitarRemoveRetry replaces the directory removal of the tramitar
+// sessions and bounds its retry (JD-A-001, tests): the real one is
+// os.RemoveAll with the bounded retry of tramitarRemoveAttempts and
+// tramitarRemoveDelay, and the tests inject a deterministic remover.
+func WithTramitarRemoveRetry(remove func(string) error, attempts int, delay time.Duration) Option {
+	return func(a *App) {
+		a.tramitarRemove = remove
+		a.tramitarRemoveAttempts = attempts
+		a.tramitarRemoveDelay = delay
+	}
+}
+
 // TramitarStart opens a tramitar session: it resolves the arguments before
 // any file exists (an unknown trámite is not_found 4 naming the available
 // ids, or the walkthrough notice when the catalog is empty; an unknown
@@ -674,7 +747,7 @@ func (a *App) TramitarStart(_ context.Context, q TramitarStartQuery) (TramitarSt
 		WorkDir:        p.Profile,
 	})
 	if err != nil {
-		_ = os.RemoveAll(p.Dir)
+		_ = a.tramitarDeleteSessionDir(p)
 		return TramitarStartResult{}, err
 	}
 	// The CDP target id of the tab the session opened (JD-A-002): every
@@ -693,7 +766,7 @@ func (a *App) TramitarStart(_ context.Context, q TramitarStartQuery) (TramitarSt
 		} else {
 			_ = driver.Disconnect()
 		}
-		_ = os.RemoveAll(p.Dir)
+		_ = a.tramitarDeleteSessionDir(p)
 	}
 	if conn, ok := driver.ConnectionURL(); ok {
 		if err := tramitarWriteFilePrivate(p.Conn, []byte(conn+"\n")); err != nil {
@@ -1196,9 +1269,12 @@ func (a *App) tramitarShotPath(p tramitarSessionPaths) (string, error) {
 
 // TramitarClose ends a session: the browser behind it stops when the CLI
 // launched it (`local`; an attached one over cdp is only detached) and the
-// whole directory is deleted: profile, captures and the 0600 connection file
-// (safeguard 7). A session that no longer exists is not_found (4); a
-// caducada has already cleaned itself up and answers browser_unavailable (6).
+// whole directory is deleted with a bounded retry (JD-A-001): profile,
+// captures and the 0600 connection file (safeguard 7). If the directory
+// still cannot be removed, the connection file and the record are deleted
+// anyway and the answer names the leftover path; a session that no longer
+// exists is not_found (4); a caducada has already cleaned itself up and
+// answers browser_unavailable (6).
 func (a *App) TramitarClose(_ context.Context, q TramitarSessionQuery) (TramitarActionResultEnvelope, error) {
 	rec, p, err := a.tramitarResolveSession(q.Session)
 	if err != nil {
@@ -1211,9 +1287,8 @@ func (a *App) TramitarClose(_ context.Context, q TramitarSessionQuery) (Tramitar
 			_ = driver.Disconnect()
 		}
 	}
-	if err := os.RemoveAll(p.Dir); err != nil {
-		return TramitarActionResultEnvelope{}, errs.Newf(errs.TypeInternal,
-			"No se ha podido borrar el directorio de la sesión en %s: %v.", p.Dir, err)
+	if err := a.tramitarDeleteSessionDir(p); err != nil {
+		return TramitarActionResultEnvelope{}, err
 	}
 	return TramitarActionResultEnvelope{
 		Action: TramitarActionResult{
