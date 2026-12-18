@@ -55,8 +55,13 @@ type BookQuery struct {
 type BookResult struct {
 	AreaID  string
 	QueueID string
-	Date    model.Date
-	Time    model.Clock
+	// ServiceName and Office are the gestión name and the office of its
+	// área as the source publishes them; the MCP elicitation shows them to
+	// the person before asking for her yes.
+	ServiceName string
+	Office      string
+	Date        model.Date
+	Time        model.Clock
 	// ProfileName is the profile the person data came from; empty for
 	// --from-file, whose file has no name of its own.
 	ProfileName string
@@ -306,8 +311,16 @@ func (a *App) AppointmentBook(ctx context.Context, q BookQuery) (BookResult, err
 	if err != nil {
 		return BookResult{}, err
 	}
+	var office string
+	for _, ar := range areas.Areas {
+		if ar.ID == q.Area && ar.Office != nil {
+			office = *ar.Office
+			break
+		}
+	}
 	out := BookResult{
-		AreaID: q.Area, QueueID: q.Queue, Date: q.Date, Time: q.Time,
+		AreaID: q.Area, QueueID: q.Queue, ServiceName: g.Name, Office: office,
+		Date: q.Date, Time: q.Time,
 		ProfileName: q.Profile, Person: maskPerson(person), Sent: res.Sent,
 	}
 	// The answer always describes the cita: the one the source returned when

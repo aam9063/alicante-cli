@@ -240,7 +240,8 @@ func httpSession(t *testing.T, endpoint, token string) *mcp.ClientSession {
 // TestRunHTTPServesTheSameRegistryOverHTTP connects a real SDK client over
 // streamable HTTP with the bearer token (S3): initialize happens inside
 // Connect, and tools/list answers the registry the stdio server serves, with
-// every tool declaring its readOnlyHint annotation.
+// every tool declaring its annotation (readOnlyHint on the read tools,
+// destructiveHint on the mutating ones).
 func TestRunHTTPServesTheSameRegistryOverHTTP(t *testing.T) {
 	diag := &strings.Builder{}
 	endpoint := serverOverHTTP(t, diag, testToken)
@@ -253,7 +254,20 @@ func TestRunHTTPServesTheSameRegistryOverHTTP(t *testing.T) {
 		t.Fatal("tools/list over HTTP returned no tools")
 	}
 	for _, tool := range res.Tools {
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+		if tool.Annotations == nil {
+			t.Errorf("tool %s over HTTP carries no annotations", tool.Name)
+			continue
+		}
+		if plainMutatingTools[tool.Name] {
+			if tool.Annotations.ReadOnlyHint {
+				t.Errorf("mutating tool %s over HTTP declares readOnlyHint: true", tool.Name)
+			}
+			if tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint {
+				t.Errorf("mutating tool %s over HTTP does not declare destructiveHint: true", tool.Name)
+			}
+			continue
+		}
+		if !tool.Annotations.ReadOnlyHint {
 			t.Errorf("tool %s over HTTP does not declare readOnlyHint: true", tool.Name)
 		}
 	}

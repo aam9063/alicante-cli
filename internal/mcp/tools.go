@@ -2,13 +2,10 @@ package mcp
 
 import "github.com/aam9063/alicante-cli/internal/app"
 
-// readTools lists the builders of every tool the server serves today, in §9
-// order. The read tools of §9 whose use case does not exist yet stay out
-// until their task lands (S6): grants_list waits for SUBV-01,
-// transit_arrivals and air wait for Ola 6, and doctor has no use case in
-// internal/app yet. The tramitar tools of MCP-04 and their destructiveHint
-// come later: with --allow-tramitar the registry only opens the door, nothing
-// walks through it until then.
+// readTools lists the builders of every read-only tool the server serves,
+// in §9 order plus the parity gaps of MCP-05 (grants_list, air, tram_*,
+// pools_list, recycling_*, pharmacies). The tramitar tools live in their
+// own list because only --allow-tramitar registers them (D-16).
 //
 // The universal search matches over the command index the composition root
 // handed to the app (internal/cli owns the grouped index of §5.4 and builds
@@ -69,5 +66,13 @@ func readTools() []func(*app.App) Tool {
 		toolReportIssue,
 		toolDoctor,
 		toolSearch,
+		toolGrantsList,
+		toolAir,
+		toolTramStops,
+		toolTramArrivals,
+		toolPoolsList,
+		toolRecyclingEcoparks,
+		toolRecyclingBulky,
+		toolPharmacies,
 	}
 }

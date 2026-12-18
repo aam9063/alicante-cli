@@ -1,14 +1,18 @@
 // Package mcp serves the MCP server of ARRANQUE §9: `alicante mcp` speaks
 // the MCP protocol over stdio with the official Go SDK, and exposes the
-// read-only tools whose use case exists in internal/app. Tools talk only to
+// tools whose use case exists in internal/app. Tools talk only to
 // internal/app (AGENTS.md §5.1): every tool answer is the JSON contract of
 // the CLI command — the §6.1 envelope on success, the §6.3 envelope on a
-// typed error — and every tool declares readOnlyHint: true.
+// typed error.
 //
-// The registry is the safeguard, not the caller's discipline: a mutating
-// tool is refused unless the server was built with --allow-tramitar (D-16,
-// MCP-04), and the two cita writes never register under any flag (D-05):
-// the agent hands the person the CLI command instead.
+// The registry is the safeguard, not the caller's discipline: the plain
+// server holds the read tools, the five documented mutating tools of the
+// owner decision of 2026-12-18 (appointments_book and appointments_cancel,
+// which always elicit the person's yes, and watch_add, watch_run and
+// watch_remove, local writes the CLI does not gate with --confirm), and a
+// synthetic unknown mutating tool is refused unless the server was built
+// with --allow-tramitar (D-16, MCP-04). The tramitar tools of D-16 are the
+// only ones added by the flag.
 package mcp
 
 import (
@@ -99,8 +103,10 @@ type Tool struct {
 	// InputSchema is the JSON Schema (draft 2020-12, type object) of the
 	// tool arguments.
 	InputSchema json.RawMessage
-	// Mutating marks a tool that writes to a third party. It can only be
-	// registered with --allow-tramitar.
+	// Mutating marks a tool that writes (to a third party or to the local
+	// config). Without --allow-tramitar only the five documented tools may
+	// set it (the two cita writes with elicitation and the three watch
+	// subcommands).
 	Mutating bool
 	Handler  Handler
 	// SessionHandler, when set, answers the call instead of Handler and
@@ -141,9 +147,9 @@ func WithAllowTramitar(v bool) Option {
 }
 
 // Registry holds the tools of one server. It enforces the safeguards of
-// ARRANQUE §9 at registration time, so a mutating tool that appears later
-// (MCP-04) cannot be registered without the flag and the cita writes cannot
-// be registered at all.
+// ARRANQUE §9 and AGENTS.md §5.1 at registration time: an unknown mutating
+// tool cannot register without --allow-tramitar and the cita writes cannot
+// register without their elicitation handlers.
 type Registry struct {
 	allowTramitar bool
 	tools         []Tool
@@ -164,9 +170,21 @@ func NewRegistry(a *app.App, opts ...Option) (*Registry, error) {
 			return nil, err
 		}
 	}
+	// The cita writes (with elicitation) and the watch subcommands are
+	// always registered: the CLI always has them and the owner decision of
+	// 2026-12-18 made MCP walk at the same pace (S1).
+	for _, build := range appointmentWriteTools() {
+		if err := r.add(build(a)); err != nil {
+			return nil, err
+		}
+	}
+	for _, build := range watchTools() {
+		if err := r.add(build(a)); err != nil {
+			return nil, err
+		}
+	}
 	// The tramitar tools of MCP-04 exist only with --allow-tramitar (D-16):
-	// without the flag not even their names exist, and every tool of the
-	// registry stays read-only.
+	// without the flag not even their names exist.
 	if o.allowTramitar {
 		for _, build := range tramitarTools() {
 			if err := r.add(build(a)); err != nil {
@@ -187,15 +205,26 @@ func NewRegistry(a *app.App, opts ...Option) (*Registry, error) {
 	return r, nil
 }
 
-// add registers one tool under the safeguards of §9: a mutating tool needs
-// --allow-tramitar, the cita writes never register (D-05), two tools cannot
-// answer to the same name, and a tool always carries a handler, a schema and
-// a description.
-func (r *Registry) add(t Tool) error {
-	switch t.Name {
-	case "appointments_book", "appointments_cancel":
-		return errors.New("mcp: " + t.Name + " never registers in MCP (D-05): the agent hands the person the CLI command")
+// plainMutatingTool reports whether a mutating tool may register without
+// --allow-tramitar: the cita writes (which always elicit the person's yes)
+// and the watch subcommands (local writes the CLI carries no --confirm for).
+// Any other mutating tool needs the flag (D-16).
+func plainMutatingTool(name string) bool {
+	switch name {
+	case "appointments_book", "appointments_cancel", "watch_add", "watch_run", "watch_remove":
+		return true
+	default:
+		return false
 	}
+}
+
+// add registers one tool under the safeguards of §9 and the owner decision
+// of 2026-12-18: a mutating tool may register without --allow-tramitar only
+// when it is one of the five documented ones, and the two cita writes must
+// carry their elicitation handlers so the person's yes can never be skipped;
+// two tools cannot answer to the same name, and a tool always carries a
+// handler, a schema and a description.
+func (r *Registry) add(t Tool) error {
 	if t.Name == "" {
 		return errors.New("mcp: tool with no name")
 	}
@@ -208,8 +237,12 @@ func (r *Registry) add(t Tool) error {
 	if t.Description == "" {
 		return errors.New("mcp: tool " + t.Name + " with no description")
 	}
-	if t.Mutating && !r.allowTramitar {
+	if t.Mutating && !r.allowTramitar && !plainMutatingTool(t.Name) {
 		return errors.New("mcp: mutating tool " + t.Name + " refused without --allow-tramitar")
+	}
+	if (t.Name == "appointments_book" || t.Name == "appointments_cancel") &&
+		(t.SessionHandler == nil || t.sessionOp == nil) {
+		return errors.New("mcp: " + t.Name + " requires its elicitation handlers")
 	}
 	for _, existing := range r.tools {
 		if existing.Name == t.Name {

@@ -48,11 +48,20 @@ tag `v*` en `main` (REL-01).
 - Vigilancias `watch` (Ola 7): tipos con intervalo mínimo, sinks `stdout`,
   `file`, `desktop`, `smtp`, `telegram`, `ntfy` y `webhook`; un aviso lleva
   solo título recortado y URL oficial, nunca datos de terceros.
-- Servidor MCP (Ola 8): stdio y HTTP con token, 53 herramientas de lectura
-  (`readOnlyHint`), resources de normativa y prompts; con `--allow-tramitar`
-  se registran las seis herramientas de tramitar y la confirmación de la
-  persona viaja por elicitation, nunca por un `confirm` del agente. `book` y
-  `cancel` de cita no se registran nunca.
+- Servidor MCP (Ola 8): stdio y HTTP con token, resources de normativa y
+  prompts; 67 herramientas sin flags (62 de lectura y 5 mutantes) y 73 con
+  `--allow-tramitar` (MCP-05). Los huecos de lectura de la CLI quedan
+  cerrados (`grants_list`, `air`, `tram_stops`, `tram_arrivals`, `pools_list`,
+  `recycling_ecoparks`, `recycling_bulky`, `pharmacies`), y las vigilancias
+  entran con `watch_list`, `watch_add`, `watch_run` y `watch_remove`.
+  `appointments_book` y `appointments_cancel` siempre se registran como
+  escrituras de cita: nunca aceptan un `confirm` del agente, piden el sí de la
+  persona por elicitation de MCP con el resumen (gestión, fecha, hora,
+  oficina y documento enmascarado) y sin soporte responden
+  `confirmation_required` con el comando exacto de la CLI; tras el sí envían
+  una sola petición. Con `--allow-tramitar` se añaden solo las seis de
+  tramitar. Un test de paridad recorre las familias de la CLI y falla si
+  alguna no tiene herramienta MCP salvo las excepciones documentadas.
 - `alicante skills` (la SKILL.md del producto para agentes) y `alicante
   schema NAME` (los esquemas viajan dentro del binario).
 - `doctor`: diagnóstico de la instalación local, sin red.
@@ -95,6 +104,5 @@ tag `v*` en `main` (REL-01).
   SPIKE-10/H-01.
 - Fuentes y comandos pendientes declarados en el backlog: BOP (PUB-02),
   `parking` (MOV-03), Deporte Escolar (DEP-05), la plataforma de datos
-  abiertos (SRC-01), `grants_list` y otras herramientas MCP, y los índices de
-  búsqueda que faltan.
+  abiertos (SRC-01) y los índices de búsqueda que faltan.
 - La versión del binario es `0.1.0` (primera release, tag `v0.1.0`).

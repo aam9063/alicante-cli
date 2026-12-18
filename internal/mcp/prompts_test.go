@@ -35,10 +35,10 @@ El estado y el historial que des son solo lo que este programa ha observado en l
 // argument filled.
 const citaPromptRendered = `Ayúdame a preparar una cita para la renovación del padrón.
 
-Este servidor no reserva nada: la reserva la hace la persona con la CLI y ` + "`--confirm`" + ` tras su «sí», y las herramientas ` + "`cita reservar`" + ` y ` + "`cita anular`" + ` no existen en MCP. Prepara la cita así:
+Este servidor reserva y anula solo con el sí de la persona: ` + "`appointments_book`" + ` y ` + "`appointments_cancel`" + ` le preguntan por elicitation de MCP enseñando el resumen, y nunca aceptan un ` + "`confirm`" + ` del agente; si tu cliente no soporta la elicitation, la reserva o la anulación las hace ella con la CLI y ` + "`--confirm`" + `. Prepara la cita así:
 1. Lista las gestiones con la herramienta appointments_services y encuentra la que encaja (usa el área si la persona la nombra).
 2. Consulta los huecos con appointments_slots (un día) o appointments_next (el primer hueco).
-3. Enseña a la persona los huecos que hay y el comando exacto para reservar, ` + "`alicante cita reservar SERVICIO --date AAAA-MM-DD --time HH:MM --profile NOMBRE --confirm`" + `, y que la reserva la ejecuta ella.`
+3. Enseña a la persona los huecos que hay; si dice sí, llama a ` + "`appointments_book`" + ` (o a ` + "`appointments_cancel`" + ` para anular) y deja que la elicitation le pregunte. Si tu cliente no soporta la elicitation, dale el comando exacto ` + "`alicante cita reservar SERVICIO --date AAAA-MM-DD --time HH:MM --profile NOMBRE --confirm`" + ` para que lo ejecute ella.`
 
 // getPromptText arms one prompt through the registry and answers the text of
 // its first message.
@@ -82,9 +82,10 @@ func TestTheOposicionPromptSaysTheHistoryIsObserved(t *testing.T) {
 	}
 }
 
-// TestTheCitaPromptSaysThePersonBooksWithConfirm (S6, D-05): the template
-// says the booking is done by the person with the CLI and --confirm, and
-// never promises the server reserves.
+// TestTheCitaPromptSaysThePersonBooksWithConfirm (S6, owner decision
+// 2026-12-18): the template says the cita writes ask the person by
+// elicitation, never take a confirm from the agent, and name the CLI command
+// when the client has no elicitation.
 func TestTheCitaPromptSaysThePersonBooksWithConfirm(t *testing.T) {
 	got := getPromptText(t, testRegistry(t), "cita_preparar", map[string]string{"gestion": "la renovación del padrón"})
 	if got != citaPromptRendered {

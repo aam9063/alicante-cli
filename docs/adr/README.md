@@ -29,3 +29,4 @@ repositorio.
 | 0020 | D-20 | Comprobador de requisitos de vivienda («¿cumplo?»): no | [0020-d-20-sin-comprobador-de-vivienda.md](0020-d-20-sin-comprobador-de-vivienda.md) |
 | 0021 | D-21 | Reservar pistas e inscribir en cursos: solo con `tramitar` y el navegador | [0021-d-21-reservas-deportivas-solo-con-tramitar.md](0021-d-21-reservas-deportivas-solo-con-tramitar.md) |
 | 0022 | D-22 | Nombres de deportistas del Deporte Escolar: no, equipos, centros y categorías | [0022-d-22-sin-nombres-en-deporte-escolar.md](0022-d-22-sin-nombres-en-deporte-escolar.md) |
+| 0023 | D-23 | Paridad total CLI ↔ MCP, también citas y vigilancias, con elicitation (supera D-05) | [0023-d-23-paridad-cli-mcp-con-elicitation.md](0023-d-23-paridad-cli-mcp-con-elicitation.md) |
