@@ -18,6 +18,8 @@ import (
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/bdns"
 	"github.com/aam9063/alicante-cli/internal/source/boe"
 	"github.com/aam9063/alicante-cli/internal/source/bolsas"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
@@ -25,6 +27,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
+	"github.com/aam9063/alicante-cli/internal/source/pmva"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
 	"github.com/aam9063/alicante-cli/internal/source/web"
 	"github.com/aam9063/alicante-cli/internal/store"
@@ -1165,5 +1168,876 @@ func TestScreenLoaderKeepsTheExistingScreens(t *testing.T) {
 	}
 	if node.Title != "" {
 		t.Errorf("unmapped key node = %+v, want the zero node", node)
+	}
+}
+
+// ---------- vivienda ----------
+
+// fakeHousing feeds the housing use cases and records the programme queries
+// it receives, with the error hooks of each fetch the screens exercise.
+type fakeHousing struct {
+	page         pmva.ProgrammesPage
+	bases        pmva.Bases
+	census       []pmva.CensusProcedure
+	bonoNews     pmva.BonoNews
+	bonoBases    *pmva.BonoBases
+	pageErr      error
+	basesErr     error
+	censusErr    error
+	bonoNewsErr  error
+	bonoBasesErr error
+	pageQueries  []pmva.Query
+}
+
+func (f *fakeHousing) FetchProgrammes(_ context.Context, q pmva.Query) (pmva.ProgrammesPage, error) {
+	f.pageQueries = append(f.pageQueries, q)
+	if f.pageErr != nil {
+		return pmva.ProgrammesPage{}, f.pageErr
+	}
+	return f.page, nil
+}
+
+func (f *fakeHousing) FetchBases(context.Context, pmva.Query) (pmva.Bases, error) {
+	if f.basesErr != nil {
+		return pmva.Bases{}, f.basesErr
+	}
+	return f.bases, nil
+}
+
+func (f *fakeHousing) FetchCensusProcedures(context.Context, pmva.Query) ([]pmva.CensusProcedure, error) {
+	if f.censusErr != nil {
+		return nil, f.censusErr
+	}
+	return f.census, nil
+}
+
+func (f *fakeHousing) FetchBonoNews(context.Context, pmva.Query) (pmva.BonoNews, error) {
+	if f.bonoNewsErr != nil {
+		return pmva.BonoNews{}, f.bonoNewsErr
+	}
+	return f.bonoNews, nil
+}
+
+func (f *fakeHousing) FetchBonoBases(context.Context, pmva.Query) (pmva.BonoBases, error) {
+	if f.bonoBasesErr != nil {
+		return pmva.BonoBases{}, f.bonoBasesErr
+	}
+	if f.bonoBases == nil {
+		return pmva.BonoBases{}, pmva.ErrBonoBasesUnreadableHere
+	}
+	return *f.bonoBases, nil
+}
+
+// fakeGrants feeds the BDNS side of the housing calls crossing.
+type fakeGrants struct {
+	feed    bdns.Feed
+	err     error
+	queries []bdns.Query
+}
+
+func (f *fakeGrants) Grants(_ context.Context, q bdns.Query) (bdns.Feed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return bdns.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// housingScreenRetrieved is the fixed retrieval instant of the housing
+// fakes, the same style the other fake sources of this file use.
+func housingScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 14, 12, 0, 0, 0, time.FixedZone("CET", 3600))
+}
+
+// housingScreenPageFixture is the programmes page in miniature: two
+// programmes whose sections the bases also publish, with the published
+// presentation channels.
+func housingScreenPageFixture() pmva.ProgrammesPage {
+	return pmva.ProgrammesPage{
+		Programmes: []pmva.Programme{
+			{
+				ID:   "programa-de-prueba",
+				Name: "Programa de Prueba",
+				Lines: []string{
+					"Estar inscrito en el Registro de Demanda de Vivienda.",
+					"Tener necesidad de vivienda.",
+				},
+			},
+			{
+				ID:    "programa-intergeneracional",
+				Name:  "Programa Intergeneracional",
+				Lines: []string{"Mayores de 65 años."},
+			},
+		},
+		Presentation: pmva.Presentation{
+			Electronic: []pmva.DocumentLink{{
+				Label: "Solicitud inscripción",
+				URL:   "https://www.alicante.es/es/tramites/inscripcion-censo",
+			}},
+			InPerson: []string{"Oficinas de Atención Ciudadana con cita previa."},
+		},
+		PublishedAt: "2026-09-24T10:00:17+02:00",
+		RetrievedAt: housingScreenRetrieved(),
+	}
+}
+
+// housingScreenBasesFixture is the part of the bases the requirements screen
+// cites: the common and per-programme requirements of clause 9ª plus
+// clause 8ª.
+func housingScreenBasesFixture() pmva.Bases {
+	nine := "Serán requisitos comunes para inscribirse en el censo de demandantes:\n" +
+		"1. Estar inscrito en el Registro de Demanda de Vivienda de la Comunitat Valenciana.\n" +
+		"Serán requisitos específicos para inscribirse en el censo de demandantes:\n" +
+		"A. Programa de Prueba.\n" +
+		"1. Requisito específico del programa de prueba.\n" +
+		"B. Programa Intergeneracional.\n" +
+		"1. Requisito específico intergeneracional."
+	return pmva.Bases{
+		Clauses: []pmva.Clause{
+			{Number: "8", Heading: "Censo de demandantes", Text: "1. Estar inscrito en el Censo de Demandantes de vivienda del Patronato."},
+			{Number: "9", Heading: "Condiciones de acceso", Text: nine},
+		},
+		Pages:       70,
+		Quality:     "ok",
+		Engine:      "test",
+		RetrievedAt: housingScreenRetrieved(),
+	}
+}
+
+// housingScreenCensusFixture is the census answer in miniature: the alta
+// sheet with bases and documentation and the renovación sheet with its
+// published validity rule.
+func housingScreenCensusFixture() []pmva.CensusProcedure {
+	ret := housingScreenRetrieved()
+	bases := pmva.DocumentLink{Label: "Bases reguladoras", URL: pmva.BasesURL}
+	model := pmva.DocumentLink{Label: "Solicitud de inscripción", URL: "https://www.alicante.es/sites/default/files/solicitud.pdf"}
+	return []pmva.CensusProcedure{
+		{
+			Kind:                   pmva.CensusAlta,
+			Title:                  "Inscripción en el censo de demandantes",
+			Object:                 []string{"Objeto de la inscripción."},
+			Observations:           []string{"La inscripción no se presenta aquí."},
+			Models:                 []pmva.DocumentLink{model},
+			Bases:                  &bases,
+			Documentation:          []string{"DNI o NIE de la persona solicitante"},
+			IdentificationRequired: true,
+			WithCertificate:        true,
+			PublishedAt:            "2026-10-01T09:55:44+02:00",
+			RetrievedAt:            ret,
+		},
+		{
+			Kind:                   pmva.CensusRenovacion,
+			Title:                  "Renovación de la inscripción en el censo",
+			Object:                 []string{"Objeto de la renovación."},
+			Observations:           []string{"Observación de la renovación."},
+			ValidityRule:           "Las inscripciones mantendrán su vigencia durante dos años a contar desde la fecha de alta.",
+			Models:                 []pmva.DocumentLink{model},
+			IdentificationRequired: true,
+			PublishedAt:            "2026-10-01T09:55:44+02:00",
+			RetrievedAt:            ret,
+		},
+	}
+}
+
+// housingScreenBonoNewsFixture is the Bono call news with its amount,
+// conditions, open window, deadline and submission channel.
+func housingScreenBonoNewsFixture() pmva.BonoNews {
+	return pmva.BonoNews{
+		Title:       "Bases Ayudas destinadas al Alquiler de la Vivienda.",
+		Amount:      "Cuantía de las ayudas: 400 euros mensuales.",
+		Conditions:  []string{"Jóvenes de 18 a 35 años.", "Ingresos no superiores a 3 veces IPREM."},
+		Deadline:    "Plazo para presentación de solicitudes del 1 de diciembre de 2026 al 31 de diciembre de 2026 en la sede electrónica municipal.",
+		OpenFrom:    "2026-12-01",
+		OpenTo:      "2026-12-31",
+		Links:       []pmva.DocumentLink{{Label: "Sede electrónica", URL: "https://sede.alicante.es/tramite"}},
+		BasesLink:   pmva.DocumentLink{Label: "Bases", URL: pmva.BonoBasesURL},
+		PublishedAt: "2026-05-08T10:00:00+02:00",
+		RetrievedAt: housingScreenRetrieved(),
+	}
+}
+
+// housingScreenBonoBasesFixture is the parsed bases of the Bono call.
+func housingScreenBonoBasesFixture() *pmva.BonoBases {
+	return &pmva.BonoBases{
+		Sections:    []pmva.BonoSection{{Number: "8", Heading: "CUANTÍA", Lines: []string{"La cuantía de las ayudas."}}},
+		Pages:       9,
+		Quality:     "ok",
+		Engine:      "test",
+		RetrievedAt: housingScreenRetrieved(),
+	}
+}
+
+// housingScreenGrantsFixture is the BDNS feed with one housing call.
+func housingScreenGrantsFixture() bdns.Feed {
+	from, to := "2026-12-01", "2026-12-31"
+	budget := 248000.0
+	return bdns.Feed{
+		Grants: []bdns.Grant{{
+			ID:           "904546",
+			Source:       "EXT-BDNS",
+			SourceURL:    "https://www.infosubvenciones.es/bdnstrans/GE/es/index",
+			RetrievedAt:  housingScreenRetrieved(),
+			BDNSCode:     "904546",
+			Title:        "Convocatoria de ayudas para el alquiler de vivienda",
+			Organ:        "AYUNTAMIENTO DE ALICANTE",
+			Municipality: "ALICANTE",
+			ReceivedAt:   "2026-12-01",
+			Budget:       &budget,
+			OpenFrom:     &from,
+			OpenTo:       &to,
+			URL:          bdns.PortalURL("904546"),
+		}},
+		Total:       2,
+		PagesRead:   1,
+		RetrievedAt: housingScreenRetrieved(),
+	}
+}
+
+// openVivienda opens one of the four sub-screens of the vivienda menu.
+func openVivienda(t *testing.T, a *app.App, index int) (tui.Node, error) {
+	t.Helper()
+	menu, err := loadKey(t, a, "vivienda")
+	if err != nil {
+		t.Fatalf("loading vivienda: %v", err)
+	}
+	if len(menu.Items) != 4 {
+		t.Fatalf("vivienda menu items = %d, want the four sub-views", len(menu.Items))
+	}
+	return menu.Items[index].Next(context.Background())
+}
+
+// assertNoEligibilityWording pins the hard constraint: no housing screen
+// says «cumples» or «tienes derecho».
+func assertNoEligibilityWording(t *testing.T, text string) {
+	t.Helper()
+	lower := strings.ToLower(text)
+	for _, banned := range []string{"cumples", "tienes derecho"} {
+		if strings.Contains(lower, banned) {
+			t.Errorf("the screen carries the forbidden eligibility wording %q:\n%s", banned, text)
+		}
+	}
+}
+
+// TestViviendaScreenOffersTheFourSubViews: the row `vivienda` is a menu with
+// the four read-only sub-views the housing use cases support: programmes,
+// census, calls and promotions, each with its own screen.
+func TestViviendaScreenOffersTheFourSubViews(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock))
+	menu, err := loadKey(t, a, "vivienda")
+	if err != nil {
+		t.Fatalf("loading vivienda: %v", err)
+	}
+	if menu.Title != "Vivienda · programas, censo, convocatorias y promociones" {
+		t.Errorf("title = %q, want the vivienda menu", menu.Title)
+	}
+	if len(menu.Items) != 4 {
+		t.Fatalf("items = %d, want the four sub-views", len(menu.Items))
+	}
+	labels := []string{"Programas", "Censo", "Convocatorias", "Promociones"}
+	for i, label := range labels {
+		if menu.Items[i].Label != label {
+			t.Errorf("item %d label = %q, want %q", i, menu.Items[i].Label, label)
+		}
+		if menu.Items[i].Hint == "" {
+			t.Errorf("item %d (%s) has no hint", i, label)
+		}
+		if menu.Items[i].Next == nil {
+			t.Errorf("item %d (%s) has no screen", i, label)
+		}
+	}
+}
+
+// TestViviendaProgramsScreenListsFactsAndOpensCitedRequirements: the
+// programmes screen renders the CLI facts — the header count, each
+// programme's cited requirements verbatim, the handoff channels — with its
+// meta note and notice, and each programme opens its clause-by-clause
+// requirements screen.
+func TestViviendaProgramsScreenListsFactsAndOpensCitedRequirements(t *testing.T) {
+	fake := &fakeHousing{page: housingScreenPageFixture(), bases: housingScreenBasesFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(fake))
+
+	node, err := openVivienda(t, a, 0)
+	if err != nil {
+		t.Fatalf("opening programas: %v", err)
+	}
+	if node.Title != "Programas municipales de arrendamiento · 2 programas" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PMVA") || !strings.Contains(node.Note, "leído: 2026-12-14T12:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  Programa de Prueba",
+		"— Página «Alquiler de viviendas sociales» del Ayuntamiento, apartado «Programa de Prueba»",
+		"    Estar inscrito en el Registro de Demanda de Vivienda.",
+		"Cómo apuntarse: " + "La inscripción se presenta en los canales que la página publica: este comando no presenta nada. La presentación electrónica se hace en la Sede del Ayuntamiento con identificación; la tramitación es del Patronato (pmvalicante.org), donde prestan asistencia personalizada.",
+		"En línea:",
+		"  - Solicitud inscripción: https://www.alicante.es/es/tramites/inscripcion-censo",
+		"Presencial:",
+		"  - Oficinas de Atención Ciudadana con cita previa.",
+		"2  Programa Intergeneracional",
+	} {
+		if !hasLine(node.Lines, want) && !strings.Contains(nodeText(node), want) {
+			t.Errorf("the programmes screen lost %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "El portal no publica viviendas disponibles") {
+		t.Errorf("the programmes screen lost the notice: %q", nodeText(node))
+	}
+	if len(node.Items) != 2 {
+		t.Fatalf("items = %d, want one selectable programme per row", len(node.Items))
+	}
+	if node.Items[0].Label != "Programa de Prueba" || node.Items[0].Next == nil {
+		t.Fatalf("first item = %+v, want the programme with its requirements screen", node.Items[0])
+	}
+
+	requirements, err := node.Items[0].Next(context.Background())
+	if err != nil {
+		t.Fatalf("opening requirements: %v", err)
+	}
+	if requirements.Title != "Requisitos · Programa de Prueba" {
+		t.Errorf("requirements title = %q, want the programme name", requirements.Title)
+	}
+	if !strings.Contains(requirements.Note, "fuente: SRC-PMVA") {
+		t.Errorf("requirements note = %q, want the meta note", requirements.Note)
+	}
+	if len(fake.pageQueries) < 2 {
+		t.Errorf("programme queries = %d, want the listing and the requirements fetch", len(fake.pageQueries))
+	}
+	for _, want := range []string{
+		"— Página «Alquiler de viviendas sociales» del Ayuntamiento, apartado «Programa de Prueba»",
+		"    Estar inscrito en el Registro de Demanda de Vivienda.",
+		"— Bases generales del censo del Patronato (Junta General de 6-8-2024), cláusula 9ª, requisitos comunes",
+		"    1. Estar inscrito en el Registro de Demanda de Vivienda de la Comunitat Valenciana.",
+		"— Bases generales del censo del Patronato (Junta General de 6-8-2024), cláusula 9ª, apartado A («Programa de Prueba»)",
+		"    1. Requisito específico del programa de prueba.",
+		"— Bases generales del censo del Patronato (Junta General de 6-8-2024), cláusula 8ª («Censo de demandantes»)",
+	} {
+		if !hasLine(requirements.Lines, want) {
+			t.Errorf("the requirements screen lost the line %q:\n%q", want, requirements.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(requirements), "La elegibilidad la decide el Patronato o la Generalitat") {
+		t.Errorf("the requirements screen lost the notice: %q", nodeText(requirements))
+	}
+	assertNoEligibilityWording(t, nodeText(node))
+	assertNoEligibilityWording(t, nodeText(requirements))
+}
+
+// TestViviendaProgramsScreenEmptyState: an empty programmes page says so
+// honestly and keeps the notice.
+func TestViviendaProgramsScreenEmptyState(t *testing.T) {
+	page := housingScreenPageFixture()
+	page.Programmes = nil
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(&fakeHousing{page: page}))
+	node, err := openVivienda(t, a, 0)
+	if err != nil {
+		t.Fatalf("opening programas: %v", err)
+	}
+	if node.Title != "Programas municipales de arrendamiento · 0 programas" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin programas que servir.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want none", len(node.Items))
+	}
+	if !strings.Contains(nodeText(node), "El portal no publica viviendas disponibles") {
+		t.Errorf("the empty screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestViviendaProgramsScreenCapsTheListAtListLimit: the screen asks for the
+// programmes with the shared limit and renders no programme beyond it.
+func TestViviendaProgramsScreenCapsTheListAtListLimit(t *testing.T) {
+	page := housingScreenPageFixture()
+	page.Programmes = nil
+	for i := 0; i < listLimit+5; i++ {
+		page.Programmes = append(page.Programmes, pmva.Programme{
+			ID:    fmt.Sprintf("programa-%d", i),
+			Name:  fmt.Sprintf("Programa %d", i),
+			Lines: []string{"Requisito de prueba."},
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(&fakeHousing{page: page}))
+	node, err := openVivienda(t, a, 0)
+	if err != nil {
+		t.Fatalf("opening programas: %v", err)
+	}
+	if len(node.Items) != listLimit {
+		t.Errorf("items = %d, want the listing capped at %d", len(node.Items), listLimit)
+	}
+	if want := fmt.Sprintf("%d  Programa %d", listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the screen lost the last capped programme %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Programa %d", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the screen rendered the programme beyond the cap: %q", extra)
+	}
+}
+
+// TestViviendaProgramsScreenPropagatesErrors: a failing listing and a
+// failing bases fetch answer with the error of the use case, never invented
+// programmes or clauses.
+func TestViviendaProgramsScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("housing boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(&fakeHousing{pageErr: boom}))
+	node, err := openVivienda(t, a, 0)
+	if !errors.Is(err, boom) {
+		t.Fatalf("listing error = %v, want %v", err, boom)
+	}
+	if node.Title != "Programas municipales de arrendamiento" {
+		t.Errorf("listing error title = %q, want the programmes title", node.Title)
+	}
+
+	fake := &fakeHousing{page: housingScreenPageFixture(), basesErr: boom}
+	a = app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(fake))
+	listing, err := openVivienda(t, a, 0)
+	if err != nil {
+		t.Fatalf("opening programas: %v", err)
+	}
+	requirements, err := listing.Items[0].Next(context.Background())
+	if !errors.Is(err, boom) {
+		t.Fatalf("requirements error = %v, want %v", err, boom)
+	}
+	if requirements.Title != "programa-de-prueba" {
+		t.Errorf("requirements error title = %q, want the programme asked for", requirements.Title)
+	}
+}
+
+// TestViviendaCensusScreenRendersTheHandoffAndReminder: the census screen
+// is a handoff listing with the five-step facts the CLI renders — object,
+// observations, documentation, models, bases, the renewal reminder and the
+// handoff instruction — plus the meta note and notice.
+func TestViviendaCensusScreenRendersTheHandoffAndReminder(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(&fakeHousing{census: housingScreenCensusFixture()}))
+	node, err := openVivienda(t, a, 1)
+	if err != nil {
+		t.Fatalf("opening censo: %v", err)
+	}
+	if node.Title != "Censo de demandantes de vivienda pública en arrendamiento · 2 trámites" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PMVA") || !strings.Contains(node.Note, "leído: 2026-12-14T12:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  [alta] Inscripción en el censo de demandantes",
+		"Objeto:",
+		"  - Objeto de la inscripción.",
+		"Observaciones:",
+		"  - La inscripción no se presenta aquí.",
+		"Documentación:",
+		"  - DNI o NIE de la persona solicitante",
+		"Modelos:",
+		"  - Solicitud de inscripción: https://www.alicante.es/sites/default/files/solicitud.pdf",
+		"Bases: Bases reguladoras — " + pmva.BasesURL,
+		"Cómo se presenta: " + "Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.",
+		"2  [renovacion] Renovación de la inscripción en el censo",
+		"Recordatorio de renovación:",
+		"  Regla publicada: «Las inscripciones mantendrán su vigencia durante dos años a contar desde la fecha de alta.»",
+		"  — Ficha de trámite «Renovación de la inscripción en el censo» del Ayuntamiento (SRC-PMVA) (" + pmva.CensusProcedureURL(pmva.CensusRenovacion) + ")",
+		"  La vigencia dura dos años desde la fecha de alta. Con --inscription-date AAAA-MM-DD el comando calcula hasta cuándo llega la tuya; la fecha no se guarda.",
+	} {
+		if !hasLine(node.Lines, want) && !strings.Contains(nodeText(node), want) {
+			t.Errorf("the census screen lost %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "El censo no publica el estado del expediente de ninguna persona") {
+		t.Errorf("the census screen lost the notice: %q", nodeText(node))
+	}
+	assertNoEligibilityWording(t, nodeText(node))
+}
+
+// TestViviendaCensusScreenEmptyState: a census answer without steps says so
+// honestly and keeps the notice.
+func TestViviendaCensusScreenEmptyState(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(&fakeHousing{}))
+	node, err := openVivienda(t, a, 1)
+	if err != nil {
+		t.Fatalf("opening censo: %v", err)
+	}
+	if node.Title != "Censo de demandantes de vivienda pública en arrendamiento · 0 trámites" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin trámites que servir.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "El censo no publica el estado del expediente") {
+		t.Errorf("the empty census lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestViviendaCensusScreenPropagatesErrors: a failing census fetch answers
+// with the error of the use case.
+func TestViviendaCensusScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("census boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(&fakeHousing{censusErr: boom}))
+	node, err := openVivienda(t, a, 1)
+	if !errors.Is(err, boom) {
+		t.Fatalf("census error = %v, want %v", err, boom)
+	}
+	if node.Title != "Censo de demandantes" {
+		t.Errorf("census error title = %q, want the census title", node.Title)
+	}
+}
+
+// housingScreenCallsApp builds an app over the three fake sources of the
+// calls crossing: the housing documents, the BDNS grants and the DOGV day.
+func housingScreenCallsApp(housing *fakeHousing, grants *fakeGrants, day *fakeDOGV) *app.App {
+	return app.New("0.1-test",
+		app.WithClock(screenClock),
+		app.WithHousingSource(housing),
+		app.WithGrantsSource(grants),
+		app.WithDOGVSource(day))
+}
+
+// housingScreenDOGVFixture is the DOGV day with one housing announcement and
+// one of another kind that the crossing leaves out.
+func housingScreenDOGVFixture() dogv.Day {
+	return dogv.Day{
+		Number: "10511",
+		Items: []dogv.Announcement{
+			{
+				ID:     "2026/11234",
+				Title:  "AYUDAS AL ALQUILER DE VIVIENDA PARA JÓVENES",
+				Issuer: "Ayuntamiento de Alicante",
+				URL:    "https://dogv.gva.es/es/resultat-dogv?signatura=2026/11234",
+			},
+			{
+				ID:     "2026/11235",
+				Title:  "ANUNCIO DE LICITACIÓN DEL SERVICIO DE LIMPIEZA VIARIA",
+				Issuer: "Ayuntamiento de Alicante",
+				URL:    "https://dogv.gva.es/es/resultat-dogv?signatura=2026/11235",
+			},
+		},
+		Total:       2,
+		RetrievedAt: housingScreenRetrieved(),
+	}
+}
+
+// TestViviendaCallsScreenListsCallsWithStateEvidenceAndNotice: the calls
+// screen renders the crossed listing with the same facts the CLI renders —
+// kind, organ, computed state, window, amount, conditions, channels, bases,
+// evidence and source — plus the meta note and notice, and nothing concludes
+// eligibility.
+func TestViviendaCallsScreenListsCallsWithStateEvidenceAndNotice(t *testing.T) {
+	housing := &fakeHousing{bonoNews: housingScreenBonoNewsFixture(), bonoBases: housingScreenBonoBasesFixture()}
+	grants := &fakeGrants{feed: housingScreenGrantsFixture()}
+	day := &fakeDOGV{day: housingScreenDOGVFixture()}
+	a := housingScreenCallsApp(housing, grants, day)
+
+	node, err := openVivienda(t, a, 2)
+	if err != nil {
+		t.Fatalf("opening convocatorias: %v", err)
+	}
+	if node.Title != "Convocatorias de vivienda · 3 convocatorias" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PMVA") || !strings.Contains(node.Note, "leído: 2026-12-14T12:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  [bono] Bases Ayudas destinadas al Alquiler de la Vivienda.",
+		"Órgano: Ayuntamiento de Alicante · Estado: abierta (aritmética sobre las fechas publicadas, no una decisión)",
+		"Plazo publicado: " + housingScreenBonoNewsFixture().Deadline,
+		"Cuantía: Cuantía de las ayudas: 400 euros mensuales.",
+		"Condiciones:",
+		"  - Jóvenes de 18 a 35 años.",
+		"Canales:",
+		"  - Sede electrónica: https://sede.alicante.es/tramite",
+		"Bases: " + pmva.BonoBasesURL + " — motor test, 9 páginas, 8. CUANTÍA citados",
+		"Evidencia: 2026-05-08 (noticia) — " + pmva.BonoNewsURL,
+		"Fuente: SRC-PMVA · " + pmva.BonoNewsURL,
+		"2  [bdns] Convocatoria de ayudas para el alquiler de vivienda",
+		"Órgano: AYUNTAMIENTO DE ALICANTE · Estado: abierta (aritmética sobre las fechas publicadas, no una decisión)",
+		"Plazo publicado: 2026-12-01 → 2026-12-31",
+		"Cuantía: 248000",
+		"Evidencia: 2026-12-01 (bdns) — " + bdns.PortalURL("904546"),
+		"3  [dogv] AYUDAS AL ALQUILER DE VIVIENDA PARA JÓVENES",
+		"Órgano: Ayuntamiento de Alicante · Estado: sin plazo publicado — no calcula estado y no se asume abierta",
+		"Plazo publicado: la fuente no publica plazo",
+		"Evidencia: 2026-12-13 (boletin) — https://dogv.gva.es/es/resultat-dogv?signatura=2026/11234",
+		"Fuente: EXT-DOGV · " + dogv.DayDateURL("2026-12-13"),
+		"Fuentes: SRC-PMVA · EXT-BDNS · EXT-DOGV",
+	} {
+		if !hasLine(node.Lines, want) && !strings.Contains(nodeText(node), want) {
+			t.Errorf("the calls screen lost %q:\n%q", want, node.Lines)
+		}
+	}
+	if strings.Contains(nodeText(node), "SERVICIO DE LIMPIEZA VIARIA") {
+		t.Error("the calls screen listed a DOGV announcement whose title is not a housing one")
+	}
+	if !strings.Contains(nodeText(node), "El estado abierto o cerrado de una convocatoria es aritmética") {
+		t.Errorf("the calls screen lost the notice: %q", nodeText(node))
+	}
+	assertNoEligibilityWording(t, nodeText(node))
+}
+
+// TestViviendaCallsScreenPropagatesErrors: a failing source of the crossing
+// answers with its error, never an invented call.
+func TestViviendaCallsScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("calls boom")
+	cases := []struct {
+		name string
+		a    *app.App
+	}{
+		{
+			name: "grants",
+			a: housingScreenCallsApp(
+				&fakeHousing{bonoNews: housingScreenBonoNewsFixture()},
+				&fakeGrants{err: boom},
+				&fakeDOGV{day: housingScreenDOGVFixture()},
+			),
+		},
+		{
+			name: "bono news",
+			a: housingScreenCallsApp(
+				&fakeHousing{bonoNewsErr: boom},
+				&fakeGrants{feed: housingScreenGrantsFixture()},
+				&fakeDOGV{day: housingScreenDOGVFixture()},
+			),
+		},
+		{
+			name: "dogv",
+			a: housingScreenCallsApp(
+				&fakeHousing{bonoNews: housingScreenBonoNewsFixture()},
+				&fakeGrants{feed: housingScreenGrantsFixture()},
+				&fakeDOGV{err: boom},
+			),
+		},
+	}
+	for _, tc := range cases {
+		node, err := openVivienda(t, tc.a, 2)
+		if !errors.Is(err, boom) {
+			t.Errorf("%s: error = %v, want %v", tc.name, err, boom)
+		}
+		if node.Title != "Convocatorias de vivienda" {
+			t.Errorf("%s: error title = %q, want the calls title", tc.name, node.Title)
+		}
+	}
+}
+
+// TestViviendaPromotionsScreenListsCuratedStatesWithDateAndEvidence: the
+// promotions screen renders the curated list with each state's date and the
+// evidence URLs exactly as the use case returns them, with the meta note and
+// notice, and never concludes eligibility.
+func TestViviendaPromotionsScreenListsCuratedStatesWithDateAndEvidence(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock))
+	expected, err := a.HousingPromotions(context.Background(), app.HousingPromotionsQuery{})
+	if err != nil {
+		t.Fatalf("HousingPromotions: %v", err)
+	}
+	if len(expected.Promotions) == 0 {
+		t.Fatal("the curated list served no promotions: the hard rule cannot be checked over an empty list")
+	}
+	node, err := openVivienda(t, a, 3)
+	if err != nil {
+		t.Fatalf("opening promociones: %v", err)
+	}
+	if want := fmt.Sprintf("Promociones de vivienda pública y protegida · %d promociones", len(expected.Promotions)); node.Title != want {
+		t.Errorf("title = %q, want %q", node.Title, want)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PROMO") || !strings.Contains(node.Note, "leído: ") {
+		t.Errorf("note = %q, want the source and the review instant", node.Note)
+	}
+	text := nodeText(node)
+	for _, p := range expected.Promotions {
+		if p.StatusDate == "" {
+			t.Errorf("the use case returned promotion %s without status_date", p.ID)
+		}
+		if len(p.Evidence) == 0 {
+			t.Errorf("the use case returned promotion %s without evidence", p.ID)
+		}
+		if want := fmt.Sprintf("Régimen: %s · Estado: %s · Fecha del estado: %s", p.Regime, p.Status, p.StatusDate); !hasLine(node.Lines, want) {
+			t.Errorf("the promotions screen lost %q:\n%q", want, node.Lines)
+		}
+		for _, ev := range p.Evidence {
+			if ev.URL == "" {
+				t.Errorf("the use case returned promotion %s with an evidence without URL", p.ID)
+			}
+			if !strings.Contains(text, ev.URL) {
+				t.Errorf("the promotions screen lost the evidence URL %q of %s:\n%q", ev.URL, p.ID, node.Lines)
+			}
+			if !strings.Contains(text, "«"+ev.Sentence+"»") {
+				t.Errorf("the promotions screen lost the published sentence of %s: %q", p.ID, ev.Sentence)
+			}
+		}
+	}
+	if !strings.Contains(text, "La lista de promociones es curada y versionada en el repositorio") {
+		t.Errorf("the promotions screen lost the notice: %q", text)
+	}
+	assertNoEligibilityWording(t, text)
+}
+
+// TestViviendaCallsScreenEmptyState: the calls renderer says so honestly and
+// invents no call when the answer carries none.
+func TestViviendaCallsScreenEmptyState(t *testing.T) {
+	node := housingCallsNode(app.HousingCallsResult{
+		Meta: output.Meta{Source: "SRC-PMVA", RetrievedAt: "2026-12-14T12:00:00+01:00"},
+	})
+	if node.Title != "Convocatorias de vivienda · 0 convocatorias" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin convocatorias de vivienda que servir.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !hasLine(node.Lines, "Fuentes: sin fuentes") {
+		t.Errorf("empty lines = %q, want no invented sources", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PMVA") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+}
+
+// TestViviendaPromotionsScreenEmptyState: the promotions renderer says so
+// honestly and keeps the notice when the filtered list is empty.
+func TestViviendaPromotionsScreenEmptyState(t *testing.T) {
+	notice := "aviso de prueba"
+	node := housingPromotionsNode(app.HousingPromotionsResult{
+		Meta: output.Meta{Source: "SRC-PROMO", RetrievedAt: "2026-12-14T12:00:00+01:00", Notice: &notice},
+	})
+	if node.Title != "Promociones de vivienda pública y protegida · 0 promociones" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin promociones que servir con esos filtros: la lista curada no lleva ninguna que encaje.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), notice) {
+		t.Errorf("the empty promotions screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestViviendaCallsScreenFoldsInteriorLineBreaks: a BDNS or DOGV capture can
+// carry a wrapped title, organ or amount; the readable screen folds the
+// interior line breaks the way the CLI readable render does, so every call
+// fact stays on one line.
+func TestViviendaCallsScreenFoldsInteriorLineBreaks(t *testing.T) {
+	amount := "Base de 6.000\n€ para jóvenes"
+	node := housingCallsNode(app.HousingCallsResult{
+		Calls: []app.HousingCall{{
+			ID:         "bdns-1",
+			Kind:       "bdns",
+			Source:     "SRC-BDNS",
+			SourceURL:  "https://www.infosubvenciones.es/bdns/1",
+			Title:      "Ayuda al alquiler de vivienda\npara jóvenes",
+			Organ:      "Patronato Municipal\nde la Vivienda",
+			StatusDate: "2026-12-01",
+			Amount:     &amount,
+			Evidence:   []app.HousingEvidence{{URL: "https://www.infosubvenciones.es/bdns/1", Kind: "bdns"}},
+		}},
+	})
+	for _, want := range []string{
+		"1  [bdns] Ayuda al alquiler de vivienda para jóvenes",
+		"Órgano: Patronato Municipal de la Vivienda · Estado: sin plazo publicado — no calcula estado y no se asume abierta",
+		"Cuantía: Base de 6.000 € para jóvenes",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the calls screen lost the folded line %q:\n%q", want, node.Lines)
+		}
+	}
+	for _, line := range node.Lines {
+		if strings.ContainsAny(line, "\r\n") {
+			t.Errorf("the calls screen kept an interior line break in %q", line)
+		}
+	}
+}
+
+// TestViviendaCensusReminderLinesCoverFallbackAndDateClauses: the reminder
+// helper renders the reachable fallback without dates and the date-bearing
+// answers with the same wording the CLI prints, including the honest
+// adjustment and future clauses.
+func TestViviendaCensusReminderLinesCoverFallbackAndDateClauses(t *testing.T) {
+	base := app.HousingCensusReminder{
+		Rule:     "Las inscripciones mantendrán su vigencia durante dos años a contar desde la fecha de alta.",
+		Citation: "Ficha de trámite «Renovación de la inscripción en el censo» del Ayuntamiento (SRC-PMVA)",
+		URL:      "https://www.alicante.es/es/tramites/renovacion-censo",
+	}
+	t.Run("no date states the published rule", func(t *testing.T) {
+		lines := housingCensusReminderLines(&base)
+		want := "  La vigencia dura dos años desde la fecha de alta. Con --inscription-date AAAA-MM-DD el comando calcula hasta cuándo llega la tuya; la fecha no se guarda."
+		if !hasLine(lines, want) {
+			t.Errorf("fallback lines = %q, want %q", lines, want)
+		}
+		for _, line := range lines {
+			if strings.Contains(line, "Si la inscripción es del") {
+				t.Errorf("fallback lines = %q, want no date arithmetic", lines)
+			}
+		}
+	})
+	t.Run("date computes and adjusts", func(t *testing.T) {
+		remind := base
+		remind.InscriptionDate = "2024-02-29"
+		remind.ValidityUntil = "2026-02-28"
+		remind.Adjusted = true
+		lines := housingCensusReminderLines(&remind)
+		for _, want := range []string{
+			"  Si la inscripción es del 2024-02-29, la vigencia de dos años llega hasta el 2026-02-28 y la renovación debe pedirse dentro de ese periodo. La fecha no se guarda: solo se usó para esta aritmética.",
+			"  El aniversario de la alta no existe en el año en que los dos años terminan: la vigencia acaba el último día de ese mes.",
+		} {
+			if !hasLine(lines, want) {
+				t.Errorf("date lines lost %q:\n%q", want, lines)
+			}
+		}
+		for _, line := range lines {
+			if strings.Contains(line, "posterior a hoy") {
+				t.Errorf("date lines = %q, want no future clause", lines)
+			}
+		}
+	})
+	t.Run("future date warns and keeps the arithmetic", func(t *testing.T) {
+		remind := base
+		remind.InscriptionDate = "2026-12-20"
+		remind.ValidityUntil = "2028-12-20"
+		remind.Future = true
+		lines := housingCensusReminderLines(&remind)
+		want := "  La fecha de alta que pasaste es posterior a hoy: la aritmética se sirve igual (va sobre la regla publicada), pero comprueba la fecha."
+		if !hasLine(lines, want) {
+			t.Errorf("future lines lost %q:\n%q", want, lines)
+		}
+		for _, line := range lines {
+			if strings.Contains(line, "El aniversario de la alta no existe") {
+				t.Errorf("future lines = %q, want no adjustment clause", lines)
+			}
+		}
+	})
+}
+
+// TestViviendaCountHelpersSingular: the four count helpers agree in singular
+// with the words the CLI prints.
+func TestViviendaCountHelpersSingular(t *testing.T) {
+	cases := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"programas", housingProgramsCount(1), "1 programa"},
+		{"censo", housingCensusCount(1), "1 trámite"},
+		{"convocatorias", housingCallsCount(1), "1 convocatoria"},
+		{"promociones", housingPromotionsCount(1), "1 promoción"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.got != tc.want {
+				t.Errorf("count = %q, want %q", tc.got, tc.want)
+			}
+		})
+	}
+}
+
+// TestViviendaCallAndPromotionHelpersRenderTheUntestedBranches: the window
+// with only an end date, the status date when the source publishes none, and
+// the two published dates of one evidence when they differ.
+func TestViviendaCallAndPromotionHelpersRenderTheUntestedBranches(t *testing.T) {
+	openTo := "2026-12-31"
+	if got := housingCallWindow(app.HousingCall{Kind: "bdns", OpenTo: &openTo}); got != "— → 2026-12-31" {
+		t.Errorf("window with only OpenTo = %q, want the dashes and the end date", got)
+	}
+	if got := housingCallStatusDate(app.HousingCall{}); got != "sin fecha" {
+		t.Errorf("status date without published date = %q, want %q", got, "sin fecha")
+	}
+	ev := app.HousingPromotionEvidence{Date: "2026-01-02", Dateline: "2026-01-01"}
+	if got := housingPromotionDates(ev); got != "meta 2026-01-02, texto 2026-01-01" {
+		t.Errorf("promotion dates = %q, want meta and text dates said which is which", got)
 	}
 }

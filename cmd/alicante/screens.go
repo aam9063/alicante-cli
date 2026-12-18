@@ -19,6 +19,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +51,8 @@ func screenLoader(a *app.App) tui.Loader {
 			return jobList(ctx, a)
 		case "bolsas":
 			return poolList(ctx, a)
+		case "vivienda":
+			return housingMenu(ctx, a)
 		case "edictos":
 			return noticeList(ctx, a)
 		case "boletin":
@@ -953,6 +956,471 @@ func freeSlots(n int) string {
 		return "1 hueco"
 	}
 	return fmt.Sprintf("%d huecos", n)
+}
+
+// housingMenu offers the four read-only sub-views of the housing row the
+// use cases support without free-form input: the programmes with their
+// cited requirements, the census handoff, the crossed calls and the curated
+// promotions. Every branch passes no personal data and stores nothing
+// (AGENTS.md §5.1).
+func housingMenu(_ context.Context, a *app.App) (tui.Node, error) {
+	n := tui.Node{Title: "Vivienda · programas, censo, convocatorias y promociones"}
+	branches := []struct {
+		key   string
+		label string
+		hint  string
+	}{
+		{"programas", "Programas", "programas municipales de arrendamiento con requisitos citados y handoff"},
+		{"censo", "Censo", "los cinco trámites del censo de demandantes y su handoff"},
+		{"convocatorias", "Convocatorias", "convocatorias de vivienda publicadas, cruzadas con BDNS y el DOGV"},
+		{"promociones", "Promociones", "promociones públicas y protegidas, cada estado con fecha y evidencia"},
+	}
+	for _, branch := range branches {
+		name := branch.key
+		item := tui.Item{Label: branch.label, Hint: branch.hint}
+		item.Next = func(ctx context.Context) (tui.Node, error) {
+			switch name {
+			case "programas":
+				return housingProgramsScreen(ctx, a)
+			case "censo":
+				return housingCensusScreen(ctx, a)
+			case "convocatorias":
+				return housingCallsScreen(ctx, a)
+			default:
+				return housingPromotionsScreen(ctx, a)
+			}
+		}
+		n.Items = append(n.Items, item)
+	}
+	return n, nil
+}
+
+// housingProgramsCount is the count phrase of the programmes header with
+// Spanish agreement, the same words the CLI renders.
+func housingProgramsCount(n int) string {
+	if n == 1 {
+		return "1 programa"
+	}
+	return fmt.Sprintf("%d programas", n)
+}
+
+// housingProgramsScreen renders the programmes listing with the same facts
+// the CLI readable output renders — the cited page requirements verbatim and
+// the published handoff channels — with the meta note and notice. Each
+// programme is also a selectable row that opens its clause-by-clause cited
+// requirements (HousingRequirements).
+func housingProgramsScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.HousingPrograms(ctx, app.HousingProgramsQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Programas municipales de arrendamiento"}, err
+	}
+	n := tui.Node{
+		Title: "Programas municipales de arrendamiento · " + housingProgramsCount(len(res.Programs)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Programs) == 0 {
+		n.Lines = append(n.Lines, "Sin programas que servir.")
+	}
+	for i, program := range res.Programs {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s", i+1, program.Name))
+		n.Lines = append(n.Lines, housingRequirementLines(program.Requirements, "  ")...)
+		n.Lines = append(n.Lines, "Cómo apuntarse: "+program.HowToRegister.Notice)
+		if len(program.HowToRegister.Electronic) > 0 {
+			n.Lines = append(n.Lines, "En línea:")
+			for _, link := range program.HowToRegister.Electronic {
+				n.Lines = append(n.Lines, "  - "+link.Label+": "+link.URL)
+			}
+		}
+		if len(program.HowToRegister.InPerson) > 0 {
+			n.Lines = append(n.Lines, "Presencial:")
+			for _, line := range program.HowToRegister.InPerson {
+				n.Lines = append(n.Lines, "  - "+line)
+			}
+		}
+		row := program
+		n.Items = append(n.Items, tui.Item{
+			Label: row.Name,
+			Hint:  "requisitos citados, cláusula por cláusula",
+			Next: func(ctx context.Context) (tui.Node, error) {
+				return housingRequirementsScreen(ctx, a, row.ID)
+			},
+		})
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// housingRequirementsScreen renders the cited requirements of one programme:
+// every group with its citation and its verbatim lines, the meta note and
+// the notice. The text is never summarized and nothing concludes eligibility.
+func housingRequirementsScreen(ctx context.Context, a *app.App, programme string) (tui.Node, error) {
+	res, err := a.HousingRequirements(ctx, app.HousingRequirementsQuery{Programme: programme})
+	if err != nil {
+		return tui.Node{Title: programme}, err
+	}
+	n := tui.Node{Title: "Requisitos · " + res.Answer.Programme, Note: metaNote(res.Meta)}
+	n.Lines = append(n.Lines, housingRequirementLines(res.Answer.Requirements, "")...)
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// housingRequirementLines renders each cited group as the CLI does: the
+// citation as its heading and the published lines verbatim under it.
+func housingRequirementLines(groups []app.HousingRequirementGroup, indent string) []string {
+	lines := make([]string, 0, len(groups)*2)
+	for _, group := range groups {
+		lines = append(lines, indent+"— "+group.Citation.Citation)
+		for _, line := range group.Lines {
+			lines = append(lines, indent+"    "+line)
+		}
+	}
+	return lines
+}
+
+// housingCensusCount is the count phrase of the census header with Spanish
+// agreement, the same words the CLI renders.
+func housingCensusCount(n int) string {
+	if n == 1 {
+		return "1 trámite"
+	}
+	return fmt.Sprintf("%d trámites", n)
+}
+
+// housingCensusScreen renders the five census procedures as a handoff
+// screen: what each sheet publishes, the presentation handoff and the
+// renewal reminder, with the meta note and notice. The screen never passes
+// an inscription date, so the reminder states the published rule without
+// computing a date for anyone.
+func housingCensusScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.HousingCensus(ctx, app.HousingCensusQuery{})
+	if err != nil {
+		return tui.Node{Title: "Censo de demandantes"}, err
+	}
+	n := tui.Node{
+		Title: "Censo de demandantes de vivienda pública en arrendamiento · " + housingCensusCount(len(res.Steps)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Steps) == 0 {
+		n.Lines = append(n.Lines, "Sin trámites que servir.")
+	}
+	for i, step := range res.Steps {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  [%s] %s", i+1, step.Kind, step.Title))
+		n.Lines = append(n.Lines, housingCensusLines("Objeto:", step.Object)...)
+		n.Lines = append(n.Lines, housingCensusLines("Observaciones:", step.Observations)...)
+		if len(step.Documentation) > 0 {
+			n.Lines = append(n.Lines, housingCensusLines("Documentación:", step.Documentation)...)
+		}
+		if len(step.Models) > 0 {
+			n.Lines = append(n.Lines, "Modelos:")
+			for _, model := range step.Models {
+				n.Lines = append(n.Lines, "  - "+model.Label+": "+model.URL)
+			}
+		}
+		if step.Bases != nil {
+			n.Lines = append(n.Lines, "Bases: "+step.Bases.Label+" — "+step.Bases.URL)
+		}
+		if step.RenewalReminder != nil {
+			n.Lines = append(n.Lines, housingCensusReminderLines(step.RenewalReminder)...)
+		}
+		n.Lines = append(n.Lines, "Cómo se presenta: "+step.Handoff.Notice)
+		if len(step.Handoff.Place) > 0 {
+			n.Lines = append(n.Lines, "Lugar de presentación:")
+			for _, line := range step.Handoff.Place {
+				n.Lines = append(n.Lines, "  - "+line)
+			}
+		}
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n, nil
+}
+
+// housingCensusLines renders one published block of a census step, verbatim.
+func housingCensusLines(heading string, lines []string) []string {
+	if len(lines) == 0 {
+		return nil
+	}
+	out := []string{heading}
+	for _, line := range lines {
+		out = append(out, "  - "+line)
+	}
+	return out
+}
+
+// housingCensusReminderLines renders the renewal reminder: the published
+// rule cited, and — only when the reminder carries dates — the two-year
+// arithmetic, with the honest adjustment and future clauses the CLI prints.
+func housingCensusReminderLines(remind *app.HousingCensusReminder) []string {
+	lines := []string{
+		"Recordatorio de renovación:",
+		"  Regla publicada: «" + remind.Rule + "»",
+		"  — " + remind.Citation + " (" + remind.URL + ")",
+	}
+	if remind.InscriptionDate != "" && remind.ValidityUntil != "" {
+		lines = append(lines, fmt.Sprintf("  Si la inscripción es del %s, la vigencia de dos años llega hasta el %s y la renovación debe pedirse dentro de ese periodo. La fecha no se guarda: solo se usó para esta aritmética.", remind.InscriptionDate, remind.ValidityUntil))
+		if remind.Adjusted {
+			lines = append(lines, "  El aniversario de la alta no existe en el año en que los dos años terminan: la vigencia acaba el último día de ese mes.")
+		}
+		if remind.Future {
+			lines = append(lines, "  La fecha de alta que pasaste es posterior a hoy: la aritmética se sirve igual (va sobre la regla publicada), pero comprueba la fecha.")
+		}
+		return lines
+	}
+	lines = append(lines, "  La vigencia dura dos años desde la fecha de alta. Con --inscription-date AAAA-MM-DD el comando calcula hasta cuándo llega la tuya; la fecha no se guarda.")
+	return lines
+}
+
+// housingCallsCount is the count phrase of the calls header with Spanish
+// agreement, the same words the CLI renders.
+func housingCallsCount(n int) string {
+	if n == 1 {
+		return "1 convocatoria"
+	}
+	return fmt.Sprintf("%d convocatorias", n)
+}
+
+// housingCallsScreen renders the crossed calls listing with the same facts
+// the CLI readable output renders: the computed state as arithmetic over the
+// published dates, the window, amount, conditions, channels, bases, evidence
+// and provenance, with the meta note and notice.
+func housingCallsScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.HousingCalls(ctx, app.HousingCallsQuery{})
+	if err != nil {
+		return tui.Node{Title: "Convocatorias de vivienda"}, err
+	}
+	return housingCallsNode(res), nil
+}
+
+// housingCallsNode renders one calls answer: factored out so the honest
+// empty state stays testable even though the crossing always carries the
+// municipal Bono call when its source answers.
+func housingCallsNode(res app.HousingCallsResult) tui.Node {
+	n := tui.Node{
+		Title: "Convocatorias de vivienda · " + housingCallsCount(len(res.Calls)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Calls) == 0 {
+		n.Lines = append(n.Lines, "Sin convocatorias de vivienda que servir.")
+	}
+	for i, call := range res.Calls {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  [%s] %s", i+1, call.Kind, oneLine(call.Title)))
+		n.Lines = append(n.Lines, fmt.Sprintf("Órgano: %s · Estado: %s", oneLine(call.Organ), housingCallState(call)))
+		n.Lines = append(n.Lines, "Plazo publicado: "+housingCallWindow(call))
+		if amount := housingCallAmount(call); amount != "" {
+			n.Lines = append(n.Lines, "Cuantía: "+oneLine(amount))
+		}
+		if len(call.Conditions) > 0 {
+			n.Lines = append(n.Lines, housingCensusLines("Condiciones:", call.Conditions)...)
+		}
+		if len(call.Channels) > 0 {
+			n.Lines = append(n.Lines, "Canales:")
+			for _, channel := range call.Channels {
+				n.Lines = append(n.Lines, "  - "+channel.Label+": "+channel.URL)
+			}
+		}
+		if call.Bases != nil {
+			n.Lines = append(n.Lines, fmt.Sprintf("Bases: %s — motor %s, %d páginas, %s citados", call.Bases.URL, call.Bases.Engine, call.Bases.Pages, housingCallSectionList(call.Bases.Sections)))
+		}
+		evidenceURL := ""
+		if len(call.Evidence) > 0 {
+			evidenceURL = call.Evidence[0].URL
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("Evidencia: %s — %s", housingCallStatusDate(call), evidenceURL))
+		n.Lines = append(n.Lines, fmt.Sprintf("Fuente: %s · %s", call.Source, call.SourceURL))
+	}
+	n.Lines = append(n.Lines, "Fuentes: "+housingCallSources(res.Calls))
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// oneLine folds the interior line breaks a feed publishes (BDNS and DOGV
+// wrap titles and organs) into one legible line: the JSON contract keeps the
+// bytes of the source (P-04), the screen folds the breaks the way the CLI
+// readable render does; the render only folds the line breaks it carries.
+func oneLine(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
+	return strings.ReplaceAll(s, "\n", " ")
+}
+
+// housingCallState renders the computed state of one call as arithmetic over
+// the published dates, never a decision; a call without a published deadline
+// says so.
+func housingCallState(call app.HousingCall) string {
+	if call.Open == nil {
+		return "sin plazo publicado — no calcula estado y no se asume abierta"
+	}
+	if *call.Open {
+		return "abierta (aritmética sobre las fechas publicadas, no una decisión)"
+	}
+	return "cerrada (aritmética sobre las fechas publicadas, no una decisión)"
+}
+
+// housingCallWindow renders the published window of one call, the Bono's
+// deadline sentence or exactly that the source publishes none.
+func housingCallWindow(call app.HousingCall) string {
+	if call.Kind == "bono" && call.Deadline != nil {
+		return *call.Deadline
+	}
+	if call.OpenFrom == nil && call.OpenTo == nil {
+		return "la fuente no publica plazo"
+	}
+	window := "—"
+	if call.OpenFrom != nil {
+		window = *call.OpenFrom
+	}
+	if call.OpenTo != nil {
+		window += " → " + *call.OpenTo
+	}
+	return window
+}
+
+// housingCallAmount renders the published amount of one call: the verbatim
+// line of the Bono, the published presupuesto of BDNS, or nothing.
+func housingCallAmount(call app.HousingCall) string {
+	if call.Amount != nil {
+		return *call.Amount
+	}
+	if call.Budget != nil {
+		return strconv.FormatFloat(*call.Budget, 'f', -1, 64)
+	}
+	return ""
+}
+
+// housingCallStatusDate renders the status date of one call and the kind of
+// evidence that carries it.
+func housingCallStatusDate(call app.HousingCall) string {
+	date := call.StatusDate
+	if date == "" {
+		date = "sin fecha"
+	}
+	if len(call.Evidence) == 0 {
+		return date
+	}
+	if call.Evidence[0].Date != nil {
+		date = *call.Evidence[0].Date
+	}
+	return date + " (" + call.Evidence[0].Kind + ")"
+}
+
+// housingCallSectionList renders the numbers and headings of the cited bases
+// points.
+func housingCallSectionList(sections []app.HousingCallSection) string {
+	names := make([]string, 0, len(sections))
+	for _, s := range sections {
+		names = append(names, s.Number+". "+s.Heading)
+	}
+	return strings.Join(names, " · ")
+}
+
+// housingCallSources renders the sources the crossing read, in kind order.
+func housingCallSources(calls []app.HousingCall) string {
+	seen := map[string]bool{}
+	var out []string
+	for _, kind := range []string{"bono", "bdns", "dogv"} {
+		for _, call := range calls {
+			if call.Kind == kind && !seen[call.Source] {
+				seen[call.Source] = true
+				out = append(out, call.Source)
+			}
+		}
+	}
+	if len(out) == 0 {
+		return "sin fuentes"
+	}
+	return strings.Join(out, " · ")
+}
+
+// housingPromotionsCount is the count phrase of the promotions header with
+// Spanish agreement, the same words the CLI renders.
+func housingPromotionsCount(n int) string {
+	if n == 1 {
+		return "1 promoción"
+	}
+	return fmt.Sprintf("%d promociones", n)
+}
+
+// housingPromotionsScreen renders the curated promotions listing with the
+// same facts the CLI readable output renders: each state with its
+// status_date, its regime and neighbourhood, and every evidence with its
+// published dates, URL and verbatim sentence; plus the meta note and notice.
+func housingPromotionsScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.HousingPromotions(ctx, app.HousingPromotionsQuery{})
+	if err != nil {
+		return tui.Node{Title: "Promociones de vivienda pública y protegida"}, err
+	}
+	return housingPromotionsNode(res), nil
+}
+
+// housingPromotionsNode renders one promotions answer: factored out so the
+// honest empty state stays testable even though the curated list serves its
+// entries for the empty filter query.
+func housingPromotionsNode(res app.HousingPromotionsResult) tui.Node {
+	n := tui.Node{
+		Title: "Promociones de vivienda pública y protegida · " + housingPromotionsCount(len(res.Promotions)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Promotions) == 0 {
+		n.Lines = append(n.Lines, "Sin promociones que servir con esos filtros: la lista curada no lleva ninguna que encaje.")
+	}
+	for i, p := range res.Promotions {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s — %s", i+1, p.Name, p.Neighbourhood))
+		n.Lines = append(n.Lines, fmt.Sprintf("Régimen: %s · Estado: %s · Fecha del estado: %s", p.Regime, p.Status, p.StatusDate))
+		for j, ev := range p.Evidence {
+			n.Lines = append(n.Lines, fmt.Sprintf("Evidencia (%s, %s): %s", ev.Kind, housingPromotionDates(ev), ev.URL))
+			n.Lines = append(n.Lines, "  «"+ev.Sentence+"»")
+			if j < len(p.Evidence)-1 {
+				n.Lines = append(n.Lines, "  — evidencia anterior: el estado servido es el de la última evidencia")
+			}
+		}
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// housingPromotionDates renders the two published dates of one evidence:
+// both, said which is which, when they differ, and one when they coincide.
+func housingPromotionDates(ev app.HousingPromotionEvidence) string {
+	if ev.Dateline == "" || ev.Dateline == ev.Date {
+		return ev.Date
+	}
+	return "meta " + ev.Date + ", texto " + ev.Dateline
 }
 
 // metaNote is the freshness line of a screen: the source, when it was read
