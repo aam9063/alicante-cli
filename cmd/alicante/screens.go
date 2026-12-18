@@ -1,13 +1,19 @@
 // The screens below the index of TUI-01 are built here, in the composition
 // root, from the use cases of internal/app. internal/tui may import
-// internal/app — the search screen of TUI-03 reads it — but never
-// internal/source (AGENTS.md §5.1), so the screens reach the use cases
-// through this loader and the interface only renders what it returns.
+// internal/app — the search screen of TUI-03 and the tramitar session
+// screen of TRAMITA-07 read it — but never internal/source (AGENTS.md
+// §5.1), so the screens reach the use cases through this loader and the
+// Sessions seam, and the interface only renders what they return.
 //
-// Every use case named here reads. The interface never reserves, cancels or
-// presents: those stay in the CLI behind their --confirm, and a person at a
-// terminal must not be able to send a request that writes by pressing a key
-// (AGENTS.md §2, "Nunca").
+// The loader built here only reads. The tramitar session screen
+// (TRAMITA-07) is the writing exception, over the six session use cases of
+// internal/app through the Sessions seam: fill, click, shot and close act
+// only inside the session the person opened on the screen itself, a click
+// that presents is sent only when the person answers sí on the screen — her
+// sí is the --confirm of the CLI, and without it nothing is sent — and a
+// signature button is never pressed (AGENTS.md §5.5). Reserving or
+// cancelling an appointment stays out of the interface altogether: those
+// remain CLI-only behind their --confirm.
 package main
 
 import (

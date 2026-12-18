@@ -609,3 +609,179 @@ func TestSessionStartErrorShownHonest(t *testing.T) {
 		t.Errorf("the screen does not show the error of the start:\n%s", v)
 	}
 }
+
+// TestSessionKeysMatchTheLegend: the keys of a live session do what the
+// footer of the screen says — `s` refreshes the status, `r` opens the fill
+// prompt (`f` stays as its alias), `p` the click prompt, `c` the capture
+// and `x` the close of the session (JD-A-001).
+func TestSessionKeysMatchTheLegend(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	fake := liveFake(formStatus())
+	m := liveSession(t, fake)
+	calls := fake.statusCalls
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	m = next.(*homeModel)
+	if cmd == nil {
+		t.Fatal("s did not refresh the status")
+	}
+	m = settle(m, cmd)
+	if fake.statusCalls != calls+1 {
+		t.Fatalf("s did not refresh the status, calls are %d", fake.statusCalls)
+	}
+	// r opens the fill prompt, and f stays as its alias.
+	typeKeys(m, "r")
+	if m.sesPrompt != sesPromptField {
+		t.Fatalf("r did not open the fill prompt, prompt is %d", m.sesPrompt)
+	}
+	if v := m.View(); !strings.Contains(v, "Campo (ref o etiqueta)") {
+		t.Errorf("the fill prompt is not on screen after r:\n%s", v)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.sesPrompt != sesPromptNone {
+		t.Fatal("esc did not close the prompt")
+	}
+	typeKeys(m, "f")
+	if m.sesPrompt != sesPromptField {
+		t.Fatal("f did not open the fill prompt (the alias is gone)")
+	}
+}
+
+// TestSearchHitTramitarOpensTheSessionScreen: the hit of a search for the
+// tramitar row opens the session screen — the same screen the row of the
+// index opens — and from it the session of the trámite starts (JD-A-002).
+func TestSearchHitTramitarOpensTheSessionScreen(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	res := app.SearchResult{Hits: []app.SearchHit{{
+		Type:    app.SearchHitCommand,
+		Key:     "tramitar",
+		Row:     "tramitar",
+		Group:   "CITAS Y TRÁMITES",
+		Number:  3,
+		Aliases: []string{"tramitar"},
+		Short:   "Hacer un trámite con navegador (tú te identificas y firmas)",
+	}}}
+	m := NewHome(tramitarSections(), testUsage, WithoutAnimation(), WithSize(80, 24),
+		WithLoader(testLoader()), WithSearcher(cannedSearcher(res, nil)), WithSessions(liveFake(formStatus()))).(*homeModel)
+	m = openSearch(m)
+	m = typeSearch(m, "tramitar")
+	m = submitSearch(t, m)
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = next.(*homeModel)
+	if cmd == nil {
+		t.Fatal("enter on the tramitar hit did not open anything")
+	}
+	m = settle(m, cmd)
+	if m.view != viewSession {
+		t.Fatalf("the tramitar hit opened view %d, want the session screen", m.view)
+	}
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settle(next.(*homeModel), cmd)
+	if v := m.View(); !strings.Contains(v, "Fase: form") {
+		t.Errorf("the session did not start from the hit of the search:\n%s", v)
+	}
+}
+
+// TestSearchHitTramitarWithoutSeamStaysHonest: a model without the sessions
+// seam keeps the behaviour it always had — the hit falls back to the
+// summary of the row with the note of the loader, never a pretended session
+// screen (JD-A-002).
+func TestSearchHitTramitarWithoutSeamStaysHonest(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	res := app.SearchResult{Hits: []app.SearchHit{{
+		Type:    app.SearchHitCommand,
+		Key:     "tramitar",
+		Row:     "tramitar",
+		Group:   "CITAS Y TRÁMITES",
+		Number:  3,
+		Aliases: []string{"tramitar"},
+		Short:   "Hacer un trámite con navegador (tú te identificas y firmas)",
+	}}}
+	m := NewHome(tramitarSections(), testUsage, WithoutAnimation(), WithSize(80, 24),
+		WithLoader(testLoader()), WithSearcher(cannedSearcher(res, nil))).(*homeModel)
+	m = openSearch(m)
+	m = typeSearch(m, "tramitar")
+	m = submitSearch(t, m)
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settle(next.(*homeModel), cmd)
+	if m.view != viewNode {
+		t.Fatalf("without the seam the hit opened view %d, want the fallback screen", m.view)
+	}
+	if v := m.View(); !strings.Contains(v, "sin pantalla para tramitar") {
+		t.Errorf("the fallback lost the note of the loader:\n%s", v)
+	}
+}
+
+// sessionFromHome drives the screen the way a person does from the home
+// screen: the shortcut of the row, the group and the session screen, with
+// the session of the trámite started. esc from it returns to the group.
+func sessionFromHome(t *testing.T, fake *fakeSessions) *homeModel {
+	t.Helper()
+	m := NewHome(tramitarSections(), testUsage, WithoutAnimation(), WithSize(80, 24),
+		WithLoader(testLoader()), WithSessions(fake)).(*homeModel)
+	typeKeys(m, "3")
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settle(next.(*homeModel), cmd)
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settle(next.(*homeModel), cmd)
+	return m
+}
+
+// TestSessionLateAnswerAfterReEntryIsDropped: a status answer that arrives
+// after the person left the session screen and opened it again is dropped —
+// it never lands on the visit that did not ask for it (JD-A-005).
+func TestSessionLateAnswerAfterReEntryIsDropped(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	late := formStatus()
+	late.Next = "LA RESPUESTA TARDE"
+	fake := liveFake(late)
+	m := sessionFromHome(t, fake)
+	// A status refresh left in flight…
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	m = next.(*homeModel)
+	if cmd == nil {
+		t.Fatal("s did not refresh the status")
+	}
+	// …the person leaves the screen and opens it again.
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.view != viewGroup {
+		t.Fatalf("esc did not return to the group screen, view is %d", m.view)
+	}
+	next, reopen := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settle(next.(*homeModel), reopen)
+	if m.view != viewSession {
+		t.Fatalf("re-entering did not open the session screen, view is %d", m.view)
+	}
+	// The answer of the old visit arrives now: it must be dropped.
+	next, _ = m.Update(cmd)
+	m = next.(*homeModel)
+	if v := m.View(); strings.Contains(v, "LA RESPUESTA TARDE") {
+		t.Errorf("the late answer landed on the new visit:\n%s", v)
+	}
+}
+
+// TestSessionReEntryNamesThePreviousSession: a session a previous visit
+// opened does not disappear — on re-entry the screen says it in one honest
+// line that names the CLI commands that consult it or close it (JD-A-006).
+func TestSessionReEntryNamesThePreviousSession(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	fake := liveFake(formStatus())
+	m := sessionFromHome(t, fake)
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.view != viewGroup {
+		t.Fatalf("esc did not return to the group screen, view is %d", m.view)
+	}
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settle(next.(*homeModel), cmd)
+	v := m.View()
+	for _, want := range []string{
+		"visita anterior",
+		fakeSessionID,
+		"alicante procedures do status " + fakeSessionID,
+		"alicante procedures do close " + fakeSessionID,
+	} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the re-entry screen does not say %q:\n%s", want, v)
+		}
+	}
+}

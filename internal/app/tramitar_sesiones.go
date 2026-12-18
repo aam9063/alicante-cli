@@ -143,7 +143,13 @@ type TramitarButton struct {
 // never appear in any output — only in the rejection of a fill — so the
 // screens that render fields filter them out with this helper (TRAMITA-07).
 // The judgment is the policy's own, re-exported here so no caller has to
-// import internal/tramitar to show exactly the fields the CLI shows.
+// import internal/tramitar.
+//
+// It is the set of fields a screen may show, which is stricter than the
+// CLI status listing: the status renderer of internal/cli/do.go prints
+// every field the live read returns and does not filter with this helper —
+// a pre-existing gap recorded in the task Log L4 as a follow-up, left
+// untouched here (JD-A-004).
 func TramitarFieldShowable(f TramitarField) bool {
 	return tramitar.CheckField(tramitar.Field{
 		Type:         f.Type,
