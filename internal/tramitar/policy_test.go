@@ -52,9 +52,16 @@ func TestClassifyURLCases(t *testing.T) {
 		{"w2 ciudadano is identification", "https://w2.alicante.es/ciudadano/", sedeBPM, URLIdentification},
 		{"w2 ciudadano with query", "https://w2.alicante.es/ciudadano/login?next=/inicio", sedeRoot, URLIdentification},
 		{"w2 ciudadano without slash", "https://w2.alicante.es/ciudadano", sedeRoot, URLIdentification},
-		{"w2 other path is sede when listed", "https://w2.alicante.es/es/inicio", sedeRoot, URLSede},
-		{"w2 other path is outside without sede", "https://w2.alicante.es/es/inicio", sedeBPM, URLOutside},
+		{"w2 ciudadano home is identification before sede", "https://w2.alicante.es/ciudadano/home.php", []string{"w2.alicante.es"}, URLIdentification},
+		{"w2 any other path is identification", "https://w2.alicante.es/es/inicio", sedeRoot, URLIdentification},
+		{"w2 any other path is identification without sede", "https://w2.alicante.es/es/inicio", sedeBPM, URLIdentification},
 		{"w2 ciudadano is identification before sede", "https://w2.alicante.es/ciudadano/", sedeRoot, URLIdentification},
+		{"w2 deportes home is sede when declared", "https://w2.alicante.es/ciudadano/deportes/reservas/home.php", []string{"w2.alicante.es"}, URLSede},
+		{"w2 deportes home is outside without sede", "https://w2.alicante.es/ciudadano/deportes/reservas/home.php", sedeBPM, URLOutside},
+		{"w2 deportes bare is identification", "https://w2.alicante.es/ciudadano/deportes", []string{"w2.alicante.es"}, URLIdentification},
+		{"w2 deportes fake prefix is identification", "https://w2.alicante.es/ciudadano/deportes-fake/", []string{"w2.alicante.es"}, URLIdentification},
+		{"w2 deportes uppercase is sede when declared", "https://w2.alicante.es/CIUDADANO/DEPORTES/reservas/home.php", []string{"w2.alicante.es"}, URLSede},
+		{"w2 deportes root is sede when declared", "https://w2.alicante.es/ciudadano/deportes/", []string{"w2.alicante.es"}, URLSede},
 		{"clave root", "https://clave.gob.es/", sedeBPM, URLIdentification},
 		{"clave subdomain", "https://pasarela.clave.gob.es/identificacion", sedeBPM, URLIdentification},
 		{"clave lookalike host is not identification", "https://evilclave.gob.es/", sedeBPM, URLOutside},
@@ -92,11 +99,27 @@ func TestClassifyURLCases(t *testing.T) {
 	}
 }
 
-func TestW2CiudadanoBoundaryIsOutside(t *testing.T) {
-	// The identification rule for w2 covers /ciudadano and /ciudadano/...,
-	// not a path that merely shares the prefix.
-	if got := ClassifyURL("https://w2.alicante.es/ciudadanofalsa", []string{"bpm.alicante.es"}); got != URLOutside {
-		t.Fatalf("path boundary = %s, want %s", got, URLOutside)
+func TestW2PathBoundaryIsIdentification(t *testing.T) {
+	// Every path of w2 is identification except the observed sports subtree
+	// /ciudadano/deportes/...: a path that merely shares a prefix with it is
+	// still identification.
+	for _, raw := range []string{
+		"https://w2.alicante.es/ciudadanofalsa",
+		"https://w2.alicante.es/ciudadano/deportes",
+		"https://w2.alicante.es/ciudadano/deportes-fake/",
+	} {
+		if got := ClassifyURL(raw, []string{"w2.alicante.es"}); got != URLIdentification {
+			t.Fatalf("ClassifyURL(%q) = %s, want %s", raw, got, URLIdentification)
+		}
+	}
+}
+
+func TestIdentificationDomainsDescribesW2SportsException(t *testing.T) {
+	joined := strings.Join(IdentificationDomains(), "\n")
+	for _, want := range []string{"w2.alicante.es", "/ciudadano/deportes/"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("IdentificationDomains() does not mention %q: %q", want, joined)
+		}
 	}
 }
 

@@ -63,9 +63,9 @@ func tramitarApp(entries []catalog.Entry, cdpEnv string) *App {
 		WithClock(func() time.Time { return tramitarFixedClock }))
 }
 
-// TestTramitarListEmptyCatalogIsHonest: the real registry is empty today, so
-// the list answers with zero entries and the notice says why: no trámite
-// enters the catalog until it is walked for real with the identified owner.
+// TestTramitarListEmptyCatalogIsHonest: with an injected empty catalog the
+// list answers with zero entries and the notice says why: no trámite enters
+// the catalog until it is walked for real with the identified owner.
 func TestTramitarListEmptyCatalogIsHonest(t *testing.T) {
 	a := tramitarApp(nil, "")
 	res, err := a.TramitarList(context.Background())
@@ -406,13 +406,74 @@ func TestTramitarPlanRejectsAnUnknownBrowser(t *testing.T) {
 	}
 }
 
-// TestTramitarPlanOfTheRealRegistryIsNotFound: the real registry is empty
-// today, so plan answers not_found for every id without any injection.
-func TestTramitarPlanOfTheRealRegistryIsNotFound(t *testing.T) {
+// TestTramitarListServesTheRealCatalog: the real registry serves the two
+// trámites walked on 2026-12-18 (DEP-08), in deterministic order by id and
+// without the empty-catalogue notice.
+func TestTramitarListServesTheRealCatalog(t *testing.T) {
+	a := New("0.1.0-test", WithClock(func() time.Time { return tramitarFixedClock }))
+	res, err := a.TramitarList(context.Background())
+	if err != nil {
+		t.Fatalf("TramitarList: %v", err)
+	}
+	want := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"}
+	if len(res.Entries) != len(want) {
+		t.Fatalf("the real catalog serves %d entries, want %d", len(res.Entries), len(want))
+	}
+	for i, id := range want {
+		if res.Entries[i].ID != id {
+			t.Errorf("entry %d = %q, want %q", i, res.Entries[i].ID, id)
+		}
+	}
+	if res.Meta.Notice != nil {
+		t.Errorf("a non-empty catalog carries the empty notice: %q", *res.Meta.Notice)
+	}
+}
+
+// TestTramitarPlanOfTheRealCatalogIsTheHandoff: plan of each real id in mode
+// none answers the §6.4 handoff with url = StartURL, methods clave and
+// certificate, the plan data and the ten safeguards.
+func TestTramitarPlanOfTheRealCatalogIsTheHandoff(t *testing.T) {
+	a := New("0.1.0-test", WithClock(func() time.Time { return tramitarFixedClock }))
+	for _, id := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades"} {
+		entry, ok := catalog.Lookup(id)
+		if !ok {
+			t.Fatalf("the real catalog does not carry %q", id)
+		}
+		res, err := a.TramitarPlan(context.Background(), TramitarPlanQuery{ID: id, Browser: "none"})
+		if err != nil {
+			t.Fatalf("TramitarPlan(%s): %v", id, err)
+		}
+		if res.Plan.Mode != "none" || res.Plan.Handoff == nil {
+			t.Fatalf("%s: mode none answers mode %q and handoff %v", id, res.Plan.Mode, res.Plan.Handoff)
+		}
+		h := res.Plan.Handoff
+		if h.URL != entry.StartURL {
+			t.Errorf("%s: handoff URL = %q, want StartURL %q", id, h.URL, entry.StartURL)
+		}
+		if len(h.Methods) != 2 || h.Methods[0] != output.MethodClave || h.Methods[1] != output.MethodCertificate {
+			t.Errorf("%s: handoff methods = %v, want [clave certificate]", id, h.Methods)
+		}
+		if len(res.Plan.Rules) != len(tramitar.Safeguards()) {
+			t.Errorf("%s: plan carries %d rules, want the ten safeguards", id, len(res.Plan.Rules))
+		}
+		if len(res.Plan.DataToPrepare) != len(entry.DataToPrepare) {
+			t.Errorf("%s: plan data = %v, want %v", id, res.Plan.DataToPrepare, entry.DataToPrepare)
+		}
+	}
+}
+
+// TestTramitarPlanOfTheRealRegistryUnknownIDNamesTheAvailable: an unknown id
+// on the real registry is not_found (4) and names both available ids.
+func TestTramitarPlanOfTheRealRegistryUnknownIDNamesTheAvailable(t *testing.T) {
 	a := New("0.1.0-test", WithClock(func() time.Time { return tramitarFixedClock }))
 	_, err := a.TramitarPlan(context.Background(), TramitarPlanQuery{ID: "empadronamiento", Browser: "none"})
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Type != errs.TypeNotFound {
-		t.Fatalf("want not_found from the empty real registry, got: %v", err)
+		t.Fatalf("want not_found from the real registry, got: %v", err)
+	}
+	for _, id := range []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"} {
+		if !strings.Contains(e.Message, id) {
+			t.Errorf("the not_found does not name %q: %q", id, e.Message)
+		}
 	}
 }

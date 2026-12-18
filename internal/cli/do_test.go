@@ -19,11 +19,6 @@ import (
 // never depends on the clock (the way the access goldens fix theirs).
 var tramitarGoldenTime = time.Date(2026, 12, 16, 9, 0, 0, 0, time.FixedZone("CET", 3600))
 
-// tramitarNotice is the notice an empty catalog carries in meta.
-func tramitarNotice() string {
-	return "Ningún trámite está en el catálogo todavía: cada uno entra solo después de recorrerlo de verdad con el propietario identificado."
-}
-
 // tramitarSampleRules are the ten safeguards of ARRANQUE §5.5, copied only
 // for the schema-validation test (the layer rule forbids internal/cli from
 // importing internal/tramitar, AGENTS §5.1). The verbatim pin against the
@@ -43,17 +38,56 @@ var tramitarSampleRules = []string{
 	"10. Sin navegador disponible: código 6 browser_unavailable y el handoff, que siempre funciona.",
 }
 
-// sampleDoListResult builds the empty-catalog answer the goldens pin: zero
-// entries and the honest notice (T2).
+// sampleDoListResult builds the real-catalog answer the goldens pin: the two
+// Deportes trámites walked on 2026-12-18, in deterministic order by id and
+// without the empty-catalogue notice.
 func sampleDoListResult() app.TramitarListResult {
 	meta := output.Meta{
 		Source:      "tramitar",
 		SourceURL:   "local://alicante-cli/tramitar",
 		RetrievedAt: tramitarGoldenTime.Format(time.RFC3339),
 		Attribution: "Ayuntamiento de Alicante",
-		Notice:      ptrString(tramitarNotice()),
 	}.WithAge(tramitarGoldenTime.Add(30 * time.Second))
-	return app.TramitarListResult{Entries: []app.TramitarEntry{}, Meta: meta}
+	return app.TramitarListResult{Entries: sampleRealDoEntries(), Meta: meta}
+}
+
+// sampleRealDoEntries are the two entries the real catalog serves.
+func sampleRealDoEntries() []app.TramitarEntry {
+	summaryActividades := "Inscripción en una actividad o curso de la Concejalía de Deportes con plazas libres desde la plataforma, con identificación de la persona; el trámite no queda registrado hasta pagar."
+	summaryReserva := "Reserva de una pista o instalación deportiva municipal (pádel, vóley playa y demás) desde la plataforma de Deportes, con identificación de la persona; el trámite no queda registrado hasta pagar."
+	return []app.TramitarEntry{
+		{
+			ID:                    "deportes-inscripcion-actividades",
+			Name:                  "Inscripción en actividades deportivas municipales",
+			Summary:               &summaryActividades,
+			StartURL:              "https://w2.alicante.es/ciudadano/deportes/reservas/actividades/",
+			SedeDomains:           []string{"w2.alicante.es"},
+			IdentificationDomains: []string{},
+			NeedsSignature:        false,
+			DataToPrepare: []string{
+				"identificarse (certificado o usuario y clave)",
+				"elegir una actividad con plazas libres",
+				"revisar periodo, horario y tarifa",
+				"tener a mano el importe",
+			},
+			ExpectedButtons: []string{"Iniciar la inscripción", "Pagar"},
+		},
+		{
+			ID:                    "deportes-reserva-instalaciones",
+			Name:                  "Reserva de instalaciones deportivas municipales",
+			Summary:               &summaryReserva,
+			StartURL:              "https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/",
+			SedeDomains:           []string{"w2.alicante.es"},
+			IdentificationDomains: []string{},
+			NeedsSignature:        false,
+			DataToPrepare: []string{
+				"identificarse (certificado o usuario y clave)",
+				"elegir fecha, instalación y horario disponibles",
+				"tener a mano el importe a pagar",
+			},
+			ExpectedButtons: []string{"Continuar >>", "Reservar >>", "Pagar"},
+		},
+	}
 }
 
 // sampleDoPlanResult builds the plan of the mode asked, for the goldens of
@@ -67,7 +101,7 @@ func sampleDoPlanResult(mode string) app.TramitarPlanResult {
 		IdentificationDomains: []string{
 			"clave.gob.es", "fnmt.gob.es", "fnmt.es",
 			"*eidas*", "*autofirma*",
-			"w2.alicante.es/ciudadano",
+			"w2.alicante.es (todo camino salvo el subárbol /ciudadano/deportes/, que solo es sede si el trámite declara w2.alicante.es)",
 			"loopback (localhost, 127.0.0.1, ::1) solo con una ruta que nombra AutoFirma (afirma)",
 			"id.ejemplo.es",
 		},
@@ -107,8 +141,6 @@ var sampleHandoff = output.NewHandoff(
 	output.LevelHigh,
 	output.ClaveUnknown,
 )
-
-func ptrString(s string) *string { return &s }
 
 // TestGoldenDoListText pins the readable render of the empty catalog: the
 // header with the count, the honest notice and the footer.
@@ -188,10 +220,23 @@ func TestDoHasABody(t *testing.T) {
 	}
 }
 
-// TestDoListEndToEndEmptyCatalog: procedures do list and tramitar lista
-// against the real (empty) registry answer the honest empty list, text and
-// JSON, and exit 0.
+// withEmptyTramitarCatalogApp swaps newApp for one with an injected empty
+// catalog, so the CLI tests of the empty-catalogue case do not depend on the
+// real registry.
+func withEmptyTramitarCatalogApp(t *testing.T) {
+	t.Helper()
+	previous := newApp
+	newApp = func(version string, opts ...app.Option) *app.App {
+		return app.New(version, append(opts, app.WithEmptyTramitarCatalog())...)
+	}
+	t.Cleanup(func() { newApp = previous })
+}
+
+// TestDoListEndToEndEmptyCatalog: procedures do list and tramitar lista with
+// an injected empty catalog answer the honest empty list, text and JSON, and
+// exit 0.
 func TestDoListEndToEndEmptyCatalog(t *testing.T) {
+	withEmptyTramitarCatalogApp(t)
 	stdout, _, code := runMain("procedures", "do", "list", "--json")
 	if code != 0 {
 		t.Fatalf("procedures do list --json: exit code %d, want 0", code)
@@ -221,9 +266,85 @@ func TestDoListEndToEndEmptyCatalog(t *testing.T) {
 	}
 }
 
-// TestDoPlanUnknownIDExitCodeFour: an id of the empty catalog answers
+// TestDoListEndToEndRealCatalog: the real catalog serves the two Deportes
+// trámites walked on 2026-12-18, text and JSON, with no empty notice.
+func TestDoListEndToEndRealCatalog(t *testing.T) {
+	stdout, stderr, code := runMain("procedures", "do", "list", "--json")
+	if code != 0 {
+		t.Fatalf("procedures do list --json: exit code %d, want 0\nstderr: %s", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			ID       string `json:"id"`
+			StartURL string `json:"start_url"`
+		} `json:"data"`
+		Meta struct {
+			Notice *string `json:"notice"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	want := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"}
+	if len(envelope.Data) != len(want) {
+		t.Fatalf("the real catalog answered %d entries, want %d", len(envelope.Data), len(want))
+	}
+	for i, id := range want {
+		if envelope.Data[i].ID != id {
+			t.Errorf("entry %d = %q, want %q", i, envelope.Data[i].ID, id)
+		}
+		if !strings.HasPrefix(envelope.Data[i].StartURL, "https://w2.alicante.es/ciudadano/deportes/reservas/") {
+			t.Errorf("entry %s start URL = %q", id, envelope.Data[i].StartURL)
+		}
+	}
+	if envelope.Meta.Notice != nil {
+		t.Errorf("the real catalog carries the empty notice: %q", *envelope.Meta.Notice)
+	}
+	stdout, _, code = runMain("tramitar", "lista")
+	if code != 0 {
+		t.Fatalf("tramitar lista: exit code %d, want 0", code)
+	}
+	for _, want := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("tramitar lista does not name %q: %q", want, stdout)
+		}
+	}
+}
+
+// TestDoPlanOfRealCatalogEndToEnd: plan of a real id in mode none answers the
+// §6.4 handoff with the StartURL and the two methods.
+func TestDoPlanOfRealCatalogEndToEnd(t *testing.T) {
+	stdout, stderr, code := runMain("procedures", "do", "plan", "deportes-reserva-instalaciones", "--browser", "none", "--json")
+	if code != 0 {
+		t.Fatalf("plan of a real id: exit code %d, want 0\nstderr: %s", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			Handoff *struct {
+				URL     string   `json:"url"`
+				Methods []string `json:"methods"`
+			} `json:"handoff"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
+	}
+	if len(envelope.Data) != 1 || envelope.Data[0].Handoff == nil {
+		t.Fatalf("the plan carries no handoff: %s", stdout)
+	}
+	h := envelope.Data[0].Handoff
+	if h.URL != "https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/" {
+		t.Errorf("handoff url = %q", h.URL)
+	}
+	if len(h.Methods) != 2 || h.Methods[0] != "clave" || h.Methods[1] != "certificate" {
+		t.Errorf("handoff methods = %v, want [clave certificate]", h.Methods)
+	}
+}
+
+// TestDoPlanUnknownIDExitCodeFour: an id of an injected empty catalog answers
 // not_found, exit 4, in JSON with the honest message.
 func TestDoPlanUnknownIDExitCodeFour(t *testing.T) {
+	withEmptyTramitarCatalogApp(t)
 	stdout, stderr, code := runMain("procedures", "do", "plan", "empadronamiento", "--browser", "cli", "--json")
 	if code != 4 {
 		t.Fatalf("plan of an unknown id: exit code %d, want 4\nstdout: %s\nstderr: %s", code, stdout, stderr)

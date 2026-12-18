@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
@@ -23,22 +24,51 @@ func validEntry() Entry {
 	}
 }
 
-// TestAllStartsEmpty pins the rule of ARRANQUE §5.5: the registry is empty
-// until a trámite is walked for real with the identified owner. Nobody may
-// add a placeholder or an invented trámite to make a command look alive.
-func TestAllStartsEmpty(t *testing.T) {
+// TestAllServesTheTwoWalkedEntries pins the two real trámites that entered the
+// catalog after the owner's walkthrough of 2026-12-18 (DEP-08), in a
+// deterministic order by id, each with a https start URL, sede domains and
+// passing Validate.
+func TestAllServesTheTwoWalkedEntries(t *testing.T) {
 	all := All()
-	if len(all) != 0 {
-		t.Fatalf("the catalog holds %d entries, want 0: no trámite enters without a real walkthrough", len(all))
+	wantIDs := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"}
+	if len(all) != len(wantIDs) {
+		t.Fatalf("the catalog holds %d entries, want %d: %v", len(all), len(wantIDs), wantIDs)
+	}
+	wantStart := map[string]string{
+		"deportes-reserva-instalaciones":   "https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/",
+		"deportes-inscripcion-actividades": "https://w2.alicante.es/ciudadano/deportes/reservas/actividades/",
+	}
+	for i, e := range all {
+		if e.ID != wantIDs[i] {
+			t.Errorf("entry %d is %q, want %q (deterministic order by id)", i, e.ID, wantIDs[i])
+		}
+		if !strings.HasPrefix(e.StartURL, "https://") {
+			t.Errorf("entry %q start URL is not https: %q", e.ID, e.StartURL)
+		}
+		if want := wantStart[e.ID]; want != "" && e.StartURL != want {
+			t.Errorf("entry %q start URL = %q, want %q", e.ID, e.StartURL, want)
+		}
+		if len(e.SedeDomains) == 0 {
+			t.Errorf("entry %q has no sede domains", e.ID)
+		}
+		if err := e.Validate(); err != nil {
+			t.Errorf("entry %q does not validate: %v", e.ID, err)
+		}
 	}
 }
 
-// TestLookupOfEmptyCatalog: any id is unknown while the catalog is empty;
-// the helper answers Entry{} and false, never a partial entry.
-func TestLookupOfEmptyCatalog(t *testing.T) {
+// TestLookupOfTheRealCatalog: the two walked entries are found by their exact
+// id, and an unknown id answers the zero entry and false.
+func TestLookupOfTheRealCatalog(t *testing.T) {
+	for _, id := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades"} {
+		e, ok := Lookup(id)
+		if !ok || e.ID != id {
+			t.Errorf("Lookup(%q) = %v, %v; want the entry", id, e, ok)
+		}
+	}
 	e, ok := Lookup("tramen-de-prueba")
 	if ok {
-		t.Fatalf("Lookup answered %v for an id of an empty catalog", e)
+		t.Fatalf("Lookup answered %v for an unknown id", e)
 	}
 	if e.ID != "" || e.Name != "" {
 		t.Errorf("the zero entry carries data: %v", e)

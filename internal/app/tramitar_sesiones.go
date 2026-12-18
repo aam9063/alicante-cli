@@ -13,13 +13,13 @@ package app
 // which a later command reads to reconnect to the browser a previous command
 // started, and which `close` deletes with the profile and the captures.
 //
-// The catalog is the injectable one of TRAMITA-03 and stays empty today: no
-// trámite enters until it is walked for real with the identified owner, so
-// `start` answers not_found (4) with the honest notice. The browser is the
-// injectable factory of this file: the real one is internal/browser (only
-// used when Chrome exists and the caller asks for it); the tests inject a
-// fake driver, so the whole lifecycle and every safeguard rejection are
-// provable without Chrome.
+// The catalog is the injectable one of TRAMITA-03: the real registry carries
+// the two Deportes trámites walked on 2026-12-18 (DEP-08), and an injected
+// empty catalog keeps the not_found (4) walkthrough notice covered. The
+// browser is the injectable factory of this file: the real one is
+// internal/browser (only used when Chrome exists and the caller asks for
+// it); the tests inject a fake driver, so the whole lifecycle and every
+// safeguard rejection are provable without Chrome.
 
 import (
 	"context"
@@ -630,12 +630,13 @@ func WithTramitarSessionsDir(dir string) Option {
 }
 
 // TramitarStart opens a tramitar session: it resolves the arguments before
-// any file exists (an unknown trámite is not_found 4 with the honest notice
-// of the empty catalog; an unknown provider is usage 2; browserbase is
-// browser_unavailable 6 naming TRAMITA-06), opens the browser with the sede
-// domains of the trámite and the TTL of tramitar.SessionTTL, navigates to
-// the start URL and stores the session. The connection URL goes to the 0600
-// file and never to the output (safeguard 7).
+// any file exists (an unknown trámite is not_found 4 naming the available
+// ids, or the walkthrough notice when the catalog is empty; an unknown
+// provider is usage 2; browserbase is browser_unavailable 6 naming
+// TRAMITA-06), opens the browser with the sede domains of the trámite and
+// the TTL of tramitar.SessionTTL, navigates to the start URL and stores the
+// session. The connection URL goes to the 0600 file and never to the output
+// (safeguard 7).
 func (a *App) TramitarStart(_ context.Context, q TramitarStartQuery) (TramitarStartResult, error) {
 	if strings.TrimSpace(q.ID) == "" {
 		return TramitarStartResult{}, errs.New(errs.TypeUsage,

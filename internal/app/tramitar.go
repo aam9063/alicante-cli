@@ -11,9 +11,9 @@ package app
 // in the window; the CLI never does.
 //
 // The catalog comes from internal/tramitar/catalog (injectable for the
-// tests), which is empty today: no trámite enters until it is walked for
-// real with the identified owner, so `list` serves an honest empty list and
-// `plan` answers not_found for every id until then.
+// tests): it holds the two Deportes trámites walked for real with the
+// identified owner on 2026-12-18 (DEP-08). An injected empty catalog keeps
+// the honest empty-list and walkthrough-notice answers covered.
 
 import (
 	"context"
@@ -143,6 +143,20 @@ func WithTramitarCatalog(c TramitarCatalog) Option {
 	return func(a *App) { a.tramitarCatalog = c }
 }
 
+// emptyTramitarCatalog is a catalog with no entries, for the tests of the
+// empty-catalogue case in the layers that cannot name catalog.Entry.
+type emptyTramitarCatalog struct{}
+
+func (emptyTramitarCatalog) All() []catalog.Entry                { return []catalog.Entry{} }
+func (emptyTramitarCatalog) Lookup(string) (catalog.Entry, bool) { return catalog.Entry{}, false }
+
+// WithEmptyTramitarCatalog replaces the catalog with an empty one, so the
+// CLI, MCP and TUI tests can exercise the empty-catalogue answers without
+// importing internal/tramitar/catalog.
+func WithEmptyTramitarCatalog() Option {
+	return func(a *App) { a.tramitarCatalog = emptyTramitarCatalog{} }
+}
+
 // WithTramitarCDPEnv replaces the read of the CDP environment variable the
 // auto mode consults (tests).
 func WithTramitarCDPEnv(f func() string) Option {
@@ -202,7 +216,7 @@ func nonNilStrings(in []string) []string {
 
 // TramitarList lists the catalog of trámites the tramitar mode can drive
 // (§5.1). It validates every entry it serves (a bad entry is a data bug, not
-// a format) and, while the catalog is empty, it says so in meta.notice: no
+// a format) and, when the catalog is empty, it says so in meta.notice: no
 // trámite enters until it is walked for real with the identified owner.
 func (a *App) TramitarList(_ context.Context) (TramitarListResult, error) {
 	entries := a.tramitarCatalogOf().All()
@@ -223,10 +237,11 @@ func (a *App) TramitarList(_ context.Context) (TramitarListResult, error) {
 
 // TramitarPlan plans one trámite for the browser of the caller (§5.5, S3).
 // An unknown --browser is a usage error (code 2); an unknown id is not_found
-// (code 4), honest about the empty catalog; auto behaves like cli when the
-// CDP endpoint is configured and like none otherwise (L3). The plan only
-// describes: no browser is opened, no session is started, and a connection
-// URL is never read or embedded (safeguard 7).
+// (code 4), naming the available ids or the walkthrough rule when the
+// catalog is empty; auto behaves like cli when the CDP endpoint is
+// configured and like none otherwise (L3). The plan only describes: no
+// browser is opened, no session is started, and a connection URL is never
+// read or embedded (safeguard 7).
 func (a *App) TramitarPlan(_ context.Context, q TramitarPlanQuery) (TramitarPlanResult, error) {
 	mode, err := tramitarResolveMode(q.Browser, a.tramitarCDPEnv)
 	if err != nil {
@@ -294,8 +309,8 @@ func tramitarResolveMode(browser string, cdpEnv func() string) (string, error) {
 	return mode, nil
 }
 
-// tramitarUnknownID builds the not_found of an unknown id: honest about the
-// empty catalog (the walkthrough rule), listing the available ids otherwise.
+// tramitarUnknownID builds the not_found of an unknown id: the walkthrough
+// rule when the catalog is empty, the available ids otherwise.
 func tramitarUnknownID(entries []catalog.Entry, id string) error {
 	if len(entries) == 0 {
 		return errs.Newf(errs.TypeNotFound,

@@ -419,7 +419,7 @@ func TestTramitarStartCreatesThePrivateTree(t *testing.T) {
 	}
 }
 
-// TestTramitarStartEmptyCatalogIsNotFound: with the real (empty) catalog,
+// TestTramitarStartEmptyCatalogIsNotFound: with an injected empty catalog,
 // start answers not_found (4) with the honest walkthrough notice, and no
 // session directory is created.
 func TestTramitarStartEmptyCatalogIsNotFound(t *testing.T) {

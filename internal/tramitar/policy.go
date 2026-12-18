@@ -24,9 +24,11 @@ import (
 // URLVerdict is what the policy thinks of a page before anything touches it.
 type URLVerdict string
 
-// URL verdicts. The identification verdict is evaluated first, so a sede
-// domain that covers alicante.es still treats w2.alicante.es/ciudadano/ as
-// identification; anything that is neither is outside and stops the session.
+// URL verdicts. The identification verdict is evaluated first: every path of
+// w2.alicante.es is identification except the observed sports subtree
+// /ciudadano/deportes/…, which is sede only when the trámite declares
+// w2.alicante.es and outside otherwise; anything that is neither is outside
+// and stops the session.
 const (
 	URLIdentification URLVerdict = "identification"
 	URLSede           URLVerdict = "sede"
@@ -56,12 +58,14 @@ const (
 // scheme and host.
 const redactedMarker = "(oculta)"
 
-// The identification side of the policy: the entry screen of the citizen
-// platform, the Cl@ve and FNMT hosts, any host or path that names eIDAS or
-// AutoFirma, and the loopback hosts where AutoFirma signs locally.
+// The identification side of the policy: the citizen platform w2.alicante.es
+// (the entry screen and every other path except the observed sports subtree
+// /ciudadano/deportes/…, DEP-08), the Cl@ve and FNMT hosts, any host or path
+// that names eIDAS or AutoFirma, and the loopback hosts where AutoFirma signs
+// locally.
 const (
-	w2Host               = "w2.alicante.es"
-	w2IdentificationPath = "/ciudadano"
+	w2Host       = "w2.alicante.es"
+	w2SportsPath = "/ciudadano/deportes/"
 )
 
 var (
@@ -134,17 +138,19 @@ var (
 func Safeguards() []string { return append([]string(nil), safeguards...) }
 
 // IdentificationDomains returns a copy of the descriptive rules that make a
-// page an identification page: suffixes, markers, the citizen entry screen and
-// the loopback hosts when the path names AutoFirma (the local signing
-// service); a loopback that is not AutoFirma is the sede of the trámite if the
-// trámite declares it, outside otherwise.
+// page an identification page: suffixes, markers, w2.alicante.es (every path
+// except the observed sports subtree /ciudadano/deportes/, which is sede only
+// when the trámite declares w2.alicante.es) and the loopback hosts when the
+// path names AutoFirma (the local signing service); a loopback that is not
+// AutoFirma is the sede of the trámite if the trámite declares it, outside
+// otherwise.
 func IdentificationDomains() []string {
 	out := make([]string, 0, len(identificationSuffixes)+len(identificationMarkers)+len(loopbackHosts)+2)
 	out = append(out, identificationSuffixes...)
 	for _, m := range identificationMarkers {
 		out = append(out, "*"+m+"*")
 	}
-	out = append(out, w2Host+w2IdentificationPath)
+	out = append(out, w2Host+" (todo camino salvo el subárbol "+w2SportsPath+", que solo es sede si el trámite declara w2.alicante.es)")
 	out = append(out, "loopback (localhost, 127.0.0.1, ::1) solo con una ruta que nombra AutoFirma (afirma)")
 	return out
 }
@@ -436,20 +442,23 @@ func normalizeHost(host string) string {
 // isIdentification reports whether a host (and path) is an identification
 // page. The rule is deliberately conservative: anything that names a signing
 // tool or an identity provider is identification even if it sits on a sede
-// domain. The identification markers (eidas, autofirma) apply to the host
-// and to the lowercased path, for every host: "autofirma" in a path is the
-// local signing service even on a loopback or a sede domain that serves it.
-// A loopback host is identification also when its path names AutoFirma (the
+// domain. Every path of w2.alicante.es is identification except the observed
+// sports subtree /ciudadano/deportes/… (DEP-08): that subtree is not
+// identification by itself, so it falls through to the sede rule and is sede
+// only when the trámite declares w2.alicante.es, outside otherwise. The
+// exception is by path segment: /ciudadano/deportes bare and
+// /ciudadano/deportes-fake/ stay identification. The identification markers
+// (eidas, autofirma) apply to the host and to the lowercased path, for every
+// host: "autofirma" in a path is the local signing service even on a loopback
+// or a sede domain that serves it, and also inside the sports subtree. A
+// loopback host is identification also when its path names AutoFirma (the
 // local signing service, substring "afirma"); a loopback that is not
 // AutoFirma belongs to the sede when the trámite declares it and is outside
 // otherwise (TRAMITA-02, L3).
 func isIdentification(host, path string) bool {
 	lp := strings.ToLower(path)
-	if host == w2Host {
-		p := strings.TrimSuffix(lp, "/")
-		if p == w2IdentificationPath || strings.HasPrefix(p, w2IdentificationPath+"/") {
-			return true
-		}
+	if host == w2Host && !strings.HasPrefix(lp, w2SportsPath) {
+		return true
 	}
 	for _, suffix := range identificationSuffixes {
 		if host == suffix || strings.HasSuffix(host, "."+suffix) {
