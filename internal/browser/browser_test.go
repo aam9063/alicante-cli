@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -377,4 +378,175 @@ func TestGuardSedeReadDecidesAtTheMomentOfTheRead(t *testing.T) {
 	errType(t, err, errs.TypeOutsideSede, 2)
 	err = s.guardSedeRead("https://sede.ejemplo.es/autofirma")
 	errType(t, err, errs.TypePersonActionRequired, 3)
+}
+
+// seamURLs and the script kinds the seam tests recognize: the fake answers
+// each script by its own recognizable fragment, and every script the
+// session evaluates is recorded, so the test can pin exactly which scripts
+// ran — and that none ran on a page the policy does not allow (JD-A-005).
+const (
+	sedeTestURL           = "https://sede.ejemplo.es/tramitacion"
+	identificationTestURL = "https://clave.gob.es/entrada"
+	outsideTestURL        = "https://otro.ejemplo.es/form"
+)
+
+// scriptKind names the script of the package a source text belongs to, by
+// the fragment that only that script carries.
+func scriptKind(script string) string {
+	switch {
+	case strings.Contains(script, "els.map"):
+		return "buttons"
+	case strings.Contains(script, "el.click()"):
+		return "click"
+	case strings.Contains(script, "innerText"):
+		return "signature"
+	case strings.Contains(script, "document.body !== null"):
+		return "settle"
+	default:
+		return "unknown"
+	}
+}
+
+// seamFake drives a bare Session through the two seams of the package
+// (JD-A-005): locateURL answers each url in order — the last one repeats —
+// and evaluateJS records every script it is asked to evaluate and answers
+// what the page would return for the known scripts. install restores both
+// seams when the test ends.
+type seamFake struct {
+	urls    []string
+	scripts []string
+}
+
+func (f *seamFake) install(t *testing.T) {
+	t.Helper()
+	origLocate, origEval := locateURL, evaluateJS
+	at := 0
+	locateURL = func(ctx context.Context) (string, error) {
+		if at >= len(f.urls) {
+			at = len(f.urls) - 1
+		}
+		url := f.urls[at]
+		at++
+		return url, nil
+	}
+	evaluateJS = func(ctx context.Context, script string) (json.RawMessage, error) {
+		f.scripts = append(f.scripts, script)
+		switch {
+		case strings.Contains(script, "els.map"):
+			return json.RawMessage(`["Continuar"]`), nil
+		case strings.Contains(script, "el.click()"):
+			return json.RawMessage(`"ok"`), nil
+		case strings.Contains(script, "innerText"):
+			return json.RawMessage(`{"length":3,"hash":1}`), nil
+		case strings.Contains(script, "document.body !== null"):
+			return json.RawMessage("true"), nil
+		default:
+			return json.RawMessage("null"), nil
+		}
+	}
+	t.Cleanup(func() { locateURL, evaluateJS = origLocate, origEval })
+}
+
+// bareSeamSession builds a Session without a browser: the seams stand in
+// for the DevTools connection, so the policy decisions of the session run
+// without Chrome.
+func bareSeamSession() *Session {
+	return &Session{
+		sede:     []string{"sede.ejemplo.es"},
+		ctx:      context.Background(),
+		deadline: time.Now().Add(24 * time.Hour),
+	}
+}
+
+// kindsOf answers the kinds, in order, of the scripts the seam recorded.
+func kindsOf(scripts []string) []string {
+	out := make([]string, 0, len(scripts))
+	for _, script := range scripts {
+		out = append(out, scriptKind(script))
+	}
+	return out
+}
+
+// sameKinds compares two kinds lists without an order dependency on the
+// rest of the test.
+func sameKinds(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// TestClickNeverEvaluatesAScriptOnAnIdentificationOrOutsidePage pins
+// JD-A-005 and JD-A-003 (RES-01, ronda de corrección) through the seams of
+// the package: every script evaluation of Click goes through evaluateJS and
+// every URL read through locateURL, so the test sees exactly which scripts
+// ran. When the page is no longer a sede page — before the pre-click
+// signature read, after the click, or between the settle probe and the
+// post-click signature read — no further script is evaluated at all: the
+// typed error comes back with nothing pressed before the click, and the
+// verdict stays "a click that leaves the sede is a change" after it,
+// because the press already happened. The sub-second window between the
+// classification and the evaluation itself cannot be closed (the comment of
+// Click states it honestly); what these tests pin is that every
+// classification runs at the moment of the read, immediately before and
+// immediately after the settle probe.
+func TestClickNeverEvaluatesAScriptOnAnIdentificationOrOutsidePage(t *testing.T) {
+	const wantChange = true
+	t.Run("identification between the guard and the pre-click signature read", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, identificationTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if changed {
+			t.Errorf("a refused click answered changed %v, want false", changed)
+		}
+		errType(t, err, errs.TypePersonActionRequired, 3)
+		if got, want := kindsOf(f.scripts), []string{"buttons"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want only %v: the signature probe of an identification page must never run", got, want)
+		}
+	})
+	t.Run("outside between the guard and the pre-click signature read", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, outsideTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if changed {
+			t.Errorf("a refused click answered changed %v, want false", changed)
+		}
+		errType(t, err, errs.TypeOutsideSede, 2)
+		if got, want := kindsOf(f.scripts), []string{"buttons"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want only %v: no script of an outside page may run", got, want)
+		}
+	})
+	t.Run("identification after the click, before the settle probe", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, sedeTestURL, identificationTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if err != nil {
+			t.Fatalf("Click after leaving the sede: %v", err)
+		}
+		if changed != wantChange {
+			t.Errorf("changed = %v, want true (a click that leaves the sede is a change)", changed)
+		}
+		if got, want := kindsOf(f.scripts), []string{"buttons", "signature", "click"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want %v: neither the settle probe nor the post-click signature may run on an identification page", got, want)
+		}
+	})
+	t.Run("outside after the settle probe, before the post-click signature read", func(t *testing.T) {
+		f := &seamFake{urls: []string{sedeTestURL, sedeTestURL, sedeTestURL, sedeTestURL, outsideTestURL}}
+		f.install(t)
+		changed, err := bareSeamSession().Click("Continuar", false)
+		if err != nil {
+			t.Fatalf("Click after the page left the sede during the settle wait: %v", err)
+		}
+		if changed != wantChange {
+			t.Errorf("changed = %v, want true (the press already happened)", changed)
+		}
+		if got, want := kindsOf(f.scripts), []string{"buttons", "signature", "click", "settle"}; !sameKinds(got, want) {
+			t.Errorf("the scripts evaluated were %v, want %v: the post-click signature of an outside page must never run", got, want)
+		}
+	})
 }

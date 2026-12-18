@@ -28,6 +28,7 @@ package browser
 //     d. otherwise → PhasePage (a sede page without a form).
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
@@ -214,7 +215,7 @@ func (s *Session) guardSedeRead(rawURL string) error {
 // re-classifies it for a DOM read: the caller evaluates no script until
 // this guard passes. The fresh URL comes back for the caller's bookkeeping.
 func (s *Session) guardSedeReadNow() (string, error) {
-	url, err := chromedp.Run(s.ctx, chromedp.Location())
+	url, err := locateURL(s.ctx)
 	if err != nil {
 		return "", s.browserGone(err)
 	}
@@ -295,12 +296,43 @@ func buttonsJS() string {
 })()`
 }
 
-// runJS evaluates one script and decodes its returned value into T. The
-// script must always return a value of the shape T (the field and button
-// scripts return arrays, the fill script a string, the click script a
-// boolean).
+// locateURL reads the live URL of the page over the DevTools protocol: the
+// one seam every URL read of this package goes through — CurrentURL, the
+// re-classification before and after the settle wait, the read-time guard —
+// so a test can replace it and pin which reads the policy allows. Reading
+// the URL is not a DOM read: the policy decides what may be done with it.
+var locateURL = func(ctx context.Context) (string, error) {
+	return chromedp.Run(ctx, chromedp.Location())
+}
+
+// evaluateJS is the seam through which every script of this package reaches
+// the page (JD-A-005): Fields, Buttons, Fill, the signature probes before
+// and after a click and the settle probe all evaluate through it, so a test
+// can replace it and pin that, when the policy classifies the page as
+// identification or outside, no script is evaluated at all. Production
+// evaluates with ReturnByValue and answers the raw JSON value of the
+// script.
+var evaluateJS = func(ctx context.Context, script string) (json.RawMessage, error) {
+	return chromedp.Run(ctx, chromedp.Evaluate[json.RawMessage](script))
+}
+
+// runJS evaluates one script through the evaluateJS seam and decodes its
+// returned JSON value into T. The script must always return a value of the
+// shape T (the field and button scripts return arrays, the fill script a
+// string, the click script a string and the settle probe a boolean); a
+// script that returns null decodes into the nil of T when T can be nil.
 func runJS[T any](ctx context.Context, script string) (T, error) {
-	return chromedp.Run(ctx, chromedp.Evaluate[T](script))
+	raw, err := evaluateJS(ctx, script)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	var out T
+	if err := json.Unmarshal(raw, &out); err != nil {
+		var zero T
+		return zero, fmt.Errorf("la respuesta del navegador no se puede leer: %w", err)
+	}
+	return out, nil
 }
 
 // pathOf returns the lowercased path of a URL, with the query and the
