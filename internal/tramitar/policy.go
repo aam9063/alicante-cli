@@ -13,6 +13,7 @@ package tramitar
 
 import (
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -180,7 +181,7 @@ func ClassifyURL(rawURL string, sedeDomains []string) URLVerdict {
 	if host == "" {
 		return URLOutside
 	}
-	if isIdentification(host, u.Path) {
+	if isIdentification(host, u.Path, u.EscapedPath()) {
 		return URLIdentification
 	}
 	if matchesSede(host, sedeDomains) {
@@ -447,7 +448,10 @@ func normalizeHost(host string) string {
 // identification by itself, so it falls through to the sede rule and is sede
 // only when the trámite declares w2.alicante.es, outside otherwise. The
 // exception is by path segment: /ciudadano/deportes bare and
-// /ciudadano/deportes-fake/ stay identification. The identification markers
+// /ciudadano/deportes-fake/ stay identification. Traversal and encoded
+// segments never enter the sports subtree (JD-A-002): the path is cleaned
+// before the prefix test and any path with dot segments or encoded dots,
+// slashes or backslashes stays identification. The identification markers
 // (eidas, autofirma) apply to the host and to the lowercased path, for every
 // host: "autofirma" in a path is the local signing service even on a loopback
 // or a sede domain that serves it, and also inside the sports subtree. A
@@ -455,9 +459,9 @@ func normalizeHost(host string) string {
 // local signing service, substring "afirma"); a loopback that is not
 // AutoFirma belongs to the sede when the trámite declares it and is outside
 // otherwise (TRAMITA-02, L3).
-func isIdentification(host, path string) bool {
-	lp := strings.ToLower(path)
-	if host == w2Host && !strings.HasPrefix(lp, w2SportsPath) {
+func isIdentification(host, rawPath, escapedPath string) bool {
+	lp := strings.ToLower(rawPath)
+	if host == w2Host && !isW2SportsPath(lp, strings.ToLower(escapedPath)) {
 		return true
 	}
 	for _, suffix := range identificationSuffixes {
@@ -472,6 +476,43 @@ func isIdentification(host, path string) bool {
 	}
 	for _, lb := range loopbackHosts {
 		if host == lb && strings.Contains(lp, "afirma") {
+			return true
+		}
+	}
+	return false
+}
+
+// isW2SportsPath reports whether a path of w2.alicante.es is the observed
+// sports subtree /ciudadano/deportes/… (DEP-08). The test is conservative
+// (JD-A-002): a path with dot segments, or whose escaped form carries an
+// encoded dot, slash or backslash, is never the sports subtree, so it stays
+// identification. Otherwise the cleaned path decides, keeping the boundary:
+// /ciudadano/deportes bare is identification and only /ciudadano/deportes/ or
+// a path under it is the sports subtree.
+func isW2SportsPath(lp, escapedPath string) bool {
+	if strings.ContainsRune(escapedPath, '\\') {
+		return false
+	}
+	for _, enc := range []string{"%2e", "%2f", "%5c"} {
+		if strings.Contains(escapedPath, enc) {
+			return false
+		}
+	}
+	if hasDotSegments(lp) {
+		return false
+	}
+	cleaned := path.Clean(lp)
+	if strings.HasPrefix(cleaned, w2SportsPath) {
+		return true
+	}
+	return cleaned == strings.TrimSuffix(w2SportsPath, "/") && strings.HasSuffix(lp, "/")
+}
+
+// hasDotSegments reports whether a slash-separated path carries a "." or
+// ".." segment.
+func hasDotSegments(p string) bool {
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "." || seg == ".." {
 			return true
 		}
 	}
