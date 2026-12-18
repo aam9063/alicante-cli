@@ -61,6 +61,16 @@ func screenLoader(a *app.App) tui.Loader {
 			return newsList(ctx, a)
 		case "agenda":
 			return eventList(ctx, a)
+		case "calendario":
+			return sportsCalendarScreen(ctx, a)
+		case "cursos":
+			return sportsCoursesScreen(ctx, a)
+		case "natacion":
+			return sportsSwimScreen(ctx, a)
+		case "pista":
+			return trackMenu(ctx, a)
+		case "entidades":
+			return sportsEntitiesScreen(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -1437,4 +1447,388 @@ func metaNote(meta output.Meta) string {
 		parts = append(parts, "dato antiguo")
 	}
 	return strings.Join(parts, " · ")
+}
+
+// sportsCalendarScreen lists the season timeline of the Concejalía de
+// Deportes (DEP-01): the windows of the activities page and the deadlines
+// of the listing, each with its date span, its kind and audience, its
+// literal text and its link, the meta note and the notice. The screen only
+// shows dates: it preinscribes, enrols and books nothing (S3).
+func sportsCalendarScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsCalendar(ctx, app.SportsCalendarQuery{})
+	if err != nil {
+		return tui.Node{Title: "Calendario"}, err
+	}
+	return sportsCalendarNode(res), nil
+}
+
+// sportsCalendarNode renders one calendar answer the way the CLI readable
+// output does: the header with the count, each entry with its date span,
+// its title, its kind and audience, its literal text and its link, the
+// honest empty sentence, the meta note and the notice. It is factored out
+// so the honest empty state and the date spans stay testable.
+func sportsCalendarNode(res app.SportsCalendarResult) tui.Node {
+	n := tui.Node{
+		Title: fmt.Sprintf("Calendario de la temporada · %d ventanas", len(res.Entries)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Entries) == 0 {
+		n.Lines = append(n.Lines, "Sin fechas con los filtros indicados.")
+	}
+	for i, e := range res.Entries {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s  %s", i+1, sportsCalendarSpan(e), oneLine(e.Title)))
+		who := strings.Join(e.For, ", ")
+		if who == "" {
+			who = "todos"
+		}
+		n.Lines = append(n.Lines, e.Kind+" · "+who)
+		if e.Text != "" {
+			n.Lines = append(n.Lines, oneLine(e.Text))
+		}
+		n.Lines = append(n.Lines, e.URL)
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsCalendarSpan is the date column of one entry, the same words the
+// CLI renders: both dates, the one the source names, or the words that say
+// it names none.
+func sportsCalendarSpan(e app.SportsCalendarEntry) string {
+	switch {
+	case e.From != nil && e.To != nil && *e.From != *e.To:
+		return *e.From + " → " + *e.To
+	case e.From != nil:
+		return *e.From
+	case e.To != nil:
+		return "hasta " + *e.To
+	default:
+		return "sin fecha"
+	}
+}
+
+// sportsCoursesScreen lists the season catalogue of municipal sports
+// activities (DEP-02): each activity with its family, published level, age
+// phrase and description, the published price table without bonification,
+// the meta note and the notice.
+func sportsCoursesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsCourses(ctx, app.SportsCoursesQuery{})
+	if err != nil {
+		return tui.Node{Title: "Cursos"}, err
+	}
+	return sportsCatalogNode(res), nil
+}
+
+// sportsSwimScreen lists the aquatic activities (DEP-02): the same
+// catalogue of SportsCourses with the aquatic family fixed.
+func sportsSwimScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsSwim(ctx, app.SportsCoursesQuery{})
+	if err != nil {
+		return tui.Node{Title: "Natación"}, err
+	}
+	return sportsCatalogNode(res), nil
+}
+
+// sportsCatalogNode renders one catalogue answer the way the CLI readable
+// output does: the season header with the count, each activity with its
+// family, level, age phrase, description and PDF link, the price table
+// without bonification, the honest empty sentence, the meta note and the
+// notice.
+func sportsCatalogNode(res app.SportsCoursesResult) tui.Node {
+	cat := res.Catalog
+	header := "Actividades deportivas municipales"
+	if cat.Season != nil {
+		header += " · temporada " + *cat.Season
+	}
+	n := tui.Node{
+		Title: header + " · " + sportsCoursesCount(len(cat.Courses)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(cat.Courses) == 0 {
+		n.Lines = append(n.Lines, "Sin actividades con los filtros indicados.")
+	}
+	for i, e := range cat.Courses {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s", i+1, oneLine(e.Title)))
+		line := e.Family
+		if e.Level != nil {
+			line += " · nivel " + *e.Level
+		}
+		if e.AgesText != nil {
+			line += " · " + oneLine(*e.AgesText)
+		}
+		n.Lines = append(n.Lines, line)
+		if e.Description != "" {
+			n.Lines = append(n.Lines, oneLine(e.Description))
+		}
+		n.Lines = append(n.Lines, e.SourceURL)
+	}
+	if len(cat.Prices) > 0 {
+		n.Lines = append(n.Lines, "", "Precios sin bonificar (calendario de gradas):")
+		for _, p := range cat.Prices {
+			n.Lines = append(n.Lines, fmt.Sprintf("  %s · %s · %d sesiones: %.2f €", p.Kind, oneLine(p.Days), p.Sessions, p.PriceEur))
+		}
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsCoursesCount is the count phrase of the catalogue header with
+// Spanish agreement, the same words the CLI renders.
+func sportsCoursesCount(n int) string {
+	if n == 1 {
+		return "1 actividad"
+	}
+	return fmt.Sprintf("%d actividades", n)
+}
+
+// trackMenu offers the five read-only sections of the athletics track of
+// the Estadio Joaquín Villar (DEP-09): the five modes the use case answers.
+// The screen never calculates open_now: the status section says the source
+// publishes no live state.
+func trackMenu(_ context.Context, a *app.App) (tui.Node, error) {
+	n := tui.Node{Title: "Pista de atletismo · secciones"}
+	branches := []struct {
+		mode string
+		hint string
+	}{
+		{"status", "estado de apertura: la fuente no publica el estado en vivo"},
+		{"hours", "horario de la ficha con su periodo y el aviso vigente"},
+		{"rules", "protocolo de uso: usos, acceso, normas y puntos de tramitación"},
+		{"tickets", "tarifa del protocolo: entrada, abonos y bonificaciones citadas"},
+		{"closures", "cierres que publica la fuente"},
+	}
+	for _, branch := range branches {
+		mode := branch.mode
+		item := tui.Item{Label: mode, Hint: branch.hint}
+		item.Next = func(ctx context.Context) (tui.Node, error) {
+			return trackSectionScreen(ctx, a, mode)
+		}
+		n.Items = append(n.Items, item)
+	}
+	return n, nil
+}
+
+// trackSectionScreen renders one section of the track (DEP-09) through the
+// use case with the mode of the section.
+func trackSectionScreen(ctx context.Context, a *app.App, mode string) (tui.Node, error) {
+	res, err := a.SportsTrack(ctx, app.SportsTrackQuery{Mode: mode})
+	if err != nil {
+		return tui.Node{Title: mode}, err
+	}
+	return sportsTrackNode(res), nil
+}
+
+// sportsTrackNode renders one track answer the way the CLI readable output
+// does: the sheet name, address and period, the block of the section asked,
+// the protocol day, the meta note and the notice. Nothing here calculates
+// open_now: the status section carries the honest notice of the use case.
+func sportsTrackNode(res app.SportsTrackResult) tui.Node {
+	it := res.Track
+	n := tui.Node{Title: oneLine(it.Name) + " · " + it.View, Note: metaNote(res.Meta)}
+	if it.Address != nil {
+		n.Lines = append(n.Lines, "Dirección: "+oneLine(*it.Address))
+	}
+	if it.Period != nil {
+		n.Lines = append(n.Lines, fmt.Sprintf("Periodo del horario: %s (%s → %s)", it.Period.Kind, it.Period.From, it.Period.To))
+	}
+	switch it.View {
+	case "status", "hours":
+		if len(it.Schedule) > 0 {
+			n.Lines = append(n.Lines, "", "Horario publicado:")
+			for _, line := range it.Schedule {
+				n.Lines = append(n.Lines, "  "+oneLine(line))
+			}
+		}
+		if it.Notice != nil {
+			n.Lines = append(n.Lines, "", "Aviso de la fuente:")
+			if it.Notice.Date != nil {
+				n.Lines = append(n.Lines, "  (a partir del "+*it.Notice.Date+")")
+			}
+			for _, line := range it.Notice.Lines {
+				n.Lines = append(n.Lines, "  "+oneLine(line))
+			}
+		}
+		if it.ProtocolURL != nil {
+			n.Lines = append(n.Lines, "", "Protocolo de uso: "+*it.ProtocolURL)
+		}
+	case "rules":
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Usos", it.Uses)...)
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Personas usuarias", it.Users)...)
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Acceso", it.Access)...)
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Puntos de tramitación (el alta es presencial)", it.SignupPoints)...)
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Normas de la pista", it.TrackRules)...)
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Gimnasio: personas usuarias", it.GymUsers)...)
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Gimnasio: normas", it.GymRules)...)
+		n.Lines = append(n.Lines, sportsTrackSectionLines("Gimnasio: notas", it.GymNotes)...)
+	case "tickets":
+		if tk := it.Tickets; tk != nil {
+			if tk.Entry != nil {
+				n.Lines = append(n.Lines, "", fmt.Sprintf("Entrada de un uso: %.2f €", *tk.Entry))
+			}
+			if len(tk.Abonos) > 0 {
+				n.Lines = append(n.Lines, "", "Abonos:")
+				for _, ab := range tk.Abonos {
+					n.Lines = append(n.Lines, fmt.Sprintf("  %d usos: %.2f €", ab.Uses, ab.Price))
+				}
+				if tk.ExpiryMonths != nil {
+					n.Lines = append(n.Lines, fmt.Sprintf("  Caducidad: %d meses", *tk.ExpiryMonths))
+				}
+			}
+			for _, b := range tk.Bonuses {
+				n.Lines = append(n.Lines, "", fmt.Sprintf("Bonificación del %d %%: %s", b.Percent, oneLine(b.Who)))
+				for _, c := range b.Conditions {
+					n.Lines = append(n.Lines, "  "+oneLine(c))
+				}
+			}
+			if tk.EntitiesNote != nil {
+				n.Lines = append(n.Lines, "", oneLine(*tk.EntitiesNote))
+			}
+		}
+		if it.SignupURL != nil {
+			n.Lines = append(n.Lines, "", "Alta de persona usuaria: "+*it.SignupURL)
+		}
+		if it.PurchaseURL != nil {
+			n.Lines = append(n.Lines, "Compra de entradas y abonos (la entrada es tuya): "+*it.PurchaseURL)
+		}
+	case "closures":
+		if len(it.Closures) == 0 {
+			n.Lines = append(n.Lines, "", "La fuente no publica cierres de la pista.")
+		}
+		for _, c := range it.Closures {
+			n.Lines = append(n.Lines, "  Cierre: "+oneLine(c))
+		}
+	}
+	if it.ProtocolDate != nil {
+		n.Lines = append(n.Lines, "", "Protocolo de uso vigente a partir del "+*it.ProtocolDate)
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsTrackSectionLines renders one titled block of the rules section
+// when the protocol publishes it, the same block the CLI renders; an empty
+// block renders nothing instead of inventing lines.
+func sportsTrackSectionLines(title string, lines []string) []string {
+	if len(lines) == 0 {
+		return nil
+	}
+	out := []string{"", title + ":"}
+	for _, line := range lines {
+		out = append(out, "  "+oneLine(line))
+	}
+	return out
+}
+
+// sportsEntitiesScreen lists the bureaucracy of the clubs, centres and
+// associations (DEP-06): the season reservations with the bases cover and
+// its index, the events, the campus and the hub of subsidies, each entry
+// with its plazo text and its link, plus the meta note and the notice. Each
+// trámite is a handoff: the screen presents nothing.
+func sportsEntitiesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsEntities(ctx, app.SportsEntitiesQuery{})
+	if err != nil {
+		return tui.Node{Title: "Entidades"}, err
+	}
+	return sportsEntitiesNode(res), nil
+}
+
+// sportsEntitiesNode renders one entities answer the way the CLI readable
+// table does: the header with the count, the four sections grouped, the
+// bases cover and the hub of grants, the honest empty sentence when the
+// answer carries nothing, the meta note and the notice.
+func sportsEntitiesNode(res app.SportsEntitiesResult) tui.Node {
+	it := res.Item
+	n := tui.Node{
+		Title: fmt.Sprintf("Entidades deportivas · %d trámites", len(it.Entries)),
+		Note:  metaNote(res.Meta),
+	}
+	for _, sec := range []string{"reservations", "events", "campus", "grants"} {
+		count := 0
+		for _, e := range it.Entries {
+			if e.Section == sec {
+				count++
+			}
+		}
+		if count == 0 && sec != "reservations" && sec != "grants" {
+			continue
+		}
+		if count > 0 {
+			n.Lines = append(n.Lines, sportsEntitiesTitle(sec)+":")
+			for _, e := range it.Entries {
+				if e.Section != sec {
+					continue
+				}
+				n.Lines = append(n.Lines, "  · "+oneLine(e.Title))
+				if e.Plazo != nil {
+					n.Lines = append(n.Lines, "    Plazo: "+oneLine(*e.Plazo))
+				}
+				n.Lines = append(n.Lines, "    "+e.URL)
+			}
+		}
+		if sec == "reservations" && it.Bases != nil {
+			season := ""
+			if it.Bases.Season != nil {
+				season = *it.Bases.Season
+			}
+			n.Lines = append(n.Lines, fmt.Sprintf("  Bases de la temporada %s: %s", season, oneLine(it.Bases.Title)))
+			for _, s := range it.Bases.Sections {
+				n.Lines = append(n.Lines, "    "+oneLine(s))
+			}
+			n.Lines = append(n.Lines, "    "+it.Bases.PDFURL)
+		}
+		if sec == "grants" && it.Hub != nil {
+			n.Lines = append(n.Lines, "  Hub de subvenciones: "+oneLine(it.Hub.Title))
+			for _, g := range it.Hub.Grants {
+				n.Lines = append(n.Lines, "    · "+oneLine(g.Label))
+				n.Lines = append(n.Lines, "      "+g.URL)
+			}
+		}
+	}
+	if len(it.Entries) == 0 && it.Bases == nil && it.Hub == nil {
+		n.Lines = append(n.Lines, "La fuente no devolvió trámites de entidades.")
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsEntitiesTitle is the readable name of a section, the same words the
+// CLI renders.
+func sportsEntitiesTitle(section string) string {
+	switch section {
+	case "reservations":
+		return "Reservas de temporada"
+	case "events":
+		return "Eventos"
+	case "campus":
+		return "Campus"
+	case "grants":
+		return "Subvenciones y ayudas"
+	}
+	return section
 }

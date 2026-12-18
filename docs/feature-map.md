@@ -274,7 +274,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports calendar --season 2026-2027 --json` (httptest con `testdata/dep-web/`); `bin/alicante deportes calendario` es la misma fila por la ruta anidada de §5.1.
 - Herramienta MCP: `sports_calendar` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 12.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «calendario» lista la línea de tiempo de la temporada con el mismo encabezado y recuento que el CLI (el span de fechas — «desde → hasta», un solo día, «hasta» o «sin fecha» —, el título, el tipo y la audiencia o «todos», el texto literal y el enlace), con la nota de `meta`, el `meta.notice` de las dos páginas de origen y la frase honesta cuando no hay fechas; solo lectura, no preinscribe, matricula ni reserva (TUI-07).
 - Buscable con `search`: sí (índice deportes: fechas y normas en caché).
 - Código: internal/app/sports_calendar.go → internal/source/dep-web/ (calendar.go).
 - Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas` y `https://www.alicante.es/es/tramites/deportes` · caché 24 h.
@@ -290,7 +290,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports courses --age 4 --json` (httptest con `testdata/dep-catalogo/`); `bin/alicante deportes cursos` es la misma fila por la ruta anidada de §5.1.
 - Herramienta MCP: `sports_courses` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 13.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «cursos» lista el catálogo con el encabezado del CLI (temporada y recuento con singular), cada actividad con familia, nivel publicado, tramo de edad, descripción literal y PDF de origen, la tabla de «Precios sin bonificar (calendario de gradas)» con sus precios sin bonificar, la nota de `meta` y el `meta.notice`; una lista vacía dice «Sin actividades con los filtros indicados.»; no preinscribe ni matricula (TUI-07).
 - Buscable con `search`: sí (índice deportes: cursos de la temporada en caché).
 - Código: internal/app/sports_courses.go → internal/source/dep-web/ (courses.go).
 - Fuente: SRC-DEP-WEB · los tres PDF que enlaza `https://www.alicante.es/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas` (descripción acuática, descripción física, calendario de precios de gradas) · caché 24 h.
@@ -306,7 +306,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports swim --age 4 --json`; `bin/alicante deportes natacion` es la misma fila por la ruta anidada de §5.1.
 - Herramienta MCP: `sports_swim` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `instalaciones`, `cuenta` y `natacion`).
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «natacion» es la misma pantalla del catálogo con la familia acuática fijada (el mismo encabezado, los mismos precios y la misma nota de `meta` del CLI); solo lectura, sin preinscripción ni matrícula (TUI-07).
 - Buscable con `search`: sí (índice deportes: cursos de la temporada en caché).
 - Código: internal/app/sports_courses.go (SportsSwim) → internal/source/dep-web/ (courses.go).
 - Fuente: SRC-DEP-WEB · los mismos tres PDF de `courses`.
@@ -354,7 +354,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports track tickets --json` (httptest con `testdata/dep-pista/`); `bin/alicante pista` y `bin/alicante deportes pista` son la misma fila por sus alias y la ruta anidada de §5.1.
 - Herramienta MCP: `sports_track` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 14.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «pista» ofrece un menú con las cinco secciones que responde el caso de uso (`status`, `hours`, `rules`, `tickets`, `closures`) y cada una abre su pantalla de solo lectura con la ficha (nombre, dirección, periodo) y el bloque que el CLI imprime: horario publicado, aviso de la fuente con su fecha y enlace al protocolo; las secciones del protocolo; la tarifa con entrada, abonos, caducidad, bonificaciones citadas, nota de entidades y los handoffs de alta y compra; o la frase honesta «La fuente no publica cierres de la pista.»; `open_now` no se calcula nunca y la sección `status` lo dice en su aviso (TUI-07).
 - Buscable con `search`: sí (índice deportes: instalaciones y normas en caché).
 - Código: internal/app/sports_track.go → internal/source/dep-web/ (parse_track.go, parse_protocol.go).
 - Fuente: SRC-DEP-PISTA · `https://www.alicante.es/es/equipamientos/estadio-atletismo-joaquin-villar`, `…/es/contenidos/pista-atletismo` y el protocolo PDF que la ficha enlaza · caché 24 h.
@@ -402,7 +402,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports entities grants --json` (httptest con `testdata/dep-web/tramites-deportes.html` y `testdata/dep-ent/`); `bin/alicante deportes entidades` es la misma fila por la ruta anidada de §5.1.
 - Herramienta MCP: `sports_entities` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · atajo 17.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «entidades» lista las cuatro secciones agrupadas como la tabla del CLI (reservas de temporada, eventos, campus, subvenciones), cada trámite con su plazo textual y su enlace, las bases de la temporada con su índice y PDF y el hub de subvenciones con sus líneas; la nota de `meta` y el `meta.notice` se muestran tal cual (incluido el recuento de filas de otras secciones que no se sirven), una respuesta sin nada dice que la fuente no devolvió trámites de entidades y la presentación queda como handoff: la pantalla no presenta nada (TUI-07).
 - Buscable con `search`: sí (índice deportes: fechas y normas en caché).
 - Código: internal/app/sports_entities.go → internal/source/dep-web/ (entities.go y calendar.go).
 - Fuente: SRC-DEP-ENT y SRC-DEP-SUBV · `https://www.alicante.es/es/tramites/deportes`, `…/es/contenidos/subvenciones-ambito-del-deporte` y las bases `…/202603/bases-reservas-instalaciones-deportivas-municipales-temporada-2026-2027.pdf` · caché 24 h.

@@ -131,6 +131,7 @@ type App struct {
 	perdidos    LostFoundSource
 	incidencias ReportIssueSource
 	housing     HousingSource
+	sports      SportsSource
 	now         func() time.Time
 	version     string
 
