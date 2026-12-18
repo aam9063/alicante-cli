@@ -33,7 +33,7 @@ No se añaden escrituras ni capacidades nuevas a la interfaz.
 - TUI-05 · S1–S5 · EMPLEO PÚBLICO: pantalla TUI de `bolsas` (pools) · commit: 2e928f4
 - TUI-06 · S1–S5 · VIVIENDA: pantalla TUI de `vivienda` (programs/requirements/census/calls/promotions en lo que el loader permita) · commit: 24ecf5b
 - TUI-07 · S1–S5 · DEPORTES (1/2): pantallas TUI de `calendario`, `cursos`, `natacion`, `pista`, `entidades` (con caso de uso en `internal/app`; `reservar`/`escolar` siguen pendientes sin cuerpo, no) · commit: 596012e
-- TUI-07B · S1–S5 · DEPORTES (2/2): pantallas TUI de `instalaciones`, `cuenta`, `precios`, `devoluciones` · commit: (pendiente)
+- TUI-07B · S1–S5 · DEPORTES (2/2): pantallas TUI de `instalaciones`, `cuenta`, `precios`, `devoluciones` · commit: 26f3b55
 - TUI-08 · S1–S6 · AYUNTAMIENTO Y DINERO PÚBLICO: `pleno`, `contratos`, `subvenciones`, `presupuesto`, `tributos`, `plazo`, `inhabiles` · commit: (pendiente)
 - TUI-09 · S1–S5 · CIUDAD: `bus`, `tram`, `aire`, `playas` (`parking` pendiente de MOV-03, no) · commit: (pendiente)
 - TUI-10 · S1–S5 · VIDA DIARIA: `farmacias`, `reciclaje`, `agua`, `zbe`, `grua`, `equipamientos`, `calle`, `objetos-perdidos`, `aviso` · commit: (pendiente)
