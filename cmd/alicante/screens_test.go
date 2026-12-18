@@ -19,6 +19,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/source/boe"
+	"github.com/aam9063/alicante-cli/internal/source/bolsas"
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
@@ -854,6 +855,239 @@ func TestAgendaScreenPropagatesErrors(t *testing.T) {
 	}
 	if node.Title != "Agenda" {
 		t.Errorf("error title = %q, want %q", node.Title, "Agenda")
+	}
+}
+
+// ---------- bolsas ----------
+
+// fakePools feeds the bolsas use case and records the listing and ficha
+// queries it receives.
+type fakePools struct {
+	listing  bolsas.Listing
+	ficha    bolsas.Ficha
+	listErr  error
+	fichaErr error
+	listQ    []bolsas.Query
+	fichaQ   []bolsas.FichaQuery
+}
+
+func (f *fakePools) Fetch(_ context.Context, q bolsas.Query) (bolsas.Listing, error) {
+	f.listQ = append(f.listQ, q)
+	if f.listErr != nil {
+		return bolsas.Listing{}, f.listErr
+	}
+	return f.listing, nil
+}
+
+func (f *fakePools) FetchFicha(_ context.Context, q bolsas.FichaQuery) (bolsas.Ficha, error) {
+	f.fichaQ = append(f.fichaQ, q)
+	if f.fichaErr != nil {
+		return bolsas.Ficha{}, f.fichaErr
+	}
+	return f.ficha, nil
+}
+
+// poolsListingFixture is the bolsas listing capture in miniature: one card
+// with its identity triple. Its status is the card one on purpose, so the
+// test sees that the state of the screen comes from the ficha the use case
+// merges over the card (OPO-03).
+func poolsListingFixture() bolsas.Listing {
+	ret := time.Date(2026, 12, 10, 9, 12, 3, 0, time.FixedZone("CET", 3600))
+	group := "A2"
+	shift := model.ShiftLibre
+	access := model.AccessOposicion
+	nconv := "501"
+	idconv := "1"
+	return bolsas.Listing{
+		Cards: []model.JobCall{{
+			Base:   model.Base{ID: "2026/501/1", Source: bolsas.SourceID, RetrievedAt: ret},
+			Year:   2026,
+			NConv:  &nconv,
+			IDConv: &idconv,
+			Title:  "Técnico de Gestión Cultural",
+			Group:  &group,
+			Shift:  &shift,
+			Access: &access,
+			Status: model.JobCallStatePublicacionBases,
+		}},
+		RetrievedAt: ret,
+	}
+}
+
+// poolsFichaFixture is the ficha of the one card of the listing: the state
+// of its «Fase actual» heading and the documents it publishes.
+func poolsFichaFixture() bolsas.Ficha {
+	base := "https://w3.alicante.es/rrhh/bolsas/bases.php?anyo=2026&idconv=1&nconv=501&tipo=g&numero=5&idioma=es"
+	return bolsas.Ficha{
+		Status: model.JobCallStateFinPlazoInstancias,
+		Documents: []model.DocumentRef{
+			{Title: "RECTIFICACION 9-02-2021 BASES NORMAS BOLSAS EMPLEO TEMPORAL", URL: &base},
+		},
+		RetrievedAt: time.Date(2026, 12, 10, 9, 12, 4, 0, time.FixedZone("CET", 3600)),
+	}
+}
+
+// TestBolsasScreenListsPoolsWithStateAndDocuments: the row `bolsas` renders
+// the facts of the CLI pools listing — the header with the count, each bolsa
+// with its identity, group, shift, access, the state of its ficha, its ficha
+// link and its documents — with the meta note. The bolsa is a leaf: the use
+// case already merges the ficha into the item and there is no detail use
+// case to open.
+func TestBolsasScreenListsPoolsWithStateAndDocuments(t *testing.T) {
+	fake := &fakePools{listing: poolsListingFixture(), ficha: poolsFichaFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPoolsSource(fake))
+
+	node, err := loadKey(t, a, "bolsas")
+	if err != nil {
+		t.Fatalf("loading bolsas: %v", err)
+	}
+	if node.Title != "Bolsas de empleo temporal · 1 bolsa" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-BOLSAS") || !strings.Contains(node.Note, "leído: 2026-12-10T09:12:03+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant of the meta", node.Note)
+	}
+	if len(fake.listQ) != 1 {
+		t.Errorf("listing queries = %+v, want one polite fetch", fake.listQ)
+	}
+	if len(fake.fichaQ) != 1 || fake.fichaQ[0].Year != 2026 || fake.fichaQ[0].NConv != "501" || fake.fichaQ[0].IDConv != "1" {
+		t.Errorf("ficha queries = %+v, want the identity triple of the card", fake.fichaQ)
+	}
+	for _, want := range []string{
+		"1  Técnico de Gestión Cultural",
+		"Convocatoria 2026/501/1 · Grupo A2 · Turno libre",
+		"oposición · Estado: plazo de instancias cerrado",
+		"Ficha: https://w3.alicante.es/rrhh/bolsas/bolsa.php?anyo=2026&nconv=501&idconv=1",
+		"Documentos · 1 documento",
+		"  - RECTIFICACION 9-02-2021 BASES NORMAS BOLSAS EMPLEO TEMPORAL · https://w3.alicante.es/rrhh/bolsas/bases.php?anyo=2026&idconv=1&nconv=501&tipo=g&numero=5&idioma=es",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the bolsas rendered as lines of the listing", len(node.Items))
+	}
+}
+
+// TestBolsasScreenRendersDashForAbsentFieldsAndEmptyDocumentURL: a card whose
+// source gave no group, shift nor access renders the dash the CLI prints
+// (P-04), and a document without URL keeps its row with an empty link
+// instead of panicking or hiding the document.
+func TestBolsasScreenRendersDashForAbsentFieldsAndEmptyDocumentURL(t *testing.T) {
+	ret := time.Date(2026, 12, 10, 9, 12, 3, 0, time.FixedZone("CET", 3600))
+	nconv := "501"
+	idconv := "1"
+	listing := bolsas.Listing{
+		Cards: []model.JobCall{{
+			Base:   model.Base{ID: "2026/501/1", Source: bolsas.SourceID, RetrievedAt: ret},
+			Year:   2026,
+			NConv:  &nconv,
+			IDConv: &idconv,
+			Title:  "Técnico de Gestión Cultural",
+		}},
+		RetrievedAt: ret,
+	}
+	ficha := bolsas.Ficha{
+		Status:      model.JobCallStateFinPlazoInstancias,
+		Documents:   []model.DocumentRef{{Title: "BASES SIN ENLACE"}},
+		RetrievedAt: ret,
+	}
+	fake := &fakePools{listing: listing, ficha: ficha}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPoolsSource(fake))
+
+	node, err := loadKey(t, a, "bolsas")
+	if err != nil {
+		t.Fatalf("loading bolsas: %v", err)
+	}
+	for _, want := range []string{
+		"Convocatoria 2026/501/1 · Grupo - · Turno -",
+		"- · Estado: plazo de instancias cerrado",
+		"  - BASES SIN ENLACE · ",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+}
+
+// TestBolsasScreenEmptyState: a listing without bolsas is a valid answer:
+// it says so honestly, with the count at zero, and invents nothing.
+func TestBolsasScreenEmptyState(t *testing.T) {
+	fake := &fakePools{listing: bolsas.Listing{RetrievedAt: time.Date(2026, 12, 10, 9, 12, 3, 0, time.FixedZone("CET", 3600))}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPoolsSource(fake))
+
+	node, err := loadKey(t, a, "bolsas")
+	if err != nil {
+		t.Fatalf("loading bolsas: %v", err)
+	}
+	if node.Title != "Bolsas de empleo temporal · 0 bolsas" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin bolsas con los filtros indicados.") {
+		t.Errorf("empty state lines = %q, want the honest sentence of the CLI", node.Lines)
+	}
+	if len(fake.fichaQ) != 0 {
+		t.Errorf("ficha queries = %+v, want none without bolsas", fake.fichaQ)
+	}
+}
+
+// TestBolsasScreenPropagatesErrors: a failing listing and a failing ficha
+// answer with the error of the use case, never an invented bolsa.
+func TestBolsasScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("pools boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPoolsSource(&fakePools{listErr: boom}))
+	node, err := loadKey(t, a, "bolsas")
+	if !errors.Is(err, boom) {
+		t.Fatalf("listing error = %v, want %v", err, boom)
+	}
+	if node.Title != "Bolsas" {
+		t.Errorf("listing error title = %q, want %q", node.Title, "Bolsas")
+	}
+
+	a = app.New("0.1-test", app.WithClock(screenClock), app.WithPoolsSource(&fakePools{listing: poolsListingFixture(), fichaErr: boom}))
+	node, err = loadKey(t, a, "bolsas")
+	if !errors.Is(err, boom) {
+		t.Fatalf("ficha error = %v, want %v", err, boom)
+	}
+	if node.Title != "Bolsas" {
+		t.Errorf("ficha error title = %q, want %q", node.Title, "Bolsas")
+	}
+}
+
+// TestBolsasScreenCapsTheListAtListLimit: the screen asks for the listing
+// with the shared limit, so one key press neither renders nor asks the
+// source for more than listLimit fichas.
+func TestBolsasScreenCapsTheListAtListLimit(t *testing.T) {
+	listing := bolsas.Listing{RetrievedAt: time.Date(2026, 12, 10, 9, 12, 3, 0, time.FixedZone("CET", 3600))}
+	for i := 0; i < listLimit+5; i++ {
+		nconv := fmt.Sprintf("%d", 600+i)
+		idconv := "1"
+		listing.Cards = append(listing.Cards, model.JobCall{
+			Base:   model.Base{ID: fmt.Sprintf("2026/%s/1", nconv), Source: bolsas.SourceID},
+			Year:   2026,
+			NConv:  &nconv,
+			IDConv: &idconv,
+			Title:  fmt.Sprintf("Bolsa %d", i),
+		})
+	}
+	fake := &fakePools{listing: listing, ficha: poolsFichaFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPoolsSource(fake))
+
+	node, err := loadKey(t, a, "bolsas")
+	if err != nil {
+		t.Fatalf("loading bolsas: %v", err)
+	}
+	if len(fake.fichaQ) != listLimit {
+		t.Errorf("ficha queries = %d, want the list capped at %d", len(fake.fichaQ), listLimit)
+	}
+	for i := 0; i < listLimit; i++ {
+		if want := fmt.Sprintf("%d  Bolsa %d", i+1, i); !hasLine(node.Lines, want) {
+			t.Errorf("the screen lost the bolsa %q:\n%q", want, node.Lines)
+		}
+	}
+	if extra := fmt.Sprintf("%d  Bolsa %d", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the screen rendered the bolsa beyond the cap: %q", extra)
 	}
 }
 
