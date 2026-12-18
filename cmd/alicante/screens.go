@@ -79,6 +79,12 @@ func screenLoader(a *app.App) tui.Loader {
 			return sportsPricesScreen(ctx, a)
 		case "devoluciones":
 			return sportsRefundScreen(ctx, a)
+		case "pleno":
+			return councilSessionsScreen(ctx, a)
+		case "contratos":
+			return contractsScreen(ctx, a)
+		case "subvenciones":
+			return grantsScreen(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -2130,4 +2136,277 @@ func sportsTextOf(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// appendAttribution appends the attribution line the CLI footer names when
+// the use case carries one, separated from the body.
+func appendAttribution(lines []string, attribution string) []string {
+	if attribution == "" {
+		return lines
+	}
+	if len(lines) > 0 {
+		lines = append(lines, "")
+	}
+	return append(lines, "Fuente: "+attribution)
+}
+
+// appendNotice appends the meta notice after a blank line, the same way the
+// CLI renders it, when the use case carries one.
+func appendNotice(lines []string, notice *string) []string {
+	if notice == nil {
+		return lines
+	}
+	if len(lines) > 0 {
+		lines = append(lines, "")
+	}
+	return append(lines, *notice)
+}
+
+// councilSessionCount is the count phrase of the sessions header with
+// Spanish agreement, the same words the CLI renders.
+func councilSessionCount(n int) string {
+	if n == 1 {
+		return "1 sesión"
+	}
+	return fmt.Sprintf("%d sesiones", n)
+}
+
+// councilKindLabel renders the class of a session, or the honest sentence
+// when the source publishes none, the same words the CLI renders.
+func councilKindLabel(kind *model.CouncilKind) string {
+	if kind == nil {
+		return "clase no publicada"
+	}
+	switch *kind {
+	case model.KindOrdinaria:
+		return "ordinaria"
+	case model.KindExtraordinaria:
+		return "extraordinaria"
+	case model.KindUrgente:
+		return "extraordinaria y urgente"
+	default:
+		return string(*kind)
+	}
+}
+
+// councilSessionBlockLines renders one session with the same facts and
+// wording the CLI readable block renders: identity and class, date, session
+// number when the PDF states it, the link the source_url rests on (labelled
+// for what it is: the index in a listing, the orden del día PDF with the
+// agenda read), the acta when published and the orden del día as the PDF
+// numbers it.
+func councilSessionBlockLines(s model.CouncilSession) []string {
+	lines := []string{fmt.Sprintf("%s · %s", s.Base.ID, councilKindLabel(s.Kind))}
+	lines = append(lines, "Fecha: "+spanishDay(s.Date.Time()))
+	if s.Number != nil {
+		lines = append(lines, fmt.Sprintf("Sesión nº %d del año", *s.Number))
+	}
+	label := "Índice de sesiones"
+	if len(s.Agenda) > 0 {
+		label = "Orden del día (PDF)"
+	}
+	lines = append(lines, label+": "+s.Base.SourceURL)
+	if s.MinutesURL != nil {
+		lines = append(lines, "Acta (PDF): "+*s.MinutesURL)
+	}
+	if len(s.Agenda) > 0 {
+		lines = append(lines, "Orden del día:")
+		for _, point := range s.Agenda {
+			lines = append(lines, "  - "+point)
+		}
+	}
+	return lines
+}
+
+// councilSessionsScreen lists the sessions of the Pleno index (PLENO-01):
+// the same facts the CLI readable listing renders for each session (class,
+// date, index link and acta when published), each session one Enter away
+// from its detail with the orden del día read from the session PDF. Nothing
+// is invented: the number and the agenda only come from the show detail.
+func councilSessionsScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Council(ctx, app.CouncilQuery{Mode: app.CouncilSessions, Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Pleno"}, err
+	}
+	n := tui.Node{
+		Title: "Sesiones del Pleno Municipal · " + councilSessionCount(len(res.Sessions)),
+		Note:  metaNote(res.Meta),
+	}
+	for i, session := range res.Sessions {
+		s := session
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, councilSessionBlockLines(s)...)
+		item := tui.Item{Label: s.Base.ID, Hint: "orden del día (PDF)"}
+		if s.Base.ID != "" {
+			item.Next = func(ctx context.Context) (tui.Node, error) {
+				return councilSessionScreen(ctx, a, s.Base.ID)
+			}
+		}
+		n.Items = append(n.Items, item)
+	}
+	if len(res.Sessions) == 0 {
+		n.Lines = append(n.Lines, "sin sesiones publicadas")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// councilSessionScreen shows one session with its orden del día read from
+// the session PDF (PLENO-01 `show`): the same facts the CLI readable answer
+// renders, with the notice of the use case that says where the agenda comes
+// from and what this program does not do with it.
+func councilSessionScreen(ctx context.Context, a *app.App, id string) (tui.Node, error) {
+	res, err := a.Council(ctx, app.CouncilQuery{Mode: app.CouncilShow, ID: id})
+	if err != nil {
+		return tui.Node{Title: id}, err
+	}
+	n := tui.Node{Title: "Sesión del Pleno Municipal · " + id, Note: metaNote(res.Meta)}
+	if res.Session != nil {
+		n.Lines = append(n.Lines, councilSessionBlockLines(*res.Session)...)
+	} else {
+		n.Lines = append(n.Lines, "la fuente no devolvió la sesión")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// contractsCount is the count phrase of the licitaciones header with Spanish
+// agreement, the same words the CLI renders.
+func contractsCount(n int) string {
+	if n == 1 {
+		return "1 licitación"
+	}
+	return fmt.Sprintf("%d licitaciones", n)
+}
+
+// publishedDay renders the instant the entry publishes as its calendar day,
+// the same words the CLI readable output renders (UX-04).
+func publishedDay(published string) string {
+	if i := strings.IndexByte(published, 'T'); i > 0 {
+		return published[:i]
+	}
+	return published
+}
+
+// contractsScreen lists the licitaciones of the Ayuntamiento in PLACSP
+// (CONT-01): the same facts and wording the CLI readable output renders —
+// expediente, title, órgano and DIR3, state, type, budget with its currency,
+// publication day, deadline and URL — with the meta note, the attribution
+// and the notice of the use case.
+func contractsScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Contracts(ctx, app.ContractsQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Contratos"}, err
+	}
+	n := tui.Node{
+		Title: "Licitaciones del Ayuntamiento · " + contractsCount(len(res.Tenders)),
+		Note:  metaNote(res.Meta),
+	}
+	for i, td := range res.Tenders {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s · %s", i+1, td.Expediente, oneLine(td.Title)))
+		n.Lines = append(n.Lines, fmt.Sprintf("Órgano: %s · DIR3 %s", oneLine(td.Organ), td.DIR3))
+		state := td.Status
+		kind, budget := "—", "—"
+		if td.TypeCode != nil {
+			kind = *td.TypeCode
+		}
+		if td.BudgetAmount != nil && td.Currency != nil {
+			budget = *td.BudgetAmount + " " + *td.Currency
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("Estado: %s · Tipo: %s · Presupuesto: %s", state, kind, budget))
+		deadline := "—"
+		if td.DeadlineDate != nil {
+			deadline = *td.DeadlineDate
+			if td.DeadlineTime != nil {
+				deadline += " " + *td.DeadlineTime
+			}
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("Publicado: %s · Plazo: %s", publishedDay(td.PublishedAt), deadline))
+		n.Lines = append(n.Lines, td.URL)
+	}
+	if len(res.Tenders) == 0 {
+		n.Lines = append(n.Lines, "Sin licitaciones del Ayuntamiento con los filtros indicados.")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// grantsCount is the count phrase of the convocatorias header with Spanish
+// agreement, the same words the CLI renders.
+func grantsCount(n int) string {
+	if n == 1 {
+		return "1 convocatoria"
+	}
+	return fmt.Sprintf("%d convocatorias", n)
+}
+
+// grantBudget renders the presupuesto as the source publishes it: a plain
+// number, without a currency the source does not publish, or the neutral
+// dash when it publishes none (P-04).
+func grantBudget(g app.Grant) string {
+	if g.Budget == nil {
+		return "—"
+	}
+	return strconv.FormatFloat(*g.Budget, 'f', -1, 64)
+}
+
+// grantWindow renders the plazo de solicitud as published; a convocatoria
+// whose window the source does not publish shows exactly that (S6), the
+// same words the CLI renders.
+func grantWindow(g app.Grant) string {
+	if g.OpenFrom == nil && g.OpenTo == nil {
+		return "la fuente no publica el plazo de solicitud"
+	}
+	window := "—"
+	if g.OpenFrom != nil {
+		window = *g.OpenFrom
+	}
+	if g.OpenTo != nil {
+		window += " → " + *g.OpenTo
+	}
+	return window
+}
+
+// grantsScreen lists the convocatorias of the Ayuntamiento in the BDNS
+// (SUBV-01): the same facts and wording the CLI readable output renders —
+// title and BDNS code, órgano and municipio, reception day, budget,
+// application window, beneficiaries and URL — with the meta note, the
+// attribution and the notice of the use case. It never invents an opening
+// date a source does not publish.
+func grantsScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Grants(ctx, app.GrantsQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Subvenciones"}, err
+	}
+	n := tui.Node{
+		Title: "Convocatorias del Ayuntamiento · " + grantsCount(len(res.Grants)),
+		Note:  metaNote(res.Meta),
+	}
+	for i, g := range res.Grants {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s · BDNS %s", i+1, oneLine(g.Title), g.BDNSCode))
+		n.Lines = append(n.Lines, fmt.Sprintf("Órgano: %s · %s", oneLine(g.Organ), oneLine(g.Municipality)))
+		n.Lines = append(n.Lines, fmt.Sprintf("Recibida: %s · Presupuesto: %s", g.ReceivedAt, grantBudget(g)))
+		n.Lines = append(n.Lines, "Plazo de solicitud: "+grantWindow(g))
+		if len(g.Beneficiaries) > 0 {
+			n.Lines = append(n.Lines, "Beneficiarios: "+strings.Join(g.Beneficiaries, ", "))
+		}
+		n.Lines = append(n.Lines, g.URL)
+	}
+	if len(res.Grants) == 0 {
+		n.Lines = append(n.Lines, "Sin convocatorias del Ayuntamiento con los filtros indicados.")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
 }

@@ -420,7 +420,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_PLENO=http://127.0.0.1:PUERTO/ayuntamiento/plenos/ bin/alicante council sessions --json` contra un servidor que sirva `testdata/publicaciones/pleno/` (los tests lo hacen en `internal/cli/council_test.go` y `internal/app/council_test.go`).
 - Herramienta MCP: `council_next`, `council_show` (readOnlyHint: true; llegan con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 18.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: sí (`pleno`: listado de sesiones con su clase, fecha, enlace y acta, y detalle de una sesión con el orden del día leído del PDF).
 - Buscable con `search`: sí (índice council, órdenes del día en caché; la herramienta llega con MCP-01).
 - Código: `internal/app/council.go` → `internal/source/pleno/` (client.go, parse.go, agenda.go).
 - Fuente: SRC-PLENO · índice `w3.alicante.es/ayuntamiento/plenos/?anyo=AAAA` · PDF del orden del día `descarga-documento.php?tipo=1&fecha=DD%2FMM%2FAAAA&sesion=N` · caché 6 h.
@@ -436,7 +436,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_PLACSP=http://127.0.0.1:PUERTO bin/alicante contracts --json` contra un servidor que sirva `testdata/publicaciones/placsp/` (los tests lo hacen en `internal/cli/contracts_test.go` y `internal/app/contracts_test.go`).
 - Herramienta MCP: `contracts_list` (readOnlyHint: true; llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 19.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: sí (`contratos`: licitaciones con su expediente, órgano y DIR3, estado, tipo, presupuesto, plazo y URL, con la nota y el aviso).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/contracts.go` → `internal/source/placsp/` (client.go, parse.go, filter.go).
 - Fuente: EXT-PLACSP · `contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom` (ATOM/CODICE) · caché 6 h.
@@ -452,7 +452,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_BDNS=http://127.0.0.1:PUERTO bin/alicante grants --json` contra un servidor que sirva `testdata/bdns/` (los tests lo hacen en `internal/cli/grants_test.go` y `internal/app/grants_test.go`).
 - Herramienta MCP: `grants_list` (readOnlyHint: true; cierra el hueco de paridad de MCP-05).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 20.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: sí (`subvenciones`: convocatorias con su órgano, municipio, recepción, presupuesto, plazo de solicitud, beneficiarios y URL, con la nota y el aviso).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/grants.go` → `internal/source/bdns/` (client.go, parse.go, filter.go).
 - Fuente: EXT-BDNS · `infosubvenciones.es` API REST JSON (`/bdnstrans/api/convocatorias/busqueda?vpd=GE` y `/bdnstrans/api/convocatorias?numConv=…`) · caché 6 h.
