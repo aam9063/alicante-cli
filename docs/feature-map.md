@@ -322,7 +322,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports prices --json` (httptest con `testdata/dep-norma/`); `bin/alicante deportes precios` es la misma fila por la ruta anidada de §5.1.
 - Herramienta MCP: `sports_prices` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `instalaciones`, `cuenta`, `natacion` y `devoluciones`).
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «precios» cita la ordenanza como el CLI (título, referencia de publicación, aprobación y URL de la ordenanza), las bonificaciones con su porcentaje y si exigen empadronamiento, los bloques de la tabla de tarifas verbatim, la nota de `meta` y el `meta.notice`; sin bonificaciones ni tarifas dice «Sin bonificaciones ni tarifas que servir.»; no resume ni concluye elegibilidad (TUI-07B).
 - Buscable con `search`: sí (índice deportes: fechas y normas en caché).
 - Código: internal/app/sports_prices.go → internal/source/dep-web/ (norma.go).
 - Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/normativa/precio-publico-utilizacion-instalaciones-deportivas-municipales` y su PDF `…/ppinstadep.pdf` · caché 24 h.
@@ -338,7 +338,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports refund --json`; `bin/alicante deportes devoluciones` es la misma fila.
 - Herramienta MCP: `sports_refund` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · sin atajo de número (comparte la fila con `precios`).
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «devoluciones» cita el reglamento y la ordenanza con su referencia publicada, cada regla con su documento, artículo, texto literal y enlace, el trámite de devolución como handoff («lo presenta la persona») con su URL y la nota de `meta` y el `meta.notice`; sin reglas dice «Sin reglas de baja, devolución o anulación que servir.»; solo lectura, no presenta nada (TUI-07B).
 - Buscable con `search`: sí (índice deportes: normas en caché).
 - Código: internal/app/sports_prices.go (SportsRefund) → internal/source/dep-web/ (norma.go).
 - Fuente: SRC-DEP-WEB · `…/es/normativa/reglamento-uso-instalaciones-deportivas-municipales-del-ayuntamiento-alicante` + `…/202201/reglamento-instal-deport-municip.pdf`, y la ordenanza · caché 24 h.
@@ -885,7 +885,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports facilities --json` (un httptest con `testdata/dep-web/`); `bin/alicante deportes instalaciones` es el mismo comando por la ruta anidada de §5.1.
 - Herramienta MCP: `sports_facilities` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `cuenta`).
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «instalaciones» lista la guía con el encabezado del CLI y el recuento con singular, cada instalación con su tipo, dirección, horario publicado (incluidas las líneas de la noticia de horarios con su fecha de entrada en vigor y el enlace a la noticia) y los datos de reserva, la nota de `meta` y el `meta.notice`; sin instalaciones dice «Sin instalaciones con los filtros indicados.»; no calcula `open_now` ni inventa horario (TUI-07B).
 - Buscable con `search`: no todavía.
 - Código: internal/app/sports_facilities.go → internal/source/dep-web/.
 - Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/equipamientos/deportes` (la Guía, + 27 fichas y la noticia de horarios que las piscinas enlazan; una petición por recurso, 10 s entre peticiones) · caché 24 h.
@@ -901,7 +901,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_DEP_WEB=<servidor de capturas> bin/alicante sports account --json`; `bin/alicante deportes cuenta` es el mismo comando por la ruta anidada de §5.1.
 - Herramienta MCP: `sports_account` (readOnlyHint: true).
 - Grupo del índice: DEPORTES · sin atajo de número (la fila comparte la del índice con `instalaciones`).
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo DEPORTES → `enter` en «cuenta» muestra el handoff de la plataforma de gestiones («la entrada es tuya», nunca se abre), lo que permite, la exclusión de entidades, los puntos de tramitación con su recuento, la documentación y la regla de clubes, con la nota de `meta`; sin datos del alta dice «La ficha del trámite no publica los datos del alta.» (TUI-07B).
 - Buscable con `search`: no todavía.
 - Código: internal/app/sports_account.go → internal/source/dep-web/.
 - Fuente: SRC-DEP-WEB · `https://www.alicante.es/es/tramites/tramite-alta-como-usuario-registrado-concejalia-deportes` (una petición GET anónima) · caché 24 h.

@@ -71,6 +71,14 @@ func screenLoader(a *app.App) tui.Loader {
 			return trackMenu(ctx, a)
 		case "entidades":
 			return sportsEntitiesScreen(ctx, a)
+		case "instalaciones":
+			return sportsFacilitiesScreen(ctx, a)
+		case "cuenta":
+			return sportsAccountScreen(ctx, a)
+		case "precios":
+			return sportsPricesScreen(ctx, a)
+		case "devoluciones":
+			return sportsRefundScreen(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -1831,4 +1839,295 @@ func sportsEntitiesTitle(section string) string {
 		return "Subvenciones y ayudas"
 	}
 	return section
+}
+
+// sportsFacilitiesScreen lists the guide of municipal sports facilities
+// (DEP-03) with the shared limit: each facility with its published type,
+// address, schedule (the lines of the ficha and the structured hours of the
+// news) and the reservation facts, plus the meta note and the notice. The
+// source publishes no live open state, so the screen shows none: it renders
+// only what the use case returns (S4).
+func sportsFacilitiesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsFacilities(ctx, app.SportsFacilitiesQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Instalaciones"}, err
+	}
+	return sportsFacilitiesNode(res), nil
+}
+
+// sportsFacilitiesCount is the count phrase of the guide header with Spanish
+// agreement, the same words the CLI renders.
+func sportsFacilitiesCount(n int) string {
+	if n == 1 {
+		return "1 instalación"
+	}
+	return fmt.Sprintf("%d instalaciones", n)
+}
+
+// sportsFacilitiesNode renders one facilities answer the way the CLI
+// readable output does: the header with the count, each facility with its
+// type, address, schedule and reservation facts, the honest empty sentence,
+// the meta note and the notice. It is factored out so the empty state and
+// the notice stay testable.
+func sportsFacilitiesNode(res app.SportsFacilitiesResult) tui.Node {
+	n := tui.Node{
+		Title: "Instalaciones deportivas · " + sportsFacilitiesCount(len(res.Facilities)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Facilities) == 0 {
+		n.Lines = append(n.Lines, "Sin instalaciones con los filtros indicados.")
+	}
+	for i, f := range res.Facilities {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s", i+1, oneLine(f.Name)))
+		n.Lines = append(n.Lines, "Tipo: "+oneLine(sportsTextOf(f.KindPath)))
+		n.Lines = append(n.Lines, "Dirección: "+oneLine(sportsTextOf(f.Address)))
+		n.Lines = append(n.Lines, sportsFacilitySchedule(f)...)
+		n.Lines = append(n.Lines, sportsFacilityReservation(f)...)
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsFacilitySchedule renders the published schedule of one facility the
+// way the CLI does: the lines of the ficha, the structured entries of the
+// hours news with their effective date and space, and the link to the news.
+// A ficha that publishes none says so instead of inventing one (P-04).
+func sportsFacilitySchedule(f app.SportsFacility) []string {
+	if len(f.Schedule) == 0 && f.ScheduleURL == nil && len(f.Hours) == 0 {
+		return []string{"Horario: la ficha no publica horario"}
+	}
+	var lines []string
+	for _, line := range f.Schedule {
+		lines = append(lines, "Horario: "+oneLine(line))
+	}
+	for _, e := range f.Hours {
+		line := oneLine(e.Raw)
+		if e.EffectiveDate != nil {
+			line += " (desde el " + *e.EffectiveDate + ")"
+		}
+		if e.Space != nil {
+			line += " — " + oneLine(*e.Space)
+		}
+		lines = append(lines, "Horario: "+line)
+	}
+	if f.ScheduleURL != nil {
+		lines = append(lines, "Horario publicado en: "+*f.ScheduleURL)
+	}
+	return lines
+}
+
+// sportsFacilityReservation renders the reservation facts of one facility
+// the way the CLI does: the online answer and the sentence of the ficha. A
+// ficha that says nothing about reservations renders nothing.
+func sportsFacilityReservation(f app.SportsFacility) []string {
+	if f.ReservableOnline == nil && f.ReservationText == nil {
+		return nil
+	}
+	answer := "La ficha no dice si se reserva en línea"
+	switch {
+	case f.ReservableOnline != nil && *f.ReservableOnline:
+		answer = "La ficha habla de reserva en línea"
+	case f.ReservableOnline != nil:
+		answer = "La ficha no ofrece reserva en línea: la reserva va por las oficinas"
+	}
+	lines := []string{"Reserva: " + answer}
+	if f.ReservationText != nil {
+		lines = append(lines, "Reserva: "+oneLine(*f.ReservationText))
+	}
+	return lines
+}
+
+// sportsAccountScreen renders the sign-up trámite of the registered user
+// of the Concejalía de Deportes (DEP-03) as the CLI does: the platform
+// handoff, what it allows, the entities exclusion, the in-person points,
+// the documentation and the clubs rule. The platform is a handoff: the
+// screen never opens, reads or writes it (AGENTS.md §5.1).
+func sportsAccountScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsAccount(ctx, app.SportsAccountQuery{})
+	if err != nil {
+		return tui.Node{Title: "Cuenta"}, err
+	}
+	return sportsAccountNode(res), nil
+}
+
+// sportsAccountNode renders one account answer the way the CLI readable
+// output does, with the meta note and the notice when the use case sets
+// one. An answer with no published facts says so honestly instead of
+// showing an empty platform line.
+func sportsAccountNode(res app.SportsAccountResult) tui.Node {
+	acc := res.Account
+	n := tui.Node{
+		Title: "Alta como persona usuaria de la Concejalía de Deportes",
+		Note:  metaNote(res.Meta),
+	}
+	if acc.PlatformURL == "" && len(acc.Allows) == 0 && acc.EntitiesExcluded == nil &&
+		len(acc.Points) == 0 && len(acc.Documentation) == 0 && acc.ClubsNote == nil {
+		n.Lines = append(n.Lines, "La ficha del trámite no publica los datos del alta.")
+	} else {
+		n.Lines = append(n.Lines, "Plataforma de gestiones (la entrada es tuya): "+acc.PlatformURL)
+		if len(acc.Allows) > 0 {
+			n.Lines = append(n.Lines, "", "La plataforma permite:")
+			for _, allows := range acc.Allows {
+				n.Lines = append(n.Lines, "  "+oneLine(allows))
+			}
+		}
+		if acc.EntitiesExcluded != nil {
+			n.Lines = append(n.Lines, "", oneLine(*acc.EntitiesExcluded))
+		}
+		if len(acc.Points) > 0 {
+			n.Lines = append(n.Lines, "", fmt.Sprintf("Puntos de tramitación (el alta se hace en persona): %d", len(acc.Points)))
+			for _, point := range acc.Points {
+				n.Lines = append(n.Lines, "  "+oneLine(point))
+			}
+		}
+		if len(acc.Documentation) > 0 {
+			n.Lines = append(n.Lines, "", "Documentación a presentar:")
+			for _, doc := range acc.Documentation {
+				n.Lines = append(n.Lines, "  "+oneLine(doc))
+			}
+		}
+		if acc.ClubsNote != nil {
+			n.Lines = append(n.Lines, "", "Clubes y entidades: "+oneLine(*acc.ClubsNote))
+		}
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsPricesScreen cites the price ordinance of the sports facilities
+// (DEP-04) article by article, as the CLI does: the identity and its
+// references, the bonifications with their percentage and empadronamiento
+// and the tariff blocks verbatim. Nothing is summarised and no eligibility
+// is concluded (S4).
+func sportsPricesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsPrices(ctx, app.SportsPricesQuery{})
+	if err != nil {
+		return tui.Node{Title: "Precios"}, err
+	}
+	return sportsPricesNode(res), nil
+}
+
+// sportsPricesNode renders one prices answer the way the CLI readable
+// output does, with the honest empty sentence when the ordinance publishes
+// no bonifications nor tariff blocks, the meta note and the notice.
+func sportsPricesNode(res app.SportsPricesResult) tui.Node {
+	it := res.Item
+	title := oneLine(it.Norm.Title)
+	if title == "" {
+		title = "Precios"
+	}
+	n := tui.Node{Title: title, Note: metaNote(res.Meta)}
+	if it.Norm.Published != nil {
+		n.Lines = append(n.Lines, "Referencia: "+*it.Norm.Published)
+	}
+	if it.Norm.Approved != nil {
+		n.Lines = append(n.Lines, "Aprobación: "+*it.Norm.Approved)
+	}
+	if it.Norm.PageURL != "" {
+		n.Lines = append(n.Lines, it.Norm.PageURL)
+	}
+	if len(it.Bonifications) > 0 {
+		n.Lines = append(n.Lines, "", "Bonificaciones:")
+		for _, b := range it.Bonifications {
+			pct := ""
+			if b.Percent != nil {
+				pct = fmt.Sprintf("%d %% · ", *b.Percent)
+			}
+			tag := ""
+			if b.RequiresTown {
+				tag = " (exige empadronamiento)"
+			}
+			n.Lines = append(n.Lines, "  "+pct+oneLine(b.Text)+tag)
+		}
+	}
+	if len(it.Tariff) > 0 {
+		n.Lines = append(n.Lines, "", "Tarifas:")
+		for _, b := range it.Tariff {
+			n.Lines = append(n.Lines, "  "+oneLine(b.Heading), "    "+oneLine(b.Text))
+		}
+	}
+	if len(it.Bonifications) == 0 && len(it.Tariff) == 0 {
+		n.Lines = append(n.Lines, "", "Sin bonificaciones ni tarifas que servir.")
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsRefundScreen cites the rules of low, refund and cancellation of the
+// use regulation and the ordinance (DEP-04), each with its document, its
+// article, its literal text and its link, and the refund trámite as a
+// handoff: the person files it, the screen presents nothing.
+func sportsRefundScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.SportsRefund(ctx, app.SportsRefundQuery{})
+	if err != nil {
+		return tui.Node{Title: "Devoluciones"}, err
+	}
+	return sportsRefundNode(res), nil
+}
+
+// sportsRefundNode renders one refund answer the way the CLI readable
+// output does: the identity of both norms, each rule cited verbatim with
+// its link, the honest empty sentence when no rule is served, the trámite
+// handoff, the meta note and the notice.
+func sportsRefundNode(res app.SportsRefundResult) tui.Node {
+	it := res.Item
+	n := tui.Node{
+		Title: "Devoluciones, bajas y anulación de reservas",
+		Note:  metaNote(res.Meta),
+	}
+	if it.Reglamento.Title != "" {
+		n.Lines = append(n.Lines, fmt.Sprintf("Reglamento: %s (%s)", oneLine(it.Reglamento.Title), sportsTextOf(it.Reglamento.Published)))
+	}
+	if it.Ordenanza.Title != "" {
+		n.Lines = append(n.Lines, fmt.Sprintf("Ordenanza: %s (%s)", oneLine(it.Ordenanza.Title), sportsTextOf(it.Ordenanza.Published)))
+	}
+	if len(it.Rules) == 0 {
+		n.Lines = append(n.Lines, "", "Sin reglas de baja, devolución o anulación que servir.")
+	}
+	for _, r := range it.Rules {
+		n.Lines = append(n.Lines,
+			"",
+			fmt.Sprintf("%s · artículo %s", r.Document, r.Article),
+			"  "+oneLine(r.Text),
+			"  "+r.URL,
+		)
+	}
+	if it.Tramite != "" {
+		n.Lines = append(n.Lines, "", "Trámite de devolución (handoff, lo presenta la persona): "+it.Tramite)
+	}
+	if res.Meta.Notice != nil {
+		if len(n.Lines) > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, *res.Meta.Notice)
+	}
+	return n
+}
+
+// sportsTextOf is the readable text of an optional field: a nil stays
+// empty, so the screen never prints «null» or «<nil>» where the source
+// publishes nothing (the same words the CLI renders).
+func sportsTextOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

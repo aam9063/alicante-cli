@@ -2045,10 +2045,16 @@ func TestViviendaCallAndPromotionHelpersRenderTheUntestedBranches(t *testing.T) 
 
 // ---------- deportes (TUI-07) ----------
 
-// fakeSports feeds the dep-web sports use cases (DEP-01, DEP-02, DEP-06,
-// DEP-09) and records the queries each fetch receives. It implements
-// app.SportsSource; no test touches the network.
+// fakeSports feeds the dep-web sports use cases (DEP-01, DEP-02, DEP-03,
+// DEP-04, DEP-06, DEP-09) and records the queries each fetch receives. It
+// implements app.SportsSource; no test touches the network.
 type fakeSports struct {
+	guide            depweb.Guide
+	fichas           map[string]depweb.Ficha
+	hoursNews        depweb.HoursNews
+	account          depweb.Account
+	pricesNorm       depweb.PricesNorm
+	refundNorm       depweb.RefundNorm
 	activities       depweb.ActivitiesCalendar
 	tramites         depweb.TramitesCalendar
 	courses          depweb.CoursesCatalog
@@ -2060,6 +2066,12 @@ type fakeSports struct {
 	bases            depweb.BasesReservas
 	hub              depweb.SubvencionesHub
 
+	guideErr      error
+	facilityErr   error
+	hoursErr      error
+	accountErr    error
+	pricesErr     error
+	refundErr     error
 	activitiesErr error
 	tramitesErr   error
 	coursesErr    error
@@ -2069,6 +2081,12 @@ type fakeSports struct {
 	hubErr        error
 	rowsErr       error
 
+	guideQ      []depweb.Query
+	facilityQ   []depweb.FichaQuery
+	hoursQ      []depweb.Query
+	accountQ    []depweb.Query
+	pricesQ     []depweb.Query
+	refundQ     []depweb.Query
 	activitiesQ []depweb.Query
 	tramitesQ   []depweb.Query
 	coursesQ    []depweb.Query
@@ -2079,20 +2097,36 @@ type fakeSports struct {
 	hubQ        []depweb.Query
 }
 
-func (f *fakeSports) FetchGuide(context.Context, depweb.Query) (depweb.Guide, error) {
-	return depweb.Guide{}, nil
+func (f *fakeSports) FetchGuide(_ context.Context, q depweb.Query) (depweb.Guide, error) {
+	f.guideQ = append(f.guideQ, q)
+	if f.guideErr != nil {
+		return depweb.Guide{}, f.guideErr
+	}
+	return f.guide, nil
 }
 
-func (f *fakeSports) FetchFicha(context.Context, depweb.FichaQuery) (depweb.Ficha, error) {
-	return depweb.Ficha{}, nil
+func (f *fakeSports) FetchFicha(_ context.Context, q depweb.FichaQuery) (depweb.Ficha, error) {
+	f.facilityQ = append(f.facilityQ, q)
+	if f.facilityErr != nil {
+		return depweb.Ficha{}, f.facilityErr
+	}
+	return f.fichas[q.Slug], nil
 }
 
-func (f *fakeSports) FetchHoursNews(context.Context, depweb.Query) (depweb.HoursNews, error) {
-	return depweb.HoursNews{}, nil
+func (f *fakeSports) FetchHoursNews(_ context.Context, q depweb.Query) (depweb.HoursNews, error) {
+	f.hoursQ = append(f.hoursQ, q)
+	if f.hoursErr != nil {
+		return depweb.HoursNews{}, f.hoursErr
+	}
+	return f.hoursNews, nil
 }
 
-func (f *fakeSports) FetchAccount(context.Context, depweb.Query) (depweb.Account, error) {
-	return depweb.Account{}, nil
+func (f *fakeSports) FetchAccount(_ context.Context, q depweb.Query) (depweb.Account, error) {
+	f.accountQ = append(f.accountQ, q)
+	if f.accountErr != nil {
+		return depweb.Account{}, f.accountErr
+	}
+	return f.account, nil
 }
 
 func (f *fakeSports) FetchTrackFicha(_ context.Context, q depweb.Query) (depweb.TrackFicha, error) {
@@ -2140,12 +2174,20 @@ func (f *fakeSports) FetchCoursesCatalog(_ context.Context, q depweb.Query) (dep
 	return f.courses, nil
 }
 
-func (f *fakeSports) FetchPricesNorm(context.Context, depweb.Query) (depweb.PricesNorm, error) {
-	return depweb.PricesNorm{}, nil
+func (f *fakeSports) FetchPricesNorm(_ context.Context, q depweb.Query) (depweb.PricesNorm, error) {
+	f.pricesQ = append(f.pricesQ, q)
+	if f.pricesErr != nil {
+		return depweb.PricesNorm{}, f.pricesErr
+	}
+	return f.pricesNorm, nil
 }
 
-func (f *fakeSports) FetchRefundNorm(context.Context, depweb.Query) (depweb.RefundNorm, error) {
-	return depweb.RefundNorm{}, nil
+func (f *fakeSports) FetchRefundNorm(_ context.Context, q depweb.Query) (depweb.RefundNorm, error) {
+	f.refundQ = append(f.refundQ, q)
+	if f.refundErr != nil {
+		return depweb.RefundNorm{}, f.refundErr
+	}
+	return f.refundNorm, nil
 }
 
 func (f *fakeSports) FetchBasesReservas(_ context.Context, q depweb.Query) (depweb.BasesReservas, error) {
@@ -2913,5 +2955,531 @@ func TestEntidadesScreenPropagatesErrors(t *testing.T) {
 	}
 	if node.Title != "Entidades" {
 		t.Errorf("error title = %q, want %q", node.Title, "Entidades")
+	}
+}
+
+// ---------- deportes (TUI-07B) ----------
+
+// sportsBoolPtr and sportsIntPtr build the optional fields the dep-web
+// captures publish, for the fixtures of the screens below.
+func sportsBoolPtr(v bool) *bool { return &v }
+func sportsIntPtr(v int) *int    { return &v }
+func strPtr(v string) *string    { return &v }
+
+// sportsFacilitiesFake is the guide of facilities in miniature: a pool
+// whose ficha links the hours news and speaks of online reservation, and a
+// pavilion with neither schedule nor reservation facts.
+func sportsFacilitiesFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	return &fakeSports{
+		guide: depweb.Guide{
+			Entries: []depweb.GuideEntry{
+				{Slug: "piscina-municipal-monte-tossal", Title: "Piscina Municipal Monte Tossal"},
+				{Slug: "pabellon-municipal-san-blas", Title: "Pabellón Municipal San Blas"},
+			},
+			SourceURL:   depweb.GuideURL,
+			RetrievedAt: ret,
+		},
+		fichas: map[string]depweb.Ficha{
+			"piscina-municipal-monte-tossal": {
+				Slug:             "piscina-municipal-monte-tossal",
+				Title:            "Piscina Municipal Monte Tossal",
+				Kind:             "Piscinas",
+				KindPath:         "Instalaciones deportivas › Piscinas",
+				Address:          "Calle Foguerer Romeu Zarandieta, 2",
+				Schedule:         []string{"Lunes a viernes: 8:00 a 22:00"},
+				ScheduleURL:      "https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4",
+				ReservableOnline: sportsBoolPtr(true),
+				ReservationText:  "Reserva en línea en la plataforma de gestiones.",
+				RetrievedAt:      ret,
+			},
+			"pabellon-municipal-san-blas": {
+				Slug:        "pabellon-municipal-san-blas",
+				Title:       "Pabellón Municipal San Blas",
+				Kind:        "Pabellones",
+				KindPath:    "Instalaciones deportivas › Pabellones",
+				Address:     "Avenida de la Universidad, 1",
+				RetrievedAt: ret,
+			},
+		},
+		hoursNews: depweb.HoursNews{
+			Entries: []depweb.HoursEntry{{
+				Facility:      "PISCINA MUNICIPAL MONTE TOSSAL",
+				Space:         "PISCINA INTERIOR",
+				Days:          "Lunes a viernes",
+				Ranges:        []string{"08:00-22:00"},
+				Raw:           "Lunes a viernes: 08:00-22:00",
+				EffectiveDate: "2026-06-01",
+			}},
+			RetrievedAt: ret,
+		},
+	}
+}
+
+// sportsAccountFake is the sign-up trámite in miniature: the platform
+// handoff, what it allows, the entities exclusion, two in-person points,
+// the documentation and the clubs rule.
+func sportsAccountFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	return &fakeSports{account: depweb.Account{
+		PlatformURL:      "https://w2.alicante.es/ciudadano/",
+		Allows:           []string{"Inscripción en actividades y cursos deportivos.", "Reserva de instalaciones deportivas."},
+		EntitiesExcluded: "La aplicación no está habilitada para entidades deportivas.",
+		Points:           []string{"Oficina Central de la Concejalía de Deportes.", "Centro de Deportes Monte Tossal."},
+		Documentation:    []string{"Persona adulta: DNI o NIE.", "Menor: documento del padre, madre o tutor y acreditación de filiación."},
+		ClubsNote:        "Los clubes y entidades deben dirigirse a las oficinas centrales.",
+		SourceURL:        depweb.AccountURL,
+		RetrievedAt:      ret,
+	}}
+}
+
+// sportsPricesFake is the price ordinance in miniature: its identity, two
+// bonifications (one with percentage and empadronamiento, one without
+// either) and one tariff block.
+func sportsPricesFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	return &fakeSports{pricesNorm: depweb.PricesNorm{
+		Identity: depweb.NormaIdentity{
+			Title:     "Ordenanza reguladora del precio público por utilización de instalaciones deportivas municipales",
+			Approved:  "Pleno de 30 de octubre de 2025",
+			Published: "BOP nº 233, de 4 de diciembre de 2025",
+			PageURL:   depweb.OrdenanzaPageURL,
+			PDFURL:    depweb.OrdenanzaPDFURL,
+		},
+		Bonifications: []depweb.NormaBonification{
+			{Text: "Personas empadronadas en Alicante: 50 % de descuento.", Percent: sportsIntPtr(50), RequiresTown: true},
+			{Text: "Personas con licencia federativa por club."},
+		},
+		Tariff:      []depweb.NormaTariffBlock{{Heading: "I. Pista de atletismo", Text: "Entrada de un uso: 2,50 €."}},
+		RetrievedAt: ret,
+	}}
+}
+
+// sportsRefundFake is the refund regime in miniature: the identity of both
+// norms and one rule of each, cited article by article.
+func sportsRefundFake() *fakeSports {
+	ret := sportsScreenRetrieved()
+	return &fakeSports{refundNorm: depweb.RefundNorm{
+		Ordenanza: depweb.NormaIdentity{
+			Title:     "Ordenanza reguladora del precio público por utilización de instalaciones deportivas municipales",
+			Published: "BOP nº 233, de 4 de diciembre de 2025",
+			PageURL:   depweb.OrdenanzaPageURL,
+			PDFURL:    depweb.OrdenanzaPDFURL,
+		},
+		Reglamento: depweb.NormaIdentity{
+			Title:     "Reglamento de uso de las instalaciones deportivas municipales",
+			Published: "BOP nº 20, de 31 de enero de 2022",
+			PageURL:   depweb.ReglamentoPageURL,
+			PDFURL:    depweb.ReglamentoPDFURL,
+		},
+		Rules: []depweb.RefundRule{
+			{Document: "reglamento", Article: "12", Text: "La baja se solicita antes del inicio de la actividad.", URL: depweb.ReglamentoPDFURL},
+			{Document: "ordenanza", Article: "C.1", Text: "Devolución del precio público cuando no se presta el servicio.", URL: depweb.OrdenanzaPDFURL},
+		},
+		RetrievedAt: ret,
+	}}
+}
+
+// TestInstalacionesScreenListsTheFacilities: the row `instalaciones`
+// renders the CLI facts of the guide — count, name, type, address, the
+// published schedule, the structured hours of the news with their effective
+// date and the reservation facts — with the meta note; the facilities are
+// leaves of the listing.
+func TestInstalacionesScreenListsTheFacilities(t *testing.T) {
+	fake := sportsFacilitiesFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "instalaciones")
+	if err != nil {
+		t.Fatalf("loading instalaciones: %v", err)
+	}
+	if node.Title != "Instalaciones deportivas · 2 instalaciones" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.guideQ) != 1 {
+		t.Errorf("guide queries = %d, want one polite fetch", len(fake.guideQ))
+	}
+	if len(fake.facilityQ) != 2 {
+		t.Errorf("ficha queries = %d, want one per guide row", len(fake.facilityQ))
+	}
+	if len(fake.hoursQ) != 1 {
+		t.Errorf("hours news queries = %d, want one polite fetch", len(fake.hoursQ))
+	}
+	for _, want := range []string{
+		"1  Piscina Municipal Monte Tossal",
+		"Tipo: Instalaciones deportivas › Piscinas",
+		"Dirección: Calle Foguerer Romeu Zarandieta, 2",
+		"Horario: Lunes a viernes: 8:00 a 22:00",
+		"Horario: Lunes a viernes: 08:00-22:00 (desde el 2026-06-01) — PISCINA INTERIOR",
+		"Horario publicado en: https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4",
+		"Reserva: La ficha habla de reserva en línea",
+		"Reserva: Reserva en línea en la plataforma de gestiones.",
+		"2  Pabellón Municipal San Blas",
+		"Tipo: Instalaciones deportivas › Pabellones",
+		"Dirección: Avenida de la Universidad, 1",
+		"Horario: la ficha no publica horario",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the facilities screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the guide rendered as lines", len(node.Items))
+	}
+	if strings.Contains(nodeText(node), "Reserva: La ficha no dice si se reserva en línea") {
+		t.Errorf("a ficha with no reservation facts rendered a reservation line: %q", nodeText(node))
+	}
+}
+
+// TestInstalacionesScreenCapsTheListAtListLimit: the screen asks for the
+// guide with the shared limit, so the listing never shows more facilities
+// than listLimit.
+func TestInstalacionesScreenCapsTheListAtListLimit(t *testing.T) {
+	ret := sportsScreenRetrieved()
+	fake := &fakeSports{fichas: map[string]depweb.Ficha{}}
+	fake.guide.RetrievedAt = ret
+	for i := 0; i < listLimit+5; i++ {
+		slug := fmt.Sprintf("instalacion-%d", i)
+		fake.guide.Entries = append(fake.guide.Entries, depweb.GuideEntry{Slug: slug, Title: fmt.Sprintf("Instalación %d", i)})
+		fake.fichas[slug] = depweb.Ficha{Slug: slug, Title: fmt.Sprintf("Instalación %d", i), RetrievedAt: ret}
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "instalaciones")
+	if err != nil {
+		t.Fatalf("loading instalaciones: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Instalaciones deportivas · %d instalaciones", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if !hasLine(node.Lines, fmt.Sprintf("%d  Instalación %d", listLimit, listLimit-1)) {
+		t.Errorf("the facilities screen lost the last facility kept under the limit:\n%q", node.Lines)
+	}
+	if hasLine(node.Lines, fmt.Sprintf("%d  Instalación %d", listLimit+1, listLimit)) {
+		t.Errorf("the facilities screen served a facility past the limit:\n%q", node.Lines)
+	}
+}
+
+// TestInstalacionesScreenEmptyState: an empty guide says so honestly and
+// keeps the meta note; the notice renders when the use case carries one.
+func TestInstalacionesScreenEmptyState(t *testing.T) {
+	fake := &fakeSports{guide: depweb.Guide{RetrievedAt: sportsScreenRetrieved(), SourceURL: depweb.GuideURL}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+	node, err := loadKey(t, a, "instalaciones")
+	if err != nil {
+		t.Fatalf("loading instalaciones: %v", err)
+	}
+	if node.Title != "Instalaciones deportivas · 0 instalaciones" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin instalaciones con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+
+	notice := "La fuente no publica el estado de apertura en vivo de las instalaciones"
+	withNotice := sportsFacilitiesNode(app.SportsFacilitiesResult{
+		Meta: output.Meta{Source: "SRC-DEP-WEB", Notice: &notice},
+	})
+	if !hasLine(withNotice.Lines, notice) {
+		t.Errorf("the facilities screen lost the notice of the use case:\n%q", withNotice.Lines)
+	}
+}
+
+// TestInstalacionesScreenReservationBranchWithoutOnlineBooking: a ficha that
+// says the reservation goes through the offices renders that answer, the
+// same words the CLI prints.
+func TestInstalacionesScreenReservationBranchWithoutOnlineBooking(t *testing.T) {
+	node := sportsFacilitiesNode(app.SportsFacilitiesResult{
+		Facilities: []app.SportsFacility{{
+			Name:             "Pabellón de prueba",
+			ReservableOnline: sportsBoolPtr(false),
+			ScheduleURL:      strPtr("https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4"),
+		}},
+	})
+	for _, want := range []string{
+		"Reserva: La ficha no ofrece reserva en línea: la reserva va por las oficinas",
+		"Horario publicado en: https://www.alicante.es/es/noticias/horario-bano-libre-piscinas-municipales-4",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the facilities screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+}
+
+// TestInstalacionesScreenPropagatesErrors: a failing guide, ficha and hours
+// news answer with the error of the use case.
+func TestInstalacionesScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("facilities boom")
+	failingHours := sportsFacilitiesFake()
+	failingHours.hoursErr = boom
+	cases := []struct {
+		name string
+		fake *fakeSports
+	}{
+		{"guide", &fakeSports{guideErr: boom}},
+		{"ficha", &fakeSports{guide: sportsFacilitiesFake().guide, facilityErr: boom}},
+		{"hours", failingHours},
+	}
+	for _, tc := range cases {
+		a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(tc.fake))
+		node, err := loadKey(t, a, "instalaciones")
+		if !errors.Is(err, boom) {
+			t.Errorf("%s: error = %v, want %v", tc.name, err, boom)
+		}
+		if node.Title != "Instalaciones" {
+			t.Errorf("%s: error title = %q, want %q", tc.name, node.Title, "Instalaciones")
+		}
+	}
+}
+
+// TestCuentaScreenRendersTheSignupHandoff: the row `cuenta` renders the
+// platform handoff (never opened here), what it allows, the entities
+// exclusion, the in-person points with their count, the documentation and
+// the clubs rule, with the meta note; the screen is a leaf.
+func TestCuentaScreenRendersTheSignupHandoff(t *testing.T) {
+	fake := sportsAccountFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "cuenta")
+	if err != nil {
+		t.Fatalf("loading cuenta: %v", err)
+	}
+	if node.Title != "Alta como persona usuaria de la Concejalía de Deportes" {
+		t.Errorf("title = %q, want the CLI heading", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.accountQ) != 1 {
+		t.Errorf("account queries = %d, want one polite fetch", len(fake.accountQ))
+	}
+	for _, want := range []string{
+		"Plataforma de gestiones (la entrada es tuya): https://w2.alicante.es/ciudadano/",
+		"La plataforma permite:",
+		"  Inscripción en actividades y cursos deportivos.",
+		"  Reserva de instalaciones deportivas.",
+		"La aplicación no está habilitada para entidades deportivas.",
+		"Puntos de tramitación (el alta se hace en persona): 2",
+		"  Oficina Central de la Concejalía de Deportes.",
+		"  Centro de Deportes Monte Tossal.",
+		"Documentación a presentar:",
+		"  Persona adulta: DNI o NIE.",
+		"  Menor: documento del padre, madre o tutor y acreditación de filiación.",
+		"Clubes y entidades: Los clubes y entidades deben dirigirse a las oficinas centrales.",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the account screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the account rendered as lines", len(node.Items))
+	}
+}
+
+// TestCuentaScreenEmptyState: an account answer with no published facts
+// says so honestly and keeps the meta note.
+func TestCuentaScreenEmptyState(t *testing.T) {
+	fake := &fakeSports{account: depweb.Account{RetrievedAt: sportsScreenRetrieved(), SourceURL: depweb.AccountURL}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+	node, err := loadKey(t, a, "cuenta")
+	if err != nil {
+		t.Fatalf("loading cuenta: %v", err)
+	}
+	if node.Title != "Alta como persona usuaria de la Concejalía de Deportes" {
+		t.Errorf("title = %q, want the CLI heading", node.Title)
+	}
+	if !hasLine(node.Lines, "La ficha del trámite no publica los datos del alta.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+}
+
+// TestCuentaScreenNoticeRenders: an account answer with Meta.Notice set
+// renders the notice line after the body, as the facilities screen does.
+func TestCuentaScreenNoticeRenders(t *testing.T) {
+	notice := "La plataforma es un handoff: la pantalla no la abre ni la lee"
+	node := sportsAccountNode(app.SportsAccountResult{
+		Meta: output.Meta{Source: "SRC-DEP-WEB", Notice: &notice},
+	})
+	if !hasLine(node.Lines, notice) {
+		t.Errorf("the account screen lost the notice of the use case:\n%q", node.Lines)
+	}
+}
+
+// TestCuentaScreenPropagatesErrors: a failing trámite sheet answers with the
+// error of the use case.
+func TestCuentaScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("account boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(&fakeSports{accountErr: boom}))
+	node, err := loadKey(t, a, "cuenta")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Cuenta" {
+		t.Errorf("error title = %q, want %q", node.Title, "Cuenta")
+	}
+}
+
+// TestPreciosScreenCitesTheOrdinance: the row `precios` cites the ordinance
+// verbatim — identity and references, the bonifications with percentage and
+// empadronamiento, the tariff blocks — with the meta note and the notice of
+// the use case, and concludes no eligibility.
+func TestPreciosScreenCitesTheOrdinance(t *testing.T) {
+	fake := sportsPricesFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "precios")
+	if err != nil {
+		t.Fatalf("loading precios: %v", err)
+	}
+	if node.Title != "Ordenanza reguladora del precio público por utilización de instalaciones deportivas municipales" {
+		t.Errorf("title = %q, want the title of the ordinance", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.pricesQ) != 1 {
+		t.Errorf("prices queries = %d, want one polite fetch", len(fake.pricesQ))
+	}
+	for _, want := range []string{
+		"Referencia: BOP nº 233, de 4 de diciembre de 2025",
+		"Aprobación: Pleno de 30 de octubre de 2025",
+		depweb.OrdenanzaPageURL,
+		"Bonificaciones:",
+		"  50 % · Personas empadronadas en Alicante: 50 % de descuento. (exige empadronamiento)",
+		"  Personas con licencia federativa por club.",
+		"Tarifas:",
+		"  I. Pista de atletismo",
+		"    Entrada de un uso: 2,50 €.",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the prices screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the ordinance cited as lines", len(node.Items))
+	}
+	if !strings.Contains(nodeText(node), "Los precios y las bonificaciones se citan de la ordenanza del precio público vigente") {
+		t.Errorf("the prices screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestPreciosScreenEmptyState: an ordinance with no bonifications nor
+// tariff blocks says so honestly and keeps the notice.
+func TestPreciosScreenEmptyState(t *testing.T) {
+	fake := &fakeSports{pricesNorm: depweb.PricesNorm{RetrievedAt: sportsScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+	node, err := loadKey(t, a, "precios")
+	if err != nil {
+		t.Fatalf("loading precios: %v", err)
+	}
+	if node.Title != "Precios" {
+		t.Errorf("title = %q, want the fallback title when the norm names none", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin bonificaciones ni tarifas que servir.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "Los precios y las bonificaciones se citan de la ordenanza") {
+		t.Errorf("the empty prices screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestPreciosScreenPropagatesErrors: a failing ordinance answers with the
+// error of the use case.
+func TestPreciosScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("prices boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(&fakeSports{pricesErr: boom}))
+	node, err := loadKey(t, a, "precios")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Precios" {
+		t.Errorf("error title = %q, want %q", node.Title, "Precios")
+	}
+}
+
+// TestDevolucionesScreenCitesTheRefundRules: the row `devoluciones` cites
+// both norms, each rule with its document, article, literal text and link,
+// and the refund trámite as a handoff, with the meta note and the notice;
+// the screen presents nothing and is a leaf.
+func TestDevolucionesScreenCitesTheRefundRules(t *testing.T) {
+	fake := sportsRefundFake()
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+
+	node, err := loadKey(t, a, "devoluciones")
+	if err != nil {
+		t.Fatalf("loading devoluciones: %v", err)
+	}
+	if node.Title != "Devoluciones, bajas y anulación de reservas" {
+		t.Errorf("title = %q, want the CLI heading", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-DEP-WEB") || !strings.Contains(node.Note, "leído: 2026-12-15T10:00:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.refundQ) != 1 {
+		t.Errorf("refund queries = %d, want one polite fetch", len(fake.refundQ))
+	}
+	for _, want := range []string{
+		"Reglamento: Reglamento de uso de las instalaciones deportivas municipales (BOP nº 20, de 31 de enero de 2022)",
+		"Ordenanza: Ordenanza reguladora del precio público por utilización de instalaciones deportivas municipales (BOP nº 233, de 4 de diciembre de 2025)",
+		"reglamento · artículo 12",
+		"  La baja se solicita antes del inicio de la actividad.",
+		"  " + depweb.ReglamentoPDFURL,
+		"ordenanza · artículo C.1",
+		"  Devolución del precio público cuando no se presta el servicio.",
+		"  " + depweb.OrdenanzaPDFURL,
+		"Trámite de devolución (handoff, lo presenta la persona): " + depweb.RefundTramiteURL,
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the refund screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the rules rendered as lines", len(node.Items))
+	}
+	if !strings.Contains(nodeText(node), "Las reglas de baja, devolución y anulación se citan del reglamento de uso y de la ordenanza") {
+		t.Errorf("the refund screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestDevolucionesScreenEmptyState: a refund answer with no rules says so
+// honestly and keeps the notice.
+func TestDevolucionesScreenEmptyState(t *testing.T) {
+	fake := &fakeSports{refundNorm: depweb.RefundNorm{RetrievedAt: sportsScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(fake))
+	node, err := loadKey(t, a, "devoluciones")
+	if err != nil {
+		t.Fatalf("loading devoluciones: %v", err)
+	}
+	if node.Title != "Devoluciones, bajas y anulación de reservas" {
+		t.Errorf("title = %q, want the CLI heading", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin reglas de baja, devolución o anulación que servir.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "Las reglas de baja, devolución y anulación se citan del reglamento de uso y de la ordenanza") {
+		t.Errorf("the empty refund screen lost the notice: %q", nodeText(node))
+	}
+}
+
+// TestDevolucionesScreenPropagatesErrors: a failing refund regime answers
+// with the error of the use case.
+func TestDevolucionesScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("refund boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSportsSource(&fakeSports{refundErr: boom}))
+	node, err := loadKey(t, a, "devoluciones")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Devoluciones" {
+		t.Errorf("error title = %q, want %q", node.Title, "Devoluciones")
 	}
 }
