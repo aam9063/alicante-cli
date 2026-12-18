@@ -35,13 +35,12 @@ builds:
 # scripts/install.sh only has to deal with one name form: the tag.
 archives:
   - id: alicante
-    # `format` (not `formats`) so any GoReleaser 2.x accepts it; `formats`
-    # replaced it in 2.4 and `format` still works there with a deprecation
-    # notice.
-    format: tar.gz
+    # `formats` (the list form) is the current GoReleaser 2.x syntax;
+    # `format` is deprecated and `goreleaser check` flags it.
+    formats: [tar.gz]
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
     name_template: "{{ .ProjectName }}_{{ .Tag }}_{{ .Os }}_{{ .Arch }}"
     files:
       - README.md
