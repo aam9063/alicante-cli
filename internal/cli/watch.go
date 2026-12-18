@@ -64,8 +64,12 @@ Los tipos y sus intervalos mínimos (la tabla de §5.3):
   council      6 h      · orden del día del próximo pleno
   contracts    6 h      · licitaciones (asunto texto)
   taxes        1 día    · periodos voluntarios (recordatorio local)
-  ecopoint     1 día    · (fuente pendiente, DIA-01)
-  water        6 h      · (fuente pendiente, DIA-04)
+  ecopoint     1 día    · ecoparque y ecopuntos de la página municipal
+                             (asunto texto; el calendario semanal de la
+                             concesionaria es un PDF imagen y no se vigila)
+  water        6 h      · sin sonda: la concesionaria no publica una
+                             lista de cortes (la página es solo handoff:
+                             mapa y teléfono, DIA-04)
   service-online  7 días   · una consulta por vigilancia: el asunto
                              nombra la página — «matrícula» (depósito) o
                              «portal» (objetos perdidos)
@@ -83,7 +87,9 @@ Los tipos y sus intervalos mínimos (la tabla de §5.3):
   sports-school  6 h      · (fuente pendiente, DEP-05)
 
 Los tipos con fuente pendiente se guardan, pero ` + "`watch run`" + ` no los
-consulta: su tarea llega con la ola que trae la fuente.
+consulta: su tarea llega con la ola que trae la fuente. water no espera
+ninguna tarea: su fuente no publica ninguna lista de cortes (DIA-04), así
+que watch run responde con esa nota y no consulta nada.
 
 Los sinks (--sink, repetible): stdout, file, desktop, smtp, telegram, ntfy,
 webhook. Los que necesitan credenciales las leen del entorno en el momento
@@ -406,11 +412,15 @@ func watchSinkPhrase(sinks []string) string {
 	return strings.Join(sinks, ", ")
 }
 
-// watchPendingSuffix marks a kind whose source is a pending task, so the
-// list shows the truth about what run would do.
+// watchPendingSuffix marks a kind whose source is a pending task, or one
+// whose task is done but whose source publishes nothing to watch (water,
+// DIA-04), so the list shows the truth about what run would do.
 func watchPendingSuffix(kind app.WatchKind) string {
 	if task, ok := app.WatchPendingTask(kind); ok {
 		return " · fuente pendiente (" + task + ")"
+	}
+	if note, ok := app.WatchPendingNote(kind); ok {
+		return " · sin sonda (" + note + ")"
 	}
 	return ""
 }

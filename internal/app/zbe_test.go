@@ -81,13 +81,18 @@ func sampleZbePage() zbe.Page {
 // newZbeStubApp builds an App whose zbe source is the stub and whose norm
 // index is the fake one, with a fixed clock so the freshness age is
 // observable. The fake index is the one the `regs show` tests seed
-// (regs_show_usecase_test.go): same shape, same invariants.
+// (regs_show_usecase_test.go): same shape, same invariants. A nil index
+// injects an empty fake one: Zbe would otherwise resolve the data path of
+// the machine and open the real local database of the owner (DEUDA-01 T1:
+// observed moving the mtime of alicante.db-shm), so the tests never leave
+// the composition decide the store.
 func newZbeStubApp(t *testing.T, s *zbeStub, index *fakeRegsIndex) *App {
 	t.Helper()
 	a := &App{zbe: s, now: fixedClock()}
-	if index != nil {
-		a.regsIndex = index
+	if index == nil {
+		index = newFakeRegsIndex()
 	}
+	a.regsIndex = index
 	return a
 }
 

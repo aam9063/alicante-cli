@@ -2,6 +2,7 @@ package watch
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -68,10 +69,11 @@ func TestKnownKindsComplete(t *testing.T) {
 
 // TestPendingTasks pins the pending kinds of L3: they register with their
 // interval (TestMinIntervalTable) and name the task that brings the source.
+// ecopoint joined them with DIA-01 (activated by DEUDA-01 T3) and water left
+// the pending column the same day: its task DIA-04 is done and the source
+// publishes nothing to watch, so its truth is the note of TestPendingNotes.
 func TestPendingTasks(t *testing.T) {
 	pending := map[Kind]string{
-		"ecopoint":      "DIA-01",
-		"water":         "DIA-04",
 		"sports-school": "ola 5C (DEP-05)",
 	}
 	for kind, task := range pending {
@@ -85,16 +87,42 @@ func TestPendingTasks(t *testing.T) {
 		}
 	}
 	// The served kinds are not pending (service-online probes today; the
-	// three housing kinds joined with VIV-05, track with DEP-09 and the
-	// three sports kinds with DEP-07).
-	for _, kind := range []Kind{"appointment", "job", "jobs-new", "notice", "regs", "bulletin", "council", "contracts", "taxes", "service-online", "housing-promo", "housing-call", "housing-renewal", "sports-window", "sports-course", "sports-grant"} {
+	// three housing kinds joined with VIV-05, track with DEP-09, the three
+	// sports kinds with DEP-07 and ecopoint with DIA-01/DEUDA-01; water is
+	// not pending either: its task is done and its truth is the note).
+	for _, kind := range []Kind{"appointment", "job", "jobs-new", "notice", "regs", "bulletin", "council", "contracts", "ecopoint", "water", "taxes", "service-online", "housing-promo", "housing-call", "housing-renewal", "sports-window", "sports-course", "sports-grant"} {
 		if task, ok := PendingTask(kind); ok {
-			t.Errorf("PendingTask(%s) = %s, want not pending (the source is served)", kind, task)
+			t.Errorf("PendingTask(%s) = %s, want not pending (the source is served or the task is done)", kind, task)
 		}
 	}
 	// An unknown kind is not pending either.
 	if _, ok := PendingTask("vegetales"); ok {
 		t.Error("PendingTask(vegetales) = pending, want not known")
+	}
+}
+
+// TestPendingNotes pins the kinds with a probe-less honest note (DEUDA-01
+// T3): water stays registered with its interval and its subject, and its
+// note says that the concesionaria publishes no outage list (handoff only,
+// DIA-04) instead of naming a task that would never bring a probe.
+func TestPendingNotes(t *testing.T) {
+	note, ok := PendingNote("water")
+	if !ok {
+		t.Fatal("PendingNote(water) = none, want the honest note")
+	}
+	for _, want := range []string{"cortes", "handoff", "DIA-04"} {
+		if !strings.Contains(note, want) {
+			t.Errorf("PendingNote(water) = %q, does not name %q", note, want)
+		}
+	}
+	// The probed kinds carry no note, and an unknown kind neither.
+	for _, kind := range []Kind{"appointment", "notice", "ecopoint", "housing-call", "sports-school"} {
+		if note, ok := PendingNote(kind); ok {
+			t.Errorf("PendingNote(%s) = %q, want no note (the kind probes or waits for a task)", kind, note)
+		}
+	}
+	if _, ok := PendingNote("vegetales"); ok {
+		t.Error("PendingNote(vegetales) = ok, want not known")
 	}
 }
 
