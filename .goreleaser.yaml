@@ -41,7 +41,10 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
-    name_template: "{{ .ProjectName }}_{{ .Tag }}_{{ .Os }}_{{ .Arch }}"
+    # Literal "alicante", not .ProjectName ("alicante-cli"): scripts/install.sh,
+    # packaging/render.sh and the Homebrew/Scoop templates all expect the
+    # asset name alicante_<tag>_<os>_<arch>.
+    name_template: "alicante_{{ .Tag }}_{{ .Os }}_{{ .Arch }}"
     files:
       - README.md
       - LICENSE
