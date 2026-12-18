@@ -36,6 +36,10 @@ const (
 	ErrDelivery ErrorCode = "delivery"
 )
 
+// The pending kinds and the kinds without a probe share the failure class:
+// both are the honest «nothing is consulted» (code 2, usage), with the
+// message that says why.
+
 // Error implements the error interface.
 func (e *Error) Error() string { return e.Message }
 
@@ -58,6 +62,18 @@ func pendingSource(kind Kind, task string) *Error {
 		Message: fmt.Sprintf(
 			"La vigilancia «%s» está registrada, pero su fuente todavía no existe: llega con la tarea %s. No se consulta nada.",
 			kind, task),
+	}
+}
+
+// noteSource builds the closed answer of a kind whose task is done but whose
+// source publishes nothing to watch (water, DIA-04): no probe is invented,
+// the kind stays registered and the note says why nothing runs.
+func noteSource(kind Kind, note string) *Error {
+	return &Error{
+		Code: ErrPendingSource,
+		Message: fmt.Sprintf(
+			"La vigilancia «%s» está registrada, pero no tiene sonda: %s. No se consulta nada.",
+			kind, note),
 	}
 }
 

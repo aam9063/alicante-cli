@@ -195,15 +195,16 @@ func TestWatchAddUnknownSinkType(t *testing.T) {
 }
 
 // TestWatchRunPendingKindNamesTask pins L3 on run: a registered kind whose
-// source is pending answers a usage error naming the task, and no probe of
-// any kind runs.
+// source is pending answers a usage error naming the task, and a kind whose
+// task is done but whose source publishes nothing to watch (water, DIA-04)
+// answers its note. No probe of any kind runs for either.
 func TestWatchRunPendingKindNamesTask(t *testing.T) {
 	a, _, _ := newWatchApp(t)
 	for _, c := range []struct {
-		kind, task string
+		kind, want string
 		every      time.Duration
 	}{
-		{"ecopoint", "DIA-01", 24 * time.Hour},
+		{"sports-school", "DEP-05", 6 * time.Hour},
 		{"water", "DIA-04", 6 * time.Hour},
 	} {
 		if _, err := a.WatchAdd(context.Background(), WatchAddQuery{
@@ -214,15 +215,20 @@ func TestWatchRunPendingKindNamesTask(t *testing.T) {
 		}
 		_, err := a.WatchRun(context.Background(), WatchRunQuery{ID: "w-" + c.kind})
 		if err == nil {
-			t.Fatalf("run %s = nil, want the pending-source failure", c.kind)
+			t.Fatalf("run %s = nil, want the closed «nothing is consulted» failure", c.kind)
 		}
 		e, ok := err.(*errs.Error)
 		if !ok || e.Type != errs.TypeUsage {
 			t.Fatalf("run %s: error = %v, want the usage type", c.kind, err)
 		}
-		if !strings.Contains(e.Message, c.task) {
-			t.Errorf("run %s: message = %q, want it to name %s", c.kind, e.Message, c.task)
+		if !strings.Contains(e.Message, c.want) {
+			t.Errorf("run %s: message = %q, want it to name %s", c.kind, e.Message, c.want)
 		}
+	}
+	// water's message says its note, not a task that would bring a probe.
+	_, err := a.WatchRun(context.Background(), WatchRunQuery{ID: "w-water"})
+	if err == nil || !strings.Contains(err.Error(), "no tiene sonda") {
+		t.Errorf("run water: error = %v, want it to say the kind has no probe", err)
 	}
 }
 
@@ -1470,6 +1476,25 @@ func TestWatchSportsGrantProbeAnswersTheHubAndTheRows(t *testing.T) {
 	}
 }
 
+// TestWatchSportsDigestSingularizesOneEntry pins the Spanish pluralization
+// of the digest title (JD-A-003): a set with a single entry says «1 entrada»,
+// not «1 entradas».
+func TestWatchSportsDigestSingularizesOneEntry(t *testing.T) {
+	digest := sportsWithDigest("Catálogo de actividades deportivas", "https://example.invalid/catalogo", []watch.Entry{
+		{ID: "a", State: "fisicas", Title: "Actividad A", URL: "https://example.invalid/a"},
+	})[0]
+	if want := "Catálogo de actividades deportivas · 1 entrada"; digest.Title != want {
+		t.Errorf("digest title = %q, want %q", digest.Title, want)
+	}
+	digestMany := sportsWithDigest("Catálogo de actividades deportivas", "https://example.invalid/catalogo", []watch.Entry{
+		{ID: "a", State: "fisicas", Title: "Actividad A", URL: "https://example.invalid/a"},
+		{ID: "b", State: "fisicas", Title: "Actividad B", URL: "https://example.invalid/b"},
+	})[0]
+	if want := "Catálogo de actividades deportivas · 2 entradas"; digestMany.Title != want {
+		t.Errorf("digest title = %q, want %q", digestMany.Title, want)
+	}
+}
+
 // TestWatchRunSportsDigestDeliversAMidListChange pins the digest anchor with
 // the engine: a new activity added in the middle of the catalogue (the
 // normal case, appended by the page) changes entries[0] and delivers, while
@@ -1507,5 +1532,116 @@ func TestWatchRunSportsDigestDeliversAMidListChange(t *testing.T) {
 	}
 	if e := (*events)[0]; !strings.Contains(e.Title, "entradas") {
 		t.Errorf("event title = %q, want the digest title with the count", e.Title)
+	}
+}
+
+// ---- ecopoint (DIA-01, activated by DEUDA-01 T3) ----
+
+// ecopointWatchApp builds an App whose eco source is the stub and whose
+// watch row runs the real ecopoint probe against the stub, with the config
+// and the state inside the test sandbox.
+func ecopointWatchApp(t *testing.T, s *ecoStub) (*App, *[]watch.Event) {
+	t.Helper()
+	a := New("test", WithClock(func() time.Time { return watchGoldenTime }), WithEcoSource(s))
+	path := filepath.Join(t.TempDir(), "config.toml")
+	a.watchConfigPathOverride = func() (string, error) { return path, nil }
+	events := &[]watch.Event{}
+	a.watchRunner = &watch.Runner{
+		Probes: a.watchProbes(),
+		Sinks: map[string]watch.Deliverer{
+			"stdout": watch.DelivererFunc(func(_ context.Context, e watch.Event) error {
+				*events = append(*events, e)
+				return nil
+			}),
+		},
+		State: newMemWatchState(),
+		Now:   func() time.Time { return watchGoldenTime },
+	}
+	return a, events
+}
+
+// TestWatchEcopointProbeAnswersTheLocationsAndTheDigest pins the probe: the
+// digest the engine anchors on first (S4), one entry per published location
+// with the schedule sentence as its state and the P-07 pair, narrowed by the
+// subject over the location name folded.
+func TestWatchEcopointProbeAnswersTheLocationsAndTheDigest(t *testing.T) {
+	s := &ecoStub{page: sampleEcoPage()}
+	a, _ := ecopointWatchApp(t, s)
+	probe, ok := a.watchProbes()["ecopoint"]
+	if !ok || probe == nil {
+		t.Fatal("the kind ecopoint has no probe wired in watchProbes")
+	}
+	all, err := probe(context.Background(), watch.Spec{ID: "v-ecopoint", Kind: "ecopoint", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err != nil {
+		t.Fatalf("ecopoint probe: %v", err)
+	}
+	if len(all) != 3 || all[0].ID != "resumen" {
+		t.Fatalf("entries = %+v, want the digest and the two published locations", all)
+	}
+	if !strings.Contains(all[0].State, "2|") {
+		t.Errorf("digest state %q, want the size of the set", all[0].State)
+	}
+	if all[1].Title != "Avenida de Elche Nº161" || all[1].ID != "ecoparque-avenida-de-elche-n-161" || all[2].ID == all[1].ID {
+		t.Errorf("first location = %+v, want the published location with its derived id", all[1])
+	}
+	for _, e := range all[1:] {
+		if e.State == "" || !strings.Contains(e.State, "de lunes a viernes") {
+			t.Errorf("location entry %+v lost the schedule sentence", e)
+		}
+		if e.URL != "https://www.alicante.es/es/contenidos/ecoparque-y-ecopuntos" {
+			t.Errorf("location entry %+v does not point at the municipal page (P-07)", e)
+		}
+	}
+	// The subject narrows over the folded location name, digest included.
+	one, err := probe(context.Background(), watch.Spec{ID: "v-ecopoint", Kind: "ecopoint", Subject: "ELCHE", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err != nil {
+		t.Fatalf("ecopoint probe (subject): %v", err)
+	}
+	if len(one) != 2 || one[0].ID != "resumen" || !strings.Contains(one[1].Title, "Elche") {
+		t.Errorf("entries for «ELCHE» = %+v, want the digest and the Elche location", one)
+	}
+	none, err := probe(context.Background(), watch.Spec{ID: "v-ecopoint", Kind: "ecopoint", Subject: "playa", Every: 24 * time.Hour, Sinks: []string{"stdout"}})
+	if err != nil {
+		t.Fatalf("ecopoint probe (unrelated subject): %v", err)
+	}
+	if len(none) != 1 || none[0].ID != "resumen" || !strings.Contains(none[0].State, "0|") {
+		t.Errorf("entries for an unrelated subject = %+v, want the digest alone", none)
+	}
+}
+
+// TestWatchEcopointRunDeliversWhenTheScheduleMoves pins the digest anchor of
+// the ecopoint probe with the engine: the first run stores the baseline and
+// delivers nothing, and a moved schedule — the very fact this vigilance
+// exists for — changes the fingerprint of the digest and delivers once.
+func TestWatchEcopointRunDeliversWhenTheScheduleMoves(t *testing.T) {
+	s := &ecoStub{page: sampleEcoPage()}
+	a, events := ecopointWatchApp(t, s)
+	spec, err := a.WatchAdd(context.Background(), WatchAddQuery{
+		Kind: "ecopoint", Subject: "elche", Every: 24 * time.Hour, Sinks: []string{"stdout"},
+	})
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if _, err := a.WatchRun(context.Background(), WatchRunQuery{ID: spec.ID}); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+	if len(*events) != 0 {
+		t.Fatalf("first run delivered %d events, want none (baseline)", len(*events))
+	}
+	// The page moves its schedule: both entries carry the sentence, so the
+	// digest of the set changes.
+	moved := "de lunes a viernes, de 10:00 a 19:00 horas, y sábados de 09:00 a 14:00 horas"
+	for i := range s.page.Parks {
+		s.page.Parks[i].Hours = moved
+	}
+	results, err := a.WatchRun(context.Background(), WatchRunQuery{ID: spec.ID})
+	if err != nil {
+		t.Fatalf("second run: %v", err)
+	}
+	if len(results) != 1 || !results[0].Changed || len(*events) != 1 {
+		t.Fatalf("the moved schedule delivered changed=%v events=%d, want the digest event", results[0].Changed, len(*events))
+	}
+	if e := (*events)[0]; !strings.Contains(e.Title, "1 entrada") || strings.Contains(e.Title, "entradas") {
+		t.Errorf("event title = %q, want the digest title with the singular count (the subject «elche» narrows the set to one location)", e.Title)
 	}
 }

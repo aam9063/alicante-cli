@@ -438,6 +438,10 @@ func (a *App) localIndex() (RegsIndex, error) {
 			a.indexErr = e
 			return
 		}
+		// The debug log of the resolution (AGENTS.md §2, DEUDA-01 S1): where
+		// the local index comes from, so a person can see which file the
+		// answer read. The path is a machine path, never personal data.
+		output.Debugf("app: índice local de normativa en %s", paths.DataPath)
 		// The data directory is created 0700 on first use, the same rule
 		// CORE-02 applies to the config and the profiles (P-07).
 		if err := paths.EnsureDirs(); err != nil {
