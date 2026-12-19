@@ -112,6 +112,14 @@ func screenLoader(a *app.App) tui.Loader {
 			return zbeScreen(ctx, a)
 		case "grua":
 			return towingScreen(ctx, a)
+		case "equipamientos":
+			return placesScreen(ctx, a)
+		case "calle":
+			return streetScreen(ctx, a)
+		case "objetos-perdidos":
+			return lostFoundScreen(ctx, a)
+		case "aviso":
+			return reportIssueScreen(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -3327,6 +3335,278 @@ func towingNode(res app.TowingResult) tui.Node {
 				n.Lines = append(n.Lines, "    Leído del índice el "+*depot.IndexedAt)
 			}
 		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// placesCount is the count phrase of the equipamientos header with Spanish
+// agreement, the same words the CLI renders.
+func placesCount(n int) string {
+	if n == 1 {
+		return "1 equipamiento"
+	}
+	return fmt.Sprintf("%d equipamientos", n)
+}
+
+// placesTypeLabel renders the kind the sheet publishes and the barrio it
+// names; what the sheet does not publish leaves no line behind (P-04), the
+// same wording the CLI renders.
+func placesTypeLabel(place app.Place) string {
+	parts := make([]string, 0, 2)
+	if place.Kind != nil {
+		parts = append(parts, *place.Kind)
+	}
+	if place.District != nil {
+		parts = append(parts, "barrio "+*place.District)
+	}
+	if len(parts) == 0 {
+		return "sin tipo publicado"
+	}
+	return strings.Join(parts, " · ")
+}
+
+// openNowLabel is the readable word of the open_now field, the same one the
+// CLI renders when the use case returns it.
+func openNowLabel(open bool) string {
+	if open {
+		return "abierto"
+	}
+	return "cerrado"
+}
+
+// placesScreen lists the facilities of the local index (DIA-02): the same
+// facts and wording the CLI readable listing renders — the header with the
+// count, each place with its published type and barrio and its address —
+// with the meta note, the attribution and the notice; open_now is never
+// computed here because the screen does not ask for it. Each place is one
+// Enter away from its full sheet (`places show`).
+func placesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Places(ctx, app.PlacesQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Equipamientos"}, err
+	}
+	n := placesListingNode(res)
+	for _, place := range res.Places {
+		place := place
+		item := tui.Item{Label: oneLine(place.Name), Hint: "ficha del equipamiento"}
+		item.Next = func(ctx context.Context) (tui.Node, error) {
+			return placeSheetScreen(ctx, a, place.ID)
+		}
+		n.Items = append(n.Items, item)
+	}
+	return n, nil
+}
+
+// placesListingNode renders one places listing the way the CLI readable
+// output does: the header with the count, each facility with its published
+// type and barrio, its address and the open_now only when the use case
+// returned it, the honest empty sentence, the attribution, the meta note and
+// the notice. It is factored out so the defensive open_now branch stays
+// testable.
+func placesListingNode(res app.PlacesResult) tui.Node {
+	n := tui.Node{
+		Title: "Equipamientos municipales · " + placesCount(len(res.Places)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Places) == 0 {
+		n.Lines = append(n.Lines, "Sin equipamientos que servir.")
+	}
+	for i, place := range res.Places {
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s", i+1, oneLine(place.Name)))
+		n.Lines = append(n.Lines, "    "+placesTypeLabel(place))
+		if place.Address != nil {
+			n.Lines = append(n.Lines, "    "+oneLine(*place.Address))
+		}
+		if place.OpenNow != nil {
+			n.Lines = append(n.Lines, "    Ahora: "+openNowLabel(*place.OpenNow))
+		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// placeSheetScreen opens one facility sheet of the local index
+// (`places show ID`): the same facts and wording the CLI readable sheet
+// renders, with the meta note, the attribution and the notice. The index
+// answers from disk and the sheet never touches the network.
+func placeSheetScreen(ctx context.Context, a *app.App, id string) (tui.Node, error) {
+	res, err := a.PlacesShow(ctx, app.PlacesShowQuery{ID: id})
+	if err != nil {
+		return tui.Node{Title: "Equipamiento"}, err
+	}
+	return placesSheetNode(res), nil
+}
+
+// placesSheetNode renders one facility sheet the way the CLI readable show
+// does: the published type and barrio, the address, the phones, the email,
+// the schedule verbatim, the open_now only when the use case returned it,
+// the description, the Guía Urbana link, the last-update stamp, the
+// attribution, the meta note and the notice. What the sheet does not
+// publish leaves no line behind (P-04).
+func placesSheetNode(res app.PlacesShowResult) tui.Node {
+	place := res.Place
+	n := tui.Node{Title: oneLine(place.Name), Note: metaNote(res.Meta)}
+	n.Lines = append(n.Lines, "    "+placesTypeLabel(place))
+	if place.Address != nil {
+		n.Lines = append(n.Lines, "    Dirección: "+oneLine(*place.Address))
+	}
+	for _, phone := range place.Phones {
+		n.Lines = append(n.Lines, "    Teléfono: "+phone)
+	}
+	if place.Email != nil {
+		n.Lines = append(n.Lines, "    Correo: "+*place.Email)
+	}
+	if len(place.Schedule) > 0 {
+		n.Lines = append(n.Lines, "", "  Horario (tal como lo publica la ficha):")
+		for _, line := range place.Schedule {
+			n.Lines = append(n.Lines, "    "+oneLine(line))
+		}
+	}
+	if place.OpenNow != nil {
+		n.Lines = append(n.Lines, "", "  Ahora: "+openNowLabel(*place.OpenNow))
+	}
+	if place.Description != nil {
+		n.Lines = append(n.Lines, "", "  "+oneLine(*place.Description))
+	}
+	if place.MapURL != nil {
+		n.Lines = append(n.Lines, "", "  Guía Urbana: "+*place.MapURL)
+	}
+	if place.ChangedAt != nil {
+		n.Lines = append(n.Lines, "  Última actualización de la ficha: "+*place.ChangedAt)
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// streetScreen is the informative screen of the street catalogue (DIA-03):
+// the use case needs the text to search — the positional argument of the
+// CLI — and the interface cannot take it, so the screen searches nothing,
+// invents no street and queries no source; it shows the command's usage and
+// what the search serves, and the search stays in the CLI.
+func streetScreen(_ context.Context, _ *app.App) (tui.Node, error) {
+	return tui.Node{
+		Title: "Callejero oficial · Guía Urbana",
+		Lines: []string{
+			"Callejero oficial de la Guía Urbana: busca el texto sobre el catálogo oficial de vías y sirve los candidatos con su nombre oficial y su código oficial.",
+			"",
+			"Esta pantalla no pide texto: la búsqueda se hace en el CLI, que cita el nombre oficial y el código de cada candidato:",
+			"",
+			"  alicante street TEXTO [--limit N] [--refresh] [--offline]",
+			"  alicante calle TEXTO --json",
+			"",
+			"El nombre oficial se sirve tal como lo escribe el callejero: en mayúsculas.",
+			"Del primer candidato se sirve su geometría: la caja en UTM huso 30N (EPSG:25830), tal como la publica la fuente y sin convertir.",
+			"La Guía Urbana no publica el barrio ni el distrito de la vía ni una relación de equipamientos cercanos: la notice lo dice y los cercanos salen solo del índice local de `places` (radio de 500 m sobre el trazo).",
+			"Una consulta sin resultados no es un error: el servicio responde con la lista vacía y el comando sale 0 diciéndolo.",
+		},
+	}, nil
+}
+
+// lostFoundScreen renders the lost-property office page (DIA-06): the
+// procedure paragraph by paragraph, the hours, the office and the
+// announcement of the online portal as the CLI readable output renders them,
+// with the meta note, the attribution and the notice. The announcement is a
+// fact about the page, never the availability of a query.
+func lostFoundScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.LostFound(ctx, app.LostFoundQuery{})
+	if err != nil {
+		return tui.Node{Title: "Objetos perdidos"}, err
+	}
+	return lostFoundNode(res), nil
+}
+
+// lostFoundAnswerEmpty reports whether the page published no fact at all: the
+// honest empty of a page that publishes nothing.
+func lostFoundAnswerEmpty(ans app.LostFoundAnswer) bool {
+	return ans.Title == "" && len(ans.Procedure) == 0 && len(ans.Hours) == 0 && ans.Office == ""
+}
+
+// lostFoundNode renders one lost-found answer the way the CLI readable
+// output does: the procedure, the hours, the office, the announcement of the
+// online portal when the page publishes it, the honest absence sentence, the
+// attribution, the meta note and the notice.
+func lostFoundNode(res app.LostFoundResult) tui.Node {
+	ans := res.Answer
+	title := "Objetos perdidos"
+	if ans.Title != "" {
+		title += " · " + oneLine(ans.Title)
+	}
+	n := tui.Node{Title: title, Note: metaNote(res.Meta)}
+	if lostFoundAnswerEmpty(ans) {
+		n.Lines = append(n.Lines, "La página no publica el procedimiento, el horario ni la oficina.")
+	} else {
+		n.Lines = append(n.Lines, "Procedimiento (tal como lo publica la página):")
+		for _, p := range ans.Procedure {
+			n.Lines = append(n.Lines, "    · "+oneLine(p))
+		}
+		n.Lines = append(n.Lines, "Horario:")
+		for _, h := range ans.Hours {
+			n.Lines = append(n.Lines, "    · "+oneLine(h))
+		}
+		n.Lines = append(n.Lines, "Oficina: "+oneLine(ans.Office))
+		if ans.OnlineQueryAnnounced != nil && *ans.OnlineQueryAnnounced {
+			n.Lines = append(n.Lines, "", "La página anuncia que en breve dispondrá de un portal en línea para realizar consultas: hoy no existe ninguna consulta de objetos perdidos en línea.")
+		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// reportIssueScreen renders the published channels of a notice or an
+// information request (ENV-03) as the CLI readable output does: the general
+// list and the concessionaries' list in the page's own order, each channel
+// with its text, its links and its phones as published, the handoff
+// instructions, the meta note, the attribution and the notice. Presenting is
+// the person's write on a published channel: the screen sends nothing and
+// chooses no channel (P-03).
+func reportIssueScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.ReportIssue(ctx, app.ReportIssueQuery{})
+	if err != nil {
+		return tui.Node{Title: "Avisos e incidencias"}, err
+	}
+	return reportIssueNode(res), nil
+}
+
+// appendReportIssueChannels appends one channel block as the CLI renders it:
+// the published text and, labelled as what they are, each anchor and each
+// phone piece the sheet publishes (P-04).
+func appendReportIssueChannels(lines []string, channels []app.ReportChannel) []string {
+	for _, channel := range channels {
+		lines = append(lines, "    - "+oneLine(channel.Text))
+		for _, link := range channel.Links {
+			lines = append(lines, "      Enlace: "+link.Label+" · "+link.URL)
+		}
+		for _, phone := range channel.Phones {
+			lines = append(lines, "      Teléfono: "+phone)
+		}
+	}
+	return lines
+}
+
+// reportIssueNode renders one report-issue answer the way the CLI readable
+// output does: the two published lists in the page's own order, the handoff
+// instructions, the honest empty sentence when the sheet publishes no
+// channel, the attribution, the meta note and the notice.
+func reportIssueNode(res app.ReportIssueResult) tui.Node {
+	n := tui.Node{
+		Title: "Canales oficiales para avisar de incidencias · solo handoff",
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Channels) == 0 && len(res.Concessionaries) == 0 {
+		n.Lines = append(n.Lines, "La ficha no publica ningún canal de presentación.")
+	} else {
+		n.Lines = append(n.Lines, "¿Dónde pueden presentarse? (la lista de la ficha, en su orden):")
+		n.Lines = appendReportIssueChannels(n.Lines, res.Channels)
+		n.Lines = append(n.Lines, "Canales de las concesionarias (el párrafo aparte de la ficha, en su orden):")
+		n.Lines = appendReportIssueChannels(n.Lines, res.Concessionaries)
+	}
+	if res.Handoff.Instructions != "" {
+		n.Lines = append(n.Lines, "", "  "+res.Handoff.Instructions)
 	}
 	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
 	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
