@@ -618,7 +618,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `bin/alicante farmacias` y `bin/alicante farmacias --json`.
 - Herramienta MCP: `pharmacies` (readOnlyHint: true; handoff al buscador y teléfono del Colegio).
 - Grupo del índice: VIDA DIARIA · atajo 25.
-- Pantalla TUI: ninguna todavía (llega con TUI-01).
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «farmacias» muestra el handoff del Colegio como el CLI: el buscador oficial, las instrucciones y el teléfono, con la nota de `meta`, la atribución y el `meta.notice` que dice por qué no se copia la base de datos; nunca inventa ninguna farmacia de guardia (TUI-10).
 - Buscable con `search`: sí (índice de comandos) cuando llegue UX-03.
 - Código: `internal/app/pharmacies.go` → `internal/cli/pharmacies.go`. **Sin paquete de fuente**: no se lee la fuente.
 - Fuente: EXT-FARMA · `https://cofalicante.com/farmacias-de-guardia/` · sin peticiones.
@@ -634,7 +634,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_ECO=<servidor de capturas> bin/alicante recycling --json` (patrón `make e2e`: un httptest con `testdata/eco/`; sin servidor no hay red en los tests).
 - Herramienta MCP: `recycling_ecoparks` y `recycling_bulky` (readOnlyHint: true; sirven lo que el comando `recycling`: localizaciones del ecoparque y handoff de enseres; el calendario de ecopuntos no se sirve y `meta.notice` lo dice).
 - Grupo del índice: VIDA DIARIA · atajo 26.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «reciclaje» lista los ecoparques como el CLI (encabezado y recuento con singular, cada localización con su horario y las dos listas de residuos verbatim) y el handoff de enseres («solo handoff», canal oficial e instrucciones), con la nota de `meta`, la atribución y el `meta.notice` que dice la causa y el enlace del calendario de ecopuntos; sin ecoparques dice «Sin ecoparques con los filtros indicados.»; nunca inventa día ni horario de ecopunto ni envía solicitudes (TUI-10).
 - Buscable con `search`: no todavía.
 - Código: internal/app/recycling.go → internal/source/eco/.
 - Fuente: SRC-ECO · `https://www.alicante.es/es/contenidos/ecoparque-y-ecopuntos` (una petición GET anónima) · caché 24 h (página estática de contenido municipal; su propio sello «Última actualización» llega en `meta.published_at`). El handoff de enseres cita SRC-ENSERES (canales documentados en ARRANQUE §2.1: teléfono de servicio y web de la concesionaria); su solicitud es escritura: solo handoff, sin POST.
@@ -650,7 +650,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_AGUA=<servidor de capturas> bin/alicante water outages --json` (patrón `make e2e`: un httptest con `testdata/agua/`; sin servidor no hay red en los tests).
 - Herramienta MCP: `water_outages` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 27.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «agua» pide el subcomando `outages` y muestra el handoff como el CLI: la introducción publicada, el canal oficial (el mapa que enlaza la página), el teléfono de averías (24 h, 365 días) y las instrucciones del handoff, con la nota de `meta`, la atribución y el `meta.notice`; si la página no publica canal ni teléfono lo dice; no consulta el mapa ni envía nada (TUI-10).
 - Buscable con `search`: no todavía.
 - Código: internal/app/water.go → internal/source/agua/.
 - Fuente: EXT-AGUA · `https://www.aguasdealicante.es/cortes-programados` (una petición GET anónima, el único host que toca el paquete) · caché 6 h (§7.2: «cortes de agua» 6 h).
@@ -666,7 +666,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_ZBE=<servidor de capturas> bin/alicante zbe --json` (patrón `make e2e`: un httptest con `testdata/zbe/`; sin servidor no hay red en los tests). La ordenanza llega del índice local que `regs sync` llena; con el índice vacío solo se sirve la FAQ y `meta.notice` lo dice con la causa.
 - Herramienta MCP: `zbe` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 28.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «zbe» lista los pasajes citados como el CLI (encabezado y recuento con singular, la referencia de cada pasaje, su encabezamiento, el texto publicado entre comillas angulares y sus enlaces), la línea de que este programa no decide sobre el acceso, el handoff del alta, la nota de `meta`, la atribución y el `meta.notice`; sin pasajes dice «Sin pasajes con los filtros indicados.»; no interpreta ni concluye nada (TUI-10).
 - Buscable con `search`: no todavía.
 - Código: internal/app/zbe.go → internal/source/zbe/ (FAQ) + índice local de `regs` (ordenanza, SRC-NORMA).
 - Fuente: SRC-ZBE · `https://www.alicante.es/es/contenidos/preguntas-frecuentes-zbe-alicante` (una petición GET anónima) · caché 24 h (página estática de contenido municipal; su sello propio llega en `meta.published_at` desde `og:updated_time`). La ordenanza vive en SRC-NORMA (Pleno de 30-12-2024, BOP nº 5 de 9-1-2025): el comando solo la lee del índice local, nunca la inventa.
@@ -682,7 +682,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_GRUA=<servidor de capturas> bin/alicante towing --json` (patrón `make e2e`: un httptest con `testdata/grua/`; sin servidor no hay red en los tests).
 - Herramienta MCP: `towing` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 29.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «grua» muestra la ficha de la retirada como el CLI: la frase del lugar, las tasas citadas línea a línea con los encabezamientos de la ficha, la remisión a la ordenanza fiscal, la documentación, los anexos y el horario del depósito desde el índice local de `places` con su fuente y su fecha (o la frase honesta si el índice no tiene la ficha), con la nota de `meta`, la atribución y el `meta.notice`; no suma importes ni consulta matrículas (TUI-10).
 - Buscable con `search`: no todavía.
 - Código: internal/cli/towing.go → internal/app/towing.go → internal/source/grua/ (ficha de trámite) + índice local de equipamientos (internal/app/places.go, tabla `facilities`) para el horario del depósito.
 - Fuente: SRC-GRUA · `https://www.alicante.es/es/tramites/retirada-del-deposito-municipal-vehiculo-que-ha-sido-retirado-encontrarse-mal-estacionado` (una petición GET anónima) · caché 24 h (fichas de trámite; §7.2). El horario del depósito vive en otra ficha (SRC-EQUIP, `deposito-municipal-vehiculos-babel`): llega del índice local de `places sync`, con su fuente y su fecha; con el índice sin la ficha no se inventa ningún horario y `meta.notice` lo dice.
