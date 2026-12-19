@@ -19,6 +19,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/agua"
 	"github.com/aam9063/alicante-cli/internal/source/aire"
 	"github.com/aam9063/alicante-cli/internal/source/bdns"
 	"github.com/aam9063/alicante-cli/internal/source/boe"
@@ -26,7 +27,9 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/cita"
 	depweb "github.com/aam9063/alicante-cli/internal/source/dep-web"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
+	"github.com/aam9063/alicante-cli/internal/source/eco"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/grua"
 	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
@@ -39,6 +42,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/transparencia"
 	"github.com/aam9063/alicante-cli/internal/source/tributos"
 	"github.com/aam9063/alicante-cli/internal/source/web"
+	"github.com/aam9063/alicante-cli/internal/source/zbe"
 	"github.com/aam9063/alicante-cli/internal/store"
 	"github.com/aam9063/alicante-cli/internal/tui"
 )
@@ -168,15 +172,24 @@ func (f *fakeAgenda) FetchAgenda(_ context.Context, q web.Query) (web.AgendaFeed
 	return f.feed, nil
 }
 
-// fakeRegsIndex is the local index the BOP branch reads (PUB-02): only the
-// Regulations() half is used here.
+// fakeRegsIndex is the local index the BOP branch reads (PUB-02) and the
+// ordenanza of the ZBE reads (TUI-10): the BOP branch uses Regulations() and
+// the ZBE screen uses Regulation() over the stored map.
 type fakeRegsIndex struct {
-	rows []store.RegulationRow
-	err  error
+	rows   []store.RegulationRow
+	stored map[string]app.RegsStored
+	err    error
 }
 
-func (f *fakeRegsIndex) Regulation(string) (app.RegsStored, bool, error) {
-	return app.RegsStored{}, false, nil
+func (f *fakeRegsIndex) Regulation(id string) (app.RegsStored, bool, error) {
+	if f.err != nil {
+		return app.RegsStored{}, false, f.err
+	}
+	stored, ok := f.stored[id]
+	if !ok {
+		return app.RegsStored{}, false, nil
+	}
+	return stored, true, nil
 }
 
 func (f *fakeRegsIndex) SearchArticlesIn(string, string, string, int) ([]store.ArticleHit, error) {
@@ -1167,11 +1180,11 @@ func TestScreenLoaderKeepsTheExistingScreens(t *testing.T) {
 		}
 	}
 
-	node, err := loadKey(t, a, "farmacias")
+	node, err := loadKey(t, a, "equipamientos")
 	if err == nil {
 		t.Fatal("an index row without a screen answered with no error")
 	}
-	want := "«farmacias» todavía no tiene pantalla: usa `alicante farmacias --help`"
+	want := "«equipamientos» todavía no tiene pantalla: usa `alicante equipamientos --help`"
 	if err.Error() != want {
 		t.Errorf("unmapped key error = %q, want %q", err.Error(), want)
 	}
@@ -5779,6 +5792,814 @@ func TestCiudadCountHelpersSingular(t *testing.T) {
 	for _, tc := range cases {
 		if tc.got != tc.want {
 			t.Errorf("%s = %q, want %q", tc.name, tc.got, tc.want)
+		}
+	}
+}
+
+// ---------- VIDA DIARIA (1/2): farmacias, reciclaje, agua, zbe, grua (TUI-10) ----------
+
+// vidaScreenRetrieved is the read instant the fakes of the five VIDA DIARIA
+// screens share.
+func vidaScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 13, 8, 50, 0, 0, time.UTC)
+}
+
+// fakeEco feeds the ecoparque page the recycling use case reads.
+type fakeEco struct {
+	page eco.Page
+	err  error
+}
+
+func (f *fakeEco) Fetch(_ context.Context, _ eco.Query) (eco.Page, error) {
+	if f.err != nil {
+		return eco.Page{}, f.err
+	}
+	return f.page, nil
+}
+
+// fakeAgua feeds the cuts page the water use case reads.
+type fakeAgua struct {
+	page agua.Page
+	err  error
+}
+
+func (f *fakeAgua) Fetch(_ context.Context, _ agua.Query) (agua.Page, error) {
+	if f.err != nil {
+		return agua.Page{}, f.err
+	}
+	return f.page, nil
+}
+
+// fakeZbe feeds the FAQ page the zbe use case reads.
+type fakeZbe struct {
+	page zbe.Page
+	err  error
+}
+
+func (f *fakeZbe) Fetch(_ context.Context, _ zbe.Query) (zbe.Page, error) {
+	if f.err != nil {
+		return zbe.Page{}, f.err
+	}
+	return f.page, nil
+}
+
+// fakeGrua feeds the trámite sheet the towing use case reads.
+type fakeGrua struct {
+	sheet grua.Sheet
+	err   error
+}
+
+func (f *fakeGrua) Fetch(_ context.Context, _ grua.Query) (grua.Sheet, error) {
+	if f.err != nil {
+		return grua.Sheet{}, f.err
+	}
+	return f.sheet, nil
+}
+
+// fakePlacesIndex feeds the depot lookup of the towing use case: the local
+// `places` index the screen never opens on disk because the seam replaces it.
+type fakePlacesIndex struct {
+	rows map[string]store.FacilityRow
+	err  error
+}
+
+func (f *fakePlacesIndex) Facility(slug string) (store.FacilityRow, bool, error) {
+	if f.err != nil {
+		return store.FacilityRow{}, false, f.err
+	}
+	row, ok := f.rows[slug]
+	return row, ok, nil
+}
+
+func (f *fakePlacesIndex) Facilities() ([]store.FacilityRow, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := make([]store.FacilityRow, 0, len(f.rows))
+	for _, row := range f.rows {
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (f *fakePlacesIndex) SearchFacilities(string, int) ([]store.FacilityRow, error) {
+	return nil, nil
+}
+
+// recyclingScreenPage is the ecoparque page in miniature: two published
+// locations with their schedule and the two waste lists, and the ecopoint
+// link of the concession holder.
+func recyclingScreenPage() eco.Page {
+	updated := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	return eco.Page{
+		Parks: []eco.Park{
+			{
+				Location:     "Barítono Paco Latorre, 2",
+				Hours:        "de lunes a viernes de 8:00 a 20:00 horas",
+				NonHazardous: []string{"Vidrio", "Cartón"},
+				Hazardous:    []string{"Pilas", "Aceite usado"},
+			},
+			{
+				Location:     "Calle Otro, 5",
+				Hours:        "de lunes a sábado de 9:00 a 14:00 horas",
+				NonHazardous: []string{"Vidrio"},
+				Hazardous:    []string{"Pilas"},
+			},
+		},
+		EcopointURL: "https://tuhacesalicante.com/quienes-somos/ecopunto/",
+		UpdatedAt:   &updated,
+		RetrievedAt: vidaScreenRetrieved(),
+	}
+}
+
+// TestReciclajeScreenRendersParksAndEnseresHandoff: the row `reciclaje`
+// renders the same facts and wording the CLI readable output renders — the
+// header with the count, each location with its schedule and the two
+// published waste lists, the enseres handoff, the attribution and the notice
+// — with the meta note.
+func TestReciclajeScreenRendersParksAndEnseresHandoff(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithEcoSource(&fakeEco{page: recyclingScreenPage()}))
+
+	node, err := loadKey(t, a, "reciclaje")
+	if err != nil {
+		t.Fatalf("loading reciclaje: %v", err)
+	}
+	if node.Title != "Ecoparques y ecopuntos · 2 ecoparques" {
+		t.Errorf("title = %q, want the CLI header with the park count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-ECO") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  Barítono Paco Latorre, 2",
+		"    Horario: de lunes a viernes de 8:00 a 20:00 horas",
+		"    Residuos no peligrosos:",
+		"      Vidrio",
+		"      Cartón",
+		"    Residuos peligrosos:",
+		"      Pilas",
+		"      Aceite usado",
+		"2  Calle Otro, 5",
+		"    Horario: de lunes a sábado de 9:00 a 14:00 horas",
+		"Enseres (recogida de muebles y voluminosos) · solo handoff",
+		"  Canal oficial: https://tuhacesalicante.com/",
+		"  La solicitud la hace la persona: en la web de la concesionaria o llamando al servicio de limpieza (900 729 729). Todos los días salvo vísperas de festivo, dos enseres pequeños o uno grande por solicitud, junto al contenedor el día elegido. Este programa no envía nada: la solicitud es tuya (P-03).",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the reciclaje screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "El calendario semanal de los ecopuntos no lo publica esta página en texto") {
+		t.Errorf("the reciclaje screen lost the ecopoint notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, "https://tuhacesalicante.com/quienes-somos/ecopunto/") {
+		t.Errorf("the reciclaje screen lost the ecopoint link the notice publishes: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the parks rendered as lines", len(node.Items))
+	}
+}
+
+// TestReciclajeScreenEmptyState: a filter that matches no location says so
+// honestly and keeps the enseres handoff, the attribution and the notice.
+func TestReciclajeScreenEmptyState(t *testing.T) {
+	fake := &fakeEco{page: eco.Page{
+		EcopointURL: "https://tuhacesalicante.com/quienes-somos/ecopunto/",
+		RetrievedAt: vidaScreenRetrieved(),
+	}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithEcoSource(fake))
+
+	node, err := loadKey(t, a, "reciclaje")
+	if err != nil {
+		t.Fatalf("loading reciclaje: %v", err)
+	}
+	if node.Title != "Ecoparques y ecopuntos · 0 ecoparques" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin ecoparques con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !hasLine(node.Lines, "Enseres (recogida de muebles y voluminosos) · solo handoff") {
+		t.Errorf("the empty reciclaje screen lost the enseres handoff: %q", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-ECO") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "El calendario semanal de los ecopuntos") {
+		t.Errorf("the empty reciclaje screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestReciclajeScreenCapsTheListAtListLimit: the listing asks the use case
+// for listLimit locations, so a page with more renders only the first ones
+// and the notice of the use case says the list was cut.
+func TestReciclajeScreenCapsTheListAtListLimit(t *testing.T) {
+	parks := make([]eco.Park, 0, listLimit+1)
+	for i := 0; i <= listLimit; i++ {
+		parks = append(parks, eco.Park{
+			Location:     fmt.Sprintf("Ubicación %02d", i),
+			Hours:        "de lunes a viernes",
+			NonHazardous: []string{"Vidrio"},
+			Hazardous:    []string{"Pilas"},
+		})
+	}
+	fake := &fakeEco{page: eco.Page{
+		Parks:       parks,
+		EcopointURL: "https://tuhacesalicante.com/quienes-somos/ecopunto/",
+		RetrievedAt: vidaScreenRetrieved(),
+	}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithEcoSource(fake))
+
+	node, err := loadKey(t, a, "reciclaje")
+	if err != nil {
+		t.Fatalf("loading reciclaje: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Ecoparques y ecopuntos · %d ecoparques", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  Ubicación %02d", listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the reciclaje screen lost the last park under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Ubicación %02d", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the reciclaje screen rendered a park past the limit: %q", extra)
+	}
+	if !strings.Contains(nodeText(node), fmt.Sprintf("El límite pedido cortó la lista (--limit %d)", listLimit)) {
+		t.Errorf("the capped reciclaje screen lost the limit notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestReciclajeScreenPropagatesErrors: a failing ecoparque fetch answers with
+// the error of the use case.
+func TestReciclajeScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("eco boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithEcoSource(&fakeEco{err: boom}))
+	node, err := loadKey(t, a, "reciclaje")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Reciclaje" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// aguaScreenPage is the cuts page in miniature: the intro, the dashboard the
+// button links and the emergency phone, as the page publishes them.
+func aguaScreenPage() agua.Page {
+	return agua.Page{
+		Intro:        "Cortes de agua programados. A continuación, encontrarás información de todas esas interrupciones.",
+		DashboardURL: "https://amaem.maps.arcgis.com/apps/dashboards/6e9803356d1348df8f2a62c04f33cc9a",
+		Phone:        "900 720 720",
+		RetrievedAt:  vidaScreenRetrieved(),
+	}
+}
+
+// TestAguaScreenRendersHandoffAndPublishedFields: the row `agua` asks the use
+// case for the `outages` subcommand and renders the same facts and wording
+// the CLI readable output renders — the intro, the official channel, the
+// emergency phone, the handoff instructions, the attribution and the notice
+// — with the meta note.
+func TestAguaScreenRendersHandoffAndPublishedFields(t *testing.T) {
+	fake := &fakeAgua{page: aguaScreenPage()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAguaSource(fake))
+
+	node, err := loadKey(t, a, "agua")
+	if err != nil {
+		t.Fatalf("loading agua: %v", err)
+	}
+	if node.Title != "Cortes de agua programados · solo handoff" {
+		t.Errorf("title = %q, want the CLI header of the handoff", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-AGUA") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"Cortes de agua programados. A continuación, encontrarás información de todas esas interrupciones.",
+		"Canal oficial: https://amaem.maps.arcgis.com/apps/dashboards/6e9803356d1348df8f2a62c04f33cc9a",
+		"Teléfono de averías e incidencias (24 h, 365 días): 900 720 720",
+		"La concesionaria no publica en esa página ningún corte por calle, fecha ni hora: el detalle vive en el mapa de cortes programados que la propia página enlaza, y ábrelo tú. Para averías e incidencias, el teléfono de averías disponible las 24 h, los 365 días del año: 900 720 720. Este programa no envía nada y no consulta el mapa por ti.",
+		"Fuente: Aguas de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the agua screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "La página de cortes programados de la concesionaria no publica ninguna lista de cortes por calle, fecha u hora") {
+		t.Errorf("the agua screen lost the notice of the use case: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the handoff rendered as lines", len(node.Items))
+	}
+}
+
+// TestAguaScreenEmptyPageIsHonest: a page that publishes neither the channel
+// nor the phone says so honestly instead of rendering the instructions alone.
+func TestAguaScreenEmptyPageIsHonest(t *testing.T) {
+	fake := &fakeAgua{page: agua.Page{RetrievedAt: vidaScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAguaSource(fake))
+
+	node, err := loadKey(t, a, "agua")
+	if err != nil {
+		t.Fatalf("loading agua: %v", err)
+	}
+	if !hasLine(node.Lines, "La página no publica el canal oficial ni el teléfono de averías.") {
+		t.Errorf("empty lines = %q, want the honest absence sentence", node.Lines)
+	}
+	if strings.Contains(nodeText(node), "Canal oficial: ") {
+		t.Errorf("the empty agua screen invented a channel line: %q", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-AGUA") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "La página de cortes programados de la concesionaria no publica ninguna lista") {
+		t.Errorf("the empty agua screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestAguaScreenPropagatesErrors: a failing cuts fetch answers with the error
+// of the use case.
+func TestAguaScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("agua boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAguaSource(&fakeAgua{err: boom}))
+	node, err := loadKey(t, a, "agua")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Agua" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// zbeScreenPassageIndex is the local norm index in miniature: one stored
+// ordenanza of the ZBE with one article, as `regs sync` stores it.
+func zbeScreenPassageIndex() *fakeRegsIndex {
+	return &fakeRegsIndex{
+		rows: []store.RegulationRow{{
+			ID:        "normativa-9",
+			Title:     "Ordenanza de la Zona de Bajas Emisiones de Alicante",
+			Source:    "SRC-NORMA",
+			SourceURL: "https://www.alicante.es/es/normativa/ordenanza-zona-bajas-emisiones",
+		}},
+		stored: map[string]app.RegsStored{
+			"normativa-9": {
+				Title:       "Ordenanza de la Zona de Bajas Emisiones de Alicante",
+				ApprovedBy:  "Pleno",
+				ApprovedAt:  "2024-12-30",
+				Bulletin:    "BOP",
+				BulletinNum: "5",
+				BulletinDay: "2025-01-09",
+				RetrievedAt: "2026-12-11T08:00:00Z",
+				Articles: []app.RegsStoredArticle{{
+					Number:  "9",
+					Heading: "Vehículos con etiqueta ambiental",
+					Text:    "Podrán acceder los vehículos con etiqueta B, C, ECO o CERO.",
+				}},
+			},
+		},
+	}
+}
+
+// TestZbeScreenRendersCitedPassagesHandoffAndNotice: the row `zbe` renders
+// the same facts and wording the CLI readable output renders — the cited
+// passages with their reference, verbatim text between guillemets and links,
+// the closing line that this program does not decide the access, the alta
+// handoff, the attribution and the notice — with the meta note.
+func TestZbeScreenRendersCitedPassagesHandoffAndNotice(t *testing.T) {
+	fake := &fakeZbe{page: zbe.Page{
+		FAQs: []zbe.FAQ{
+			{
+				Number:   4,
+				Question: "¿Qué es la ZBE?",
+				Answer:   "Es la zona de bajas emisiones.\nSe aplica en el centro.",
+				Links:    []string{"https://www.alicante.es/es/contenidos/zbe", "https://www.alicante.es/es/contenidos/otra"},
+			},
+			{Number: 5, Question: "¿Dónde se aplica?", Answer: "En el distrito centro."},
+		},
+		RetrievedAt: vidaScreenRetrieved(),
+	}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithZbeSource(fake), app.WithRegsIndex(zbeScreenPassageIndex(), nil))
+
+	node, err := loadKey(t, a, "zbe")
+	if err != nil {
+		t.Fatalf("loading zbe: %v", err)
+	}
+	if node.Title != "Zona de Bajas Emisiones (ZBE) · 3 pasajes citados" {
+		t.Errorf("title = %q, want the CLI header with the passage count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-ZBE") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  Pregunta 4 — ¿Qué es la ZBE?",
+		"    «Es la zona de bajas emisiones.",
+		"    Se aplica en el centro.»",
+		"    Enlaces: https://www.alicante.es/es/contenidos/zbe · https://www.alicante.es/es/contenidos/otra",
+		"2  Pregunta 5 — ¿Dónde se aplica?",
+		"    «En el distrito centro.»",
+		"3  Artículo 9 · Ordenanza de la Zona de Bajas Emisiones de Alicante, BOP nº 5 de 9-1-2025",
+		"    Vehículos con etiqueta ambiental",
+		"    «Podrán acceder los vehículos con etiqueta B, C, ECO o CERO.»",
+		"Este programa no decide sobre el acceso: cita la ordenanza (BOP) y la página de preguntas frecuentes; el alta y la solicitud los hace la persona.",
+		"Alta en la plataforma · solo handoff",
+		"  Canal oficial: https://www.alicante.es/es/contenidos/preguntas-frecuentes-zbe-alicante",
+		"  El alta y la consulta de la ZBE se hacen en los canales del Ayuntamiento: en persona en el OAC (Plaza del Ayuntamiento, nº 5, 1º piso) o en la web municipal que la propia página enlaza. La solicitud es tuya: este programa no envía nada.",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the zbe screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "Los pasajes se citan tal como los escriben sus fuentes") {
+		t.Errorf("the zbe screen lost the notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, "Ordenanza: Ordenanza de la Zona de Bajas Emisiones de Alicante (Pleno de 30-12-2024, BOP nº 5 de 9-1-2025).") {
+		t.Errorf("the zbe screen lost the stored identity of the ordenanza: %q", text)
+	}
+	if strings.Contains(strings.ToLower(text), "puedes entrar") || strings.Contains(strings.ToLower(text), "no puedes") {
+		t.Errorf("the zbe screen invented a verdict over the access: %q", text)
+	}
+}
+
+// TestZbeScreenEmptyPassagesKeepsTheHandoffAndTheSyncNotice: an empty answer
+// says so honestly, keeps the handoff and carries the regs sync cause the use
+// case writes in its notice.
+func TestZbeScreenEmptyPassagesKeepsTheHandoffAndTheSyncNotice(t *testing.T) {
+	fake := &fakeZbe{page: zbe.Page{RetrievedAt: vidaScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithZbeSource(fake), app.WithRegsIndex(&fakeRegsIndex{}, nil))
+
+	node, err := loadKey(t, a, "zbe")
+	if err != nil {
+		t.Fatalf("loading zbe: %v", err)
+	}
+	if node.Title != "Zona de Bajas Emisiones (ZBE) · 0 pasajes citados" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin pasajes con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !hasLine(node.Lines, "Alta en la plataforma · solo handoff") {
+		t.Errorf("the empty zbe screen lost the alta handoff: %q", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), "La ordenanza de la ZBE no está en el índice local de normativa: ejecuta `regs sync`") {
+		t.Errorf("the empty zbe screen lost the sync notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestZbeScreenCapsTheListAtListLimit: the listing asks the use case for
+// listLimit passages, so a page with more renders only the first ones and the
+// notice of the use case says the list was cut.
+func TestZbeScreenCapsTheListAtListLimit(t *testing.T) {
+	faqs := make([]zbe.FAQ, 0, listLimit+1)
+	for i := 0; i <= listLimit; i++ {
+		faqs = append(faqs, zbe.FAQ{
+			Number:   i + 1,
+			Question: fmt.Sprintf("¿Pregunta %02d?", i),
+			Answer:   "Respuesta publicada.",
+		})
+	}
+	fake := &fakeZbe{page: zbe.Page{FAQs: faqs, RetrievedAt: vidaScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithZbeSource(fake), app.WithRegsIndex(&fakeRegsIndex{}, nil))
+
+	node, err := loadKey(t, a, "zbe")
+	if err != nil {
+		t.Fatalf("loading zbe: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Zona de Bajas Emisiones (ZBE) · %d pasajes citados", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  Pregunta %d — ¿Pregunta %02d?", listLimit, listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the zbe screen lost the last passage under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Pregunta %d — ¿Pregunta %02d?", listLimit+1, listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the zbe screen rendered a passage past the limit: %q", extra)
+	}
+	if !strings.Contains(nodeText(node), fmt.Sprintf("El límite pedido cortó la lista (--limit %d)", listLimit)) {
+		t.Errorf("the capped zbe screen lost the limit notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestZbeScreenPropagatesErrors: a failing FAQ fetch answers with the error
+// of the use case.
+func TestZbeScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("zbe boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithZbeSource(&fakeZbe{err: boom}), app.WithRegsIndex(&fakeRegsIndex{}, nil))
+	node, err := loadKey(t, a, "zbe")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "ZBE" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// gruaScreenSheet is the trámite sheet in miniature: where the depot is, the
+// fee groups with their own headings, the remission to the fiscal ordinance,
+// the documentation and the annex link.
+func gruaScreenSheet() grua.Sheet {
+	return grua.Sheet{
+		Title:     "Retirada del depósito municipal de un vehículo que ha sido retirado por encontrarse mal estacionado",
+		Where:     "Diríjase al Depósito Municipal de Vehículos de la calle Metalurgias s/n, donde deberá abonar las tasas correspondientes al remolque y a la estancia del vehículo.",
+		FeesIntro: "La cuota tributaria exigida es la siguiente:",
+		Fees: []grua.FeeGroup{
+			{Heading: "Retiradas de vehículos de la vía pública.", Lines: []string{"Turismos: 100,00 €", "Motocicletas: 50,00 €"}},
+			{Heading: "Cuotas por almacenaje de vehículos.", Lines: []string{"Turismos: 15,00 € por día"}},
+		},
+		Ordinance:     "Para más información, consulte la ordenanza fiscal por la cual se regulan las tasas de servicios generales.",
+		Documentation: []string{"Documento 1", "Documento 2"},
+		Annexes:       []grua.Annex{{Label: "Autorización de retirada", URL: "https://www.alicante.es/es/documento.pdf"}},
+		PublishedAt:   "2026-12-10T09:00:00+01:00",
+		RetrievedAt:   vidaScreenRetrieved(),
+	}
+}
+
+// gruaScreenDepotRow is the depot facility sheet as the local `places` index
+// stores it.
+func gruaScreenDepotRow() store.FacilityRow {
+	return store.FacilityRow{
+		Slug:        "deposito-municipal-vehiculos-babel",
+		Title:       "Depósito Municipal de Vehículos",
+		Kind:        "Equipamientos",
+		Address:     "Calle Metalurgias s/n",
+		Schedule:    "Nunca cierra.",
+		SourceURL:   "https://www.alicante.es/es/equipamientos/deposito-municipal-vehiculos-babel",
+		RetrievedAt: "2026-12-11T08:00:00Z",
+	}
+}
+
+// TestGruaScreenRendersTheSheetFeesDepotAndNotice: the row `grua` renders the
+// same facts and wording the CLI readable output renders — the where
+// sentence, the fee groups with their own headings, the remission to the
+// fiscal ordinance, the documentation, the annexes, the depot block with its
+// source and date, the attribution and the notice — with the meta note.
+func TestGruaScreenRendersTheSheetFeesDepotAndNotice(t *testing.T) {
+	index := &fakePlacesIndex{rows: map[string]store.FacilityRow{
+		"deposito-municipal-vehiculos-babel": gruaScreenDepotRow(),
+	}}
+	a := app.New("0.1-test",
+		app.WithClock(screenClock),
+		app.WithTowingSource(&fakeGrua{sheet: gruaScreenSheet()}),
+		app.WithPlacesIndex(index, nil),
+	)
+
+	node, err := loadKey(t, a, "grua")
+	if err != nil {
+		t.Fatalf("loading grua: %v", err)
+	}
+	if node.Title != "Depósito municipal de vehículos · Retirada del depósito municipal de un vehículo que ha sido retirado por encontrarse mal estacionado" {
+		t.Errorf("title = %q, want the CLI header with the sheet title", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-GRUA") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"Dónde (tal como lo publica la ficha):",
+		"    Diríjase al Depósito Municipal de Vehículos de la calle Metalurgias s/n, donde deberá abonar las tasas correspondientes al remolque y a la estancia del vehículo.",
+		"La cuota tributaria exigida es la siguiente:",
+		"· Retiradas de vehículos de la vía pública.",
+		"    - Turismos: 100,00 €",
+		"    - Motocicletas: 50,00 €",
+		"· Cuotas por almacenaje de vehículos.",
+		"    - Turismos: 15,00 € por día",
+		"Para más información, consulte la ordenanza fiscal por la cual se regulan las tasas de servicios generales.",
+		"Documentación a presentar:",
+		"    - Documento 1",
+		"    - Documento 2",
+		"Anexos:",
+		"    - Autorización de retirada: https://www.alicante.es/es/documento.pdf",
+		"Horario del depósito (ficha de equipamiento, índice local de `places`):",
+		"    Depósito Municipal de Vehículos · Calle Metalurgias s/n",
+		"    Horario: Nunca cierra.",
+		"    Fuente: SRC-EQUIP · https://www.alicante.es/es/equipamientos/deposito-municipal-vehiculos-babel",
+		"    Leído del índice el 2026-12-11T08:00:00Z",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the grua screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, app.TowingFeesNotice) {
+		t.Errorf("the grua screen lost the fees notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, app.TowingNoOnlineLookupNotice) {
+		t.Errorf("the grua screen lost the no-online-lookup notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, app.TowingDepotScheduleNotice) {
+		t.Errorf("the grua screen lost the depot schedule notice of the use case: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the sheet rendered as lines", len(node.Items))
+	}
+}
+
+// TestGruaScreenDepotMissingServesNoHours: an index without the depot sheet
+// says so honestly and invents no schedule, with the notice of the use case.
+func TestGruaScreenDepotMissingServesNoHours(t *testing.T) {
+	a := app.New("0.1-test",
+		app.WithClock(screenClock),
+		app.WithTowingSource(&fakeGrua{sheet: gruaScreenSheet()}),
+		app.WithPlacesIndex(&fakePlacesIndex{}, nil),
+	)
+
+	node, err := loadKey(t, a, "grua")
+	if err != nil {
+		t.Fatalf("loading grua: %v", err)
+	}
+	if !hasLine(node.Lines, "    El índice local no tiene todavía la ficha del depósito: no se sirve ningún horario porque no se inventa (ejecuta `places sync`).") {
+		t.Errorf("the grua screen lost the honest depot absence sentence:\n%q", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), app.TowingDepotMissingNotice) {
+		t.Errorf("the grua screen lost the depot-missing notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestGruaScreenEmptyAnswerIsHonest: a sheet that publishes nothing says so
+// honestly instead of rendering empty headings.
+func TestGruaScreenEmptyAnswerIsHonest(t *testing.T) {
+	a := app.New("0.1-test",
+		app.WithClock(screenClock),
+		app.WithTowingSource(&fakeGrua{}),
+		app.WithPlacesIndex(&fakePlacesIndex{}, nil),
+	)
+
+	node, err := loadKey(t, a, "grua")
+	if err != nil {
+		t.Fatalf("loading grua: %v", err)
+	}
+	if node.Title != "Depósito municipal de vehículos" {
+		t.Errorf("title = %q, want the screen name without a published sheet title", node.Title)
+	}
+	if !hasLine(node.Lines, "La ficha del trámite no publica los datos de la retirada.") {
+		t.Errorf("empty lines = %q, want the honest absence sentence", node.Lines)
+	}
+	if strings.Contains(nodeText(node), "Horario del depósito") {
+		t.Errorf("the empty grua screen rendered the depot block with no sheet: %q", node.Lines)
+	}
+}
+
+// TestGruaScreenPropagatesErrors: a failing sheet fetch answers with the
+// error of the use case.
+func TestGruaScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("grua boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTowingSource(&fakeGrua{err: boom}))
+	node, err := loadKey(t, a, "grua")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Grúa" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// TestFarmaciasScreenRendersTheHandoffAndNotice: the row `farmacias` renders
+// the handoff of the Colegio — the official searcher, the instructions and
+// the telephone — with the meta note, the attribution and the notice of the
+// use case. It never invents a duty pharmacy and never copies the roster.
+func TestFarmaciasScreenRendersTheHandoffAndNotice(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock))
+
+	node, err := loadKey(t, a, "farmacias")
+	if err != nil {
+		t.Fatalf("loading farmacias: %v", err)
+	}
+	if node.Title != "Farmacias de guardia · Colegio Oficial de Farmacéuticos de Alicante" {
+		t.Errorf("title = %q, want the Colegio handoff header", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-FARMA") || !strings.Contains(node.Note, "leído: 2026-12-13T09:00:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"Buscador oficial: https://cofalicante.com/farmacias-de-guardia/",
+		"Abre el buscador oficial del Colegio, elige la localidad; si no responde, llama al 965 123 123.",
+		"Fuente: Colegio Oficial de Farmacéuticos de Alicante",
+		"El turno de guardia lo publica el Colegio Oficial de Farmacéuticos de Alicante y sus condiciones no permiten reutilizar su base de datos, así que este programa no la copia: abre el buscador oficial o llama al Colegio.",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the farmacias screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the handoff rendered as lines", len(node.Items))
+	}
+}
+
+// TestFarmaciasNodeHonestBranches: a handoff answer without searcher nor
+// instructions says so honestly instead of rendering an empty searcher line,
+// and an answer with only the searcher renders it without inventing
+// instructions.
+func TestFarmaciasNodeHonestBranches(t *testing.T) {
+	empty := pharmaciesNode(app.PharmaciesResult{})
+	if !hasLine(empty.Lines, "El Colegio no publica el buscador ni las instrucciones en esta respuesta.") {
+		t.Errorf("empty lines = %q, want the honest absence sentence", empty.Lines)
+	}
+	if strings.Contains(nodeText(empty), "Buscador oficial: ") {
+		t.Errorf("an empty handoff invented a searcher line: %q", empty.Lines)
+	}
+
+	urlOnly := pharmaciesNode(app.PharmaciesResult{Handoff: output.Handoff{URL: "https://cofalicante.com/farmacias-de-guardia/"}})
+	if !hasLine(urlOnly.Lines, "Buscador oficial: https://cofalicante.com/farmacias-de-guardia/") {
+		t.Errorf("urlOnly lines = %q, want the published searcher", urlOnly.Lines)
+	}
+	if len(urlOnly.Lines) != 1 {
+		t.Errorf("urlOnly lines = %q, want only the searcher line", urlOnly.Lines)
+	}
+}
+
+// TestAguaScreenNodeWithoutIntroKeepsChannelAndPhone: a page that publishes
+// the channel and the phone but no intro renders both without the intro line
+// nor the honest absence sentence.
+func TestAguaScreenNodeWithoutIntroKeepsChannelAndPhone(t *testing.T) {
+	node := waterScreenNode(app.WaterResult{Outage: app.WaterOutage{
+		MapURL: "https://amaem.maps.arcgis.com/apps/dashboards/6e9803356d1348df8f2a62c04f33cc9a",
+		Phone:  "900 720 720",
+	}})
+	if !hasLine(node.Lines, "Canal oficial: https://amaem.maps.arcgis.com/apps/dashboards/6e9803356d1348df8f2a62c04f33cc9a") {
+		t.Errorf("lines = %q, want the published channel", node.Lines)
+	}
+	if !hasLine(node.Lines, "Teléfono de averías e incidencias (24 h, 365 días): 900 720 720") {
+		t.Errorf("lines = %q, want the published phone", node.Lines)
+	}
+	if strings.Contains(nodeText(node), "La página no publica el canal oficial") {
+		t.Errorf("a page with channel and phone rendered the absence sentence: %q", node.Lines)
+	}
+}
+
+// TestZbeScreenArticleWithoutHeadingRendersOnlyTheReference: an article the
+// stored index carries without a rubric renders its reference and its text
+// without an empty heading line.
+func TestZbeScreenArticleWithoutHeadingRendersOnlyTheReference(t *testing.T) {
+	index := &fakeRegsIndex{
+		rows: []store.RegulationRow{{
+			ID:        "normativa-9",
+			Title:     "Ordenanza de la Zona de Bajas Emisiones de Alicante",
+			Source:    "SRC-NORMA",
+			SourceURL: "https://www.alicante.es/es/normativa/ordenanza-zona-bajas-emisiones",
+		}},
+		stored: map[string]app.RegsStored{
+			"normativa-9": {
+				Title:       "Ordenanza de la Zona de Bajas Emisiones de Alicante",
+				RetrievedAt: "2026-12-11T08:00:00Z",
+				Articles: []app.RegsStoredArticle{{
+					Number: "3",
+					Text:   "Texto sin rúbrica del artículo.",
+				}},
+			},
+		},
+	}
+	fake := &fakeZbe{page: zbe.Page{RetrievedAt: vidaScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithZbeSource(fake), app.WithRegsIndex(index, nil))
+
+	node, err := loadKey(t, a, "zbe")
+	if err != nil {
+		t.Fatalf("loading zbe: %v", err)
+	}
+	if !hasLine(node.Lines, "1  Artículo 3 · Ordenanza de la Zona de Bajas Emisiones de Alicante") {
+		t.Errorf("lines = %q, want the article reference without a BOP the stored row lacks", node.Lines)
+	}
+	if !hasLine(node.Lines, "    «Texto sin rúbrica del artículo.»") {
+		t.Errorf("lines = %q, want the published article text between guillemets", node.Lines)
+	}
+	for i, line := range node.Lines {
+		if line != "1  Artículo 3 · Ordenanza de la Zona de Bajas Emisiones de Alicante" {
+			continue
+		}
+		if i+1 >= len(node.Lines) || node.Lines[i+1] != "    «Texto sin rúbrica del artículo.»" {
+			t.Errorf("the article without a rubric rendered a heading line between its reference and its text: %q", node.Lines)
+		}
+	}
+}
+
+// TestGruaScreenDepotWithoutAddressNorIndexDate: a stored depot row with no
+// address and no readable index stamp renders the name and the schedule
+// without inventing an address or a date (P-04).
+func TestGruaScreenDepotWithoutAddressNorIndexDate(t *testing.T) {
+	index := &fakePlacesIndex{rows: map[string]store.FacilityRow{
+		"deposito-municipal-vehiculos-babel": {
+			Slug:      "deposito-municipal-vehiculos-babel",
+			Title:     "Depósito Municipal de Vehículos",
+			Schedule:  "Nunca cierra.",
+			SourceURL: "https://www.alicante.es/es/equipamientos/deposito-municipal-vehiculos-babel",
+		},
+	}}
+	a := app.New("0.1-test",
+		app.WithClock(screenClock),
+		app.WithTowingSource(&fakeGrua{sheet: gruaScreenSheet()}),
+		app.WithPlacesIndex(index, nil),
+	)
+
+	node, err := loadKey(t, a, "grua")
+	if err != nil {
+		t.Fatalf("loading grua: %v", err)
+	}
+	if !hasLine(node.Lines, "    Depósito Municipal de Vehículos") {
+		t.Errorf("lines = %q, want the depot name without an address the row lacks", node.Lines)
+	}
+	for _, line := range node.Lines {
+		if strings.HasPrefix(line, "    Leído del índice el ") {
+			t.Errorf("the depot row without a readable stamp rendered a date: %q", line)
 		}
 	}
 }

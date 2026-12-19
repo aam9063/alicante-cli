@@ -102,6 +102,16 @@ func screenLoader(a *app.App) tui.Loader {
 			return airScreen(ctx, a)
 		case "playas":
 			return beachesScreen(ctx, a)
+		case "farmacias":
+			return pharmaciesScreen(ctx, a)
+		case "reciclaje":
+			return recyclingScreen(ctx, a)
+		case "agua":
+			return waterScreen(ctx, a)
+		case "zbe":
+			return zbeScreen(ctx, a)
+		case "grua":
+			return towingScreen(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -3002,4 +3012,323 @@ func beachesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
 	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
 	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
 	return n, nil
+}
+
+// pharmaciesScreen renders the handoff of the duty pharmacies (FARMA-01):
+// the Colegio publishes the roster under conditions this program does not
+// accept, so the screen serves the official searcher, the instructions and
+// the telephone the use case returns, plus the meta note, the attribution
+// and the notice. It never invents a duty pharmacy and never copies a roster
+// (S4).
+func pharmaciesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Pharmacies(ctx, app.PharmaciesQuery{})
+	if err != nil {
+		return tui.Node{Title: "Farmacias"}, err
+	}
+	return pharmaciesNode(res), nil
+}
+
+// pharmaciesNode renders one pharmacies answer with the same facts and
+// wording the CLI readable output renders — the official searcher, the
+// instructions and the Colegio attribution — with the meta note, the
+// attribution and the notice. The absence sentence is the honest empty of a
+// handoff without searcher nor instructions; it is factored out so it stays
+// testable.
+func pharmaciesNode(res app.PharmaciesResult) tui.Node {
+	n := tui.Node{
+		Title: "Farmacias de guardia · Colegio Oficial de Farmacéuticos de Alicante",
+		Note:  metaNote(res.Meta),
+	}
+	if res.Handoff.URL == "" && res.Handoff.Instructions == "" {
+		n.Lines = append(n.Lines, "El Colegio no publica el buscador ni las instrucciones en esta respuesta.")
+	} else {
+		if res.Handoff.URL != "" {
+			n.Lines = append(n.Lines, "Buscador oficial: "+res.Handoff.URL)
+		}
+		if res.Handoff.Instructions != "" {
+			if len(n.Lines) > 0 {
+				n.Lines = append(n.Lines, "")
+			}
+			n.Lines = append(n.Lines, res.Handoff.Instructions)
+		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// recyclingCount is the count phrase of the ecoparques header with Spanish
+// agreement, the same words the CLI renders.
+func recyclingCount(n int) string {
+	if n == 1 {
+		return "1 ecoparque"
+	}
+	return fmt.Sprintf("%d ecoparques", n)
+}
+
+// recyclingScreen lists the ecoparque locations the page publishes in text
+// (DIA-01) and the enseres handoff: the same facts and wording the CLI
+// readable output renders, with the meta note, the attribution and the
+// notice that names the cause the ecopoint calendar is not served. Nothing
+// here sends a request to the concession holder (S4).
+func recyclingScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Recycling(ctx, app.RecyclingQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Reciclaje"}, err
+	}
+	return recyclingNode(res), nil
+}
+
+// recyclingNode renders one recycling answer the way the CLI readable output
+// does: the header with the count, each location with its published hours
+// and the two waste lists verbatim, the enseres handoff, the honest empty
+// sentence, the attribution, the meta note and the notice.
+func recyclingNode(res app.RecyclingResult) tui.Node {
+	n := tui.Node{
+		Title: "Ecoparques y ecopuntos · " + recyclingCount(len(res.Parks)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Parks) == 0 {
+		n.Lines = append(n.Lines, "Sin ecoparques con los filtros indicados.")
+	}
+	for i, p := range res.Parks {
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s", i+1, oneLine(p.Location)))
+		n.Lines = append(n.Lines, "    Horario: "+oneLine(p.Hours))
+		n.Lines = append(n.Lines, "    Residuos no peligrosos:")
+		for _, item := range p.AcceptedNonHazardous {
+			n.Lines = append(n.Lines, "      "+item)
+		}
+		n.Lines = append(n.Lines, "    Residuos peligrosos:")
+		for _, item := range p.AcceptedHazardous {
+			n.Lines = append(n.Lines, "      "+item)
+		}
+	}
+	n.Lines = append(n.Lines, "", "Enseres (recogida de muebles y voluminosos) · solo handoff")
+	if res.Enseres.Handoff.URL != "" {
+		n.Lines = append(n.Lines, "  Canal oficial: "+res.Enseres.Handoff.URL)
+	}
+	if res.Enseres.Handoff.Instructions != "" {
+		n.Lines = append(n.Lines, "", "  "+res.Enseres.Handoff.Instructions)
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// waterScreen renders the handoff of the programmed water cuts (DIA-04) for
+// the `outages` subcommand of the row: the page publishes no list of cuts, so
+// the screen serves the published intro, the dashboard the page links, the
+// emergency phone and the handoff instructions, plus the meta note, the
+// attribution and the notice. It never sends anything to the concession
+// holder (S4).
+func waterScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Water(ctx, app.WaterQuery{Subcommand: "outages"})
+	if err != nil {
+		return tui.Node{Title: "Agua"}, err
+	}
+	return waterScreenNode(res), nil
+}
+
+// waterScreenNode renders one water answer the way the CLI readable output
+// does: the intro as the page writes it, the official channel, the emergency
+// phone, the handoff instructions, the honest absence sentence when the page
+// publishes neither the channel nor the phone, the attribution, the meta
+// note and the notice.
+func waterScreenNode(res app.WaterResult) tui.Node {
+	out := res.Outage
+	n := tui.Node{
+		Title: "Cortes de agua programados · solo handoff",
+		Note:  metaNote(res.Meta),
+	}
+	if out.Intro == "" && out.MapURL == "" && out.Phone == "" {
+		n.Lines = append(n.Lines, "La página no publica el canal oficial ni el teléfono de averías.")
+	} else {
+		if out.Intro != "" {
+			n.Lines = append(n.Lines, oneLine(out.Intro), "")
+		}
+		if out.MapURL != "" {
+			n.Lines = append(n.Lines, "Canal oficial: "+out.MapURL)
+		}
+		if out.Phone != "" {
+			n.Lines = append(n.Lines, "Teléfono de averías e incidencias (24 h, 365 días): "+out.Phone)
+		}
+		if out.Handoff.Instructions != "" {
+			n.Lines = append(n.Lines, "", out.Handoff.Instructions)
+		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// zbeCount is the count phrase of the ZBE header with Spanish agreement, the
+// same words the CLI renders.
+func zbeCount(n int) string {
+	if n == 1 {
+		return "1 pasaje citado"
+	}
+	return fmt.Sprintf("%d pasajes citados", n)
+}
+
+// zbeScreen renders the cited passages of the ZBE ordenanza and the FAQ
+// page (DIA-05) with the alta handoff: the same facts and wording the CLI
+// readable output renders, with the meta note, the attribution and the notice
+// of the use case. The passages are served as their sources write them and
+// the screen never decides the access (S4).
+func zbeScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Zbe(ctx, app.ZbeQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "ZBE"}, err
+	}
+	return zbeNode(res), nil
+}
+
+// zbeNode renders one zbe answer the way the CLI readable output does: the
+// header with the count, each passage with its reference and its published
+// text between guillemets, its heading and its links, the closing line that
+// this program does not decide the access, the alta handoff, the honest empty
+// sentence, the attribution, the meta note and the notice.
+func zbeNode(res app.ZbeResult) tui.Node {
+	n := tui.Node{
+		Title: "Zona de Bajas Emisiones (ZBE) · " + zbeCount(len(res.Passages)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Passages) == 0 {
+		n.Lines = append(n.Lines, "Sin pasajes con los filtros indicados.")
+	}
+	for i, p := range res.Passages {
+		if p.Kind == "article" {
+			n.Lines = append(n.Lines, fmt.Sprintf("%d  %s", i+1, p.Reference))
+			if p.Heading != "" {
+				n.Lines = append(n.Lines, "    "+oneLine(p.Heading))
+			}
+		} else {
+			n.Lines = append(n.Lines, fmt.Sprintf("%d  %s — %s", i+1, p.Reference, oneLine(p.Heading)))
+		}
+		n.Lines = append(n.Lines, zbePassageTextLines(p.Text)...)
+		if len(p.Links) > 0 {
+			n.Lines = append(n.Lines, "    Enlaces: "+strings.Join(p.Links, " · "))
+		}
+	}
+	n.Lines = append(n.Lines,
+		"",
+		"Este programa no decide sobre el acceso: cita la ordenanza (BOP) y la página de preguntas frecuentes; el alta y la solicitud los hace la persona.",
+		"",
+		"Alta en la plataforma · solo handoff",
+	)
+	if res.Handoff.URL != "" {
+		n.Lines = append(n.Lines, "  Canal oficial: "+res.Handoff.URL)
+	}
+	if res.Handoff.Instructions != "" {
+		n.Lines = append(n.Lines, "", "  "+res.Handoff.Instructions)
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
+}
+
+// zbePassageTextLines renders the published text of one passage between
+// guillemets, one paragraph per indented line, the same way the CLI does: the
+// reader sees at a glance that the sentence is the source's and not this
+// program's.
+func zbePassageTextLines(text string) []string {
+	lines := strings.Split(text, "\n")
+	out := make([]string, 0, len(lines))
+	for i, line := range lines {
+		open, shut := "    ", ""
+		if i == 0 {
+			open = "    «"
+		}
+		if i == len(lines)-1 {
+			shut = "»"
+		}
+		out = append(out, open+line+shut)
+	}
+	return out
+}
+
+// towingScreen renders the sheet of the depot withdrawal (DIA-06) with its
+// published fees, documentation, annexes and the depot hours read from the
+// local `places` index: the same facts and wording the CLI readable output
+// renders, with the meta note, the attribution and the notice. The fees are
+// cited line by line, never computed (S4).
+func towingScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Towing(ctx, app.TowingQuery{})
+	if err != nil {
+		return tui.Node{Title: "Grúa"}, err
+	}
+	return towingNode(res), nil
+}
+
+// towingAnswerEmpty reports whether the answer carries no published fact at
+// all: the honest empty of a sheet that publishes nothing.
+func towingAnswerEmpty(ans app.TowingAnswer) bool {
+	return ans.Title == "" && ans.Where == "" && ans.FeesIntro == "" && len(ans.Fees) == 0 &&
+		ans.Ordinance == "" && len(ans.Documentation) == 0 && len(ans.Annexes) == 0 && ans.Depot == nil
+}
+
+// towingNode renders one towing answer the way the CLI readable output does:
+// the where sentence, the fee groups with the sheet's own headings and its
+// remission to the fiscal ordinance, the documentation, the annexes, the
+// depot block with its source and date (or the honest sentence that the index
+// has no depot sheet), the attribution, the meta note and the notice.
+func towingNode(res app.TowingResult) tui.Node {
+	ans := res.Answer
+	title := "Depósito municipal de vehículos"
+	if ans.Title != "" {
+		title += " · " + oneLine(ans.Title)
+	}
+	n := tui.Node{Title: title, Note: metaNote(res.Meta)}
+	if towingAnswerEmpty(ans) {
+		n.Lines = append(n.Lines, "La ficha del trámite no publica los datos de la retirada.")
+	} else {
+		if ans.Where != "" {
+			n.Lines = append(n.Lines, "Dónde (tal como lo publica la ficha):", "    "+oneLine(ans.Where))
+		}
+		if ans.FeesIntro != "" {
+			n.Lines = append(n.Lines, oneLine(ans.FeesIntro))
+		}
+		for _, group := range ans.Fees {
+			n.Lines = append(n.Lines, "· "+oneLine(group.Heading))
+			for _, line := range group.Lines {
+				n.Lines = append(n.Lines, "    - "+oneLine(line))
+			}
+		}
+		if ans.Ordinance != "" {
+			n.Lines = append(n.Lines, "", oneLine(ans.Ordinance))
+		}
+		if len(ans.Documentation) > 0 {
+			n.Lines = append(n.Lines, "", "Documentación a presentar:")
+			for _, doc := range ans.Documentation {
+				n.Lines = append(n.Lines, "    - "+oneLine(doc))
+			}
+		}
+		if len(ans.Annexes) > 0 {
+			n.Lines = append(n.Lines, "", "Anexos:")
+			for _, annex := range ans.Annexes {
+				n.Lines = append(n.Lines, "    - "+oneLine(annex.Label)+": "+annex.URL)
+			}
+		}
+		n.Lines = append(n.Lines, "", "Horario del depósito (ficha de equipamiento, índice local de `places`):")
+		if ans.Depot == nil {
+			n.Lines = append(n.Lines, "    El índice local no tiene todavía la ficha del depósito: no se sirve ningún horario porque no se inventa (ejecuta `places sync`).")
+		} else {
+			depot := ans.Depot
+			line := "    " + oneLine(depot.Name)
+			if depot.Address != nil {
+				line += " · " + oneLine(*depot.Address)
+			}
+			n.Lines = append(n.Lines, line)
+			for _, hours := range depot.Schedule {
+				n.Lines = append(n.Lines, "    Horario: "+oneLine(hours))
+			}
+			n.Lines = append(n.Lines, "    Fuente: "+depot.Source+" · "+depot.SourceURL)
+			if depot.IndexedAt != nil {
+				n.Lines = append(n.Lines, "    Leído del índice el "+*depot.IndexedAt)
+			}
+		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n
 }
