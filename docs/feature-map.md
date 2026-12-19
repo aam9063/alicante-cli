@@ -468,7 +468,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_TRANSPARENCIA=<servidor-de-capturas> bin/alicante budget --year 2025 --json` (y `presupuesto`); sin red, contra las capturas de `testdata/transparencia/` (los tests lo hacen en `internal/cli/budget_test.go` y `internal/app/budget_test.go`).
 - Herramienta MCP: ninguna todavía (`budget_list` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 21.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: sí (`presupuesto`: documentos del ejercicio con su tipo, organismo, fechas, capítulos con su importe, total publicado y URL, con la nota y el aviso; sin `--year` se sirve el ejercicio más reciente que publica el portal y el aviso lo dice; no calcula nada (TUI-08B)).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/budget.go` → `internal/source/transparencia/`.
 - Fuente: SRC-TRANSP · `www.alicante.es/es/gobierno-abierto` · caché 6 h (aplica la fila de «boletines, pleno, contratos, subvenciones» de §7.2 por ser portal de publicación) **dentro del proceso** (namespace `transparencia`); sin caché persistente.
@@ -484,7 +484,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_TRIBUTOS=<servidor-de-capturas> bin/alicante tributos calendario --json` (y `taxes calendar`); sin red, contra las capturas de `testdata/tributos/`.
 - Herramienta MCP: ninguna todavía (`taxes_calendar` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 22.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: sí (`tributos`: periodos con su tributo, su periodo voluntario y su fecha de cargo, con la nota y el aviso del año de las fechas recurrentes y la regla de traslado publicada; no computa vencimientos ni traslada fechas (TUI-08B)).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/taxes.go` → `internal/source/tributos/`.
 - Fuente: SRC-TRIB (`/es/contenidos/calendario-del-contribuyente`) · `www.alicante.es` · caché 7 días (calendario fiscal, §7.2) **dentro del proceso** (namespace `tributos`); sin caché persistente.
@@ -500,7 +500,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante inhabiles --json` y `bin/alicante inhabiles check 2026-01-01 --json`.
 - Herramienta MCP: ninguna todavía (`holidays` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · fila sin número de atajo.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: sí (`inhabiles`: días inhábiles con su fecha, su nombre y su ámbito solo si la página lo marca, con la nota y el aviso que lista los años publicados; sin días dice «Sin días inhábiles con los filtros indicados.» (TUI-08B)).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/holidays.go` → `internal/source/sede/`.
 - Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché de 7 días **dentro del proceso** (namespace `sede-inhabiles`); sin caché persistente.
@@ -516,7 +516,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante plazo --from 2026-01-01 --days 3 --json` y `bin/alicante plazo --from 2026-01-15 --months 1`.
 - Herramienta MCP: ninguna todavía (`deadline_compute` readOnlyHint llega con MCP-01).
 - Grupo del índice: AYUNTAMIENTO Y DINERO PÚBLICO · atajo 23.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: sí (`plazo`: pantalla informativa con la línea de uso de `alicante plazo` y las reglas de la Ley 39/2015 que aplica el CLI; la pantalla no pide fecha ni cantidad, no computa ningún vencimiento y no lee el calendario (TUI-08B)).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/deadline.go` → `internal/deadline/` (puro: sin red, sin reloj implícito, §8.2).
 - Fuente: SRC-SEDE (`/inhabiles.php`) · `sedeelectronica.alicante.es` · caché 7 días (inhábiles).

@@ -85,6 +85,14 @@ func screenLoader(a *app.App) tui.Loader {
 			return contractsScreen(ctx, a)
 		case "subvenciones":
 			return grantsScreen(ctx, a)
+		case "presupuesto":
+			return budgetScreen(ctx, a)
+		case "tributos":
+			return taxesScreen(ctx, a)
+		case "plazo":
+			return deadlineScreen(ctx, a)
+		case "inhabiles":
+			return holidaysScreen(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -2405,6 +2413,233 @@ func grantsScreen(ctx context.Context, a *app.App) (tui.Node, error) {
 	}
 	if len(res.Grants) == 0 {
 		n.Lines = append(n.Lines, "Sin convocatorias del Ayuntamiento con los filtros indicados.")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// budgetCount is the count phrase of the presupuesto header with Spanish
+// agreement, the same words the CLI renders.
+func budgetCount(n int) string {
+	if n == 1 {
+		return "1 documento"
+	}
+	return fmt.Sprintf("%d documentos", n)
+}
+
+// budgetKindLabel is the Spanish label of each kind of document, the same
+// words the CLI renders: the portal publishes budgets, credit modifications
+// and liquidations.
+func budgetKindLabel(kind string) string {
+	switch kind {
+	case app.KindModificacion:
+		return "modificación"
+	case app.KindLiquidacion:
+		return "liquidación"
+	default:
+		return "presupuesto"
+	}
+}
+
+// budgetItemDates renders the dates of one document, only the ones the
+// portal publishes: the approval and the BOP publication, the same words the
+// CLI renders.
+func budgetItemDates(i app.BudgetItem) string {
+	var parts []string
+	if i.ApprovedOn != nil {
+		parts = append(parts, "Aprobado el "+*i.ApprovedOn)
+	}
+	if i.PublishedOn != nil {
+		parts = append(parts, "Publicado en el BOP el "+*i.PublishedOn)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// budgetScreen lists the documents the portal of open government publishes
+// for one exercise (TRIB-02): the same facts and wording the CLI readable
+// output renders — kind, title, organismo, approval and BOP dates, the
+// chapter amounts and the published total, and the link — with the meta
+// note, the attribution and the notice of the use case. It serves what the
+// portal publishes and cites it: no total beyond the published one, no
+// deviations, no execution percentages (S6), and no year is asked, so the
+// use case serves the newest exercise and says so in its notice.
+func budgetScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Budget(ctx, app.BudgetQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Presupuesto"}, err
+	}
+	n := tui.Node{
+		Title: fmt.Sprintf("Presupuesto municipal · ejercicio %d · %s", res.Year, budgetCount(len(res.Items))),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Items) == 0 {
+		n.Lines = append(n.Lines, "El portal no publica documentación de este ejercicio.")
+	}
+	for i, d := range res.Items {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  [%s] %s", i+1, budgetKindLabel(d.Kind), oneLine(d.Title)))
+		if d.Organism != "" {
+			n.Lines = append(n.Lines, oneLine(d.Organism))
+		}
+		if dates := budgetItemDates(d); dates != "" {
+			n.Lines = append(n.Lines, dates)
+		}
+		for _, c := range d.Chapters {
+			n.Lines = append(n.Lines, fmt.Sprintf("Capítulo %d %s — %s EUR", c.Chapter, c.Name, c.Amount))
+		}
+		if d.Total != nil {
+			n.Lines = append(n.Lines, "Total publicado por la fuente: "+*d.Total+" EUR")
+		}
+		n.Lines = append(n.Lines, d.URL)
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// taxPeriodCount is the count phrase of the calendario header with Spanish
+// agreement, the same words the CLI renders.
+func taxPeriodCount(n int) string {
+	if n == 1 {
+		return "1 periodo de pago voluntario"
+	}
+	return fmt.Sprintf("%d periodos de pago voluntario", n)
+}
+
+// periodWindow renders the voluntary window of one period as its published
+// dates say it («del 2026-03-01 al 2026-04-30»); a row without a window
+// (the instalment rows) renders nothing here, the same words the CLI renders.
+func periodWindow(p model.TaxPeriod) string {
+	if p.From == nil || p.To == nil {
+		return ""
+	}
+	return fmt.Sprintf("del %s al %s", p.From.String(), p.To.String())
+}
+
+// chargeDate renders the direct-debit charge date of one period, the same
+// words the CLI renders.
+func chargeDate(p model.TaxPeriod) string {
+	if p.DirectDebitDate == nil {
+		return ""
+	}
+	return "cargo domiciliado: " + p.DirectDebitDate.String()
+}
+
+// taxesScreen lists the voluntary collection periods of the calendar of the
+// contribuyente (TRIB-01): the same facts and wording the CLI readable
+// output renders — tax name, voluntary window and direct-debit charge date
+// — with the meta note, the attribution and the notice of the use case,
+// which names the year the recurring dates carry and quotes the published
+// transfer rule as a note. It never computes a deadline and never shifts a
+// date for a holiday: that belongs to internal/deadline.
+func taxesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.TaxesCalendar(ctx, app.TaxesQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Tributos"}, err
+	}
+	n := tui.Node{
+		Title: "Calendario del contribuyente · " + taxPeriodCount(len(res.Periods)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Periods) == 0 {
+		n.Lines = append(n.Lines, "Sin periodos con los filtros indicados.")
+	}
+	for i, p := range res.Periods {
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s", i+1, oneLine(p.Tax)))
+		var parts []string
+		if s := periodWindow(p); s != "" {
+			parts = append(parts, "Periodo voluntario: "+s)
+		}
+		if s := chargeDate(p); s != "" {
+			parts = append(parts, s)
+		}
+		if len(parts) > 0 {
+			n.Lines = append(n.Lines, strings.Join(parts, " · "))
+		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// deadlineScreen is the informative screen of the deadline calculator
+// (PLZ-01): the use case needs a notification day and one amount the
+// interface cannot take, so the screen computes nothing and invents no date;
+// it shows the command's usage and the rules the CLI applies, and the
+// computation stays in the CLI.
+func deadlineScreen(_ context.Context, _ *app.App) (tui.Node, error) {
+	return tui.Node{
+		Title: "Cómputo de plazos · Ley 39/2015",
+		Lines: []string{
+			"Cómputo de plazos de la Ley 39/2015 con el calendario de días inhábiles que publica la Sede.",
+			"",
+			"Esta pantalla no pide fecha ni cantidad: el cómputo se hace en el CLI, que cita cada paso con su artículo:",
+			"",
+			"  alicante plazo --from AAAA-MM-DD --days N [--business|--natural]",
+			"  alicante plazo --from AAAA-MM-DD --months N",
+			"  alicante plazo --from AAAA-MM-DD --years N",
+			"",
+			"El plazo empieza a contar el día siguiente al de la notificación o publicación (art. 30.3); los días son hábiles por defecto (art. 30.1), naturales solo con --natural (art. 30.2) y el último día inhábil se traslada al hábil posterior (art. 30.4).",
+			"Agosto se cuenta como hábil; el cómputo lo dice cuando lo toca.",
+			"Una fecha fuera de los años que publica la Sede no se computa: el error dice qué años cubre el calendario (mira también «inhabiles»).",
+		},
+	}, nil
+}
+
+// holidayCount is the count phrase of the inhabiles header with Spanish
+// agreement, the same words the CLI renders.
+func holidayCount(n int) string {
+	if n == 1 {
+		return "1 día inhábil"
+	}
+	return fmt.Sprintf("%d días inhábiles", n)
+}
+
+// spanishScope is the Spanish word of each scope the page may mark, or an
+// empty string when the page does not say (P-04), the same words the CLI
+// renders.
+func spanishScope(s *model.HolidayScope) string {
+	if s == nil {
+		return ""
+	}
+	switch *s {
+	case model.ScopeNacional:
+		return "ámbito nacional"
+	case model.ScopeAutonomico:
+		return "ámbito autonómico"
+	case model.ScopeLocal:
+		return "ámbito local"
+	default:
+		return string(*s)
+	}
+}
+
+// holidaysScreen lists the non-working days the Sede publishes (SEDE-02):
+// the same facts and wording the CLI readable output renders — date, name
+// and the scope only when the page marks it — with the meta note, the
+// attribution and the notice of the use case, which always names the years
+// the calendar covers as an explicit list.
+func holidaysScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Holidays(ctx, app.HolidaysQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Inhábiles"}, err
+	}
+	n := tui.Node{
+		Title: "Calendario de días inhábiles · " + holidayCount(len(res.Holidays)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Holidays) == 0 {
+		n.Lines = append(n.Lines, "Sin días inhábiles con los filtros indicados.")
+	}
+	for i, h := range res.Holidays {
+		line := fmt.Sprintf("%d  %s · %s", i+1, h.Date.String(), oneLine(h.Name))
+		if scope := spanishScope(h.Scope); scope != "" {
+			line += " · " + scope
+		}
+		n.Lines = append(n.Lines, line)
 	}
 	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
 	n.Lines = appendNotice(n.Lines, res.Meta.Notice)

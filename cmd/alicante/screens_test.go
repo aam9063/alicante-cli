@@ -31,7 +31,10 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
 	"github.com/aam9063/alicante-cli/internal/source/pleno"
 	"github.com/aam9063/alicante-cli/internal/source/pmva"
+	"github.com/aam9063/alicante-cli/internal/source/sede"
 	"github.com/aam9063/alicante-cli/internal/source/tramites"
+	"github.com/aam9063/alicante-cli/internal/source/transparencia"
+	"github.com/aam9063/alicante-cli/internal/source/tributos"
 	"github.com/aam9063/alicante-cli/internal/source/web"
 	"github.com/aam9063/alicante-cli/internal/store"
 	"github.com/aam9063/alicante-cli/internal/tui"
@@ -4192,5 +4195,657 @@ func TestSubvencionesScreenCapsTheListAtListLimit(t *testing.T) {
 	}
 	if extra := fmt.Sprintf("%d  Convocatoria %d · BDNS 948%03d", listLimit+1, listLimit, listLimit); hasLine(node.Lines, extra) {
 		t.Errorf("the grants screen rendered the convocatoria beyond the cap: %q", extra)
+	}
+}
+
+// ---------- presupuesto, tributos, plazo e inhabiles (TUI-08B) ----------
+
+// fakeBudget feeds the transparencia use case and records the queries it
+// receives.
+type fakeBudget struct {
+	budget  transparencia.Budget
+	err     error
+	queries []transparencia.Query
+}
+
+func (f *fakeBudget) Fetch(_ context.Context, q transparencia.Query) (transparencia.Budget, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return transparencia.Budget{}, f.err
+	}
+	return f.budget, nil
+}
+
+// fakeTaxes feeds the tributos use case and records the queries it receives.
+type fakeTaxes struct {
+	calendar tributos.Calendar
+	err      error
+	queries  []tributos.Query
+}
+
+func (f *fakeTaxes) Fetch(_ context.Context, q tributos.Query) (tributos.Calendar, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return tributos.Calendar{}, f.err
+	}
+	return f.calendar, nil
+}
+
+// fakeSede feeds the inhabiles and deadline use cases and records the
+// queries it receives, so a test can pin that a screen does not read the
+// calendar when it must not.
+type fakeSede struct {
+	calendar sede.Calendar
+	err      error
+	queries  []sede.Query
+}
+
+func (f *fakeSede) Fetch(_ context.Context, q sede.Query) (sede.Calendar, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return sede.Calendar{}, f.err
+	}
+	return f.calendar, nil
+}
+
+// publicMoneyScreenRetrieved is the fixed retrieval instant of the budget,
+// taxes and holidays fakes.
+func publicMoneyScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 12, 11, 20, 0, 0, time.FixedZone("CET", 3600))
+}
+
+// budgetScreenFixture is the portal answer in miniature: a chapter-summary
+// document of the municipal budget with its dates, chapters and published
+// total, a credit modification and a liquidation without amounts.
+func budgetScreenFixture() transparencia.Budget {
+	approved := model.NewDate(2025, 4, 8)
+	published := model.NewDate(2025, 4, 9)
+	total := "347.291.019,24"
+	return transparencia.Budget{
+		Year: 2025,
+		Items: []transparencia.Document{
+			{
+				ID:          "presupuesto-2025-gastos-resumen-por-capitulos",
+				Kind:        transparencia.KindPresupuesto,
+				Year:        2025,
+				Organism:    "Presupuesto General del Ayuntamiento de Alicante 2025",
+				Title:       "Gastos resumen por capítulos",
+				URL:         "https://www.alicante.es/sites/default/files/documentos/202504/gastos.pdf",
+				ApprovedOn:  &approved,
+				PublishedOn: &published,
+				Currency:    "Euros",
+				Chapters: []transparencia.Chapter{
+					{Side: "gastos", Number: 1, Name: "Personal", Amount: "133.176.863,60"},
+				},
+				Total: &total,
+			},
+			{
+				ID:    "modificacion-2025-expediente-12-2025",
+				Kind:  transparencia.KindModificacion,
+				Year:  2025,
+				Title: "Expediente de modificación presupuestaria 12/2025",
+				URL:   "https://www.alicante.es/es/gobierno-abierto/modificaciones-presupuestarias",
+			},
+			{
+				ID:       "liquidacion-2025-liquidacion",
+				Kind:     transparencia.KindLiquidacion,
+				Year:     2025,
+				Organism: "Liquidación del presupuesto 2025",
+				Title:    "Liquidación",
+				URL:      "https://www.alicante.es/sites/default/files/documentos/202602/liquidacion.pdf",
+			},
+		},
+		RetrievedAt: publicMoneyScreenRetrieved(),
+		AgeSeconds:  120,
+	}
+}
+
+// TestPresupuestoScreenListsDocumentsAndNotice: the row `presupuesto`
+// renders the same facts and wording the CLI readable output renders —
+// kind, title, organismo, approval and BOP dates, the chapter amounts and
+// the published total, and the link — with the meta note, the attribution
+// and the notice of the use case. Nothing is computed beyond what the
+// source publishes (S6, P-04).
+func TestPresupuestoScreenListsDocumentsAndNotice(t *testing.T) {
+	fake := &fakeBudget{budget: budgetScreenFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBudgetSource(fake))
+
+	node, err := loadKey(t, a, "presupuesto")
+	if err != nil {
+		t.Fatalf("loading presupuesto: %v", err)
+	}
+	if node.Title != "Presupuesto municipal · ejercicio 2025 · 3 documentos" {
+		t.Errorf("title = %q, want the CLI header with the exercise and the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-TRANSP") || !strings.Contains(node.Note, "leído: 2026-12-12T11:20:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 || fake.queries[0].Year != 0 {
+		t.Errorf("transparencia queries = %+v, want one fetch asking for no year", fake.queries)
+	}
+	for _, want := range []string{
+		"1  [presupuesto] Gastos resumen por capítulos",
+		"Presupuesto General del Ayuntamiento de Alicante 2025",
+		"Aprobado el 2025-04-08 · Publicado en el BOP el 2025-04-09",
+		"Capítulo 1 Personal — 133.176.863,60 EUR",
+		"Total publicado por la fuente: 347.291.019,24 EUR",
+		"https://www.alicante.es/sites/default/files/documentos/202504/gastos.pdf",
+		"2  [modificación] Expediente de modificación presupuestaria 12/2025",
+		"3  [liquidación] Liquidación",
+		"Liquidación del presupuesto 2025",
+		"https://www.alicante.es/sites/default/files/documentos/202602/liquidacion.pdf",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the budget screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	chapters, totals := 0, 0
+	for _, line := range node.Lines {
+		if strings.HasPrefix(line, "Capítulo ") {
+			chapters++
+		}
+		if strings.HasPrefix(line, "Total publicado por la fuente:") {
+			totals++
+		}
+	}
+	if chapters != 1 {
+		t.Errorf("the budget screen rendered %d chapter lines, want only the 1 the source publishes", chapters)
+	}
+	if totals != 1 {
+		t.Errorf("the budget screen rendered %d totals, want only the 1 the source publishes", totals)
+	}
+	for _, want := range []string{
+		"2  [modificación] Expediente de modificación presupuestaria 12/2025",
+		"3  [liquidación] Liquidación",
+	} {
+		at := -1
+		for i, line := range node.Lines {
+			if line == want {
+				at = i
+				break
+			}
+		}
+		if at < 0 {
+			t.Fatalf("the budget screen lost the document header %q:\n%q", want, node.Lines)
+		}
+		if at == 0 || node.Lines[at-1] != "" {
+			t.Errorf("no blank line separates the document before %q: %q", want, node.Lines)
+		}
+	}
+	separators, end := 0, -1
+	for i, line := range node.Lines {
+		if line == "https://www.alicante.es/sites/default/files/documentos/202602/liquidacion.pdf" {
+			end = i
+		}
+	}
+	if end < 0 {
+		t.Fatalf("the budget screen lost the link of the last document:\n%q", node.Lines)
+	}
+	for _, line := range node.Lines[:end+1] {
+		if line == "" {
+			separators++
+		}
+	}
+	if separators != 2 {
+		t.Errorf("the budget screen has %d blank lines among the documents, want only the one between each pair of the 3 documents:\n%q", separators, node.Lines)
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "Sin --year se sirve el ejercicio 2025, el más reciente que el portal publica.") {
+		t.Errorf("the budget screen lost the default-year notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, "No se calcula nada: ni desviaciones, ni porcentajes de ejecución.") {
+		t.Errorf("the budget screen lost the no-computation rule of the notice: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the documents rendered as lines", len(node.Items))
+	}
+}
+
+// TestPresupuestoScreenEmptyState: an exercise the portal publishes nothing
+// for says so honestly, keeps the meta note and the notice, and renders no
+// invented document.
+func TestPresupuestoScreenEmptyState(t *testing.T) {
+	fake := &fakeBudget{budget: transparencia.Budget{Year: 2027, RetrievedAt: publicMoneyScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBudgetSource(fake))
+	node, err := loadKey(t, a, "presupuesto")
+	if err != nil {
+		t.Fatalf("loading presupuesto: %v", err)
+	}
+	if node.Title != "Presupuesto municipal · ejercicio 2027 · 0 documentos" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "El portal no publica documentación de este ejercicio.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-TRANSP") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "No se calcula nada") {
+		t.Errorf("the empty budget screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestPresupuestoScreenPropagatesErrors: a failing transparencia fetch
+// answers with the error of the use case.
+func TestPresupuestoScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("transparencia boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBudgetSource(&fakeBudget{err: boom}))
+	node, err := loadKey(t, a, "presupuesto")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Presupuesto" {
+		t.Errorf("error title = %q, want %q", node.Title, "Presupuesto")
+	}
+}
+
+// TestPresupuestoScreenCapsTheListAtListLimit: the screen asks the use case
+// for the shared limit, so one key press never renders more documents than
+// listLimit.
+func TestPresupuestoScreenCapsTheListAtListLimit(t *testing.T) {
+	budget := transparencia.Budget{Year: 2025, RetrievedAt: publicMoneyScreenRetrieved()}
+	for i := 0; i < listLimit+5; i++ {
+		budget.Items = append(budget.Items, transparencia.Document{
+			ID:    fmt.Sprintf("presupuesto-2025-doc-%d", i),
+			Kind:  transparencia.KindPresupuesto,
+			Year:  2025,
+			Title: fmt.Sprintf("Documento %d", i),
+			URL:   fmt.Sprintf("https://www.alicante.es/es/gobierno-abierto/doc-%d", i),
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBudgetSource(&fakeBudget{budget: budget}))
+	node, err := loadKey(t, a, "presupuesto")
+	if err != nil {
+		t.Fatalf("loading presupuesto: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Presupuesto municipal · ejercicio 2025 · %d documentos", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  [presupuesto] Documento %d", listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the budget screen lost the last document under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  [presupuesto] Documento %d", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the budget screen rendered a document past the limit: %q", extra)
+	}
+}
+
+// taxRuleFixture is the transfer rule the calendar page publishes, verbatim,
+// so the notice the screen carries can be checked against it.
+const taxRuleFixture = "Cuando coincida el último día del período voluntario o la fecha de cargo del recibo domiciliado con día festivo o inhábil a nivel nacional o de la Comunidad Valenciana, se trasladará al día hábil posterior."
+
+// taxesScreenFixture is the calendar in miniature: one period with its
+// voluntary window and its charge date and one instalment row that publishes
+// only the charge date.
+func taxesScreenFixture() tributos.Calendar {
+	d := func(m time.Month, day int) *model.Date {
+		dd := model.NewDate(2026, m, day)
+		return &dd
+	}
+	updated := time.Date(2021, 3, 9, 0, 0, 0, 0, time.FixedZone("CET", 3600))
+	return tributos.Calendar{
+		Year: 2026,
+		Periods: []tributos.Period{
+			{ID: "tributos-padron-de-vados-2026", Tax: "Padrón de Vados", From: d(time.March, 1), To: d(time.April, 30), DirectDebitDate: d(time.April, 3)},
+			{ID: "tributos-padron-de-ibi-fraccionado-2026", Tax: "Padrón del Impuesto sobre Bienes Inmuebles (I.B.I.) fraccionado", DirectDebitDate: d(time.June, 1)},
+		},
+		Rule:        taxRuleFixture,
+		UpdatedAt:   &updated,
+		RetrievedAt: publicMoneyScreenRetrieved(),
+	}
+}
+
+// TestTributosScreenListsPeriodsAndNotice: the row `tributos` renders the
+// same facts and wording the CLI readable output renders — tax name,
+// voluntary window and direct-debit charge date — with the meta note, the
+// attribution and the notice of the use case (the year of the recurring
+// dates and the published transfer rule as a note, never computed).
+func TestTributosScreenListsPeriodsAndNotice(t *testing.T) {
+	fake := &fakeTaxes{calendar: taxesScreenFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTaxesSource(fake))
+
+	node, err := loadKey(t, a, "tributos")
+	if err != nil {
+		t.Fatalf("loading tributos: %v", err)
+	}
+	if node.Title != "Calendario del contribuyente · 2 periodos de pago voluntario" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-TRIB") || !strings.Contains(node.Note, "leído: 2026-12-12T11:20:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 || fake.queries[0].Year != 0 {
+		t.Errorf("tributos queries = %+v, want one fetch asking for no year", fake.queries)
+	}
+	for _, want := range []string{
+		"1  Padrón de Vados",
+		"Periodo voluntario: del 2026-03-01 al 2026-04-30 · cargo domiciliado: 2026-04-03",
+		"2  Padrón del Impuesto sobre Bienes Inmuebles (I.B.I.) fraccionado",
+		"cargo domiciliado: 2026-06-01",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the taxes screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "El calendario se publica recurrente («de cada año»): las fechas se sirven con el año 2026.") {
+		t.Errorf("the taxes screen lost the year note of the notice: %q", text)
+	}
+	if !strings.Contains(text, taxRuleFixture) {
+		t.Errorf("the taxes screen lost the published transfer rule of the notice: %q", text)
+	}
+	if !strings.Contains(text, "Este comando no computa vencimientos ni traslada fechas por festivos; eso lo hace `deadline` (PLZ-01).") {
+		t.Errorf("the taxes screen lost the no-computation rule of the notice: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the periods rendered as lines", len(node.Items))
+	}
+}
+
+// TestTributosScreenOmitsEmptyDetailLine: a period whose row publishes
+// neither window nor charge date renders only its tax name, the same way
+// the CLI prints no detail line (P-04).
+func TestTributosScreenOmitsEmptyDetailLine(t *testing.T) {
+	calendar := tributos.Calendar{
+		Year:        2026,
+		Periods:     []tributos.Period{{ID: "tributos-ibi-2026", Tax: "Padrón del Impuesto sobre Bienes Inmuebles"}},
+		Rule:        taxRuleFixture,
+		RetrievedAt: publicMoneyScreenRetrieved(),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTaxesSource(&fakeTaxes{calendar: calendar}))
+	node, err := loadKey(t, a, "tributos")
+	if err != nil {
+		t.Fatalf("loading tributos: %v", err)
+	}
+	if !hasLine(node.Lines, "1  Padrón del Impuesto sobre Bienes Inmuebles") {
+		t.Errorf("the taxes screen lost the tax name:\n%q", node.Lines)
+	}
+	for _, line := range node.Lines {
+		if strings.Contains(line, "Periodo voluntario:") || strings.Contains(line, "cargo domiciliado:") {
+			t.Errorf("the taxes screen invented a date line for a row without dates: %q", line)
+		}
+	}
+}
+
+// TestTributosScreenFallbackRuleNotice: a calendar page that publishes no
+// transfer rule still carries the notice of the use case, quoting the
+// fallback sentence of taxesNotice instead of a blank rule.
+func TestTributosScreenFallbackRuleNotice(t *testing.T) {
+	calendar := tributos.Calendar{
+		Year: 2026,
+		Periods: []tributos.Period{
+			{ID: "tributos-padron-de-vados-2026", Tax: "Padrón de Vados"},
+		},
+		RetrievedAt: publicMoneyScreenRetrieved(),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTaxesSource(&fakeTaxes{calendar: calendar}))
+	node, err := loadKey(t, a, "tributos")
+	if err != nil {
+		t.Fatalf("loading tributos: %v", err)
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "Regla publicada por la fuente: la página no lleva la regla de traslado al día hábil posterior.") {
+		t.Errorf("the taxes screen lost the fallback transfer-rule notice: %q", text)
+	}
+	if !strings.Contains(text, "Este comando no computa vencimientos ni traslada fechas por festivos") {
+		t.Errorf("the taxes screen lost the no-computation rule of the notice: %q", text)
+	}
+	if !hasLine(node.Lines, "1  Padrón de Vados") {
+		t.Errorf("the taxes screen lost the period it serves:\n%q", node.Lines)
+	}
+}
+
+// TestTributosScreenEmptyState: a calendar without rows says so honestly and
+// keeps the meta note and the notice.
+func TestTributosScreenEmptyState(t *testing.T) {
+	fake := &fakeTaxes{calendar: tributos.Calendar{Year: 2026, Rule: taxRuleFixture, RetrievedAt: publicMoneyScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTaxesSource(fake))
+	node, err := loadKey(t, a, "tributos")
+	if err != nil {
+		t.Fatalf("loading tributos: %v", err)
+	}
+	if node.Title != "Calendario del contribuyente · 0 periodos de pago voluntario" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin periodos con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-TRIB") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "El calendario se publica recurrente") {
+		t.Errorf("the empty taxes screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestTributosScreenPropagatesErrors: a failing tributos fetch answers with
+// the error of the use case.
+func TestTributosScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("tributos boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTaxesSource(&fakeTaxes{err: boom}))
+	node, err := loadKey(t, a, "tributos")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Tributos" {
+		t.Errorf("error title = %q, want %q", node.Title, "Tributos")
+	}
+}
+
+// TestTributosScreenCapsTheListAtListLimit: the screen asks the use case
+// for the shared limit, so one key press never renders more periods than
+// listLimit.
+func TestTributosScreenCapsTheListAtListLimit(t *testing.T) {
+	calendar := tributos.Calendar{Year: 2026, Rule: taxRuleFixture, RetrievedAt: publicMoneyScreenRetrieved()}
+	for i := 0; i < listLimit+5; i++ {
+		calendar.Periods = append(calendar.Periods, tributos.Period{
+			ID:  fmt.Sprintf("tributos-2026-%d", i),
+			Tax: fmt.Sprintf("Tributo %d", i),
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTaxesSource(&fakeTaxes{calendar: calendar}))
+	node, err := loadKey(t, a, "tributos")
+	if err != nil {
+		t.Fatalf("loading tributos: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Calendario del contribuyente · %d periodos de pago voluntario", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  Tributo %d", listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the taxes screen lost the last period under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Tributo %d", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the taxes screen rendered a period past the limit: %q", extra)
+	}
+}
+
+// holidaysScreenFixture is the inhabiles page in miniature: days with and
+// without the scope the page marks, and the years the page publishes.
+func holidaysScreenFixture() sede.Calendar {
+	d := func(m time.Month, day int) model.Date { return model.NewDate(2026, m, day) }
+	nacional := model.ScopeNacional
+	autonomico := model.ScopeAutonomico
+	local := model.ScopeLocal
+	return sede.Calendar{
+		Holidays: []model.Holiday{
+			{Date: d(time.January, 1), Name: "AÑO NUEVO"},
+			{Date: d(time.January, 6), Name: "REYES"},
+			{Date: d(time.March, 19), Scope: &autonomico, Name: "SAN JOSÉ (Fiesta Comunidad)"},
+			{Date: d(time.June, 24), Scope: &local, Name: "SAN JUAN (Fiesta Local)"},
+			{Date: d(time.October, 12), Scope: &nacional, Name: "FIESTA NACIONAL"},
+		},
+		Years:       []int{2026, 2028},
+		RetrievedAt: publicMoneyScreenRetrieved(),
+	}
+}
+
+// TestInhabilesScreenListsDaysAndNotice: the row `inhabiles` renders the
+// same facts and wording the CLI readable output renders — date, name and
+// the scope only when the page marks it — with the meta note, the
+// attribution and the notice that carries the years the calendar covers.
+func TestInhabilesScreenListsDaysAndNotice(t *testing.T) {
+	fake := &fakeSede{calendar: holidaysScreenFixture()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSedeSource(fake))
+
+	node, err := loadKey(t, a, "inhabiles")
+	if err != nil {
+		t.Fatalf("loading inhabiles: %v", err)
+	}
+	if node.Title != "Calendario de días inhábiles · 5 días inhábiles" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-SEDE") || !strings.Contains(node.Note, "leído: 2026-12-12T11:20:00+01:00") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 {
+		t.Errorf("sede queries = %d, want one fetch of the calendar", len(fake.queries))
+	}
+	for _, want := range []string{
+		"1  2026-01-01 · AÑO NUEVO",
+		"2  2026-01-06 · REYES",
+		"3  2026-03-19 · SAN JOSÉ (Fiesta Comunidad) · ámbito autonómico",
+		"4  2026-06-24 · SAN JUAN (Fiesta Local) · ámbito local",
+		"5  2026-10-12 · FIESTA NACIONAL · ámbito nacional",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the inhabiles screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if !strings.Contains(nodeText(node), "años publicados: 2026, 2028") {
+		t.Errorf("the inhabiles screen lost the covered years of the notice: %q", nodeText(node))
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the days rendered as lines", len(node.Items))
+	}
+}
+
+// TestInhabilesScreenEmptyState: a year with no listed days says so honestly
+// and keeps the meta note and the covered years.
+func TestInhabilesScreenEmptyState(t *testing.T) {
+	fake := &fakeSede{calendar: sede.Calendar{Years: []int{2026}, RetrievedAt: publicMoneyScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSedeSource(fake))
+	node, err := loadKey(t, a, "inhabiles")
+	if err != nil {
+		t.Fatalf("loading inhabiles: %v", err)
+	}
+	if node.Title != "Calendario de días inhábiles · 0 días inhábiles" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin días inhábiles con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-SEDE") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "años publicados: 2026") {
+		t.Errorf("the empty inhabiles screen lost the covered years of the notice: %q", nodeText(node))
+	}
+}
+
+// TestInhabilesScreenPropagatesErrors: a failing sede fetch answers with the
+// error of the use case.
+func TestInhabilesScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("sede boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSedeSource(&fakeSede{err: boom}))
+	node, err := loadKey(t, a, "inhabiles")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Inhábiles" {
+		t.Errorf("error title = %q, want %q", node.Title, "Inhábiles")
+	}
+}
+
+// TestInhabilesScreenCapsTheListAtListLimit: the screen asks the use case
+// for the shared limit, so one key press never renders more days than
+// listLimit.
+func TestInhabilesScreenCapsTheListAtListLimit(t *testing.T) {
+	calendar := sede.Calendar{Years: []int{2026}, RetrievedAt: publicMoneyScreenRetrieved()}
+	for i := 0; i < listLimit+5; i++ {
+		calendar.Holidays = append(calendar.Holidays, model.Holiday{
+			Date: model.NewDate(2026, time.January, 1),
+			Name: fmt.Sprintf("Día %d", i),
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSedeSource(&fakeSede{calendar: calendar}))
+	node, err := loadKey(t, a, "inhabiles")
+	if err != nil {
+		t.Fatalf("loading inhabiles: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Calendario de días inhábiles · %d días inhábiles", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  2026-01-01 · Día %d", listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the inhabiles screen lost the last day under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  2026-01-01 · Día %d", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the inhabiles screen rendered a day past the limit: %q", extra)
+	}
+}
+
+// TestPlazoScreenExplainsUsageWithoutComputing: the deadline calculator
+// needs a start date and an amount the interface cannot take, so its screen
+// is an honest informative screen with the command's usage and what it
+// computes — it never invents a computation and never reads the calendar.
+func TestPlazoScreenExplainsUsageWithoutComputing(t *testing.T) {
+	fake := &fakeSede{err: errors.New("the plazo screen must not read the sede")}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithSedeSource(fake))
+
+	node, err := loadKey(t, a, "plazo")
+	if err != nil {
+		t.Fatalf("loading plazo: %v", err)
+	}
+	if node.Title != "Cómputo de plazos · Ley 39/2015" {
+		t.Errorf("title = %q, want the CLI heading", node.Title)
+	}
+	for _, want := range []string{
+		"  alicante plazo --from AAAA-MM-DD --days N [--business|--natural]",
+		"  alicante plazo --from AAAA-MM-DD --months N",
+		"  alicante plazo --from AAAA-MM-DD --years N",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the plazo screen lost the usage line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "art. 30.3") {
+		t.Errorf("the plazo screen does not cite the articles the computation applies: %q", text)
+	}
+	if strings.Contains(text, "vence el") {
+		t.Errorf("the plazo screen invented a computed deadline: %q", text)
+	}
+	if len(fake.queries) != 0 {
+		t.Errorf("sede queries = %d, want none: the screen computes no deadline", len(fake.queries))
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the usage rendered as lines", len(node.Items))
+	}
+}
+
+// TestPublicMoneyCountHelpersSingular: the headers of the three listing
+// screens count with Spanish agreement, covering the singular branch and the
+// plural at zero and two.
+func TestPublicMoneyCountHelpersSingular(t *testing.T) {
+	cases := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"budget 0", budgetCount(0), "0 documentos"},
+		{"budget 1", budgetCount(1), "1 documento"},
+		{"budget 2", budgetCount(2), "2 documentos"},
+		{"taxes 0", taxPeriodCount(0), "0 periodos de pago voluntario"},
+		{"taxes 1", taxPeriodCount(1), "1 periodo de pago voluntario"},
+		{"taxes 2", taxPeriodCount(2), "2 periodos de pago voluntario"},
+		{"holidays 0", holidayCount(0), "0 días inhábiles"},
+		{"holidays 1", holidayCount(1), "1 día inhábil"},
+		{"holidays 2", holidayCount(2), "2 días inhábiles"},
+	}
+	for _, tc := range cases {
+		if tc.got != tc.want {
+			t.Errorf("%s = %q, want %q", tc.name, tc.got, tc.want)
+		}
 	}
 }
