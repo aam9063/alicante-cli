@@ -44,6 +44,8 @@ func screenLoader(a *app.App) tui.Loader {
 			return appointmentServices(ctx, a)
 		case "tramites":
 			return procedureCatalog(ctx, a)
+		case "acceder":
+			return carpetaScreen(ctx, a)
 		case "normativa":
 			return regulationList(ctx, a)
 		case "urbanismo":
@@ -3502,6 +3504,43 @@ func streetScreen(_ context.Context, _ *app.App) (tui.Node, error) {
 			"Del primer candidato se sirve su geometría: la caja en UTM huso 30N (EPSG:25830), tal como la publica la fuente y sin convertir.",
 			"La Guía Urbana no publica el barrio ni el distrito de la vía ni una relación de equipamientos cercanos: la notice lo dice y los cercanos salen solo del índice local de `places` (radio de 500 m sobre el trazo).",
 			"Una consulta sin resultados no es un error: el servicio responde con la lista vacía y el comando sale 0 diciéndolo.",
+		},
+	}, nil
+}
+
+// carpetaScreen is the informative screen of the carpeta ciudadana entry
+// link (SEDE-04): the use case needs the section — the positional argument
+// of the CLI, validated against the contents the page publishes — and the
+// interface cannot take it, so the screen picks no section, queries nothing
+// and serves no identification link (P-10); it shows the command's usage, the
+// four contents the landing publishes, the handoff facts the answer carries
+// and the P-10 reminder, and the query stays in the CLI.
+func carpetaScreen(_ context.Context, _ *app.App) (tui.Node, error) {
+	return tui.Node{
+		Title: "Carpeta Ciudadana · Sede electrónica",
+		Lines: []string{
+			"Enlace de la carpeta ciudadana para identificarte tú: la página pública agrupa tus datos detrás de tu identificación y ofrece un solo enlace de entrada.",
+			"",
+			"Esta pantalla no pide sección: la consulta se hace en el CLI, que valida la palabra contra los contenidos que publica la página:",
+			"",
+			"  alicante access SECCIÓN [--refresh]",
+			"  alicante acceder padron --json",
+			"",
+			"La página enumera cuatro contenidos:",
+			"  1. Tributos municipales",
+			"  2. Datos de empadronamiento",
+			"  3. Multas de tráfico",
+			"  4. Expedientes municipales y registro municipal de entrada y salida",
+			"",
+			"SECCIÓN se escribe con una palabra que identifique un solo contenido — por ejemplo padron, padrón, empadronamiento, tributos, multas o expedientes; mayúsculas y tildes no importan.",
+			"La página no publica un apartado de notificaciones, y ese input se rechaza con un aviso en lugar de inventar un enlace.",
+			"Un token que encaja con varios contenidos nombra los candidatos; uno que no encaja con ninguno lista los cuatro publicados.",
+			"La respuesta es el handoff de §6.4: el enlace de la carpeta y las instrucciones para que te identifiques tú (métodos: Cl@ve o certificado digital; estado de Cl@ve: desconocido, este programa no lo consulta).",
+			"La carpeta ciudadana no tiene caché persistente, así que --offline es error de uso.",
+			"",
+			"La identificación en la carpeta ciudadana es de la persona: este programa nunca la sigue (P-10).",
+			"",
+			"Fuente: Ayuntamiento de Alicante · Sede electrónica",
 		},
 	}, nil
 }
