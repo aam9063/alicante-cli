@@ -96,8 +96,8 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_SEDE=<servidor-de-capturas> bin/alicante access padron --json`.
 - Herramienta MCP: `access_link` (readOnlyHint: true) — pendiente (MCP-01).
 - Grupo del índice: CITAS Y TRÁMITES · atajo 4.
-- Pantalla TUI: ninguna todavía (llega con TUI-11).
-- Buscable con `search`: no todavía.
+- Pantalla TUI: grupo CITAS Y TRÁMITES → `enter` en «acceder» es una pantalla informativa: la consulta necesita la sección, que es el argumento posicional del CLI y la interfaz no puede pedir, así que muestra la línea de uso de `alicante access SECCIÓN` y de `alicante acceder padron --json`, los cuatro contenidos que publica la página («Tributos municipales», «Datos de empadronamiento», «Multas de tráfico» y «Expedientes municipales y registro municipal de entrada y salida»), que el apartado de notificaciones no existe y que `--offline` es error de uso, los hechos del handoff de §6.4 (el enlace y las instrucciones para que te identifiques tú, métodos Cl@ve o certificado digital y estado de Cl@ve desconocido porque este programa no lo consulta), la atribución de la Sede electrónica y el recordatorio P-10 de que la identificación es de la persona y este programa nunca la sigue; no elige sección, no consulta la fuente y no sirve el enlace de identificación (TUI-11).
+- Buscable con `search`: sí (índice de comandos, fila 4: `acceder`).
 - Código: `internal/app/access.go` → `internal/source/sede/` (carpeta.go).
 - Fuente: SRC-SEDE (`/carpeta-ciudadana/`) · `sedeelectronica.alicante.es` · caché de 7 días **dentro del proceso** (namespace `sede-carpeta`); sin caché persistente.
 - Fila legal: docs/legal.md#SRC-SEDE (firmada el 2026-12-11).

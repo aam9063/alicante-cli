@@ -7207,3 +7207,98 @@ func TestAvisoScreenPropagatesErrors(t *testing.T) {
 		t.Errorf("error title = %q, want the screen name", node.Title)
 	}
 }
+
+// fakeCarpeta feeds the carpeta ciudadana landing the access use case reads
+// and records the queries it receives, so a screen that queries it when it
+// must not fails here without touching the network.
+type fakeCarpeta struct {
+	carpeta sede.Carpeta
+	err     error
+	calls   []sede.Query
+}
+
+func (f *fakeCarpeta) FetchCarpeta(_ context.Context, q sede.Query) (sede.Carpeta, error) {
+	f.calls = append(f.calls, q)
+	if f.err != nil {
+		return sede.Carpeta{}, f.err
+	}
+	return f.carpeta, nil
+}
+
+// TestAccederScreenExplainsUsageAlongWithTheFourContentsAndTheP10Notice: the
+// row `acceder` needs a section — the positional argument of the CLI — and
+// the interface cannot take it, so the screen is informative: it names the
+// usage of `alicante acceder <sección>`, the four contents the landing page
+// publishes, the handoff facts the answer carries and the P-10 reminder that
+// this program never follows the identification link.
+func TestAccederScreenExplainsUsageAlongWithTheFourContentsAndTheP10Notice(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock))
+	node, err := loadKey(t, a, "acceder")
+	if err != nil {
+		t.Fatalf("loading acceder: %v", err)
+	}
+	if node.Title != "Carpeta Ciudadana · Sede electrónica" {
+		t.Errorf("title = %q, want the informative heading", node.Title)
+	}
+	for _, want := range []string{
+		"  alicante access SECCIÓN [--refresh]",
+		"  alicante acceder padron --json",
+		"  1. Tributos municipales",
+		"  2. Datos de empadronamiento",
+		"  3. Multas de tráfico",
+		"  4. Expedientes municipales y registro municipal de entrada y salida",
+		"La identificación en la carpeta ciudadana es de la persona: este programa nunca la sigue (P-10).",
+		"Fuente: Ayuntamiento de Alicante · Sede electrónica",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the acceder screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	for _, want := range []string{
+		"handoff de §6.4",
+		"Cl@ve o certificado digital",
+		"estado de Cl@ve: desconocido, este programa no lo consulta",
+		"no publica un apartado de notificaciones",
+		"--offline es error de uso",
+		"mayúsculas y tildes no importan",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the acceder screen lost %q: %q", want, text)
+		}
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the usage rendered as lines", len(node.Items))
+	}
+}
+
+// TestAccederScreenNeverQueriesTheCarpetaSource: the informative screen of
+// `acceder` picks no section — the CLI requires one and the use case rejects
+// an empty or too-short token — so it queries nothing, never fetches the
+// landing and never serves the identification link the page hands over as
+// data (P-10).
+func TestAccederScreenNeverQueriesTheCarpetaSource(t *testing.T) {
+	fake := &fakeCarpeta{
+		carpeta: sede.Carpeta{
+			AccessURL:   "https://sedeelectronica.alicante.es/carpeta-ciudadana/identifica-clave.php",
+			Contents:    sede.CarpetaContents(),
+			RetrievedAt: time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC),
+		},
+		err: errors.New("the acceder screen must not query the carpeta ciudadana"),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithCarpetaSource(fake))
+
+	node, err := loadKey(t, a, "acceder")
+	if err != nil {
+		t.Fatalf("the acceder screen queried the carpeta source: %v", err)
+	}
+	if len(fake.calls) != 0 {
+		t.Errorf("carpeta source queried (%v), want none: the screen cannot take a section", fake.calls)
+	}
+	text := nodeText(node)
+	for _, unwanted := range []string{"identifica-clave", "Enlace para identificarte:"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("the acceder screen served the identification link without reading the page (%q): %q", unwanted, text)
+		}
+	}
+}
