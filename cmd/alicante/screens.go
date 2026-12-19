@@ -19,6 +19,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -93,6 +94,14 @@ func screenLoader(a *app.App) tui.Loader {
 			return deadlineScreen(ctx, a)
 		case "inhabiles":
 			return holidaysScreen(ctx, a)
+		case "bus":
+			return busScreen(ctx, a)
+		case "tram":
+			return tramScreen(ctx, a)
+		case "aire":
+			return airScreen(ctx, a)
+		case "playas":
+			return beachesScreen(ctx, a)
 		}
 		return tui.Node{}, fmt.Errorf("«%s» todavía no tiene pantalla: usa `alicante %s --help`", key, key)
 	}
@@ -2146,6 +2155,26 @@ func sportsTextOf(s *string) string {
 	return *s
 }
 
+// ciudadCount is the count phrase of a header with Spanish agreement, the
+// same words the CLI renders: one of the singular noun, zero and more of the
+// plural.
+func ciudadCount(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+// busStopCount, busDepartureCount, tramStopCount, airReadingCount,
+// airStationCount and beachCount are the count phrases of the four CIUDAD
+// screens, the same words the CLI renders.
+func busStopCount(n int) string      { return ciudadCount(n, "parada", "paradas") }
+func busDepartureCount(n int) string { return ciudadCount(n, "salida", "salidas") }
+func tramStopCount(n int) string     { return ciudadCount(n, "parada", "paradas") }
+func airReadingCount(n int) string   { return ciudadCount(n, "lectura", "lecturas") }
+func airStationCount(n int) string   { return ciudadCount(n, "estación", "estaciones") }
+func beachCount(n int) string        { return ciudadCount(n, "playa", "playas") }
+
 // appendAttribution appends the attribution line the CLI footer names when
 // the use case carries one, separated from the body.
 func appendAttribution(lines []string, attribution string) []string {
@@ -2640,6 +2669,335 @@ func holidaysScreen(ctx context.Context, a *app.App) (tui.Node, error) {
 			line += " · " + scope
 		}
 		n.Lines = append(n.Lines, line)
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// busZoneLabel renders the zone of one stop; a nil zone is the absence the
+// feed publishes, said as the CLI says it (P-04).
+func busZoneLabel(zone *string) string {
+	if zone == nil {
+		return "sin zona"
+	}
+	return "zona " + *zone
+}
+
+// busLinesLabel renders the lines that pass by one stop, deduplicated in the
+// order the use case returns them, the same words the CLI renders.
+func busLinesLabel(routes []app.BusRoute) string {
+	var lines []string
+	seen := map[string]bool{}
+	for _, r := range routes {
+		if seen[r.ShortName] {
+			continue
+		}
+		seen[r.ShortName] = true
+		lines = append(lines, r.ShortName)
+	}
+	if len(lines) == 0 {
+		return "ninguna línea del horario pasa por aquí"
+	}
+	return "líneas " + strings.Join(lines, ", ")
+}
+
+// busScreen lists the stops of the urban bus timetable (MOV-01): the same
+// facts and wording the CLI readable listing renders — name, stop id, zone
+// and lines — with the meta note, the attribution and the notice of the use
+// case, which says the times are the published timetable, not real time.
+// Each stop is one Enter away from its next scheduled passes, resolved from
+// the stop id the listing carries (never an invented one).
+func busScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.BusStops(ctx, app.BusStopsQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Bus urbano"}, err
+	}
+	n := tui.Node{
+		Title: "Paradas del bus urbano · " + busStopCount(len(res.Stops)),
+		Note:  metaNote(res.Meta),
+	}
+	for i, s := range res.Stops {
+		stop := s
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s · id %s · %s · %s",
+			i+1, oneLine(stop.Name), stop.ID, busZoneLabel(stop.Zone), busLinesLabel(stop.Routes)))
+		item := tui.Item{Label: oneLine(stop.Name), Hint: "próximos del horario publicado"}
+		if stop.ID != "" {
+			item.Next = func(ctx context.Context) (tui.Node, error) {
+				return busArrivalsScreen(ctx, a, stop.ID)
+			}
+		}
+		n.Items = append(n.Items, item)
+	}
+	if len(res.Stops) == 0 {
+		n.Lines = append(n.Lines, "Sin paradas con los filtros indicados.")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// busArrivalsScreen shows the next scheduled passes of one stop (MOV-01):
+// the same facts and wording the CLI readable answer renders — schedule
+// time, line and headsign — with the honest reason of an empty answer (no
+// service today, or every pass behind the reference hour), the cut sentence
+// when the shared limit was reached, the meta note, the attribution and the
+// notice. Nothing here computes a delay, a position or an ETA.
+func busArrivalsScreen(ctx context.Context, a *app.App, stop string) (tui.Node, error) {
+	res, err := a.BusArrivals(ctx, app.BusArrivalsQuery{Stop: stop, Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: stop}, err
+	}
+	n := tui.Node{
+		Title: fmt.Sprintf("Próximos del bus según el horario publicado · %s · %s",
+			oneLine(res.Stop.Name), busDepartureCount(len(res.Departures))),
+		Note: metaNote(res.Meta),
+	}
+	for _, d := range res.Departures {
+		n.Lines = append(n.Lines, fmt.Sprintf("    %s  línea %s → %s", d.DepartureTime, d.Line, d.Headsign))
+	}
+	switch {
+	case len(res.Departures) > 0:
+		if res.Truncated {
+			n.Lines = append(n.Lines, "    … lista cortada por --limit: hay más salidas en el horario.")
+		}
+	case res.NoServiceToday:
+		n.Lines = append(n.Lines, "Hoy no hay servicio en esta parada según el calendario del horario.")
+	default:
+		n.Lines = append(n.Lines, "No quedan más salidas en el horario de hoy.")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// tramZoneLabel renders the zone of one TRAM stop; a nil zone is the absence
+// the feed publishes, said as the CLI says it (MOV-02 S5, P-04).
+func tramZoneLabel(zone *string) string {
+	if zone == nil {
+		return "sin zona"
+	}
+	return "zona " + *zone
+}
+
+// tramLinesLabel renders the lines that pass by one TRAM stop, deduplicated
+// in the order the use case returns them, the same words the CLI renders.
+func tramLinesLabel(routes []app.TramRoute) string {
+	var lines []string
+	seen := map[string]bool{}
+	for _, r := range routes {
+		if seen[r.ShortName] {
+			continue
+		}
+		seen[r.ShortName] = true
+		lines = append(lines, r.ShortName)
+	}
+	if len(lines) == 0 {
+		return "ninguna línea del horario pasa por aquí"
+	}
+	return "líneas " + strings.Join(lines, ", ")
+}
+
+// tramScreen lists the stops of the TRAM (MOV-02) the way the CLI does with
+// no filter: each stop with its id, zone and lines, the meta note, the
+// attribution and the notice of the use case, which says there are no live
+// positions. No departures are computed without a stop filter, so the screen
+// invents none.
+func tramScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Tram(ctx, app.TramQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "TRAM"}, err
+	}
+	n := tui.Node{
+		Title: "Paradas del TRAM · " + tramStopCount(len(res.Stops)),
+		Note:  metaNote(res.Meta),
+	}
+	for i, s := range res.Stops {
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s · id %s · %s · %s",
+			i+1, oneLine(s.Name), s.ID, tramZoneLabel(s.Zone), tramLinesLabel(s.Routes)))
+	}
+	if len(res.Stops) == 0 {
+		n.Lines = append(n.Lines, "Sin paradas con los filtros indicados.")
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// airStationGroup is one station of the air quality answer with the
+// readings it publishes, in the order the source lists the hours.
+type airStationGroup struct {
+	code     string
+	name     string
+	readings []app.AirReading
+}
+
+// airStationsGrouped groups the readings by station, sorted by station code;
+// the readings keep the order the source publishes within each station (the
+// same grouping the CLI readable render does).
+func airStationsGrouped(readings []app.AirReading) []airStationGroup {
+	index := map[string]int{}
+	var groups []airStationGroup
+	for _, r := range readings {
+		i, ok := index[r.StationCode]
+		if !ok {
+			i = len(groups)
+			index[r.StationCode] = i
+			groups = append(groups, airStationGroup{code: r.StationCode, name: r.StationName})
+		}
+		groups[i].readings = append(groups[i].readings, r)
+	}
+	sort.Slice(groups, func(i, j int) bool { return groups[i].code < groups[j].code })
+	return groups
+}
+
+// airScreen renders the air quality readings of the Alicante stations
+// (ENV-01): the same facts and wording the CLI readable output renders — the
+// header with the counts, one block per station sorted by code, each reading
+// with its published hour, parameter, value, unit and band — with the meta
+// note, the attribution and the notice. The readings are served as the
+// source publishes them: nothing is averaged, converted or rounded (P-04).
+func airScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Air(ctx, app.AirQuery{})
+	if err != nil {
+		return tui.Node{Title: "Calidad del aire"}, err
+	}
+	groups := airStationsGrouped(res.Readings)
+	n := tui.Node{
+		Title: fmt.Sprintf("Calidad del aire · %s de %s",
+			airReadingCount(len(res.Readings)), airStationCount(len(groups))),
+		Note: metaNote(res.Meta),
+	}
+	if len(res.Readings) == 0 {
+		n.Lines = append(n.Lines, "Sin lecturas de calidad del aire con los filtros indicados.")
+	}
+	for i, g := range groups {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%s (%s)", oneLine(g.name), g.code))
+		for _, r := range g.readings {
+			n.Lines = append(n.Lines, fmt.Sprintf("   %s %s · %s (%s) · %s %s · banda %s",
+				r.Date, r.Time, oneLine(r.ParameterID), oneLine(r.ParameterDescription),
+				r.Value, oneLine(r.Unit), oneLine(r.Color)))
+		}
+	}
+	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
+	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
+	return n, nil
+}
+
+// beachFlagLabel renders the bathing flag as the platform publishes it; when
+// the platform does not publish it, that is what the screen says (S5).
+func beachFlagLabel(b app.Beach) string {
+	if b.Flag == nil {
+		return "la plataforma no publica bandera ahora mismo"
+	}
+	return *b.Flag
+}
+
+// beachOptionalLabel renders one optional field; nil is the absence the
+// source publishes, not a guess (S5, P-04).
+func beachOptionalLabel(v *string) string {
+	if v == nil {
+		return "—"
+	}
+	return oneLine(*v)
+}
+
+// beachNumberLabel renders one optional number as the source publishes it: a
+// plain number, without a unit the source does not state (P-04).
+func beachNumberLabel(v *float64) string {
+	if v == nil {
+		return "—"
+	}
+	return strconv.FormatFloat(*v, 'f', -1, 64)
+}
+
+// beachDateLabel renders the day of the last water analysis the way the CLI
+// renders it; a value in a shape this program cannot read is kept as it came
+// (P-04).
+func beachDateLabel(v *string) string {
+	if v == nil {
+		return "—"
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05"} {
+		if t, err := time.Parse(layout, *v); err == nil {
+			return spanishDay(t)
+		}
+	}
+	return oneLine(*v)
+}
+
+// beachPublishedLabel renders the publication stamp of the state the way the
+// CLI renders it; null keeps its absence.
+func beachPublishedLabel(b app.Beach) string {
+	if b.PublishedAt == nil {
+		return "—"
+	}
+	if at, err := time.Parse(time.RFC3339, *b.PublishedAt); err == nil {
+		return at.Format("2006-01-02 15:04")
+	}
+	return *b.PublishedAt
+}
+
+// beachRecommendationLines renders the note of the platform keeping its line
+// breaks, indented under its label, as the CLI does.
+func beachRecommendationLines(recommendation *string) []string {
+	if recommendation == nil {
+		return nil
+	}
+	lines := []string{"    Nota de la plataforma:"}
+	for _, line := range strings.Split(strings.ReplaceAll(*recommendation, "\r\n", "\n"), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		lines = append(lines, "      "+line)
+	}
+	return lines
+}
+
+// beachesScreen renders the daily state of the Alicante beaches (ENV-02): the
+// same facts and wording the CLI readable output renders — blue flag, bathing
+// flag, water quality, temperatures, weather, UV, jellyfish, pH, analysis
+// day, the recommendation of the platform and its publication stamp — with
+// the meta note, the attribution and the notice of the use case, which says
+// what the platform does not publish. Nothing is filled in, computed or
+// guessed (S5, P-04).
+func beachesScreen(ctx context.Context, a *app.App) (tui.Node, error) {
+	res, err := a.Beaches(ctx, app.BeachesQuery{Limit: listLimit})
+	if err != nil {
+		return tui.Node{Title: "Playas"}, err
+	}
+	n := tui.Node{
+		Title: "Estado de las playas · " + beachCount(len(res.Beaches)),
+		Note:  metaNote(res.Meta),
+	}
+	if len(res.Beaches) == 0 {
+		n.Lines = append(n.Lines, "Sin playas con los filtros indicados.")
+	}
+	for i, b := range res.Beaches {
+		if i > 0 {
+			n.Lines = append(n.Lines, "")
+		}
+		distintivo := "sin bandera azul"
+		if b.BlueFlag {
+			distintivo = "bandera azul"
+		}
+		n.Lines = append(n.Lines, fmt.Sprintf("%d  %s · %s", i+1, oneLine(b.Name), distintivo))
+		n.Lines = append(n.Lines, "    Bandera de baño: "+beachFlagLabel(b))
+		n.Lines = append(n.Lines, "    Calidad del agua: "+beachOptionalLabel(b.WaterQuality))
+		n.Lines = append(n.Lines, fmt.Sprintf("    Agua: %s °C · Aire: %s/%s °C",
+			beachNumberLabel(b.WaterTemp), beachNumberLabel(b.TempMax), beachNumberLabel(b.TempMin)))
+		n.Lines = append(n.Lines, fmt.Sprintf("    Tiempo: %s · Viento: %s (fuerza %s) · Humedad: %s %%",
+			beachOptionalLabel(b.Weather), beachOptionalLabel(b.WindDirection),
+			beachNumberLabel(b.WindForce), beachNumberLabel(b.Humidity)))
+		n.Lines = append(n.Lines, fmt.Sprintf("    Radiación UV: %s · Medusas: %s",
+			beachOptionalLabel(b.UVIndex), beachOptionalLabel(b.Jellyfish)))
+		n.Lines = append(n.Lines, fmt.Sprintf("    pH: %s · Análisis del agua: %s",
+			beachNumberLabel(b.PH), beachDateLabel(b.AnalysisDate)))
+		n.Lines = append(n.Lines, beachRecommendationLines(b.Recommendation)...)
+		n.Lines = append(n.Lines, "    Publicado: "+beachPublishedLabel(b))
 	}
 	n.Lines = appendAttribution(n.Lines, res.Meta.Attribution)
 	n.Lines = appendNotice(n.Lines, res.Meta.Notice)
