@@ -37,7 +37,7 @@ No se añaden escrituras ni capacidades nuevas a la interfaz.
 - TUI-08 · S1–S5 · AYUNTAMIENTO Y DINERO PÚBLICO (1/2): pantallas TUI de `pleno`, `contratos`, `subvenciones` · commit: 39a6691
 - TUI-08B · S1–S5 · AYUNTAMIENTO Y DINERO PÚBLICO (2/2): pantallas TUI de `presupuesto`, `tributos`, `plazo`, `inhabiles` · commit: befe783
 - TUI-09 · S1–S5 · CIUDAD: `bus`, `tram`, `aire`, `playas` (`parking` pendiente de MOV-03, no) · commit: 37f8706
-- TUI-10 · S1–S5 · VIDA DIARIA (1/2): pantallas TUI de `farmacias`, `reciclaje`, `agua`, `zbe`, `grua` · commit: (pendiente)
+- TUI-10 · S1–S5 · VIDA DIARIA (1/2): pantallas TUI de `farmacias`, `reciclaje`, `agua`, `zbe`, `grua` · commit: c145c0c
 - TUI-10B · S1–S5 · VIDA DIARIA (2/2): pantallas TUI de `equipamientos`, `calle`, `objetos-perdidos`, `aviso` · commit: (pendiente)
 - TUI-11 · S1–S5 · CITAS Y TRÁMITES: `acceder` (handoff de la carpeta ciudadana) · commit: (pendiente)
 
