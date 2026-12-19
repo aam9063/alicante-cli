@@ -698,7 +698,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_EQUIP=<servidor de capturas> bin/alicante places sync` (una vez; respeta el Crawl-delay: 10) y después `bin/alicante places --open-now --json` (patrón `make e2e`: un httptest con `testdata/equip/`; sin servidor no hay red en los tests).
 - Herramienta MCP: `places` y `place_show` (readOnlyHint: true). `places sync` escribe el índice local y no se expone como herramienta.
 - Grupo del índice: VIDA DIARIA · atajo 30.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «equipamientos» lista los equipamientos del índice local como el CLI (encabezado y recuento con singular, cada uno con su nombre, su tipo y barrio o «sin tipo publicado» y su dirección) y `enter` en uno abre su ficha (`places show`) con el tipo, la dirección, los teléfonos, el correo, el horario verbatim, la descripción, la Guía Urbana y la última actualización; `open_now` no se calcula porque la pantalla no lo pide, y solo se renderiza si el caso de uso lo devolviera; con el índice vacío dice «Sin equipamientos que servir.» y la notice manda a `places sync`; nunca toca la red (TUI-10B).
 - Buscable con `search`: no todavía (el buscador universal solo indexa comandos y normativa).
 - Código: internal/cli/places.go → internal/app/places.go, internal/app/places_sync.go → internal/source/equip/ + índice local (tabla `facilities` de internal/store, migración 4).
 - Fuente: SRC-EQUIP · `www.alicante.es/es/equipamientos/<slug>` (ficha de equipamiento, Drupal 10, `node-type-equipamientos`) · caché 24 h (fichas; §7.2). No hay listado: `/es/equipamientos` responde 404, `/es/directorio` es un listado de departamentos, JSON:API está deshabilitado y la búsqueda facetada devuelve 2 de 11 bibliotecas (SPIKE-13); el inventario se descubre desde los enlaces hermanos del bloque de contenido relacionado de cada ficha, con `Crawl-delay: 10` del `robots.txt` entre peticiones, e incremental por sha256 (patrón `regs sync`).
@@ -714,7 +714,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_GUIA=<servidor de capturas> bin/alicante street mayor --json` (patrón `make e2e`: un httptest en 127.0.0.1 con `testdata/guia/`; sin servidor no hay red en los tests).
 - Herramienta MCP: `street` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 31.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «calle» es una pantalla informativa: la búsqueda del callejero necesita un texto que la interfaz no puede pedir, así que muestra la línea de uso de `alicante street TEXTO` y de `alicante calle TEXTO --json` y qué sirve la búsqueda (candidatos con su nombre oficial en mayúsculas y su código oficial, la caja del primer candidato en UTM huso 30N EPSG:25830 sin convertir, los equipamientos cercanos solo desde el índice local de `places` y que una consulta sin resultados no es error), sin consultar la fuente ni inventar ninguna vía (TUI-10B).
 - Buscable con `search`: no todavía (la ola no añade el callejero al buscador universal).
 - Código: internal/cli/street.go → internal/app/street.go → internal/source/guia/ + índice local de equipamientos (internal/app/places.go, tabla `facilities` de internal/store).
 - Fuente: SRC-GUIA · `guiaurbana.alicante.es/callejero/servicios/direccion/` (el mismo host del visor; el servicio se descubrió en el bundle de la SPA, `/main-77JJRPKB.js`, decisión del dueño S8: la vía SRC-OPEN del callejero CSV queda fuera de esta ola) · caché 7 días para las dos lecturas (§7.2 no nombra ventana para el callejero; elegida la de los datos estáticos, decisión en `odd/tasks/DIA-03-street.md` L6).
@@ -730,7 +730,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_PERDIDOS=<servidor de capturas> bin/alicante lost-found --json` (patrón `make e2e`: un httptest con `testdata/perdidos/`; sin servidor no hay red en los tests).
 - Herramienta MCP: `lost_found` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 31.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «objetos-perdidos» muestra el procedimiento párrafo a párrafo, el horario, la oficina y el anuncio del portal en línea tal como los publica la página, con la nota de `meta`, la atribución y el `meta.notice` (teléfono y tasas no publicados, y que hoy no existe consulta en línea); sin procedimiento, horario ni oficina dice que la página no los publica (TUI-10B).
 - Buscable con `search`: no todavía.
 - Código: internal/cli/lostfound.go → internal/app/lostfound.go → internal/source/perdidos/.
 - Fuente: SRC-PERDIDOS · `https://www.alicante.es/es/contenidos/objetos-perdidos` (una petición GET anónima) · caché 24 h (página estática de contenido municipal, como las otras páginas de contenido del portal; su sello propio llega en `meta.published_at` desde `og:updated_time`).
@@ -746,7 +746,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_INCIDENCIAS=<servidor de capturas> bin/alicante report-issue --json` (patrón `make e2e`: un httptest con `testdata/avisos/`; sin servidor no hay red en los tests).
 - Herramienta MCP: `report_issue` (readOnlyHint: true).
 - Grupo del índice: VIDA DIARIA · atajo 31 (comparte fila con `calle` y `objetos-perdidos`).
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo VIDA DIARIA → `enter` en «aviso» muestra los canales de la ficha en su orden como el CLI: la lista «¿Dónde pueden presentarse?» y la de las concesionarias, cada canal con su texto, sus enlaces y sus teléfonos publicados, y el handoff («solo handoff») con sus instrucciones, la nota de `meta`, la atribución y el `meta.notice`; sin canales publicados dice que la ficha no publica ninguno; nunca envía nada ni elige canal (TUI-10B).
 - Buscable con `search`: no todavía.
 - Código: internal/cli/reportissue.go → internal/app/reportissue.go → internal/source/incidencias/.
 - Fuente: SRC-INC · `https://www.alicante.es/es/tramites/avisos-incidencias-y-solicitud-informacion` (una petición GET anónima; el inventario nombra `/es/node/8136`, que hoy responde 301 a esta ficha) · caché 24 h (fichas de trámite; §7.2).

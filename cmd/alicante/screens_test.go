@@ -30,9 +30,12 @@ import (
 	"github.com/aam9063/alicante-cli/internal/source/eco"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
 	"github.com/aam9063/alicante-cli/internal/source/grua"
+	"github.com/aam9063/alicante-cli/internal/source/guia"
+	"github.com/aam9063/alicante-cli/internal/source/incidencias"
 	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
+	"github.com/aam9063/alicante-cli/internal/source/perdidos"
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
 	"github.com/aam9063/alicante-cli/internal/source/playas"
 	"github.com/aam9063/alicante-cli/internal/source/pleno"
@@ -1180,11 +1183,11 @@ func TestScreenLoaderKeepsTheExistingScreens(t *testing.T) {
 		}
 	}
 
-	node, err := loadKey(t, a, "equipamientos")
+	node, err := loadKey(t, a, "parking")
 	if err == nil {
 		t.Fatal("an index row without a screen answered with no error")
 	}
-	want := "«equipamientos» todavía no tiene pantalla: usa `alicante equipamientos --help`"
+	want := "«parking» todavía no tiene pantalla: usa `alicante parking --help`"
 	if err.Error() != want {
 		t.Errorf("unmapped key error = %q, want %q", err.Error(), want)
 	}
@@ -5856,24 +5859,42 @@ func (f *fakeGrua) Fetch(_ context.Context, _ grua.Query) (grua.Sheet, error) {
 	return f.sheet, nil
 }
 
-// fakePlacesIndex feeds the depot lookup of the towing use case: the local
-// `places` index the screen never opens on disk because the seam replaces it.
+// fakePlacesIndex feeds the local `places` index the equipamientos screen
+// and the depot lookup of the towing use case read: the seam replaces the
+// index on disk. list fixes the listing order of Facilities; rows answers
+// Facility lookups by slug, falling back to list so one fixture serves both
+// a listing and its ficha.
 type fakePlacesIndex struct {
-	rows map[string]store.FacilityRow
-	err  error
+	rows        map[string]store.FacilityRow
+	list        []store.FacilityRow
+	err         error
+	facilityErr error
 }
 
 func (f *fakePlacesIndex) Facility(slug string) (store.FacilityRow, bool, error) {
+	if f.facilityErr != nil {
+		return store.FacilityRow{}, false, f.facilityErr
+	}
 	if f.err != nil {
 		return store.FacilityRow{}, false, f.err
 	}
-	row, ok := f.rows[slug]
-	return row, ok, nil
+	if row, ok := f.rows[slug]; ok {
+		return row, true, nil
+	}
+	for _, row := range f.list {
+		if row.Slug == slug {
+			return row, true, nil
+		}
+	}
+	return store.FacilityRow{}, false, nil
 }
 
 func (f *fakePlacesIndex) Facilities() ([]store.FacilityRow, error) {
 	if f.err != nil {
 		return nil, f.err
+	}
+	if len(f.list) > 0 {
+		return f.list, nil
 	}
 	out := make([]store.FacilityRow, 0, len(f.rows))
 	for _, row := range f.rows {
@@ -6601,5 +6622,588 @@ func TestGruaScreenDepotWithoutAddressNorIndexDate(t *testing.T) {
 		if strings.HasPrefix(line, "    Leído del índice el ") {
 			t.Errorf("the depot row without a readable stamp rendered a date: %q", line)
 		}
+	}
+}
+
+// ---------- TUI-10B ----------
+
+// fakeStreet feeds the address service of the Guía Urbana: the informative
+// screen of «calle» must never query it, so the counters pin that the source
+// is left alone.
+type fakeStreet struct {
+	suggestions   guia.Suggestions
+	geometry      guia.Geometry
+	err           error
+	fetchCalls    []string
+	geometryCalls []string
+}
+
+func (f *fakeStreet) Fetch(_ context.Context, text string, _ guia.Query) (guia.Suggestions, error) {
+	f.fetchCalls = append(f.fetchCalls, text)
+	if f.err != nil {
+		return guia.Suggestions{}, f.err
+	}
+	return f.suggestions, nil
+}
+
+func (f *fakeStreet) FetchGeometry(_ context.Context, code string, _ guia.Query) (guia.Geometry, error) {
+	f.geometryCalls = append(f.geometryCalls, code)
+	if f.err != nil {
+		return guia.Geometry{}, f.err
+	}
+	return f.geometry, nil
+}
+
+// fakePerdidos feeds the contenidos page the lost-found use case reads.
+type fakePerdidos struct {
+	page perdidos.Page
+	err  error
+}
+
+func (f *fakePerdidos) Fetch(_ context.Context, _ perdidos.Query) (perdidos.Page, error) {
+	if f.err != nil {
+		return perdidos.Page{}, f.err
+	}
+	return f.page, nil
+}
+
+// fakeIncidencias feeds the trámite sheet the report-issue use case reads.
+type fakeIncidencias struct {
+	page incidencias.Page
+	err  error
+}
+
+func (f *fakeIncidencias) Fetch(_ context.Context, _ incidencias.Query) (incidencias.Page, error) {
+	if f.err != nil {
+		return incidencias.Page{}, f.err
+	}
+	return f.page, nil
+}
+
+// equipamientosScreenRows is the two-sheet local index the equipamientos
+// tests feed: one full sheet and one that publishes no type, barrio nor
+// address (P-04).
+func equipamientosScreenRows() []store.FacilityRow {
+	return []store.FacilityRow{
+		{
+			Slug:        "biblioteca-central-florida-babel",
+			Title:       "Biblioteca Central Florida-Babel",
+			Kind:        "Bibliotecas",
+			Lineage:     "Equipamientos culturales › Bibliotecas",
+			Address:     "Calle Vicente Chávarri, 47, 1º, 03007",
+			Phones:      "965 123 456\n965 654 321",
+			Email:       "biblioteca@ejemplo.test",
+			Schedule:    "Invierno\nSala adultos:\nDe lunes a viernes, de 9:30 h a 20:00 h",
+			Description: "En esta Biblioteca Pública Municipal puedes encontrar servicios de lectura en sala.",
+			District:    "Florida Baja, Polígono Babel",
+			GuideURL:    "https://guiaurbana.alicante.es?lat=38.3388381&lon=-0.5139131&z=8",
+			ChangedAt:   "2024-07-10",
+			PublishedAt: "2024-07-10T08:00:00+01:00",
+			SourceURL:   "https://www.alicante.es/es/equipamientos/biblioteca-central-florida-babel",
+			RetrievedAt: "2026-12-13T08:00:00Z",
+		},
+		{
+			Slug:        "mercado-sin-tipo",
+			Title:       "Mercado sin tipo",
+			SourceURL:   "https://www.alicante.es/es/equipamientos/mercado-sin-tipo",
+			RetrievedAt: "2026-12-13T08:00:00Z",
+		},
+	}
+}
+
+// objetosPerdidosScreenPage is the contenidos page in miniature: the
+// procedure, the hours, the office and the announcement of the online
+// portal as the page publishes them.
+func objetosPerdidosScreenPage() perdidos.Page {
+	announced := true
+	return perdidos.Page{
+		Title: "Objetos perdidos",
+		Procedure: []string{
+			"Si usted ha encontrado algún objeto perdido debe entregarlo a cualquiera de nuestros Agentes.",
+			"En breve dispondremos de un portal on line para realizar consultas.",
+		},
+		Hours:                []string{"Atención presencial en las oficinas: 8:00 h. a 13:30 h.", "SÁBADOS, DOMINGOS Y FESTIVOS CERRADO."},
+		Office:               "Oficina situada en Avda. D. Julián Besteiro nº 15 (Edificio Jefatura Policía Local)",
+		OnlineQueryAnnounced: &announced,
+		PublishedAt:          "2026-12-01T08:00:00+01:00",
+		RetrievedAt:          vidaScreenRetrieved(),
+	}
+}
+
+// avisoScreenPage is the trámite sheet in miniature: the general list with
+// its links and phones, the concessionaries' list and the form link.
+func avisoScreenPage() incidencias.Page {
+	return incidencias.Page{
+		General: []incidencias.Channel{
+			{
+				Text:   "A través del siguiente FORMULARIO.",
+				Links:  []incidencias.Link{{Label: "FORMULARIO", URL: "https://www.alicante.es/es/formularios/formulario-avisos"}},
+				Phones: []string{},
+			},
+			{
+				Text:   "A través del Servicio de Atención Telefónica 010.",
+				Links:  []incidencias.Link{{Label: "Servicio de Atención Telefónica 010", URL: "https://www.alicante.es/es/contenidos/servicio-atencion-telefonica-010"}},
+				Phones: []string{"[[TELEFONO_OCULTO]]"},
+			},
+		},
+		Concessionaries: []incidencias.Channel{
+			{
+				Text:   "Aguas de Alicante: Tel. [[TELEFONO_OCULTO]] / www.aguasdealicante.es/contacta",
+				Links:  []incidencias.Link{{Label: "www.aguasdealicante.es/contacta", URL: "http://www.aguasdealicante.es/contacta"}},
+				Phones: []string{"[[TELEFONO_OCULTO]]"},
+			},
+		},
+		FormURL:     "https://www.alicante.es/es/formularios/formulario-avisos",
+		RetrievedAt: vidaScreenRetrieved(),
+	}
+}
+
+// TestEquipamientosScreenListsPlacesAndOpensTheFicha: the row
+// `equipamientos` lists the local index the way the CLI listing does — the
+// header with the count, each place with its published type and barrio, its
+// address and no open_now the use case did not compute — with the meta note,
+// the attribution and the notice, and each place is one Enter away from its
+// full sheet (`places show`).
+func TestEquipamientosScreenListsPlacesAndOpensTheFicha(t *testing.T) {
+	index := &fakePlacesIndex{list: equipamientosScreenRows()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacesIndex(index, nil))
+
+	node, err := loadKey(t, a, "equipamientos")
+	if err != nil {
+		t.Fatalf("loading equipamientos: %v", err)
+	}
+	if node.Title != "Equipamientos municipales · 2 equipamientos" {
+		t.Errorf("title = %q, want the CLI header with the count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-EQUIP") || !strings.Contains(node.Note, "leído: 2026-12-13T09:00:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  Biblioteca Central Florida-Babel",
+		"    Bibliotecas · barrio Florida Baja, Polígono Babel",
+		"    Calle Vicente Chávarri, 47, 1º, 03007",
+		"2  Mercado sin tipo",
+		"    sin tipo publicado",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the equipamientos screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	if strings.Contains(nodeText(node), "Ahora:") {
+		t.Errorf("the listing computed open_now without being asked: %q", node.Lines)
+	}
+	if !strings.Contains(nodeText(node), app.PlacesNotice) {
+		t.Errorf("the equipamientos screen lost the notice of the use case: %q", nodeText(node))
+	}
+	if len(node.Items) != 2 {
+		t.Fatalf("items = %d, want one selectable place per row", len(node.Items))
+	}
+	if node.Items[0].Label != "Biblioteca Central Florida-Babel" {
+		t.Errorf("first item label = %q, want the place name", node.Items[0].Label)
+	}
+
+	sheet, err := node.Items[0].Next(screenCtx(t))
+	if err != nil {
+		t.Fatalf("opening the ficha: %v", err)
+	}
+	if sheet.Title != "Biblioteca Central Florida-Babel" {
+		t.Errorf("ficha title = %q, want the place name", sheet.Title)
+	}
+	if !strings.Contains(sheet.Note, "fuente: SRC-EQUIP") || !strings.Contains(sheet.Note, "leído: 2026-12-13T09:00:00Z") {
+		t.Errorf("ficha note = %q, want the source and the retrieval instant", sheet.Note)
+	}
+	for _, want := range []string{
+		"    Bibliotecas · barrio Florida Baja, Polígono Babel",
+		"    Dirección: Calle Vicente Chávarri, 47, 1º, 03007",
+		"    Teléfono: 965 123 456",
+		"    Teléfono: 965 654 321",
+		"    Correo: biblioteca@ejemplo.test",
+		"  Horario (tal como lo publica la ficha):",
+		"    Invierno",
+		"    Sala adultos:",
+		"    De lunes a viernes, de 9:30 h a 20:00 h",
+		"  En esta Biblioteca Pública Municipal puedes encontrar servicios de lectura en sala.",
+		"  Guía Urbana: https://guiaurbana.alicante.es?lat=38.3388381&lon=-0.5139131&z=8",
+		"  Última actualización de la ficha: 2024-07-10",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(sheet.Lines, want) {
+			t.Errorf("the equipamientos ficha lost the line %q:\n%q", want, sheet.Lines)
+		}
+	}
+	if strings.Contains(nodeText(sheet), "Ahora:") {
+		t.Errorf("the ficha computed open_now without being asked: %q", sheet.Lines)
+	}
+	if !strings.Contains(nodeText(sheet), app.PlacesNotice) {
+		t.Errorf("the equipamientos ficha lost the notice of the use case: %q", nodeText(sheet))
+	}
+	if len(sheet.Items) != 0 {
+		t.Errorf("ficha items = %d, want the sheet rendered as lines", len(sheet.Items))
+	}
+}
+
+// TestEquipamientosScreenEmptyState: an empty local index says so honestly and
+// keeps the notice that sends the person to `places sync`.
+func TestEquipamientosScreenEmptyState(t *testing.T) {
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacesIndex(&fakePlacesIndex{}, nil))
+
+	node, err := loadKey(t, a, "equipamientos")
+	if err != nil {
+		t.Fatalf("loading equipamientos: %v", err)
+	}
+	if node.Title != "Equipamientos municipales · 0 equipamientos" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin equipamientos que servir.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want none when the index is empty", len(node.Items))
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-EQUIP") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), app.PlacesEmptyNotice) {
+		t.Errorf("the empty equipamientos screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestEquipamientosScreenCapsTheListAtListLimit: the listing asks the use case
+// for listLimit places, so an index with more renders only the first
+// listLimit.
+func TestEquipamientosScreenCapsTheListAtListLimit(t *testing.T) {
+	rows := make([]store.FacilityRow, 0, listLimit+5)
+	for i := 0; i <= listLimit+4; i++ {
+		rows = append(rows, store.FacilityRow{
+			Slug:        fmt.Sprintf("centro-%02d", i),
+			Title:       fmt.Sprintf("Centro %02d", i),
+			SourceURL:   "https://www.alicante.es/es/equipamientos/centro",
+			RetrievedAt: "2026-12-13T08:00:00Z",
+		})
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacesIndex(&fakePlacesIndex{list: rows}, nil))
+
+	node, err := loadKey(t, a, "equipamientos")
+	if err != nil {
+		t.Fatalf("loading equipamientos: %v", err)
+	}
+	if want := fmt.Sprintf("Equipamientos municipales · %d equipamientos", listLimit); node.Title != want {
+		t.Errorf("title = %q, want %q", node.Title, want)
+	}
+	if len(node.Items) != listLimit {
+		t.Errorf("items = %d, want %d", len(node.Items), listLimit)
+	}
+	if want := fmt.Sprintf("%d  Centro %02d", listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the equipamientos screen lost the last place under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Centro %02d", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the equipamientos screen rendered a place past the limit: %q", extra)
+	}
+}
+
+// TestEquipamientosScreenPropagatesErrors: a failing index answers with the
+// error of the use case, both in the listing and when a sheet is opened.
+func TestEquipamientosScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("places boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacesIndex(&fakePlacesIndex{err: boom}, nil))
+	node, err := loadKey(t, a, "equipamientos")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Equipamientos" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+
+	index := &fakePlacesIndex{list: equipamientosScreenRows()}
+	a2 := app.New("0.1-test", app.WithClock(screenClock), app.WithPlacesIndex(index, nil))
+	listing, err := loadKey(t, a2, "equipamientos")
+	if err != nil {
+		t.Fatalf("loading equipamientos: %v", err)
+	}
+	index.facilityErr = boom
+	if _, err := listing.Items[0].Next(screenCtx(t)); !errors.Is(err, boom) {
+		t.Errorf("ficha error = %v, want %v", err, boom)
+	}
+}
+
+// TestEquipamientosSheetNodeRendersOpenNowOnlyWhenReturned: the node builders
+// render the open_now the use case returns with the words of the CLI and
+// invent none when the field is null, both in the listing and in the sheet.
+func TestEquipamientosSheetNodeRendersOpenNowOnlyWhenReturned(t *testing.T) {
+	open := true
+	closed := false
+	changed := "2024-07-10"
+	withOpen := placesSheetNode(app.PlacesShowResult{
+		Place: app.Place{
+			Name:      "Biblioteca Central Florida-Babel",
+			Kind:      strPtr("Bibliotecas"),
+			OpenNow:   &open,
+			ChangedAt: &changed,
+		},
+		Meta: output.Meta{Attribution: "Ayuntamiento de Alicante"},
+	})
+	if !hasLine(withOpen.Lines, "  Ahora: abierto") {
+		t.Errorf("the ficha lost the open_now the use case returned: %q", withOpen.Lines)
+	}
+	if !hasLine(withOpen.Lines, "  Última actualización de la ficha: 2024-07-10") {
+		t.Errorf("the ficha lost the last-update stamp: %q", withOpen.Lines)
+	}
+	withClosed := placesSheetNode(app.PlacesShowResult{Place: app.Place{Name: "Mercado sin tipo", OpenNow: &closed}})
+	if !hasLine(withClosed.Lines, "  Ahora: cerrado") {
+		t.Errorf("the ficha lost the closed open_now the use case returned: %q", withClosed.Lines)
+	}
+	if !hasLine(withClosed.Lines, "    sin tipo publicado") {
+		t.Errorf("the ficha without a published type invented one: %q", withClosed.Lines)
+	}
+	noOpen := placesSheetNode(app.PlacesShowResult{Place: app.Place{Name: "Mercado sin tipo"}})
+	if strings.Contains(nodeText(noOpen), "Ahora:") {
+		t.Errorf("the ficha invented an open_now the use case did not return: %q", noOpen.Lines)
+	}
+	listingOpen := placesListingNode(app.PlacesResult{Places: []app.Place{{Name: "Biblioteca", OpenNow: &open}}})
+	if !hasLine(listingOpen.Lines, "    Ahora: abierto") {
+		t.Errorf("the listing lost the open_now the use case returned: %q", listingOpen.Lines)
+	}
+	listingNoOpen := placesListingNode(app.PlacesResult{Places: []app.Place{{Name: "Biblioteca"}}})
+	if strings.Contains(nodeText(listingNoOpen), "Ahora:") {
+		t.Errorf("the listing invented an open_now the use case did not return: %q", listingNoOpen.Lines)
+	}
+}
+
+// TestCalleScreenExplainsUsageWithoutQueryingTheStreetSource: the callejero
+// search needs a text the interface cannot take, so the screen is informative:
+// it shows the usage lines and what the search serves, and it never queries
+// the source nor invents a street.
+func TestCalleScreenExplainsUsageWithoutQueryingTheStreetSource(t *testing.T) {
+	fake := &fakeStreet{
+		suggestions: guia.Suggestions{
+			Query: "MAYOR",
+			Items: []guia.Suggestion{{Value: "PASEO MAYOR", Data: "C3984"}},
+		},
+		err: errors.New("the calle screen must not query the callejero"),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithStreetSource(fake))
+
+	node, err := loadKey(t, a, "calle")
+	if err != nil {
+		t.Fatalf("loading calle: %v", err)
+	}
+	if node.Title != "Callejero oficial · Guía Urbana" {
+		t.Errorf("title = %q, want the informative heading", node.Title)
+	}
+	for _, want := range []string{
+		"  alicante street TEXTO [--limit N] [--refresh] [--offline]",
+		"  alicante calle TEXTO --json",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the calle screen lost the usage line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	for _, want := range []string{
+		"catálogo oficial de vías",
+		"en mayúsculas",
+		"UTM huso 30N (EPSG:25830)",
+		"índice local de `places`",
+		"lista vacía",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the calle screen lost %q: %q", want, text)
+		}
+	}
+	if strings.Contains(text, "PASEO MAYOR") || strings.Contains(text, "C3984") {
+		t.Errorf("the calle screen served a street without searching: %q", text)
+	}
+	if len(fake.fetchCalls) != 0 || len(fake.geometryCalls) != 0 {
+		t.Errorf("street source queried (%v, %v), want none: the screen cannot take a search text", fake.fetchCalls, fake.geometryCalls)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the usage rendered as lines", len(node.Items))
+	}
+}
+
+// TestObjetosPerdidosScreenRendersProcedureHoursOfficeAndNotice: the row
+// `objetos-perdidos` renders the same facts and wording the CLI readable
+// output renders — the procedure paragraph by paragraph, the hours, the
+// office and the announcement of the online portal — with the meta note, the
+// attribution and the notices of the use case.
+func TestObjetosPerdidosScreenRendersProcedureHoursOfficeAndNotice(t *testing.T) {
+	fake := &fakePerdidos{page: objetosPerdidosScreenPage()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithLostFoundSource(fake))
+
+	node, err := loadKey(t, a, "objetos-perdidos")
+	if err != nil {
+		t.Fatalf("loading objetos-perdidos: %v", err)
+	}
+	if node.Title != "Objetos perdidos · Objetos perdidos" {
+		t.Errorf("title = %q, want the CLI header with the page title", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PERDIDOS") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"Procedimiento (tal como lo publica la página):",
+		"    · Si usted ha encontrado algún objeto perdido debe entregarlo a cualquiera de nuestros Agentes.",
+		"    · En breve dispondremos de un portal on line para realizar consultas.",
+		"Horario:",
+		"    · Atención presencial en las oficinas: 8:00 h. a 13:30 h.",
+		"    · SÁBADOS, DOMINGOS Y FESTIVOS CERRADO.",
+		"Oficina: Oficina situada en Avda. D. Julián Besteiro nº 15 (Edificio Jefatura Policía Local)",
+		"La página anuncia que en breve dispondrá de un portal en línea para realizar consultas: hoy no existe ninguna consulta de objetos perdidos en línea.",
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the objetos-perdidos screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, app.LostFoundAbsencesNotice) {
+		t.Errorf("the objetos-perdidos screen lost the absences notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, app.LostFoundOnlineAnnouncedNotice) {
+		t.Errorf("the objetos-perdidos screen lost the announcement notice of the use case: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the procedure rendered as lines", len(node.Items))
+	}
+}
+
+// TestObjetosPerdidosScreenEmptyAnswerIsHonest: a page that publishes no
+// procedure, no hours and no office says so honestly, invents no announcement
+// and keeps the notices of the use case.
+func TestObjetosPerdidosScreenEmptyAnswerIsHonest(t *testing.T) {
+	fake := &fakePerdidos{page: perdidos.Page{RetrievedAt: vidaScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithLostFoundSource(fake))
+
+	node, err := loadKey(t, a, "objetos-perdidos")
+	if err != nil {
+		t.Fatalf("loading objetos-perdidos: %v", err)
+	}
+	if node.Title != "Objetos perdidos" {
+		t.Errorf("title = %q, want the screen name without a published title", node.Title)
+	}
+	if !hasLine(node.Lines, "La página no publica el procedimiento, el horario ni la oficina.") {
+		t.Errorf("empty lines = %q, want the honest absence sentence", node.Lines)
+	}
+	text := nodeText(node)
+	if strings.Contains(text, "La página anuncia que en breve") {
+		t.Errorf("the empty objetos-perdidos screen invented an announcement: %q", node.Lines)
+	}
+	if !strings.Contains(text, app.LostFoundAbsencesNotice) {
+		t.Errorf("the empty objetos-perdidos screen lost the absences notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, app.LostFoundOnlineUnpublishedNotice) {
+		t.Errorf("the empty objetos-perdidos screen lost the unpublished-announcement notice of the use case: %q", text)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PERDIDOS") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+}
+
+// TestObjetosPerdidosScreenPropagatesErrors: a failing page fetch answers
+// with the error of the use case.
+func TestObjetosPerdidosScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("perdidos boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithLostFoundSource(&fakePerdidos{err: boom}))
+	node, err := loadKey(t, a, "objetos-perdidos")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Objetos perdidos" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// TestAvisoScreenListsChannelsLinksPhonesHandoffAndNotice: the row `aviso`
+// renders the published channels in the page's own order and grouping — each
+// channel with its text, its links and its phones as published — the handoff
+// instructions, the meta note, the attribution and the notice of the use
+// case. It sends nothing and chooses no channel.
+func TestAvisoScreenListsChannelsLinksPhonesHandoffAndNotice(t *testing.T) {
+	fake := &fakeIncidencias{page: avisoScreenPage()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithReportIssueSource(fake))
+
+	node, err := loadKey(t, a, "aviso")
+	if err != nil {
+		t.Fatalf("loading aviso: %v", err)
+	}
+	if node.Title != "Canales oficiales para avisar de incidencias · solo handoff" {
+		t.Errorf("title = %q, want the CLI header", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-INC") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"¿Dónde pueden presentarse? (la lista de la ficha, en su orden):",
+		"    - A través del siguiente FORMULARIO.",
+		"      Enlace: FORMULARIO · https://www.alicante.es/es/formularios/formulario-avisos",
+		"    - A través del Servicio de Atención Telefónica 010.",
+		"      Enlace: Servicio de Atención Telefónica 010 · https://www.alicante.es/es/contenidos/servicio-atencion-telefonica-010",
+		"      Teléfono: [[TELEFONO_OCULTO]]",
+		"Canales de las concesionarias (el párrafo aparte de la ficha, en su orden):",
+		"    - Aguas de Alicante: Tel. [[TELEFONO_OCULTO]] / www.aguasdealicante.es/contacta",
+		"      Enlace: www.aguasdealicante.es/contacta · http://www.aguasdealicante.es/contacta",
+		"  " + app.ReportIssueHandoffInstructions,
+		"Fuente: Ayuntamiento de Alicante",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the aviso screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, app.ReportIssueWriteNotice) {
+		t.Errorf("the aviso screen lost the write notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, app.ReportIssueNoCatalogueNotice) {
+		t.Errorf("the aviso screen lost the no-catalogue notice of the use case: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the channels rendered as lines", len(node.Items))
+	}
+}
+
+// TestAvisoScreenEmptyState: a sheet that publishes no channel says so
+// honestly, keeps the handoff instructions and the notice, and invents no
+// channel.
+func TestAvisoScreenEmptyState(t *testing.T) {
+	fake := &fakeIncidencias{page: incidencias.Page{RetrievedAt: vidaScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithReportIssueSource(fake))
+
+	node, err := loadKey(t, a, "aviso")
+	if err != nil {
+		t.Fatalf("loading aviso: %v", err)
+	}
+	if node.Title != "Canales oficiales para avisar de incidencias · solo handoff" {
+		t.Errorf("title = %q, want the CLI header", node.Title)
+	}
+	if !hasLine(node.Lines, "La ficha no publica ningún canal de presentación.") {
+		t.Errorf("empty lines = %q, want the honest absence sentence", node.Lines)
+	}
+	if !hasLine(node.Lines, "  "+app.ReportIssueHandoffInstructions) {
+		t.Errorf("the empty aviso screen lost the handoff instructions: %q", node.Lines)
+	}
+	text := nodeText(node)
+	if strings.Contains(text, "¿Dónde pueden presentarse?") || strings.Contains(text, "Canales de las concesionarias") {
+		t.Errorf("the empty aviso screen rendered channel headings with no channels: %q", node.Lines)
+	}
+	if !strings.Contains(text, app.ReportIssueWriteNotice) {
+		t.Errorf("the empty aviso screen lost the notice of the use case: %q", text)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-INC") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+}
+
+// TestAvisoScreenPropagatesErrors: a failing sheet fetch answers with the
+// error of the use case.
+func TestAvisoScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("incidencias boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithReportIssueSource(&fakeIncidencias{err: boom}))
+	node, err := loadKey(t, a, "aviso")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Avisos e incidencias" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
 	}
 }
