@@ -536,7 +536,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_BUS=<doble local>/descarga ALICANTE_NAP_TOKEN=… bin/alicante bus stops --json` (el doble local sirve el paso 1 con `enlaceDescarga` y el paso 2 con el ZIP GTFS; los tests lo hacen en `internal/cli/bus_test.go` e `internal/source/movilidad/bus_test.go`).
 - Herramienta MCP: `bus_stops`, `bus_arrivals`, `bus_route` (readOnlyHint: true; la fila `transit_arrivals` de §9 se sirve con estas tres).
 - Grupo del índice: CIUDAD · atajo 24.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo CIUDAD → `enter` en «bus» lista las paradas con su nombre, su id, su zona (o «sin zona») y sus líneas tal como el CLI, y `enter` en una parada abre sus próximos según el horario publicado (hora, línea y destino, con la frase honesta si no hay servicio hoy o ya no quedan salidas y el aviso de lista cortada por el límite compartido); la nota de `meta`, la atribución y el `meta.notice` se muestran tal cual; no calcula retrasos, posiciones ni ETA, y no inventa paradas ni rutas (TUI-09).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/bus.go` → `internal/source/movilidad/` (bus.go, el cliente de dos pasos; gtfs.go, el parser que comparte con el tram).
 - Fuente: SRC-MOV · conjunto NAP 1392 «Autobuses urbanos de Alicante», publicado por Vectalia / UTE MIA (`https://nap.transportes.gob.es/ConjuntoDato/Detail/1392`; descarga: `https://nap.transportes.gob.es/api/v2/fichero/1607/descarga` con cabecera `ApiKey`) · caché de 7 días **dentro del proceso** (el GTFS se republica por mes: una ventana de minutos no compra nada y una de meses serviría un horario cambiado; sin caché persistente).
@@ -552,7 +552,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante tram --json` (hoy: `ALICANTE_BASE_URL_TRAM=http://127.0.0.1:<puerto>/google_transit.zip bin/alicante tram --json` y `... tram --stop luceros --at 12:00 --json` contra la captura de `testdata/tram/` servida en loopback; el arnés `make e2e` llega con su tarea). Los tests lo hacen en `internal/cli/tram_test.go`.
 - Herramienta MCP: `tram_stops` y `tram_arrivals` (readOnlyHint: true; las dos vistas del comando `tram`, que no tiene subcomandos propios: listado de paradas y próximos con `stop` obligatorio; cierran el hueco de paridad de MCP-05).
 - Grupo del índice: CIUDAD · atajo 24.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo CIUDAD → `enter` en «tram» lista las paradas con su id, zona y líneas como el CLI sin filtros (el caso de uso no calcula próximos sin filtro de parada, así que la pantalla no inventa salidas), con la nota de `meta`, la atribución y el `meta.notice`; sin paradas dice «Sin paradas con los filtros indicados.» (TUI-09).
 - Buscable con `search`: no todavía.
 - Código: `internal/app/tram.go` → `internal/source/movilidad/` (client.go, gtfs.go).
 - Fuente: SRC-MOV · `http://www.tramalicante.es/google_transit_feed/google_transit.zip` · caché de 24 h **dentro del proceso** (un horario que cambia por temporada, no por minuto); sin caché persistente.
@@ -584,7 +584,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_AIRE=<servidor de capturas> bin/alicante air --json` (patrón `make e2e`: un httptest con `testdata/aire/mediciones-ultimos-2000.csv` servido como `text/csv`; sin servidor no hay red en los tests).
 - Herramienta MCP: `air` (readOnlyHint: true; cierra el hueco de paridad de MCP-05).
 - Grupo del índice: CIUDAD · atajo 24.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo CIUDAD → `enter` en «aire» muestra las lecturas de calidad del aire agrupadas por estación (ordenadas por código) con el mismo encabezado y recuento que el CLI, cada lectura con su fecha, hora solar, parámetro, valor, unidad y banda tal como las publica la red, la nota de `meta`, la atribución y el `meta.notice`; no promedia, convierte ni redondea; sin lecturas dice «Sin lecturas de calidad del aire con los filtros indicados.» (TUI-09).
 - Buscable con `search`: sí (índice de comandos, fila 24: `aire`).
 - Código: internal/app/air.go → internal/source/aire/.
 - Fuente: SRC-AIRE-M (la página municipal solo describe el servicio, no publica lecturas) y EXT-AIRE · `https://dadesobertes.gva.es/dataset/a6cb2dcf-7c08-42b1-957f-0ec7cdd16ab4/resource/20e3d8ff-ee72-47fe-95c6-c36a134648a5/download/medidas-de-contaminacion-por-horas-ultimos-2000-registros.csv` (una petición GET anónima) · caché 24 h (el portal declara «actualización diaria» en el título del conjunto).
@@ -600,7 +600,7 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Cómo reproducir: `ALICANTE_BASE_URL_PLAYAS=<servidor de capturas> bin/alicante beaches --json` (patrón `make e2e`: un httptest con `testdata/playas/` envuelto como lo sirve el cable; sin servidor no hay red en los tests).
 - Herramienta MCP: `beaches` (readOnlyHint: true).
 - Grupo del índice: CIUDAD · atajo 24.
-- Pantalla TUI: ninguna todavía.
+- Pantalla TUI: grupo CIUDAD → `enter` en «playas» lista el estado de las playas como el CLI: bandera azul, bandera de baño, calidad del agua, temperaturas, tiempo, viento, humedad, radiación UV, medusas, pH, fecha del análisis, la nota de la plataforma y el sello de publicación, con la nota de `meta`, la atribución y el `meta.notice` que dice lo que la plataforma no publica; un campo ausente no se rellena; sin playas dice «Sin playas con los filtros indicados.» (TUI-09).
 - Buscable con `search`: no todavía.
 - Código: internal/app/beaches.go → internal/source/playas/.
 - Fuente: SRC-PLAYAS · `https://idrometeo.es/services/swMapa.svc/ObtenerCostasYPlayasGeoJSon?pLoginID=18&pIdioma=es-ES` (una petición GET anónima) · caché 1 h (TTL propuesto por ENV-02; §7.2 no lo fija, pendiente de ratificación del dueño).

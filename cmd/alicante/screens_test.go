@@ -19,6 +19,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/model"
 	"github.com/aam9063/alicante-cli/internal/output"
+	"github.com/aam9063/alicante-cli/internal/source/aire"
 	"github.com/aam9063/alicante-cli/internal/source/bdns"
 	"github.com/aam9063/alicante-cli/internal/source/boe"
 	"github.com/aam9063/alicante-cli/internal/source/bolsas"
@@ -26,9 +27,11 @@ import (
 	depweb "github.com/aam9063/alicante-cli/internal/source/dep-web"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/source/edictos"
+	"github.com/aam9063/alicante-cli/internal/source/movilidad"
 	"github.com/aam9063/alicante-cli/internal/source/normativa"
 	"github.com/aam9063/alicante-cli/internal/source/oposiciones"
 	"github.com/aam9063/alicante-cli/internal/source/placsp"
+	"github.com/aam9063/alicante-cli/internal/source/playas"
 	"github.com/aam9063/alicante-cli/internal/source/pleno"
 	"github.com/aam9063/alicante-cli/internal/source/pmva"
 	"github.com/aam9063/alicante-cli/internal/source/sede"
@@ -4842,6 +4845,936 @@ func TestPublicMoneyCountHelpersSingular(t *testing.T) {
 		{"holidays 0", holidayCount(0), "0 días inhábiles"},
 		{"holidays 1", holidayCount(1), "1 día inhábil"},
 		{"holidays 2", holidayCount(2), "2 días inhábiles"},
+	}
+	for _, tc := range cases {
+		if tc.got != tc.want {
+			t.Errorf("%s = %q, want %q", tc.name, tc.got, tc.want)
+		}
+	}
+}
+
+// ---------- bus, tram, aire y playas (TUI-09) ----------
+
+// fakeBus feeds the bus use case and records the fetch queries it receives.
+type fakeBus struct {
+	feed    movilidad.Feed
+	err     error
+	queries []movilidad.BusQuery
+}
+
+func (f *fakeBus) Fetch(_ context.Context, q movilidad.BusQuery) (movilidad.Feed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return movilidad.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// fakeTram feeds the tram use case and records the fetch queries it receives.
+type fakeTram struct {
+	feed    movilidad.Feed
+	err     error
+	queries []movilidad.Query
+}
+
+func (f *fakeTram) Fetch(_ context.Context, q movilidad.Query) (movilidad.Feed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return movilidad.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// fakeAir feeds the air quality use case and records its queries.
+type fakeAir struct {
+	feed    aire.Feed
+	err     error
+	queries []aire.Query
+}
+
+func (f *fakeAir) Fetch(_ context.Context, q aire.Query) (aire.Feed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return aire.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// fakePlayas feeds the beach platform use case and records its queries.
+type fakePlayas struct {
+	feed    playas.Feed
+	err     error
+	queries []playas.Query
+}
+
+func (f *fakePlayas) Fetch(_ context.Context, q playas.Query) (playas.Feed, error) {
+	f.queries = append(f.queries, q)
+	if f.err != nil {
+		return playas.Feed{}, f.err
+	}
+	return f.feed, nil
+}
+
+// ciudadScreenRetrieved is the fixed retrieval instant of the mobility, air
+// and beach fakes, so the freshness note of the screens is deterministic.
+func ciudadScreenRetrieved() time.Time {
+	return time.Date(2026, 12, 13, 8, 50, 0, 0, time.UTC)
+}
+
+// busScreenFeed is the urban bus timetable in miniature: two stops (one with
+// zone, one without), two routes (with the colors the feed publishes), the
+// trips and the passes of the day of service, which is the day of the fixed
+// screen clock in Madrid (2026-12-13). The passes of stop 102 sit after the
+// reference hour of the clock (10:00), so the arrivals view serves them.
+func busScreenFeed() movilidad.Feed {
+	zoneA := "A"
+	return movilidad.Feed{
+		Routes: []movilidad.Route{
+			{ID: "r21", ShortName: "21", LongName: "Plaza España", Color: "E30613", TextColor: "FFFFFF"},
+			{ID: "rC6", ShortName: "C6", LongName: "Aeropuerto", Color: "009EE3"},
+		},
+		Stops: []movilidad.Stop{
+			{ID: "102", Name: "Plaza de los Estudiantes", Zone: &zoneA},
+			{ID: "108", Name: "Aeropuerto - Salidas"},
+		},
+		Trips: map[string]movilidad.Trip{
+			"t-21": {ID: "t-21", RouteID: "r21", ServiceID: "s1", Headsign: "Plaza España"},
+			"t-c6": {ID: "t-c6", RouteID: "rC6", ServiceID: "s1", Headsign: "Aeropuerto"},
+		},
+		StopTimes: map[string][]movilidad.StopTime{
+			"102": {
+				{TripID: "t-c6", ArrivalMinutes: 610, DepartureMinutes: 610, StopID: "102", Sequence: 1},
+				{TripID: "t-21", ArrivalMinutes: 625, DepartureMinutes: 625, StopID: "102", Sequence: 2},
+			},
+			"108": {
+				{TripID: "t-c6", ArrivalMinutes: 700, DepartureMinutes: 700, StopID: "108", Sequence: 3},
+			},
+		},
+		ServiceDays: map[string]map[string]bool{"s1": {"20261213": true}},
+		RetrievedAt: ciudadScreenRetrieved(),
+	}
+}
+
+// screenCtx is the bounded context the nested screens are opened with.
+func screenCtx(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+// TestBusScreenListsStopsAndOpensArrivals: the row `bus` lists the stops with
+// the same facts and wording the CLI readable output renders (name, stop id,
+// zone, lines) plus the meta note, the attribution and the notice that says
+// the times are the published timetable; each stop opens its next scheduled
+// passes from the stop id, never from an invented one.
+func TestBusScreenListsStopsAndOpensArrivals(t *testing.T) {
+	fake := &fakeBus{feed: busScreenFeed()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(fake))
+
+	node, err := loadKey(t, a, "bus")
+	if err != nil {
+		t.Fatalf("loading bus: %v", err)
+	}
+	if node.Title != "Paradas del bus urbano · 2 paradas" {
+		t.Errorf("title = %q, want the CLI header with the stop count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-MOV") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  Aeropuerto - Salidas · id 108 · sin zona · líneas C6",
+		"2  Plaza de los Estudiantes · id 102 · zona A · líneas 21, C6",
+		"Fuente: Horario del bus urbano: conjunto 1392 del NAP, publicado por Vectalia / UTE MIA · atribución «Powered by MITRAMS» · https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the bus screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "no llegadas en tiempo real") {
+		t.Errorf("the bus screen lost the notice that the times are not real time: %q", text)
+	}
+	if !strings.Contains(text, "Powered by MITRAMS") {
+		t.Errorf("the bus screen lost the attribution the licence asks for: %q", text)
+	}
+	if len(node.Items) != 2 {
+		t.Fatalf("items = %d, want one selectable stop per stop", len(node.Items))
+	}
+	if node.Items[1].Next == nil {
+		t.Fatalf("the stop without an id-less row lost its arrivals screen: %+v", node.Items[1])
+	}
+	arrivals, err := node.Items[1].Next(screenCtx(t))
+	if err != nil {
+		t.Fatalf("opening the arrivals of the stop: %v", err)
+	}
+	if arrivals.Title != "Próximos del bus según el horario publicado · Plaza de los Estudiantes · 2 salidas" {
+		t.Errorf("arrivals title = %q, want the CLI header with the stop and the departure count", arrivals.Title)
+	}
+	for _, want := range []string{
+		"    10:10  línea C6 → Aeropuerto",
+		"    10:25  línea 21 → Plaza España",
+		"Fuente: Horario del bus urbano: conjunto 1392 del NAP, publicado por Vectalia / UTE MIA · atribución «Powered by MITRAMS» · https://nap.transportes.gob.es/ConjuntoDato/Detail/1392",
+	} {
+		if !hasLine(arrivals.Lines, want) {
+			t.Errorf("the bus arrivals screen lost the line %q:\n%q", want, arrivals.Lines)
+		}
+	}
+	if !strings.Contains(arrivals.Note, "fuente: SRC-MOV") {
+		t.Errorf("arrivals note = %q, want the meta note", arrivals.Note)
+	}
+	if !strings.Contains(nodeText(arrivals), "El día de servicio es 2026-12-13") {
+		t.Errorf("the bus arrivals screen lost the day-of-service notice: %q", nodeText(arrivals))
+	}
+}
+
+// TestBusScreenEmptyState: a listing the source answers with no stops says so
+// honestly and keeps the note, the attribution and the notice.
+func TestBusScreenEmptyState(t *testing.T) {
+	fake := &fakeBus{feed: movilidad.Feed{RetrievedAt: ciudadScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(fake))
+
+	node, err := loadKey(t, a, "bus")
+	if err != nil {
+		t.Fatalf("loading bus: %v", err)
+	}
+	if node.Title != "Paradas del bus urbano · 0 paradas" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin paradas con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-MOV") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "Powered by MITRAMS") {
+		t.Errorf("the empty bus screen lost the notice of the use case: %q", nodeText(node))
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want none when the source serves nothing", len(node.Items))
+	}
+}
+
+// TestBusScreenCapsStopsAtListLimit: the listing asks the use case for
+// listLimit stops, so a feed with more renders only the first listLimit.
+func TestBusScreenCapsStopsAtListLimit(t *testing.T) {
+	stops := make([]movilidad.Stop, 0, listLimit+1)
+	for i := 0; i <= listLimit; i++ {
+		stops = append(stops, movilidad.Stop{
+			ID:   fmt.Sprintf("S%02d", i),
+			Name: fmt.Sprintf("Parada %02d", i),
+		})
+	}
+	fake := &fakeBus{feed: movilidad.Feed{Stops: stops, RetrievedAt: ciudadScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(fake))
+
+	node, err := loadKey(t, a, "bus")
+	if err != nil {
+		t.Fatalf("loading bus: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Paradas del bus urbano · %d paradas", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  Parada %02d · id S%02d · sin zona · ninguna línea del horario pasa por aquí", listLimit, listLimit-1, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the bus screen lost the last stop under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Parada %02d · id S%02d · sin zona · ninguna línea del horario pasa por aquí", listLimit+1, listLimit, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the bus screen rendered a stop past the limit: %q", extra)
+	}
+	if !strings.Contains(nodeText(node), fmt.Sprintf("El límite pedido se alcanzó (--limit %d)", listLimit)) {
+		t.Errorf("the capped bus screen lost the limit notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestBusScreenPropagatesErrors: a failing bus fetch answers with the error
+// of the use case, both in the listing and when a stop is opened.
+func TestBusScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("bus boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(&fakeBus{err: boom}))
+	node, err := loadKey(t, a, "bus")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Bus urbano" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+
+	fake := &fakeBus{feed: busScreenFeed()}
+	a2 := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(fake))
+	listing, err := loadKey(t, a2, "bus")
+	if err != nil {
+		t.Fatalf("loading bus: %v", err)
+	}
+	fake.err = boom
+	if _, err := listing.Items[1].Next(screenCtx(t)); !errors.Is(err, boom) {
+		t.Errorf("arrivals error = %v, want %v", err, boom)
+	}
+}
+
+// TestBusArrivalsScreenExplainsEmptyAndTruncatedBranches: the arrivals view
+// names why an answer is empty (no service today, or every pass behind the
+// reference hour), says when the list was cut by the shared limit, and never
+// invents a departure.
+func TestBusArrivalsScreenExplainsEmptyAndTruncatedBranches(t *testing.T) {
+	t.Run("all passes behind the reference hour", func(t *testing.T) {
+		feed := movilidad.Feed{
+			Routes:      []movilidad.Route{{ID: "rC6", ShortName: "C6", LongName: "Aeropuerto"}},
+			Stops:       []movilidad.Stop{{ID: "102", Name: "Plaza de los Estudiantes"}},
+			Trips:       map[string]movilidad.Trip{"t-c6": {ID: "t-c6", RouteID: "rC6", ServiceID: "s1", Headsign: "Aeropuerto"}},
+			StopTimes:   map[string][]movilidad.StopTime{"102": {{TripID: "t-c6", ArrivalMinutes: 500, DepartureMinutes: 500, StopID: "102", Sequence: 1}}},
+			ServiceDays: map[string]map[string]bool{"s1": {"20261213": true}},
+			RetrievedAt: ciudadScreenRetrieved(),
+		}
+		a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(&fakeBus{feed: feed}))
+		listing, err := loadKey(t, a, "bus")
+		if err != nil {
+			t.Fatalf("loading bus: %v", err)
+		}
+		arrivals, err := listing.Items[0].Next(screenCtx(t))
+		if err != nil {
+			t.Fatalf("opening arrivals: %v", err)
+		}
+		if arrivals.Title != "Próximos del bus según el horario publicado · Plaza de los Estudiantes · 0 salidas" {
+			t.Errorf("title = %q, want the count at zero", arrivals.Title)
+		}
+		if !hasLine(arrivals.Lines, "No quedan más salidas en el horario de hoy.") {
+			t.Errorf("empty arrivals lines = %q, want the honest sentence of the CLI", arrivals.Lines)
+		}
+		if !strings.Contains(nodeText(arrivals), "Todas las salidas de hoy en la parada quedan detrás de la hora de referencia.") {
+			t.Errorf("the arrivals screen lost the notice of the empty answer: %q", nodeText(arrivals))
+		}
+	})
+
+	t.Run("no service today", func(t *testing.T) {
+		feed := movilidad.Feed{
+			Routes:      []movilidad.Route{{ID: "rC6", ShortName: "C6", LongName: "Aeropuerto"}},
+			Stops:       []movilidad.Stop{{ID: "102", Name: "Plaza de los Estudiantes"}},
+			Trips:       map[string]movilidad.Trip{"t-c6": {ID: "t-c6", RouteID: "rC6", ServiceID: "s1", Headsign: "Aeropuerto"}},
+			StopTimes:   map[string][]movilidad.StopTime{"102": {{TripID: "t-c6", ArrivalMinutes: 700, DepartureMinutes: 700, StopID: "102", Sequence: 1}}},
+			ServiceDays: map[string]map[string]bool{"s1": {"20261214": true}},
+			RetrievedAt: ciudadScreenRetrieved(),
+		}
+		a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(&fakeBus{feed: feed}))
+		listing, err := loadKey(t, a, "bus")
+		if err != nil {
+			t.Fatalf("loading bus: %v", err)
+		}
+		arrivals, err := listing.Items[0].Next(screenCtx(t))
+		if err != nil {
+			t.Fatalf("opening arrivals: %v", err)
+		}
+		if !hasLine(arrivals.Lines, "Hoy no hay servicio en esta parada según el calendario del horario.") {
+			t.Errorf("empty arrivals lines = %q, want the no-service sentence of the CLI", arrivals.Lines)
+		}
+	})
+
+	t.Run("cut by the shared limit", func(t *testing.T) {
+		times := make([]movilidad.StopTime, 0, listLimit+1)
+		for i := 0; i <= listLimit; i++ {
+			times = append(times, movilidad.StopTime{
+				TripID:           "t-c6",
+				ArrivalMinutes:   610 + i,
+				DepartureMinutes: 610 + i,
+				StopID:           "102",
+				Sequence:         i + 1,
+			})
+		}
+		feed := movilidad.Feed{
+			Routes:      []movilidad.Route{{ID: "rC6", ShortName: "C6", LongName: "Aeropuerto"}},
+			Stops:       []movilidad.Stop{{ID: "102", Name: "Plaza de los Estudiantes"}},
+			Trips:       map[string]movilidad.Trip{"t-c6": {ID: "t-c6", RouteID: "rC6", ServiceID: "s1", Headsign: "Aeropuerto"}},
+			StopTimes:   map[string][]movilidad.StopTime{"102": times},
+			ServiceDays: map[string]map[string]bool{"s1": {"20261213": true}},
+			RetrievedAt: ciudadScreenRetrieved(),
+		}
+		a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(&fakeBus{feed: feed}))
+		listing, err := loadKey(t, a, "bus")
+		if err != nil {
+			t.Fatalf("loading bus: %v", err)
+		}
+		arrivals, err := listing.Items[0].Next(screenCtx(t))
+		if err != nil {
+			t.Fatalf("opening arrivals: %v", err)
+		}
+		if arrivals.Title != fmt.Sprintf("Próximos del bus según el horario publicado · Plaza de los Estudiantes · %d salidas", listLimit) {
+			t.Errorf("title = %q, want the count capped at %d", arrivals.Title, listLimit)
+		}
+		if !hasLine(arrivals.Lines, "    10:49  línea C6 → Aeropuerto") {
+			t.Errorf("the capped arrivals screen lost the last departure under the limit:\n%q", arrivals.Lines)
+		}
+		if hasLine(arrivals.Lines, "    10:50  línea C6 → Aeropuerto") {
+			t.Errorf("the arrivals screen rendered a departure past the limit:\n%q", arrivals.Lines)
+		}
+		if !hasLine(arrivals.Lines, "    … lista cortada por --limit: hay más salidas en el horario.") {
+			t.Errorf("the capped arrivals screen lost the cut sentence of the CLI:\n%q", arrivals.Lines)
+		}
+	})
+}
+
+// tramScreenFeed is the TRAM timetable in miniature: two stops with their
+// zones and lines, the trips and the passes of the day of service.
+func tramScreenFeed() movilidad.Feed {
+	zoneA := "A"
+	zoneB := "B"
+	return movilidad.Feed{
+		Routes: []movilidad.Route{
+			{ID: "r1", ShortName: "1", LongName: "Luceros - Benidorm", Color: "E30613"},
+			{ID: "r2", ShortName: "2", LongName: "Luceros - San Vicente", TextColor: "000000"},
+		},
+		Stops: []movilidad.Stop{
+			{ID: "2", Name: "Alicante - Luceros", Zone: &zoneA},
+			{ID: "33", Name: "Benidorm", Zone: &zoneB},
+		},
+		Trips: map[string]movilidad.Trip{
+			"t1": {ID: "t1", RouteID: "r1", ServiceID: "s1", Headsign: "Benidorm"},
+			"t2": {ID: "t2", RouteID: "r2", ServiceID: "s1", Headsign: "San Vicente"},
+		},
+		StopTimes: map[string][]movilidad.StopTime{
+			"2": {
+				{TripID: "t1", ArrivalMinutes: 610, DepartureMinutes: 610, StopID: "2", Sequence: 1},
+				{TripID: "t2", ArrivalMinutes: 630, DepartureMinutes: 630, StopID: "2", Sequence: 2},
+			},
+			"33": {
+				{TripID: "t1", ArrivalMinutes: 700, DepartureMinutes: 700, StopID: "33", Sequence: 3},
+			},
+		},
+		ServiceDays: map[string]map[string]bool{"s1": {"20261213": true}},
+		RetrievedAt: ciudadScreenRetrieved(),
+	}
+}
+
+// TestBusScreenLeavesAStopWithoutIDAsLeaf: a stop the feed publishes without
+// an identifier stays a leaf of the listing instead of opening arrivals with
+// an invented stop id.
+func TestBusScreenLeavesAStopWithoutIDAsLeaf(t *testing.T) {
+	feed := movilidad.Feed{
+		Stops:       []movilidad.Stop{{Name: "Parada sin identificador"}},
+		RetrievedAt: ciudadScreenRetrieved(),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithBusSource(&fakeBus{feed: feed}))
+
+	node, err := loadKey(t, a, "bus")
+	if err != nil {
+		t.Fatalf("loading bus: %v", err)
+	}
+	if len(node.Items) != 1 {
+		t.Fatalf("items = %d, want one row for the stop", len(node.Items))
+	}
+	if node.Items[0].Next != nil {
+		t.Errorf("a stop without an id opened an arrivals screen with an invented stop id")
+	}
+}
+
+// TestTramScreenListsStopsWithLines: the row `tram` follows the CLI default
+// behavior (no --stop): the stops with id, zone and lines, with the meta
+// note, the attribution and the notice that says there are no live positions
+// and no invented departures.
+func TestTramScreenListsStopsWithLines(t *testing.T) {
+	fake := &fakeTram{feed: tramScreenFeed()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTramSource(fake))
+
+	node, err := loadKey(t, a, "tram")
+	if err != nil {
+		t.Fatalf("loading tram: %v", err)
+	}
+	if node.Title != "Paradas del TRAM · 2 paradas" {
+		t.Errorf("title = %q, want the CLI header with the stop count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-MOV") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  Alicante - Luceros · id 2 · zona A · líneas 1, 2",
+		"2  Benidorm · id 33 · zona B · líneas 1",
+		"Fuente: Horario del TRAM: lo publica el operador en tramalicante.es (GTFS)",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the tram screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "no publica posiciones en vivo") {
+		t.Errorf("the tram screen lost the notice of the source: %q", text)
+	}
+	if strings.Contains(text, "línea 1 →") || strings.Contains(text, "línea 2 →") {
+		t.Errorf("the tram listing invented departures without a stop filter: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the stops rendered as lines", len(node.Items))
+	}
+}
+
+// TestTramScreenEmptyState: a filter that matches no stop says so honestly
+// and keeps the note, the attribution and the notice.
+func TestTramScreenEmptyState(t *testing.T) {
+	fake := &fakeTram{feed: movilidad.Feed{RetrievedAt: ciudadScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTramSource(fake))
+
+	node, err := loadKey(t, a, "tram")
+	if err != nil {
+		t.Fatalf("loading tram: %v", err)
+	}
+	if node.Title != "Paradas del TRAM · 0 paradas" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin paradas con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-MOV") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "no publica posiciones en vivo") {
+		t.Errorf("the empty tram screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestTramScreenCapsTheListAtListLimit: the listing asks the use case for
+// listLimit stops, so a feed with more renders only the first listLimit.
+func TestTramScreenCapsTheListAtListLimit(t *testing.T) {
+	stops := make([]movilidad.Stop, 0, listLimit+1)
+	for i := 0; i <= listLimit; i++ {
+		stops = append(stops, movilidad.Stop{
+			ID:   fmt.Sprintf("S%02d", i),
+			Name: fmt.Sprintf("Parada %02d", i),
+		})
+	}
+	fake := &fakeTram{feed: movilidad.Feed{Stops: stops, RetrievedAt: ciudadScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTramSource(fake))
+
+	node, err := loadKey(t, a, "tram")
+	if err != nil {
+		t.Fatalf("loading tram: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Paradas del TRAM · %d paradas", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  Parada %02d · id S%02d · sin zona · ninguna línea del horario pasa por aquí", listLimit, listLimit-1, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the tram screen lost the last stop under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Parada %02d · id S%02d · sin zona · ninguna línea del horario pasa por aquí", listLimit+1, listLimit, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the tram screen rendered a stop past the limit: %q", extra)
+	}
+	if !strings.Contains(nodeText(node), fmt.Sprintf("El límite pedido se alcanzó (--limit %d)", listLimit)) {
+		t.Errorf("the capped tram screen lost the limit notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestTramScreenPropagatesErrors: a failing tram fetch answers with the error
+// of the use case.
+func TestTramScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("tram boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithTramSource(&fakeTram{err: boom}))
+	node, err := loadKey(t, a, "tram")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "TRAM" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// airScreenFeed is the RVVCCA dataset in miniature: two stations and three
+// readings, with the band the network publishes (including «Sin datos»).
+func airScreenFeed() aire.Feed {
+	return aire.Feed{
+		Stations: []aire.Station{
+			{Code: "03014006", Name: "Alacant - El Pla"},
+			{Code: "03014015", Name: "Alacant AP Parc Mar"},
+		},
+		Readings: []aire.Reading{
+			{
+				ID:          "03014015|PM2.5|11/12/2026|23:00",
+				Source:      "EXT-AIRE",
+				RetrievedAt: ciudadScreenRetrieved(),
+				Station:     aire.Station{Code: "03014015", Name: "Alacant AP Parc Mar"},
+				Parameter:   aire.Parameter{ID: "PM2.5", Description: "Partículas en Suspensión (< 2,5 µm)"},
+				Value:       "3",
+				Unit:        "ug/m3",
+				Date:        "11/12/2026",
+				Time:        "23:00",
+				Color:       "Azul",
+			},
+			{
+				ID:          "03014006|NO2|11/12/2026|23:00",
+				Source:      "EXT-AIRE",
+				RetrievedAt: ciudadScreenRetrieved(),
+				Station:     aire.Station{Code: "03014006", Name: "Alacant - El Pla"},
+				Parameter:   aire.Parameter{ID: "NO2", Description: "Dióxido de Nitrógeno"},
+				Value:       "13",
+				Unit:        "ug/m3",
+				Date:        "11/12/2026",
+				Time:        "23:00",
+				Color:       "Azul",
+			},
+			{
+				ID:          "03014006|C6H6|11/12/2026|23:00",
+				Source:      "EXT-AIRE",
+				RetrievedAt: ciudadScreenRetrieved(),
+				Station:     aire.Station{Code: "03014006", Name: "Alacant - El Pla"},
+				Parameter:   aire.Parameter{ID: "C6H6", Description: "Benceno"},
+				Value:       "0.3",
+				Unit:        "ug/m3",
+				Date:        "11/12/2026",
+				Time:        "23:00",
+				Color:       "Sin datos",
+			},
+		},
+		RetrievedAt: ciudadScreenRetrieved(),
+	}
+}
+
+// TestAireScreenGroupsReadingsByStation: the row `aire` renders the same
+// facts and wording the CLI readable output renders — the header with the
+// counts, one block per station sorted by code, each reading with its hour,
+// parameter, value, unit and published band — with the meta note, the
+// attribution and the notice. Nothing is averaged or computed.
+func TestAireScreenGroupsReadingsByStation(t *testing.T) {
+	fake := &fakeAir{feed: airScreenFeed()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAirSource(fake))
+
+	node, err := loadKey(t, a, "aire")
+	if err != nil {
+		t.Fatalf("loading aire: %v", err)
+	}
+	if node.Title != "Calidad del aire · 3 lecturas de 2 estaciones" {
+		t.Errorf("title = %q, want the CLI header with the reading and station counts", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-AIRE") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	if len(fake.queries) != 1 {
+		t.Errorf("air queries = %d, want one fetch asking for every station", len(fake.queries))
+	}
+	for _, want := range []string{
+		"Alacant - El Pla (03014006)",
+		"   11/12/2026 23:00 · NO2 (Dióxido de Nitrógeno) · 13 ug/m3 · banda Azul",
+		"   11/12/2026 23:00 · C6H6 (Benceno) · 0.3 ug/m3 · banda Sin datos",
+		"Alacant AP Parc Mar (03014015)",
+		"   11/12/2026 23:00 · PM2.5 (Partículas en Suspensión (< 2,5 µm)) · 3 ug/m3 · banda Azul",
+		"Fuente: Portal de datos abiertos de la Generalitat Valenciana (dadesobertes.gva.es): red de vigilancia y control de la contaminación atmosférica (RVVCCA)",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the air screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	readings, elPla, parcMar := 0, -1, -1
+	for i, line := range node.Lines {
+		if strings.HasPrefix(line, "   ") {
+			readings++
+		}
+		if line == "Alacant - El Pla (03014006)" {
+			elPla = i
+		}
+		if line == "Alacant AP Parc Mar (03014015)" {
+			parcMar = i
+		}
+	}
+	if readings != 3 {
+		t.Errorf("the air screen rendered %d reading lines, want only the 3 the source publishes", readings)
+	}
+	if elPla < 0 || parcMar < 0 || elPla > parcMar {
+		t.Errorf("the stations are not ordered by code: El Pla at %d, Parc Mar at %d", elPla, parcMar)
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "Las lecturas son datos provisionales") {
+		t.Errorf("the air screen lost the provisional notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, "La hora es la solar que publica la fuente") {
+		t.Errorf("the air screen lost the solar-time notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, "Las lecturas servidas son de la fecha que publica la fuente (11/12/2026).") {
+		t.Errorf("the air screen lost the date window of the notice: %q", text)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the readings rendered as lines", len(node.Items))
+	}
+}
+
+// TestAireScreenEmptyState: an answer with no readings says so honestly and
+// keeps the note, the attribution and the notice.
+func TestAireScreenEmptyState(t *testing.T) {
+	fake := &fakeAir{feed: aire.Feed{RetrievedAt: ciudadScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAirSource(fake))
+
+	node, err := loadKey(t, a, "aire")
+	if err != nil {
+		t.Fatalf("loading aire: %v", err)
+	}
+	if node.Title != "Calidad del aire · 0 lecturas de 0 estaciones" {
+		t.Errorf("title = %q, want the counts at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin lecturas de calidad del aire con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: EXT-AIRE") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "Las lecturas son datos provisionales") {
+		t.Errorf("the empty air screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestAireScreenPropagatesErrors: a failing air fetch answers with the error
+// of the use case.
+func TestAireScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("aire boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithAirSource(&fakeAir{err: boom}))
+	node, err := loadKey(t, a, "aire")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Calidad del aire" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// playasScreenFeed is the daily beach state in miniature: one beach with the
+// full state of the platform (flag, quality, temperatures, weather, UV,
+// multiline recommendation and publication stamp, with pH absent) and one
+// beach whose state publishes nothing.
+func playasScreenFeed() playas.Feed {
+	green := "verde"
+	quality := "Agua excelente"
+	waterTemp := 17.92
+	tempMax := 17.0
+	tempMin := 11.0
+	weather := "sol"
+	windDir := "Viento este"
+	windForce := 6.0
+	humidity := 79.0
+	uv := "UVI Máx: Baja"
+	analysis := "2026-09-06T00:00:00"
+	recommendation := "Calidad agua: Excelente\n\nAspecto agua: Excelente\nAspecto arena: Excelente"
+	published := time.Date(2026, 12, 12, 22, 40, 0, 0, time.FixedZone("CET", 3600))
+	publication := published
+	return playas.Feed{
+		Beaches: []playas.Beach{
+			{
+				ID:          "1",
+				Name:        "Playa de San Juan",
+				BlueFlag:    true,
+				Source:      "SRC-PLAYAS",
+				RetrievedAt: ciudadScreenRetrieved(),
+				State: &playas.State{
+					PublishedAt:    &published,
+					Flag:           &green,
+					Quality:        &quality,
+					WaterTemp:      &waterTemp,
+					TempMax:        &tempMax,
+					TempMin:        &tempMin,
+					Weather:        &weather,
+					WindDirection:  &windDir,
+					WindForce:      &windForce,
+					Humidity:       &humidity,
+					UVIndex:        &uv,
+					AnalysisDate:   &analysis,
+					Recommendation: &recommendation,
+				},
+			},
+			{
+				ID:          "2",
+				Name:        "Playa de la Albufereta",
+				Source:      "SRC-PLAYAS",
+				RetrievedAt: ciudadScreenRetrieved(),
+				State:       &playas.State{},
+			},
+		},
+		Publication: &publication,
+		RetrievedAt: ciudadScreenRetrieved(),
+	}
+}
+
+// TestPlayasScreenListsBeachStateAndNotice: the row `playas` renders the same
+// facts and wording the CLI readable output renders — blue flag, bathing
+// flag, water quality, temperatures, weather, UV, jellyfish, pH, analysis
+// day, the multiline recommendation and the publication stamp — with the meta
+// note, the attribution and the notice of the use case.
+func TestPlayasScreenListsBeachStateAndNotice(t *testing.T) {
+	fake := &fakePlayas{feed: playasScreenFeed()}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlayasSource(fake))
+
+	node, err := loadKey(t, a, "playas")
+	if err != nil {
+		t.Fatalf("loading playas: %v", err)
+	}
+	if node.Title != "Estado de las playas · 2 playas" {
+		t.Errorf("title = %q, want the CLI header with the beach count", node.Title)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PLAYAS") || !strings.Contains(node.Note, "leído: 2026-12-13T08:50:00Z") {
+		t.Errorf("note = %q, want the source and the retrieval instant", node.Note)
+	}
+	for _, want := range []string{
+		"1  Playa de San Juan · bandera azul",
+		"    Bandera de baño: verde",
+		"    Calidad del agua: Agua excelente",
+		"    Agua: 17.92 °C · Aire: 17/11 °C",
+		"    Tiempo: sol · Viento: Viento este (fuerza 6) · Humedad: 79 %",
+		"    Radiación UV: UVI Máx: Baja · Medusas: —",
+		"    pH: — · Análisis del agua: 6 de septiembre de 2026",
+		"    Nota de la plataforma:",
+		"      Calidad agua: Excelente",
+		"      Aspecto agua: Excelente",
+		"      Aspecto arena: Excelente",
+		"    Publicado: 2026-12-12 22:40",
+		"2  Playa de la Albufereta · sin bandera azul",
+		"    Bandera de baño: la plataforma no publica bandera ahora mismo",
+		"    Calidad del agua: —",
+		"    Agua: — °C · Aire: —/— °C",
+		"    Tiempo: — · Viento: — (fuerza —) · Humedad: — %",
+		"    Radiación UV: — · Medusas: —",
+		"    pH: — · Análisis del agua: —",
+		"    Publicado: —",
+		"Fuente: Estado de playas: la concesionaria del servicio de agua de Alicante en la plataforma idrometeo.es",
+	} {
+		if !hasLine(node.Lines, want) {
+			t.Errorf("the playas screen lost the line %q:\n%q", want, node.Lines)
+		}
+	}
+	text := nodeText(node)
+	if !strings.Contains(text, "Estado publicado por la plataforma el 2026-12-12 22:40 (hora de Madrid).") {
+		t.Errorf("the playas screen lost the publication notice of the use case: %q", text)
+	}
+	if !strings.Contains(text, "La plataforma no publica la bandera de baño de 1 de las playas servidas.") {
+		t.Errorf("the playas screen lost the per-beach absence notice: %q", text)
+	}
+	if !strings.Contains(text, "La plataforma no publica ocupación ni aforo de las playas.") {
+		t.Errorf("the playas screen lost the structural absence notice: %q", text)
+	}
+	notes := 0
+	for _, line := range node.Lines {
+		if line == "    Nota de la plataforma:" {
+			notes++
+		}
+	}
+	if notes != 1 {
+		t.Errorf("the playas screen rendered %d recommendation blocks, want only the 1 the platform publishes", notes)
+	}
+	if len(node.Items) != 0 {
+		t.Errorf("items = %d, want the beaches rendered as lines", len(node.Items))
+	}
+}
+
+// TestPlayasScreenEmptyState: a filter that matches no beach says so honestly
+// and keeps the note, the attribution and the notice.
+func TestPlayasScreenEmptyState(t *testing.T) {
+	fake := &fakePlayas{feed: playas.Feed{RetrievedAt: ciudadScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlayasSource(fake))
+
+	node, err := loadKey(t, a, "playas")
+	if err != nil {
+		t.Fatalf("loading playas: %v", err)
+	}
+	if node.Title != "Estado de las playas · 0 playas" {
+		t.Errorf("title = %q, want the count at zero", node.Title)
+	}
+	if !hasLine(node.Lines, "Sin playas con los filtros indicados.") {
+		t.Errorf("empty lines = %q, want the honest empty sentence of the CLI", node.Lines)
+	}
+	if !strings.Contains(node.Note, "fuente: SRC-PLAYAS") {
+		t.Errorf("note = %q, want the meta note", node.Note)
+	}
+	if !strings.Contains(nodeText(node), "La plataforma no publica ocupación ni aforo de las playas.") {
+		t.Errorf("the empty playas screen lost the notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestPlayasScreenCapsTheListAtListLimit: the listing asks the use case for
+// listLimit beaches, so a feed with more renders only the first listLimit.
+func TestPlayasScreenCapsTheListAtListLimit(t *testing.T) {
+	beaches := make([]playas.Beach, 0, listLimit+1)
+	for i := 0; i <= listLimit; i++ {
+		beaches = append(beaches, playas.Beach{
+			ID:          fmt.Sprintf("b%d", i),
+			Name:        fmt.Sprintf("Playa %02d", i),
+			RetrievedAt: ciudadScreenRetrieved(),
+			State:       &playas.State{},
+		})
+	}
+	fake := &fakePlayas{feed: playas.Feed{Beaches: beaches, RetrievedAt: ciudadScreenRetrieved()}}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlayasSource(fake))
+
+	node, err := loadKey(t, a, "playas")
+	if err != nil {
+		t.Fatalf("loading playas: %v", err)
+	}
+	if node.Title != fmt.Sprintf("Estado de las playas · %d playas", listLimit) {
+		t.Errorf("title = %q, want the count capped at %d", node.Title, listLimit)
+	}
+	if want := fmt.Sprintf("%d  Playa %02d · sin bandera azul", listLimit, listLimit-1); !hasLine(node.Lines, want) {
+		t.Errorf("the playas screen lost the last beach under the limit %q:\n%q", want, node.Lines)
+	}
+	if extra := fmt.Sprintf("%d  Playa %02d · sin bandera azul", listLimit+1, listLimit); hasLine(node.Lines, extra) {
+		t.Errorf("the playas screen rendered a beach past the limit: %q", extra)
+	}
+	if !strings.Contains(nodeText(node), fmt.Sprintf("El límite pedido se alcanzó (--limit %d)", listLimit)) {
+		t.Errorf("the capped playas screen lost the limit notice of the use case: %q", nodeText(node))
+	}
+}
+
+// TestPlayasScreenPropagatesErrors: a failing playas fetch answers with the
+// error of the use case.
+func TestPlayasScreenPropagatesErrors(t *testing.T) {
+	boom := errors.New("playas boom")
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlayasSource(&fakePlayas{err: boom}))
+	node, err := loadKey(t, a, "playas")
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want %v", err, boom)
+	}
+	if node.Title != "Playas" {
+		t.Errorf("error title = %q, want the screen name", node.Title)
+	}
+}
+
+// TestPlayasScreenKeepsAnUnreadableAnalysisDateAsPublished: a day the program
+// cannot read is kept as it came instead of hidden or invented (P-04).
+func TestPlayasScreenKeepsAnUnreadableAnalysisDateAsPublished(t *testing.T) {
+	raw := "06/09/2026"
+	feed := playas.Feed{
+		Beaches: []playas.Beach{
+			{
+				ID:          "3",
+				Name:        "Playa del Postiguet",
+				RetrievedAt: ciudadScreenRetrieved(),
+				State:       &playas.State{AnalysisDate: &raw},
+			},
+		},
+		RetrievedAt: ciudadScreenRetrieved(),
+	}
+	a := app.New("0.1-test", app.WithClock(screenClock), app.WithPlayasSource(&fakePlayas{feed: feed}))
+
+	node, err := loadKey(t, a, "playas")
+	if err != nil {
+		t.Fatalf("loading playas: %v", err)
+	}
+	if !hasLine(node.Lines, "    pH: — · Análisis del agua: 06/09/2026") {
+		t.Errorf("the playas screen did not keep the published analysis date:\n%q", node.Lines)
+	}
+}
+
+// TestCiudadCountHelpersSingular: the headers of the four screens of the
+// CIUDAD group count with Spanish agreement, covering the singular branch and
+// the plural at zero and two.
+func TestCiudadCountHelpersSingular(t *testing.T) {
+	cases := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"bus stops 0", busStopCount(0), "0 paradas"},
+		{"bus stops 1", busStopCount(1), "1 parada"},
+		{"bus stops 2", busStopCount(2), "2 paradas"},
+		{"bus departures 1", busDepartureCount(1), "1 salida"},
+		{"bus departures 2", busDepartureCount(2), "2 salidas"},
+		{"tram stops 1", tramStopCount(1), "1 parada"},
+		{"tram stops 2", tramStopCount(2), "2 paradas"},
+		{"air readings 1", airReadingCount(1), "1 lectura"},
+		{"air readings 2", airReadingCount(2), "2 lecturas"},
+		{"air stations 0", airStationCount(0), "0 estaciones"},
+		{"air stations 1", airStationCount(1), "1 estación"},
+		{"air stations 2", airStationCount(2), "2 estaciones"},
+		{"beaches 0", beachCount(0), "0 playas"},
+		{"beaches 1", beachCount(1), "1 playa"},
+		{"beaches 2", beachCount(2), "2 playas"},
 	}
 	for _, tc := range cases {
 		if tc.got != tc.want {
