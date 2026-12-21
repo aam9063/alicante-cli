@@ -42,6 +42,28 @@
         "Reservar >>",
         "Pagar"
       ]
+    },
+    {
+      "id": "empadronamiento",
+      "name": "Certificado de empadronamiento",
+      "summary": "Certificado de empadronamiento (individual, individual histórico o colectivo por nombre o por número) en el tramitador del Ayuntamiento, con identificación de la persona y firma con sello de órgano; el justificante se descarga en PDF.",
+      "start_url": "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&useClave=true",
+      "sede_domains": [
+        "bpm.alicante.es"
+      ],
+      "identification_domains": [],
+      "needs_signature": true,
+      "data_to_prepare": [
+        "identificarse (certificado digital o Cl@ve)",
+        "elegir el tipo de certificado: INDIVIDUAL, INDIVIDUAL HISTÓRICO, COLECTIVO NOMBRE o COLECTIVO NÚMERO",
+        "los datos que pida el formulario del trámite, que se leen en vivo: el recorrido observado solo eligió INDIVIDUAL"
+      ],
+      "expected_buttons": [
+        "Retroceder",
+        "Cerrar",
+        "Guardar",
+        "Siguiente"
+      ]
     }
   ],
   "meta": {

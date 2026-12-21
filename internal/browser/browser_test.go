@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -394,10 +395,14 @@ const (
 // the fragment that only that script carries.
 func scriptKind(script string) string {
 	switch {
+	case strings.Contains(script, "editable.map"):
+		return "fields"
 	case strings.Contains(script, "els.map"):
 		return "buttons"
 	case strings.Contains(script, "el.click()"):
 		return "click"
+	case strings.Contains(script, "el.value = "):
+		return "fill"
 	case strings.Contains(script, "innerText"):
 		return "signature"
 	case strings.Contains(script, "document.body !== null"):
@@ -415,6 +420,12 @@ func scriptKind(script string) string {
 type seamFake struct {
 	urls    []string
 	scripts []string
+	// buttons, fields and the two observed signature markers configure the
+	// page the seams answer; nil buttons keeps the original «Continuar» page.
+	buttons     []string
+	fields      []domField
+	organSeal   bool
+	signedCount bool
 }
 
 func (f *seamFake) install(t *testing.T) {
@@ -432,12 +443,27 @@ func (f *seamFake) install(t *testing.T) {
 	evaluateJS = func(ctx context.Context, script string) (json.RawMessage, error) {
 		f.scripts = append(f.scripts, script)
 		switch {
+		case strings.Contains(script, "return {organSeal: organSeal, signedCount: signedCount}"):
+			return json.RawMessage(fmt.Sprintf(`{"organSeal":%t,"signedCount":%t}`, f.organSeal, f.signedCount)), nil
+		case strings.Contains(script, "editable.map"):
+			if len(f.fields) == 0 {
+				return json.RawMessage("[]"), nil
+			}
+			raw, _ := json.Marshal(f.fields)
+			return raw, nil
 		case strings.Contains(script, "els.map"):
-			return json.RawMessage(`["Continuar"]`), nil
+			labels := f.buttons
+			if labels == nil {
+				labels = []string{"Continuar"}
+			}
+			raw, _ := json.Marshal(labels)
+			return raw, nil
 		case strings.Contains(script, "el.click()"):
 			return json.RawMessage(`"ok"`), nil
+		case strings.Contains(script, "el.value = "):
+			return json.RawMessage(`"ok"`), nil
 		case strings.Contains(script, "innerText"):
-			return json.RawMessage(`{"length":3,"hash":1}`), nil
+			return json.RawMessage(fmt.Sprintf(`{"length":3,"hash":1,"organSeal":%t,"signedCount":%t}`, f.organSeal, f.signedCount)), nil
 		case strings.Contains(script, "document.body !== null"):
 			return json.RawMessage("true"), nil
 		default:
@@ -456,6 +482,15 @@ func bareSeamSession() *Session {
 		ctx:      context.Background(),
 		deadline: time.Now().Add(24 * time.Hour),
 	}
+}
+
+// bareSeamSignatureSession is bareSeamSession for a trámite that declares a
+// signature the person makes (NeedsSignature, JD-A-004): only such a session
+// probes the observed signature markers of the page.
+func bareSeamSignatureSession() *Session {
+	s := bareSeamSession()
+	s.needsSignature = true
+	return s
 }
 
 // kindsOf answers the kinds, in order, of the scripts the seam recorded.
@@ -549,4 +584,246 @@ func TestClickNeverEvaluatesAScriptOnAnIdentificationOrOutsidePage(t *testing.T)
 			t.Errorf("the scripts evaluated were %v, want %v: the post-click signature of an outside page must never run", got, want)
 		}
 	})
+}
+
+// TestPhaseDetectsSignatureMarkers pins the marker rule of the signature
+// phase (TRAMITA-05, L2/L4) on a session whose trámite declares a signature
+// (NeedsSignature, JD-A-004): the observed page «Firma con sello de órgano»
+// («Firmado N de M») is PhaseSignature by its markers even when its button is
+// a navigation label such as «Siguiente»; a form page without the markers
+// stays PhaseForm. On a session whose trámite does not declare a signature
+// the markers are not probed at all: the same text stays a normal form.
+func TestPhaseDetectsSignatureMarkers(t *testing.T) {
+	cases := []struct {
+		name        string
+		organSeal   bool
+		signedCount bool
+		want        tramitar.Phase
+	}{
+		{"organ seal marker only", true, false, tramitar.PhaseSignature},
+		{"signed counter marker only", false, true, tramitar.PhaseSignature},
+		{"both observed markers", true, true, tramitar.PhaseSignature},
+		{"form page without markers", false, false, tramitar.PhaseForm},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &seamFake{
+				urls:        []string{sedeTestURL},
+				buttons:     []string{"Siguiente"},
+				fields:      []domField{{Tag: "input", Type: "text", Name: "nombre", Label: "Nombre"}},
+				organSeal:   tc.organSeal,
+				signedCount: tc.signedCount,
+			}
+			f.install(t)
+			phase, err := bareSeamSignatureSession().Phase()
+			if err != nil {
+				t.Fatalf("Phase: %v", err)
+			}
+			if phase != tc.want {
+				t.Fatalf("Phase() = %s, want %s", phase, tc.want)
+			}
+		})
+	}
+}
+
+// TestSignatureMarkersAreNotProbedOnANonSignatureSession pins JD-A-004: the
+// observed marker text («Firma con sello de órgano», «Firmado 0 de 1») only
+// means the signature phase on a session whose trámite declares a signature.
+// On any other session the marker probe does not even run, so a page whose
+// text happens to carry those words stays a normal form and its button is
+// still pressed.
+func TestSignatureMarkersAreNotProbedOnANonSignatureSession(t *testing.T) {
+	f := &seamFake{
+		urls:        []string{sedeTestURL},
+		buttons:     []string{"Siguiente"},
+		fields:      []domField{{Tag: "input", Type: "text", Name: "nombre", Label: "Nombre"}},
+		organSeal:   true,
+		signedCount: true,
+	}
+	f.install(t)
+	phase, err := bareSeamSession().Phase()
+	if err != nil {
+		t.Fatalf("Phase: %v", err)
+	}
+	if phase != tramitar.PhaseForm {
+		t.Fatalf("Phase() on a non-signature session = %s, want form", phase)
+	}
+	for _, kind := range kindsOf(f.scripts) {
+		if kind == "signature" {
+			t.Fatalf("the marker probe ran on a non-signature session: %v", kindsOf(f.scripts))
+		}
+	}
+
+	f2 := &seamFake{
+		urls:        []string{sedeTestURL},
+		buttons:     []string{"Siguiente"},
+		fields:      []domField{{Tag: "input", Type: "text", Name: "nombre", Label: "Nombre"}},
+		organSeal:   true,
+		signedCount: true,
+	}
+	f2.install(t)
+	changed, err := bareSeamSession().Click("Siguiente", true)
+	if err != nil {
+		t.Fatalf("Click Siguiente on a marker page of a non-signature session: %v", err)
+	}
+	if changed {
+		t.Errorf("changed = %v, want false on an unchanged page", changed)
+	}
+	got, want := kindsOf(f2.scripts), []string{"buttons", "signature", "click", "settle", "signature"}
+	if !sameKinds(got, want) {
+		t.Errorf("the scripts evaluated were %v, want %v: the button of a non-signature session is still clicked once", got, want)
+	}
+}
+
+// TestFillRefusesWriteOnSignaturePage pins JD-A-001: Fill refuses to write on
+// a page in signature phase with the same three signatures Click uses — the
+// act named by the URL path, any signature button on the page and, on a
+// session whose trámite declares a signature, the observed markers — with
+// the typed signature-button error, and the fill script never runs.
+func TestFillRefusesWriteOnSignaturePage(t *testing.T) {
+	field := []domField{{Tag: "input", Type: "text", Name: "nombre", Label: "Nombre"}}
+	cases := []struct {
+		name      string
+		url       string
+		buttons   []string
+		markers   bool
+		signature bool
+		wantKinds []string
+	}{
+		{"signature act in the URL path", "https://sede.ejemplo.es/firma", []string{"Siguiente"}, false, false, nil},
+		{"signature button on the page", sedeTestURL, []string{"Firmar"}, false, false, []string{"buttons"}},
+		{"observed markers on a signature session", sedeTestURL, []string{"Siguiente"}, true, true, []string{"buttons", "signature"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &seamFake{
+				urls:        []string{tc.url},
+				buttons:     tc.buttons,
+				fields:      field,
+				organSeal:   tc.markers,
+				signedCount: tc.markers,
+			}
+			f.install(t)
+			session := bareSeamSession()
+			if tc.signature {
+				session = bareSeamSignatureSession()
+			}
+			err := session.Fill("f0", "Persona de prueba")
+			errType(t, err, errs.TypeSignatureButton, 2)
+			lower := strings.ToLower(err.(*errs.Error).Message)
+			for _, want := range []string{"ventana", "cli"} {
+				if !strings.Contains(lower, want) {
+					t.Errorf("the refusal message %q does not mention %q", err.(*errs.Error).Message, want)
+				}
+			}
+			got := kindsOf(f.scripts)
+			if !sameKinds(got, tc.wantKinds) {
+				t.Errorf("the scripts evaluated were %v, want %v: the signature refusal comes before the fill script", got, tc.wantKinds)
+			}
+			for _, kind := range got {
+				if kind == "fill" {
+					t.Fatal("a fill script ran on a signature page")
+				}
+			}
+		})
+	}
+}
+
+// TestFillWritesOnNormalFormPage pins that the signature safeguard does not
+// touch the normal form: the judged field is written once and the fill script
+// runs.
+func TestFillWritesOnNormalFormPage(t *testing.T) {
+	f := &seamFake{
+		urls:    []string{sedeTestURL},
+		buttons: []string{"Siguiente"},
+		fields:  []domField{{Tag: "input", Type: "text", Name: "nombre", Label: "Nombre"}},
+	}
+	f.install(t)
+	if err := bareSeamSession().Fill("f0", "Persona de prueba"); err != nil {
+		t.Fatalf("Fill on a normal form page: %v", err)
+	}
+	got, want := kindsOf(f.scripts), []string{"buttons", "fields", "fill"}
+	if !sameKinds(got, want) {
+		t.Errorf("the scripts evaluated were %v, want %v", got, want)
+	}
+}
+
+// TestClickRefusesEveryButtonOnSignatureMarkerPage pins the safeguard of the
+// signature page (TRAMITA-05, S3 and L4; JD-A-004) on a session whose trámite
+// declares a signature: on the page whose title/visible text carries the
+// observed markers, Click refuses ANY button — even «Siguiente» with
+// --confirm — with the typed signature-button error, and no click script is
+// ever evaluated.
+func TestClickRefusesEveryButtonOnSignatureMarkerPage(t *testing.T) {
+	for _, confirm := range []bool{false, true} {
+		t.Run(fmt.Sprintf("confirm=%t", confirm), func(t *testing.T) {
+			f := &seamFake{
+				urls:        []string{sedeTestURL},
+				buttons:     []string{"Siguiente"},
+				organSeal:   true,
+				signedCount: true,
+			}
+			f.install(t)
+			changed, err := bareSeamSignatureSession().Click("Siguiente", confirm)
+			if changed {
+				t.Errorf("a refused click answered changed %v, want false", changed)
+			}
+			errType(t, err, errs.TypeSignatureButton, 2)
+			lower := strings.ToLower(err.(*errs.Error).Message)
+			for _, want := range []string{"ventana", "cli"} {
+				if !strings.Contains(lower, want) {
+					t.Errorf("the refusal message %q does not mention %q", err.(*errs.Error).Message, want)
+				}
+			}
+			got, want := kindsOf(f.scripts), []string{"buttons", "signature"}
+			if !sameKinds(got, want) {
+				t.Errorf("the scripts evaluated were %v, want %v: the click script must never run on a signature page", got, want)
+			}
+			for _, kind := range got {
+				if kind == "click" {
+					t.Fatal("a click script ran on a signature page")
+				}
+			}
+		})
+	}
+}
+
+// TestClickRefusesButtonOnSignaturePath pins that the refusal covers any page
+// already in PhaseSignature by its URL act, not only the marker page.
+func TestClickRefusesButtonOnSignaturePath(t *testing.T) {
+	f := &seamFake{
+		urls:    []string{"https://sede.ejemplo.es/firma"},
+		buttons: []string{"Siguiente"},
+	}
+	f.install(t)
+	changed, err := bareSeamSession().Click("Siguiente", true)
+	if changed {
+		t.Errorf("a refused click answered changed %v, want false", changed)
+	}
+	errType(t, err, errs.TypeSignatureButton, 2)
+	if len(f.scripts) != 0 {
+		t.Errorf("the scripts evaluated were %v, want none before refusing a signature page", kindsOf(f.scripts))
+	}
+}
+
+// TestClickAllowsNavigationButtonOnNormalFormPage pins that the signature
+// safeguard does not touch normal pages: «Siguiente» on a page without the
+// markers and without a signature act is still clicked once.
+func TestClickAllowsNavigationButtonOnNormalFormPage(t *testing.T) {
+	f := &seamFake{
+		urls:    []string{sedeTestURL},
+		buttons: []string{"Siguiente"},
+	}
+	f.install(t)
+	changed, err := bareSeamSession().Click("Siguiente", true)
+	if err != nil {
+		t.Fatalf("Click Siguiente on a normal page: %v", err)
+	}
+	if changed {
+		t.Errorf("changed = %v, want false on an unchanged page", changed)
+	}
+	got, want := kindsOf(f.scripts), []string{"buttons", "signature", "click", "settle", "signature"}
+	if !sameKinds(got, want) {
+		t.Errorf("the scripts evaluated were %v, want %v: a normal page still clicks once", got, want)
+	}
 }

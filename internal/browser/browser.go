@@ -80,6 +80,13 @@ type Options struct {
 	// SedeDomains are the domains of the trámite's sede, passed to the
 	// policy unchanged.
 	SedeDomains []string
+	// NeedsSignature is whether the trámite of the session ends in a
+	// signature the person makes (the catalog entry's NeedsSignature,
+	// TRAMITA-05). Only such a session probes the observed signature markers
+	// of the page («Firma con sello de órgano», «Firmado N de M»), so a page
+	// of a trámite that never signs cannot turn into the signature phase by a
+	// false positive of its text (JD-A-004).
+	NeedsSignature bool
 	// SessionMinutes is the session lifetime; 0 means the default 20, and
 	// tramitar.SessionTTL accepts only 5..60.
 	SessionMinutes int
@@ -116,7 +123,11 @@ type Options struct {
 type Session struct {
 	provider Provider
 	sede     []string
-	deadline time.Time
+	// needsSignature says whether the trámite declares a signature the
+	// person makes: the observed signature markers of the page are only
+	// consulted on such a session (JD-A-004).
+	needsSignature bool
+	deadline       time.Time
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -274,12 +285,13 @@ func Open(opts Options) (*Session, error) {
 // s.parentCancel, set before the browser context is created).
 func openOn(parent context.Context, pcancel context.CancelFunc, res resolvedProvider, ttl time.Duration, opts Options) (*Session, error) {
 	s := &Session{
-		provider:     res.provider,
-		sede:         append([]string(nil), opts.SedeDomains...),
-		deadline:     time.Now().Add(ttl),
-		parentCancel: pcancel,
-		wsURL:        res.wsURL,
-		liveURL:      os.Getenv(envLiveURL),
+		provider:       res.provider,
+		sede:           append([]string(nil), opts.SedeDomains...),
+		needsSignature: opts.NeedsSignature,
+		deadline:       time.Now().Add(ttl),
+		parentCancel:   pcancel,
+		wsURL:          res.wsURL,
+		liveURL:        os.Getenv(envLiveURL),
 	}
 	fail := func(err error) (*Session, error) {
 		pcancel()

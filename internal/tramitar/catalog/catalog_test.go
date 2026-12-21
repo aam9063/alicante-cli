@@ -24,19 +24,21 @@ func validEntry() Entry {
 	}
 }
 
-// TestAllServesTheTwoWalkedEntries pins the two real trámites that entered the
-// catalog after the owner's walkthrough of 2026-12-18 (DEP-08), in a
-// deterministic order by id, each with a https start URL, sede domains and
-// passing Validate.
-func TestAllServesTheTwoWalkedEntries(t *testing.T) {
+// TestAllServesTheThreeWalkedEntries pins the three real trámites that entered
+// the catalog after the owner's walkthroughs: the two of Deportes on
+// 2026-12-18 (DEP-08) and the certificado de empadronamiento on 2026-12-21
+// (TRAMITA-05), in a deterministic order by id, each with a https start URL,
+// sede domains and passing Validate.
+func TestAllServesTheThreeWalkedEntries(t *testing.T) {
 	all := All()
-	wantIDs := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"}
+	wantIDs := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones", "empadronamiento"}
 	if len(all) != len(wantIDs) {
 		t.Fatalf("the catalog holds %d entries, want %d: %v", len(all), len(wantIDs), wantIDs)
 	}
 	wantStart := map[string]string{
 		"deportes-reserva-instalaciones":   "https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/",
 		"deportes-inscripcion-actividades": "https://w2.alicante.es/ciudadano/deportes/reservas/actividades/",
+		"empadronamiento":                  "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&useClave=true",
 	}
 	for i, e := range all {
 		if e.ID != wantIDs[i] {
@@ -57,10 +59,10 @@ func TestAllServesTheTwoWalkedEntries(t *testing.T) {
 	}
 }
 
-// TestLookupOfTheRealCatalog: the two walked entries are found by their exact
-// id, and an unknown id answers the zero entry and false.
+// TestLookupOfTheRealCatalog: the three walked entries are found by their
+// exact id, and an unknown id answers the zero entry and false.
 func TestLookupOfTheRealCatalog(t *testing.T) {
-	for _, id := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades"} {
+	for _, id := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades", "empadronamiento"} {
 		e, ok := Lookup(id)
 		if !ok || e.ID != id {
 			t.Errorf("Lookup(%q) = %v, %v; want the entry", id, e, ok)
@@ -93,6 +95,44 @@ func TestLookupMatchesWholeIDOnly(t *testing.T) {
 	}
 	if _, ok := lookupIn(entries, ""); ok {
 		t.Error("an empty id must not be found")
+	}
+}
+
+// TestEmpadronamientoEntryFollowsTheWalkthrough pins the entry the owner
+// walked for real on 2026-12-21 (TRAMITA-05): the BPM tramitador of the
+// certificado de empadronamiento, on bpm.alicante.es, with the observed
+// buttons, the two identification methods and the signature the person does.
+func TestEmpadronamientoEntryFollowsTheWalkthrough(t *testing.T) {
+	e, ok := Lookup("empadronamiento")
+	if !ok {
+		t.Fatal("the catalog does not carry the empadronamiento entry")
+	}
+	if e.Name != "Certificado de empadronamiento" {
+		t.Errorf("name = %q, want the observed name of the trámite", e.Name)
+	}
+	if strings.TrimSpace(e.Summary) == "" {
+		t.Error("the entry carries no one-line summary")
+	}
+	wantStart := "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&useClave=true"
+	if e.StartURL != wantStart {
+		t.Errorf("start URL = %q, want %q", e.StartURL, wantStart)
+	}
+	if len(e.SedeDomains) != 1 || e.SedeDomains[0] != "bpm.alicante.es" {
+		t.Errorf("sede domains = %v, want [bpm.alicante.es]", e.SedeDomains)
+	}
+	if !e.NeedsSignature {
+		t.Error("needs signature = false, want true: the trámite ends in the firma con sello de órgano")
+	}
+	wantButtons := []string{"Retroceder", "Cerrar", "Guardar", "Siguiente"}
+	if strings.Join(e.ExpectedButtons, "|") != strings.Join(wantButtons, "|") {
+		t.Errorf("expected buttons = %v, want the observed %v", e.ExpectedButtons, wantButtons)
+	}
+	wantMethods := []string{MethodClave, MethodCertificate}
+	if strings.Join(e.Methods, "|") != strings.Join(wantMethods, "|") {
+		t.Errorf("methods = %v, want %v", e.Methods, wantMethods)
+	}
+	if len(e.DataToPrepare) == 0 {
+		t.Error("the entry carries no data to prepare")
 	}
 }
 

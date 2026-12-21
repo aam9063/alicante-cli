@@ -23,9 +23,17 @@ package browser
 //     ordinary sede pages;
 //     b. otherwise, any button label that tramitar.ClassifyButton calls a
 //     signature button → PhaseSignature;
-//     c. otherwise, the page has editable fields (input, select or textarea
+//     c. otherwise, on a session whose trámite declares a signature
+//     (NeedsSignature, JD-A-004), the observed signature markers of the page
+//     (document title or visible text matching «Firma con sello de órgano»
+//     or «Firmado N de M», sent to Go only as booleans, never page text,
+//     TRAMITA-05 L2/L4) → PhaseSignature, even when the URL carries no
+//     signature token and the button is «Siguiente». On any other session the
+//     markers are not probed at all, so a page whose text happens to carry
+//     those words stays the ordinary page it is;
+//     d. otherwise, the page has editable fields (input, select or textarea
 //     that is not hidden and not disabled) → PhaseForm;
-//     d. otherwise → PhasePage (a sede page without a form).
+//     e. otherwise → PhasePage (a sede page without a form).
 import (
 	"context"
 	"encoding/json"
@@ -92,6 +100,60 @@ func phaseFromPath(raw string) (tramitar.Phase, bool) {
 	return "", false
 }
 
+// signatureMarkers are the two observed markers of the signature page of the
+// BPM tramitador (TRAMITA-05, L2/L4): «Firma con sello de órgano» and
+// «Firmado N de M». Only booleans cross from the page to Go, never the page
+// text (safeguard 1 and P-13).
+type signatureMarkers struct {
+	OrganSeal   bool `json:"organSeal"`
+	SignedCount bool `json:"signedCount"`
+}
+
+// isSignature reports whether the page carries either observed marker; the
+// marker page is PhaseSignature and its buttons are never pressed.
+func (m signatureMarkers) isSignature() bool { return m.OrganSeal || m.SignedCount }
+
+// signatureMarkerJS is the shared marker computation spliced into both the
+// page identity probe (signatureJS) and the phase marker probe
+// (signatureMarkersJS): the title and the visible text are tested against
+// the two observed markers and only booleans are returned.
+const signatureMarkerJS = `
+  const markerText = (document.title || '') + '\n' + text;
+  const organSeal = /firma con sello de [óo]rgano/i.test(markerText);
+  const signedCount = /firmado\s+\d+\s+de\s+\d+/i.test(markerText);`
+
+// signatureMarkersJS reads only the two marker booleans of the current page.
+func signatureMarkersJS() string {
+	return `(() => {
+  const body = document.body;
+  const text = body === null ? '' : (body.innerText || '');` + signatureMarkerJS + `
+  return {organSeal: organSeal, signedCount: signedCount};
+})()`
+}
+
+// signatureMarkers reads the observed signature markers of the current page
+// live: on an identification or outside page GuardRead refuses the read, and
+// the markers only mean the signature phase on a session whose trámite
+// declares a signature (NeedsSignature, JD-A-004), so the callers probe them
+// only there.
+func (s *Session) signatureMarkers() (signatureMarkers, error) {
+	if err := s.alive(); err != nil {
+		return signatureMarkers{}, err
+	}
+	url, err := s.CurrentURL()
+	if err != nil {
+		return signatureMarkers{}, err
+	}
+	if err := tramitar.GuardRead(url, s.sede); err != nil {
+		return signatureMarkers{}, err
+	}
+	raw, err := runJS[signatureMarkers](s.ctx, signatureMarkersJS())
+	if err != nil {
+		return signatureMarkers{}, s.browserGone(err)
+	}
+	return raw, nil
+}
+
 // Phase reports the phase of the current page. It reads the DOM only on a
 // sede page: an identification or outside page is decided by the URL alone
 // and nothing is read there.
@@ -124,6 +186,19 @@ func (s *Session) Phase() (tramitar.Phase, error) {
 	}
 	for _, b := range buttons {
 		if tramitar.ClassifyButton(b.Label) == tramitar.ButtonSignature {
+			return tramitar.PhaseSignature, nil
+		}
+	}
+	// The observed markers only speak on a session whose trámite declares a
+	// signature (JD-A-004): on any other session the probe does not run, so a
+	// conflicting text can never turn an ordinary page into the signature
+	// phase.
+	if s.needsSignature {
+		markers, err := s.signatureMarkers()
+		if err != nil {
+			return "", err
+		}
+		if markers.isSignature() {
 			return tramitar.PhaseSignature, nil
 		}
 	}

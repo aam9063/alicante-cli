@@ -2,9 +2,11 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -38,9 +40,10 @@ var tramitarSampleRules = []string{
 	"10. Sin navegador disponible: código 6 browser_unavailable y el handoff, que siempre funciona.",
 }
 
-// sampleDoListResult builds the real-catalog answer the goldens pin: the two
-// Deportes trámites walked on 2026-12-18, in deterministic order by id and
-// without the empty-catalogue notice.
+// sampleDoListResult builds the real-catalog answer the goldens pin: the
+// three trámites walked for real (the two of Deportes on 2026-12-18 and the
+// certificado de empadronamiento on 2026-12-21), in deterministic order by
+// id and without the empty-catalogue notice.
 func sampleDoListResult() app.TramitarListResult {
 	meta := output.Meta{
 		Source:      "tramitar",
@@ -51,10 +54,11 @@ func sampleDoListResult() app.TramitarListResult {
 	return app.TramitarListResult{Entries: sampleRealDoEntries(), Meta: meta}
 }
 
-// sampleRealDoEntries are the two entries the real catalog serves.
+// sampleRealDoEntries are the three entries the real catalog serves.
 func sampleRealDoEntries() []app.TramitarEntry {
 	summaryActividades := "Inscripción en una actividad o curso de la Concejalía de Deportes con plazas libres desde la plataforma, con identificación de la persona; el trámite no queda registrado hasta pagar."
 	summaryReserva := "Reserva de una pista o instalación deportiva municipal (pádel, vóley playa y demás) desde la plataforma de Deportes, con identificación de la persona; el trámite no queda registrado hasta pagar."
+	summaryEmpadronamiento := "Certificado de empadronamiento (individual, individual histórico o colectivo por nombre o por número) en el tramitador del Ayuntamiento, con identificación de la persona y firma con sello de órgano; el justificante se descarga en PDF."
 	return []app.TramitarEntry{
 		{
 			ID:                    "deportes-inscripcion-actividades",
@@ -86,6 +90,21 @@ func sampleRealDoEntries() []app.TramitarEntry {
 				"tener a mano el importe a pagar",
 			},
 			ExpectedButtons: []string{"Continuar >>", "Reservar >>", "Pagar"},
+		},
+		{
+			ID:                    "empadronamiento",
+			Name:                  "Certificado de empadronamiento",
+			Summary:               &summaryEmpadronamiento,
+			StartURL:              "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&useClave=true",
+			SedeDomains:           []string{"bpm.alicante.es"},
+			IdentificationDomains: []string{},
+			NeedsSignature:        true,
+			DataToPrepare: []string{
+				"identificarse (certificado digital o Cl@ve)",
+				"elegir el tipo de certificado: INDIVIDUAL, INDIVIDUAL HISTÓRICO, COLECTIVO NOMBRE o COLECTIVO NÚMERO",
+				"los datos que pida el formulario del trámite, que se leen en vivo: el recorrido observado solo eligió INDIVIDUAL",
+			},
+			ExpectedButtons: []string{"Retroceder", "Cerrar", "Guardar", "Siguiente"},
 		},
 	}
 }
@@ -169,6 +188,21 @@ func TestGoldenDoListJSONL(t *testing.T) {
 		t.Fatalf("renderDoListJSONL: %v", err)
 	}
 	checkGolden(t, "do-list.jsonl", buf.String())
+}
+
+// TestSampleRealDoEntriesMatchTheRealCatalog: the hand-written sample the
+// do-list goldens are generated from is exactly what the real catalog serves
+// (three walked trámites), so the goldens cannot drift from the registry.
+func TestSampleRealDoEntriesMatchTheRealCatalog(t *testing.T) {
+	a := app.New("0.1.0-test", app.WithClock(func() time.Time { return tramitarGoldenTime }))
+	res, err := a.TramitarList(context.Background())
+	if err != nil {
+		t.Fatalf("TramitarList: %v", err)
+	}
+	if !reflect.DeepEqual(res.Entries, sampleRealDoEntries()) {
+		t.Errorf("the golden sample drifted from the real catalog. catalog: %+v · sample: %+v",
+			res.Entries, sampleRealDoEntries())
+	}
 }
 
 // TestGoldenDoPlanText pins the readable render of the three modes of §5.5.
@@ -266,8 +300,9 @@ func TestDoListEndToEndEmptyCatalog(t *testing.T) {
 	}
 }
 
-// TestDoListEndToEndRealCatalog: the real catalog serves the two Deportes
-// trámites walked on 2026-12-18, text and JSON, with no empty notice.
+// TestDoListEndToEndRealCatalog: the real catalog serves the three trámites
+// walked for real (the two of Deportes on 2026-12-18 and the certificado de
+// empadronamiento on 2026-12-21), text and JSON, with no empty notice.
 func TestDoListEndToEndRealCatalog(t *testing.T) {
 	stdout, stderr, code := runMain("procedures", "do", "list", "--json")
 	if code != 0 {
@@ -285,16 +320,21 @@ func TestDoListEndToEndRealCatalog(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
 		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
 	}
-	want := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"}
+	want := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones", "empadronamiento"}
 	if len(envelope.Data) != len(want) {
 		t.Fatalf("the real catalog answered %d entries, want %d", len(envelope.Data), len(want))
+	}
+	wantStart := map[string]string{
+		"deportes-inscripcion-actividades": "https://w2.alicante.es/ciudadano/deportes/reservas/",
+		"deportes-reserva-instalaciones":   "https://w2.alicante.es/ciudadano/deportes/reservas/",
+		"empadronamiento":                  "https://bpm.alicante.es/OAC/TramitadorExt.jsp",
 	}
 	for i, id := range want {
 		if envelope.Data[i].ID != id {
 			t.Errorf("entry %d = %q, want %q", i, envelope.Data[i].ID, id)
 		}
-		if !strings.HasPrefix(envelope.Data[i].StartURL, "https://w2.alicante.es/ciudadano/deportes/reservas/") {
-			t.Errorf("entry %s start URL = %q", id, envelope.Data[i].StartURL)
+		if !strings.HasPrefix(envelope.Data[i].StartURL, wantStart[id]) {
+			t.Errorf("entry %s start URL = %q, want the prefix %q", id, envelope.Data[i].StartURL, wantStart[id])
 		}
 	}
 	if envelope.Meta.Notice != nil {
@@ -304,7 +344,7 @@ func TestDoListEndToEndRealCatalog(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("tramitar lista: exit code %d, want 0", code)
 	}
-	for _, want := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades"} {
+	for _, want := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades", "empadronamiento"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("tramitar lista does not name %q: %q", want, stdout)
 		}
