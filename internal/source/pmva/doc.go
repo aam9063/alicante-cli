@@ -12,6 +12,8 @@
 // number for the bases, the published line for the page — and the
 // eligibility decision is the Patronato's (AGENTS.md §5.1). It never
 // stores or asks for income, household composition or the person's
-// situation, and the identification tramitador the census sheet links is
-// never carried in an answer: the submission is a handoff.
+// situation, and the identification tramitador the census sheet links
+// travels in the answer as data (handoff.url) for the person to identify
+// and continue on their own: the package never calls it, never fills the
+// application and never presents anything.
 package pmva

@@ -8,7 +8,9 @@ package pmva
 // (field-tramite-descripcion with object and observations,
 // field-tramite-modelo, field-tramite-documentacion when the sheet
 // publishes it, and the presentation block field-tramite-enlace — an
-// identification tramitador on another site the answer never carries —,
+// identification tramitador on another site whose published href is kept
+// as the direct link for the person to identify with certificate or Cl@ve
+// and continue on their own, never called by the program —,
 // field-tramite-con-certificado and field-tramite-lugarpresentacion). The
 // renovation sheet publishes the two-year validity rule verbatim; the
 // renewal reminder of the use cases is arithmetic over that published
@@ -94,8 +96,10 @@ func CensusProcedureURL(kind CensusKind) string {
 // census sheets, with the freshness data the response envelope needs
 // (P-08). The presentation block links an identification tramitador
 // (Cl@ve) on another site: the sheet reports that identification is
-// required, and the tramitador URL itself never reaches any parsed field
-// — the submission is a handoff the person makes.
+// required and keeps the exact published href of that link as data for
+// the person to identify with certificate or Cl@ve and continue on their
+// own. The program never calls it: the submission is a handoff the person
+// makes.
 type CensusProcedure struct {
 	// Kind is the kind key of the sheet in the table.
 	Kind CensusKind
@@ -125,6 +129,12 @@ type CensusProcedure struct {
 	// IdentificationRequired reports that the presentation block links
 	// an identification tramitador (Cl@ve) on another site.
 	IdentificationRequired bool
+	// TramitadorURL is the exact href of the identification tramitador
+	// link the presentation block publishes (field-tramite-enlace), the
+	// direct URL for the person to identify with certificate or Cl@ve and
+	// continue on their own; empty when the field links none. The program
+	// never calls it.
+	TramitadorURL string
 	// WithCertificate reports that the sheet marks the electronic
 	// presentation with a digital certificate (field-tramite-con-
 	// certificado = «Sí»).
@@ -256,7 +266,8 @@ func parseCensusProcedure(body []byte, def censusProcedureDef) (CensusProcedure,
 		return CensusProcedure{}, changed("la ficha ya no lleva su campo de acceso al trámite (field-tramite-enlace)")
 	}
 	procedure.IdentificationRequired = identificationTramitador.Match(enlace)
-	if def.WantsIdentification && !procedure.IdentificationRequired {
+	procedure.TramitadorURL = tramitadorLinkOf(enlace)
+	if def.WantsIdentification && (!procedure.IdentificationRequired || procedure.TramitadorURL == "") {
 		return CensusProcedure{}, changed("la ficha ya no lleva el tramitador con identificación en su campo de acceso al trámite (field-tramite-enlace)")
 	}
 
@@ -301,7 +312,7 @@ func (c *Client) FetchCensusProcedures(ctx context.Context, q Query) ([]CensusPr
 func censusProcedureStringDump(procedures []CensusProcedure) string {
 	parts := make([]string, 0, 64)
 	for _, p := range procedures {
-		parts = append(parts, p.Title, p.ValidityRule)
+		parts = append(parts, p.Title, p.ValidityRule, p.TramitadorURL)
 		parts = append(parts, p.Object...)
 		parts = append(parts, p.Observations...)
 		parts = append(parts, p.Documentation...)

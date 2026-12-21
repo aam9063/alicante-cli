@@ -1161,10 +1161,12 @@ func housingCensusCount(n int) string {
 }
 
 // housingCensusScreen renders the five census procedures as a handoff
-// screen: what each sheet publishes, the presentation handoff and the
-// renewal reminder, with the meta note and notice. The screen never passes
-// an inscription date, so the reminder states the published rule without
-// computing a date for anyone.
+// screen: what each sheet publishes, the presentation handoff with the
+// direct URL of the tramitador the sheet links (data for the person to
+// identify with certificate or Cl@ve and continue on their own — the
+// screen never calls it) and the renewal reminder, with the meta note and
+// notice. The screen never passes an inscription date, so the reminder
+// states the published rule without computing a date for anyone.
 func housingCensusScreen(ctx context.Context, a *app.App) (tui.Node, error) {
 	res, err := a.HousingCensus(ctx, app.HousingCensusQuery{})
 	if err != nil {
@@ -1200,6 +1202,10 @@ func housingCensusScreen(ctx context.Context, a *app.App) (tui.Node, error) {
 			n.Lines = append(n.Lines, housingCensusReminderLines(step.RenewalReminder)...)
 		}
 		n.Lines = append(n.Lines, "Cómo se presenta: "+step.Handoff.Notice)
+		if step.Handoff.URL != "" {
+			n.Lines = append(n.Lines, "Enlace al tramitador: "+step.Handoff.URL)
+			n.Lines = append(n.Lines, "  "+app.HousingCensusLinkInstruction)
+		}
 		if len(step.Handoff.Place) > 0 {
 			n.Lines = append(n.Lines, "Lugar de presentación:")
 			for _, line := range step.Handoff.Place {

@@ -135,7 +135,7 @@ func TestParseProgrammesChanged(t *testing.T) {
 // TestParseCensusCapture pins the census trámite sheet: the object, the
 // two-year validity and the responsible declaration, the models, the
 // bases link, the documentation, and the identification handoff the
-// presentation block carries (never its tramitador URL).
+// presentation block carries with the direct tramitador href it publishes.
 func TestParseCensusCapture(t *testing.T) {
 	sheet, err := parseCensus(censoFixture(t, "inscripcion.html"))
 	if err != nil {
@@ -170,25 +170,29 @@ func TestParseCensusCapture(t *testing.T) {
 	}
 }
 
-// TestParseCensusNeverCarriesTheTramitadorURL pins the hard rule: the
-// identification tramitador the census sheet links is never carried in
-// any parsed field — the submission is a handoff the person makes.
-func TestParseCensusNeverCarriesTheTramitadorURL(t *testing.T) {
+// TestParseCensusCarriesThePublishedTramitadorURL pins that the exact
+// href of the field-tramite-enlace link travels on the parsed sheet: the
+// published URL is data for the person to identify with certificate or
+// Cl@ve and continue on their own, and the program never calls it.
+func TestParseCensusCarriesThePublishedTramitadorURL(t *testing.T) {
 	body := censoFixture(t, "inscripcion.html")
 	sheet, err := parseCensus(body)
 	if err != nil {
 		t.Fatalf("parseCensus: %v", err)
 	}
-	dump := sheet.stringDump()
-	if strings.Contains(dump, "TramitadorExt") || strings.Contains(dump, "bpmpmv") {
-		t.Error("the parsed sheet carries the identification tramitador URL")
+	want := "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true"
+	if sheet.TramitadorURL != want {
+		t.Errorf("TramitadorURL = %q, want the published href %q", sheet.TramitadorURL, want)
+	}
+	if !strings.Contains(sheet.stringDump(), want) {
+		t.Errorf("the parsed sheet does not carry the published tramitador href:\n%s", sheet.stringDump())
 	}
 }
 
 // stringDump joins every URL and label the census sheet parsed, for the
-// tests that pin what may and may not travel in the answer.
+// tests that pin what travels in the answer.
 func (s CensusSheet) stringDump() string {
-	parts := []string{s.Title, s.Bases.Label, s.Bases.URL}
+	parts := []string{s.Title, s.Bases.Label, s.Bases.URL, s.TramitadorURL}
 	parts = append(parts, s.Object...)
 	parts = append(parts, s.Documentation...)
 	for _, m := range s.Models {

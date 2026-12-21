@@ -131,9 +131,10 @@ su cita.
 census responde los cinco trámites del censo de demandantes — alta,
 renovación, modificación de datos, baja de la persona y baja de toda la
 unidad convivencial — con lo que cada ficha publica (objeto,
-observaciones, documentación y modelos), cómo se presenta (handoff a los
-canales publicados: la identificación y la firma son de la persona y el
-tramitador con identificación no se llama ni se enlaza) y el
+observaciones, documentación y modelos), el enlace directo del
+tramitador que publica cada ficha (handoff.url: la persona se identifica
+con certificado o Cl@ve y sigue por su cuenta; el comando no llama al
+tramitador, no rellena la solicitud y no presenta nada) y el
 recordatorio de renovación: la regla publicada de dos años y, si pasas
 --inscription-date AAAA-MM-DD, la fecha en que ese periodo termina. La
 fecha solo se usa para esa aritmética y nunca se guarda.
@@ -544,6 +545,14 @@ func renderHousingCensusText(w io.Writer, res app.HousingCensusResult) error {
 		}
 		if _, err := fmt.Fprintf(w, "\n     Cómo se presenta: %s\n", step.Handoff.Notice); err != nil {
 			return err
+		}
+		if step.Handoff.URL != "" {
+			if _, err := fmt.Fprintf(w, "     Enlace al tramitador: %s\n", step.Handoff.URL); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(w, "       %s\n", app.HousingCensusLinkInstruction); err != nil {
+				return err
+			}
 		}
 		if len(step.Handoff.Place) > 0 {
 			if _, err := fmt.Fprintln(w, "     Lugar de presentación:"); err != nil {

@@ -1351,6 +1351,7 @@ func housingScreenCensusFixture() []pmva.CensusProcedure {
 			Bases:                  &bases,
 			Documentation:          []string{"DNI o NIE de la persona solicitante"},
 			IdentificationRequired: true,
+			TramitadorURL:          "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true",
 			WithCertificate:        true,
 			PublishedAt:            "2026-10-01T09:55:44+02:00",
 			RetrievedAt:            ret,
@@ -1363,6 +1364,7 @@ func housingScreenCensusFixture() []pmva.CensusProcedure {
 			ValidityRule:           "Las inscripciones mantendrán su vigencia durante dos años a contar desde la fecha de alta.",
 			Models:                 []pmva.DocumentLink{model},
 			IdentificationRequired: true,
+			TramitadorURL:          "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV14&useClave=true",
 			PublishedAt:            "2026-10-01T09:55:44+02:00",
 			RetrievedAt:            ret,
 		},
@@ -1637,8 +1639,10 @@ func TestViviendaProgramsScreenPropagatesErrors(t *testing.T) {
 
 // TestViviendaCensusScreenRendersTheHandoffAndReminder: the census screen
 // is a handoff listing with the five-step facts the CLI renders — object,
-// observations, documentation, models, bases, the renewal reminder and the
-// handoff instruction — plus the meta note and notice.
+// observations, documentation, models, bases, the renewal reminder, the
+// handoff instruction and the direct tramitador link each ficha publishes
+// — plus the meta note and notice. The screen shows the URL as data and
+// never calls it.
 func TestViviendaCensusScreenRendersTheHandoffAndReminder(t *testing.T) {
 	a := app.New("0.1-test", app.WithClock(screenClock), app.WithHousingSource(&fakeHousing{census: housingScreenCensusFixture()}))
 	node, err := openVivienda(t, a, 1)
@@ -1662,7 +1666,10 @@ func TestViviendaCensusScreenRendersTheHandoffAndReminder(t *testing.T) {
 		"Modelos:",
 		"  - Solicitud de inscripción: https://www.alicante.es/sites/default/files/solicitud.pdf",
 		"Bases: Bases reguladoras — " + pmva.BasesURL,
-		"Cómo se presenta: " + "Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.",
+		"Cómo se presenta: " + app.HousingCensusHandoffNotice,
+		"Enlace al tramitador: https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true",
+		"Enlace al tramitador: https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV14&useClave=true",
+		"  " + app.HousingCensusLinkInstruction,
 		"2  [renovacion] Renovación de la inscripción en el censo",
 		"Recordatorio de renovación:",
 		"  Regla publicada: «Las inscripciones mantendrán su vigencia durante dos años a contar desde la fecha de alta.»",
