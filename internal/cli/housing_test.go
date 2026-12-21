@@ -795,11 +795,10 @@ func TestGoldenHousingCensusJSONL(t *testing.T) {
 	checkGolden(t, "housing-census.jsonl", buf.String())
 }
 
-// TestHousingCensusValidatesAgainstItsSchema: every data item of the
-// census answer validates against its own schema, the contract of the
-// command (S6): schemas/housing_census_step.json, its own file, created
-// for this command (no housing_census schema existed in dev to rewrite).
-func TestHousingCensusValidatesAgainstItsSchema(t *testing.T) {
+// compileHousingCensusSchema loads and compiles the schema of the census
+// answer, schemas/housing_census_step.json (P-09).
+func compileHousingCensusSchema(t *testing.T) *jsonschema.Schema {
+	t.Helper()
 	file, err := os.ReadFile(filepath.Join("..", "..", "schemas", "housing_census_step.json"))
 	if err != nil {
 		t.Fatalf("reading schemas/housing_census_step.json: %v", err)
@@ -815,6 +814,15 @@ func TestHousingCensusValidatesAgainstItsSchema(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compiling schemas/housing_census_step.json: %v", err)
 	}
+	return sch
+}
+
+// TestHousingCensusValidatesAgainstItsSchema: every data item of the
+// census answer validates against its own schema, the contract of the
+// command (S6): schemas/housing_census_step.json, its own file, created
+// for this command (no housing_census schema existed in dev to rewrite).
+func TestHousingCensusValidatesAgainstItsSchema(t *testing.T) {
+	sch := compileHousingCensusSchema(t)
 	var buf bytes.Buffer
 	if err := renderHousingCensusEnvelope(&buf, sampleHousingCensusResult(t)); err != nil {
 		t.Fatalf("renderHousingCensusEnvelope: %v", err)
@@ -836,6 +844,87 @@ func TestHousingCensusValidatesAgainstItsSchema(t *testing.T) {
 		if err := sch.Validate(item); err != nil {
 			t.Errorf("data item %d does not validate against its schema: %v", i, err)
 		}
+	}
+}
+
+// TestHousingCensusSchemaHandoffURL: the handoff of the step carries,
+// optionally, the direct URL of the identification tramitador the sheet
+// links — a non-empty string or explicit null, absent when the sheet
+// links none — and the schema keeps rejecting properties it does not
+// declare, at the root and inside the handoff. The census goldens still
+// carry no url: the feature that emits it lands in its own PR.
+func TestHousingCensusSchemaHandoffURL(t *testing.T) {
+	sch := compileHousingCensusSchema(t)
+	base := func(t *testing.T) map[string]any {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := renderHousingCensusEnvelope(&buf, sampleHousingCensusResult(t)); err != nil {
+			t.Fatalf("renderHousingCensusEnvelope: %v", err)
+		}
+		var envelope struct {
+			Data []json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+			t.Fatalf("stdout is not an envelope: %v", err)
+		}
+		if len(envelope.Data) != 5 {
+			t.Fatalf("the envelope carries %d items, want 5", len(envelope.Data))
+		}
+		item, err := jsonschema.UnmarshalJSON(bytes.NewReader(envelope.Data[0]))
+		if err != nil {
+			t.Fatalf("parsing data item: %v", err)
+		}
+		doc, ok := item.(map[string]any)
+		if !ok {
+			t.Fatalf("data item is not a JSON object: %T", item)
+		}
+		return doc
+	}
+	handoff := func(t *testing.T, item map[string]any) map[string]any {
+		t.Helper()
+		h, ok := item["handoff"].(map[string]any)
+		if !ok {
+			t.Fatalf("the item carries no handoff object: %T", item["handoff"])
+		}
+		return h
+	}
+	cases := []struct {
+		name    string
+		mutate  func(t *testing.T, item map[string]any)
+		wantErr bool
+	}{
+		{"absent url stays valid", func(*testing.T, map[string]any) {}, false},
+		{"direct url string", func(t *testing.T, item map[string]any) {
+			handoff(t, item)["url"] = "https://bpmpmv.alicante.es/tramitadorExt/altasolicitudpv02"
+		}, false},
+		{"explicit null url", func(t *testing.T, item map[string]any) {
+			handoff(t, item)["url"] = nil
+		}, false},
+		{"url must be a string or null", func(t *testing.T, item map[string]any) {
+			handoff(t, item)["url"] = true
+		}, true},
+		{"url string cannot be empty", func(t *testing.T, item map[string]any) {
+			handoff(t, item)["url"] = ""
+		}, true},
+		{"unknown property at the root", func(_ *testing.T, item map[string]any) {
+			item["bogus"] = true
+		}, true},
+		{"unknown property inside the handoff", func(t *testing.T, item map[string]any) {
+			handoff(t, item)["bogus"] = true
+		}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			item := base(t)
+			tc.mutate(t, item)
+			err := sch.Validate(item)
+			if tc.wantErr && err == nil {
+				t.Errorf("the schema accepted %s", tc.name)
+			}
+			if !tc.wantErr && err != nil {
+				t.Errorf("the schema rejects %s: %v", tc.name, err)
+			}
+		})
 	}
 }
 

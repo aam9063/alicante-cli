@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/aam9063/alicante-cli/dev/schemas/housing_census_step.json",
   "title": "HousingCensusStep",
-  "description": "One item of the `housing census` answer (VIV-02, SRC-PMVA): one of the five trámite procedures of the censo de demandantes of the Patronato — alta, renovación, modificación de datos, baja de la persona or baja de toda la unidad convivencial — with what its sheet publishes (object, observations, documentation, models, bases when published), the handoff of the presentation and, on the renovación step, the renewal reminder: the published two-year rule and, when the person passed an inscription date, the date that period ends. The item never asserts eligibility (AGENTS §5.1), never stores income, household composition or the person's situation, and never carries the identification tramitador the sheets link.",
+  "description": "One item of the `housing census` answer (VIV-02, SRC-PMVA): one of the five trámite procedures of the censo de demandantes of the Patronato — alta, renovación, modificación de datos, baja de la persona or baja de toda la unidad convivencial — with what its sheet publishes (object, observations, documentation, models, bases when published), the handoff of the presentation and, on the renovación step, the renewal reminder: the published two-year rule and, when the person passed an inscription date, the date that period ends. The item never asserts eligibility (AGENTS §5.1) and never stores income, household composition or the person's situation. When the sheet links one, the direct URL of the identification tramitador travels in `handoff.url` as data for the person to identify with certificate or Cl@ve and continue on their own: the program never calls it, never fills the form and never presents anything.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "title", "source", "source_url", "retrieved_at", "object", "observations", "documentation", "models", "handoff"],
@@ -92,7 +92,7 @@
       }
     },
     "handoff": {
-      "description": "how the sheet says the trámite is presented: the published channels with their identification requirements, never a link to the identification tramitador",
+      "description": "how the sheet says the trámite is presented: the published channels with their identification requirements, and the direct URL of the identification tramitador the sheet links (null or absent when the sheet links none), given as data for the person to identify with certificate or Cl@ve and continue on their own; the program never calls it or fills the form",
       "type": "object",
       "additionalProperties": false,
       "required": ["notice", "identification_required", "with_certificate", "place"],
@@ -109,6 +109,11 @@
         "with_certificate": {
           "description": "the sheet marks the electronic presentation with a digital certificate",
           "type": "boolean"
+        },
+        "url": {
+          "description": "the direct URL of the identification tramitador the sheet links, for the person to identify with certificate or Cl@ve and continue on their own; null or absent when the sheet links none — the program never calls it or fills the form",
+          "type": ["string", "null"],
+          "minLength": 1
         },
         "place": {
           "description": "the presentation place the sheet publishes; empty when the sheet publishes none",
