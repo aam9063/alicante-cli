@@ -436,7 +436,13 @@ Reglas de este documento:
   las **cinco fichas de trámite del censo** (inscripción, renovación, modificación, baja de la
   persona y baja de la unidad de convivencia) bajo `/es/tramites/…`; bases generales
   `…/documentos/202409/bases-censo-demandantes-vivienda.pdf` (475 121 B, 70 páginas con capa de
-  texto, cabecera CSV de PortaFirmas).
+  texto, cabecera CSV de PortaFirmas). Cada una de las cinco fichas publica en su
+  `field-tramite-enlace` la URL del tramitador de identificación de `bpmpmv.alicante.es`
+  (`…/OAC/TramitadorExt.jsp?idioma=es&texpcod=…&useClave=true`, con `texpcod` PV02 alta, PV14
+  renovación, PV03 modificación, PV04 baja-persona y PV05 baja-unidad, tal cual las capturas de
+  `testdata/censo/`): `housing census` la sirve verbatim como dato en `handoff.url` para que la
+  persona se identifique con certificado o Cl@ve y siga por su cuenta, y **nunca** la llama, no
+  rellena la solicitud y no presenta nada (sin datos personales: es la URL publicada).
 - **Formato:** HTML Drupal (fichas `node-type-tramites`; programas con `<h3>REQUISITOS…</h3>` y un
   `<h4>` por programa) + PDF con capa de texto (se lee con el motor disponible de
   `internal/pdftext`; el propio en Go no decodifica la del Bono y lo dice en `meta.notice`).

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -669,6 +670,7 @@ func housingCensusStub() []pmva.CensusProcedure {
 			Bases:                  &altaBases,
 			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
 			IdentificationRequired: true,
+			TramitadorURL:          "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true",
 			WithCertificate:        true,
 			PublishedAt:            "2026-10-01T09:23:31+02:00",
 			RetrievedAt:            housingGoldenTime,
@@ -689,6 +691,7 @@ func housingCensusStub() []pmva.CensusProcedure {
 				{Label: "Declaración renovación censo CASTELLANO", URL: "https://www.alicante.es/sites/default/files/documentos/202606/cas-declaracion-responsable-renovacion-censo.pdf"},
 			},
 			IdentificationRequired: true,
+			TramitadorURL:          "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV14&useClave=true",
 			WithCertificate:        true,
 			PublishedAt:            "2026-06-08T14:14:34+02:00",
 			RetrievedAt:            housingGoldenTime,
@@ -706,6 +709,7 @@ func housingCensusStub() []pmva.CensusProcedure {
 			},
 			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
 			IdentificationRequired: true,
+			TramitadorURL:          "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV03&useClave=true",
 			WithCertificate:        true,
 			PublishedAt:            "2026-10-01T09:47:25+02:00",
 			RetrievedAt:            housingGoldenTime,
@@ -724,6 +728,7 @@ func housingCensusStub() []pmva.CensusProcedure {
 			Bases:                  &altaBases,
 			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
 			IdentificationRequired: true,
+			TramitadorURL:          "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV04&useClave=true",
 			WithCertificate:        true,
 			PublishedAt:            "2026-10-01T09:54:39+02:00",
 			RetrievedAt:            housingGoldenTime,
@@ -742,6 +747,7 @@ func housingCensusStub() []pmva.CensusProcedure {
 			Bases:                  &altaBases,
 			Documentation:          []string{"Copia del DNI o NIE de la persona solicitante y/o representante de la unidad convivencial"},
 			IdentificationRequired: true,
+			TramitadorURL:          "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV05&useClave=true",
 			WithCertificate:        true,
 			PublishedAt:            "2026-10-01T09:55:44+02:00",
 			RetrievedAt:            housingGoldenTime,
@@ -836,7 +842,7 @@ func TestHousingCensusNoticeNamesWhatTheCensusDoesNotPublish(t *testing.T) {
 		t.Fatalf("HousingCensus: %v", err)
 	}
 	notice := strings.ToLower(*res.Meta.Notice)
-	for _, phrase := range []string{"no publica el estado del expediente", "identificación", "no se llama ni se enlaza", "no presenta nada", "decide el patronato"} {
+	for _, phrase := range []string{"no publica el estado del expediente", "identificación", "no llama al tramitador", "no rellena la solicitud", "no presenta nada", "siga por su cuenta", "decide el patronato"} {
 		if !strings.Contains(notice, phrase) {
 			t.Errorf("the notice misses %q: %s", phrase, *res.Meta.Notice)
 		}
@@ -1059,24 +1065,55 @@ func TestHousingCensusSourceErrorsPropagate(t *testing.T) {
 	}
 }
 
-// TestHousingCensusTramitadorNeverTravels pins the hard rule over the
-// census answer: the identification tramitador URL the sheets link never
-// reaches any output of the use case.
-func TestHousingCensusTramitadorNeverTravels(t *testing.T) {
-	a, _ := stubCensusApp(t)
+// TestHousingCensusTramitadorURLTravelsAsData pins the rule over the
+// census answer: the exact tramitador href each sheet publishes travels
+// in handoff.url, verbatim, as data for the person to identify with
+// certificate or Cl@ve and continue on their own — the program never
+// calls it, never fills the form and never presents anything — and a
+// procedure whose sheet publishes no link carries no url at all (the
+// schema allows it absent).
+func TestHousingCensusTramitadorURLTravelsAsData(t *testing.T) {
+	a, fake := stubCensusApp(t)
 	res, err := a.HousingCensus(context.Background(), HousingCensusQuery{})
 	if err != nil {
 		t.Fatalf("HousingCensus: %v", err)
 	}
-	raw, err := json.Marshal(res)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
+	// One fetch of the five sheets: the use case has no call to make to
+	// the tramitador the sheets publish.
+	if len(fake.censusQueries) != 1 {
+		t.Fatalf("the use case asked the source %d times, want one fetch of the sheets", len(fake.censusQueries))
 	}
-	dump := string(raw)
-	for _, banned := range []string{"TramitadorExt", "bpmpmv", "useClave"} {
-		if strings.Contains(dump, banned) {
-			t.Errorf("the census answer carries the identification tramitador (%q)", banned)
+	stub := housingCensusStub()
+	for i, step := range res.Steps {
+		want := stub[i].TramitadorURL
+		if step.Handoff.URL != want {
+			t.Errorf("step %s: handoff.url = %q, want the published href %q", step.Kind, step.Handoff.URL, want)
 		}
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(res); err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	if got, want := strings.Count(buf.String(), `"url":"https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true"`), 1; got != want {
+		t.Errorf("the alta tramitador href travels %d times in the JSON, want once, verbatim", got)
+	}
+	// A procedure whose sheet publishes no link answers no url key at all.
+	bare := housingCensusStub()
+	bare[0].TramitadorURL = ""
+	stepJSON, err := json.Marshal(housingCensusStepOf(bare[0], "", "", false, false))
+	if err != nil {
+		t.Fatalf("marshal step: %v", err)
+	}
+	var stepDoc struct {
+		Handoff map[string]any `json:"handoff"`
+	}
+	if err := json.Unmarshal(stepJSON, &stepDoc); err != nil {
+		t.Fatalf("unmarshal step: %v", err)
+	}
+	if _, present := stepDoc.Handoff["url"]; present {
+		t.Errorf("a step without a published tramitador link carries a url key: %s", stepJSON)
 	}
 }
 

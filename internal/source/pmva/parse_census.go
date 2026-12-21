@@ -6,9 +6,10 @@ package pmva
 // testdata/vivienda/censo-solicitud-inscripcion.html): a Drupal trámite
 // page whose fields carry the object, the models, the bases, the documentation and the presentation block. The presentation
 // block links an identification tramitador (Cl@ve) on another site: the
-// sheet reports that identification is required, and the tramitador URL
-// itself never reaches any parsed field — the submission is a handoff the
-// person makes.
+// sheet reports that identification is required and keeps the published
+// href of that link as data for the person to identify with certificate
+// or Cl@ve and continue on their own. The program never calls it: the
+// submission is a handoff the person makes.
 
 import (
 	"regexp"
@@ -39,9 +40,14 @@ type CensusSheet struct {
 	// (field-tramite-documentacion), one line per list item, verbatim.
 	Documentation []string
 	// IdentificationRequired reports that the presentation block links an
-	// identification tramitador (Cl@ve) on another site. The URL of that
-	// tramitador is never carried here: the presentation is a handoff.
+	// identification tramitador (Cl@ve) on another site.
 	IdentificationRequired bool
+	// TramitadorURL is the exact href of the identification tramitador
+	// link the presentation block publishes (field-tramite-enlace), the
+	// direct URL for the person to identify with certificate or Cl@ve and
+	// continue on their own; empty when the field links none. The program
+	// never calls it.
+	TramitadorURL string
 	// PublishedAt is the og:updated_time stamp of the sheet (RFC3339 with
 	// offset); an absent stamp stays empty (P-04).
 	PublishedAt string
@@ -201,7 +207,20 @@ func parseCensus(body []byte) (CensusSheet, error) {
 		return CensusSheet{}, changed("la ficha ya no lleva su campo de acceso al trámite (field-tramite-enlace)")
 	}
 	sheet.IdentificationRequired = identificationTramitador.Match(enlace)
+	sheet.TramitadorURL = tramitadorLinkOf(enlace)
 	return sheet, nil
+}
+
+// tramitadorLinkOf reads the published anchor of the identification
+// tramitador of one presentation block (field-tramite-enlace), the exact
+// href the sheet publishes; empty when the block links none.
+func tramitadorLinkOf(field []byte) string {
+	for _, link := range linksOf(field) {
+		if identificationTramitador.MatchString(link.URL) {
+			return link.URL
+		}
+	}
+	return ""
 }
 
 // linksOf reads the published anchors of one field, verbatim; a link

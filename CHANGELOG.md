@@ -12,7 +12,16 @@ tag `v*` en `main` (REL-01).
 
 ### Added
 
-- (nada todavía)
+- `vivienda census` (y `housing census`) devuelve en `handoff.url` la URL directa
+  del tramitador de identificación que publica cada una de las cinco fichas del
+  censo (el `href` exacto de su `field-tramite-enlace`): la persona se identifica
+  con certificado o Cl@ve y sigue por su cuenta. El render de texto y la pantalla
+  TUI muestran «Enlace al tramitador: <url>» con su instrucción corta, `--json` y
+  `--jsonl` la llevan en el contrato, y los avisos, la ayuda y la descripción MCP
+  de `housing_census` dejan de decir que el tramitador «no se llama ni se enlaza»:
+  el programa no lo llama, no rellena la solicitud y no presenta nada. Perder el
+  enlace del tramitador en la ficha sigue siendo `source_changed` (código 7)
+  (VIV-06).
 
 ### Schema
 

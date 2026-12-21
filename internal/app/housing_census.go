@@ -6,8 +6,10 @@ package app
 // baja de la persona and baja de toda la unidad convivencial — as the
 // five sheets of SRC-PMVA publish them (the captures of
 // testdata/censo/), the handoff of the presentation (the published
-// channels; the identification tramitador the sheets link is never
-// called, never carried, never suggested) and the renewal reminder:
+// channels, and the direct URL of the identification tramitador each
+// sheet links as data for the person to identify with certificate or
+// Cl@ve and continue on their own — the program never calls it, never
+// fills the application and never presents it) and the renewal reminder:
 // arithmetic over the two-year validity rule the renovation sheet
 // publishes, computed only when the person passes the date they
 // registered. That date is used for the arithmetic of the one answer and
@@ -33,12 +35,19 @@ import (
 var (
 	// HousingCensusNotice: what the census does not publish, how the
 	// submission really works and who decides the eligibility.
-	HousingCensusNotice = "El censo no publica el estado del expediente de ninguna persona: lo que el Patronato resuelve sobre cada inscripción no sale en estas páginas. La presentación del trámite pide identificación (Cl@ve o certificado digital) y se hace en los canales que las fichas publican, no aquí: este comando no presenta nada y el tramitador con identificación que las fichas enlazan no se llama ni se enlaza. La elegibilidad la decide el Patronato: este comando solo sirve lo que las fichas publican."
+	HousingCensusNotice = "El censo no publica el estado del expediente de ninguna persona: lo que el Patronato resuelve sobre cada inscripción no sale en estas páginas. La presentación del trámite pide identificación (Cl@ve o certificado digital) y se hace en los canales que las fichas publican, no aquí: este comando no llama al tramitador, no rellena la solicitud y no presenta nada; el enlace directo del tramitador que publica cada ficha viaja en handoff.url para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La elegibilidad la decide el Patronato: este comando solo sirve lo que las fichas publican."
 	// HousingCensusHandoffNotice: the handoff sentence every step
 	// carries, pointing at the published channels the sheets write in
-	// their own object and observations lines.
-	HousingCensusHandoffNotice = "Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones."
+	// their own object and observations lines and at the direct link of
+	// the tramitador the sheet publishes.
+	HousingCensusHandoffNotice = "Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no llama al tramitador, no rellena la solicitud y no presenta nada: la identificación y la firma son de la persona, y el enlace directo del tramitador que publica la ficha viaja en este handoff para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones."
 )
+
+// HousingCensusLinkInstruction is the short instruction the renders print
+// under the direct URL of the tramitador the sheet publishes: the person
+// identifies with certificate or Cl@ve and continues on their own, and
+// the program calls nothing, fills nothing and presents nothing.
+const HousingCensusLinkInstruction = "Ábrelo tú en el navegador: te identificas con certificado o Cl@ve y sigues por tu cuenta. El programa no llama al tramitador, no rellena la solicitud y no presenta nada."
 
 // housingCensusDateLayout is the only date layout the renewal reminder
 // accepts: the AAAA-MM-DD the --inscription-date flag documents.
@@ -69,10 +78,13 @@ type HousingCensusQuery struct {
 
 // HousingCensusHandoff is the handoff of one census step: how the sheet
 // says the trámite is presented. The published channels themselves are
-// the object and observations lines the sheet writes; this block only
-// reports the identification and certificate requirements the
-// presentation block publishes and where the sheet names, never a link
-// to the identification tramitador.
+// the object and observations lines the sheet writes; this block reports
+// the identification and certificate requirements the presentation block
+// publishes, where the sheet names, and the direct URL of the
+// identification tramitador the sheet links (URL): that link is data for
+// the person to identify with certificate or Cl@ve and continue on their
+// own — the program never calls it, never fills the application and never
+// presents it.
 type HousingCensusHandoff struct {
 	// Notice is the handoff sentence of the step.
 	Notice string `json:"notice"`
@@ -82,6 +94,11 @@ type HousingCensusHandoff struct {
 	// WithCertificate reports that the sheet marks the electronic
 	// presentation with a digital certificate.
 	WithCertificate bool `json:"with_certificate"`
+	// URL is the direct URL of the identification tramitador the sheet
+	// links in its presentation block, verbatim; absent when the sheet
+	// links none. The program never calls it: it is given so the person
+	// identifies with certificate or Cl@ve and continues on their own.
+	URL string `json:"url,omitempty"`
 	// Place is the presentation place the sheet publishes
 	// (field-tramite-lugarpresentacion); the five captures carry it
 	// empty, so it stays empty until the portal publishes it.
@@ -129,8 +146,8 @@ type HousingCensusReminder struct {
 // HousingCensusStep is one of the five census procedures, what its sheet
 // publishes: the object and observations of the description field, the
 // documentation list, the model links, the bases link when the sheet
-// publishes one, and the handoff. The identification tramitador the
-// sheet links never reaches a field of this item.
+// publishes one, and the handoff — with the direct URL of the tramitador
+// the sheet links, as data for the person; the program never calls it.
 type HousingCensusStep struct {
 	// Kind is the kind key of the procedure: alta, renovacion,
 	// modificacion, baja-persona or baja-unidad.
@@ -291,6 +308,7 @@ func housingCensusStepOf(p pmva.CensusProcedure, inscription, expiry string, adj
 			Notice:                 HousingCensusHandoffNotice,
 			IdentificationRequired: p.IdentificationRequired,
 			WithCertificate:        p.WithCertificate,
+			URL:                    p.TramitadorURL,
 			Place:                  place,
 		},
 	}

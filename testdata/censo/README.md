@@ -39,6 +39,9 @@ vigencia durante un plazo de dos años a contar desde la fecha de alta. La
 renovación deberá solicitarse dentro del periodo de vigencia.»
 
 Todas enlazan un **tramitador con identificación (Cl@ve)** en
-`bpmpmv.alicante.es`: el comando **no** lo llama ni lo sugiere como parte del
-CLI, y la presentación es un handoff con los canales publicados. Ninguna
-publica el estado del expediente de una persona.
+`bpmpmv.alicante.es/OAC/TramitadorExt.jsp…` (PV02 alta, PV14 renovación, PV03
+modificación, PV04 baja-persona y PV05 baja-unidad): el comando **no** lo llama
+ni rellena la solicitud — la presentación es un handoff con los canales
+publicados — y la URL directa que publica cada ficha viaja verbatim en
+`handoff.url` para que la persona se identifique con certificado o Cl@ve y siga
+por su cuenta. Ninguna publica el estado del expediente de una persona.

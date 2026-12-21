@@ -656,6 +656,17 @@ func TestHousingNeverAssertsEligibilityInItsOutput(t *testing.T) {
 // housingSampleCensusStep is one step of the deterministic census sample
 // the goldens pin: what the sheets of the capture publish, trimmed to the
 // lines the golden needs (the golden pins the render, not the parser).
+// housingSampleTramitadorURLs are the direct tramitador links the five
+// census fichas publish in their field-tramite-enlace link: the sample
+// carries them the way the parser hands them over, for the goldens.
+var housingSampleTramitadorURLs = map[string]string{
+	"alta":         "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true",
+	"renovacion":   "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV14&useClave=true",
+	"modificacion": "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV03&useClave=true",
+	"baja-persona": "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV04&useClave=true",
+	"baja-unidad":  "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV05&useClave=true",
+}
+
 func housingSampleCensusStep(kind, title string, object, observations, documentation []string, bases *app.HousingLink, remind *app.HousingCensusReminder) app.HousingCensusStep {
 	models := []app.HousingLink{
 		{Label: "Modelo de «" + kind + "»", URL: "https://www.alicante.es/sites/default/files/documentos/202409/modelo-" + kind + ".pdf"},
@@ -675,6 +686,7 @@ func housingSampleCensusStep(kind, title string, object, observations, documenta
 			Notice:                 app.HousingCensusHandoffNotice,
 			IdentificationRequired: true,
 			WithCertificate:        true,
+			URL:                    housingSampleTramitadorURLs[kind],
 			Place:                  []string{},
 		},
 		RenewalReminder: remind,
@@ -945,6 +957,16 @@ func TestHousingCensusServesTheFiveProceduresOnBothPaths(t *testing.T) {
 			t.Errorf("housing census: stdout does not carry the procedure %s", kind)
 		}
 	}
+	// The direct tramitador link each ficha publishes travels in the text
+	// output with its short instruction.
+	for kind, url := range housingSampleTramitadorURLs {
+		if !strings.Contains(rowOut, "Enlace al tramitador: "+url) {
+			t.Errorf("housing census: stdout does not carry the direct tramitador link of %s (%s)\n%s", kind, url, rowOut)
+		}
+	}
+	if !strings.Contains(rowOut, app.HousingCensusLinkInstruction) {
+		t.Errorf("housing census: stdout does not carry the instruction of the direct link\n%s", rowOut)
+	}
 	// The no-date reminder line, exactly as the renderer writes it: the
 	// census goldens always carry the reminder WITH a date, so this exact
 	// sentence is pinned here (JD-A-005).
@@ -1097,16 +1119,20 @@ func TestHousingCensusDateIsNeverStoredEndToEnd(t *testing.T) {
 	}
 }
 
-// TestHousingCensusOutputCarriesNoEligibilityAndNoTramitador pins the
-// two hard rules over the served output itself (S3, L4): no stdout of
-// the census says «cumples» or «tienes derecho», and the identification
-// tramitador URL the sheets link never appears — the sheets are a
-// handoff with the published channels, in text and in --json.
-func TestHousingCensusOutputCarriesNoEligibilityAndNoTramitador(t *testing.T) {
+// TestHousingCensusOutputCarriesNoEligibilityAndTheDirectTramitadorURL
+// pins the hard rule over the served output itself (S3, L4) and the direct
+// handoff the owner decided (VIV-06, S1): no stdout of the census says
+// «cumples» or «tienes derecho» and no stdout carries personal data, and
+// the exact tramitador href each ficha publishes travels in the text and
+// in the JSON contract (--json and --jsonl), every item validating against
+// its schema. The program never calls that link: only the five sheets are
+// fetched and the URL is data for the person to identify with certificate
+// or Cl@ve and continue on their own.
+func TestHousingCensusOutputCarriesNoEligibilityAndTheDirectTramitadorURL(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("ALICANTE_BASE_URL_PMVA", housingFixtureServer(t).URL)
-	banned := []string{"cumples", "tienes derecho", "puedes optar", "te corresponde", "TramitadorExt", "bpmpmv", "useClave"}
+	banned := []string{"cumples", "tienes derecho", "puedes optar", "te corresponde"}
 	for _, args := range [][]string{
 		{"housing", "census"},
 		{"housing", "census", "--inscription-date", "2025-03-14"},
@@ -1118,9 +1144,8 @@ func TestHousingCensusOutputCarriesNoEligibilityAndNoTramitador(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("alicante %v: exit %d", args, code)
 		}
-		// Both spellings are checked: the raw output (case-sensitive, for
-		// the identifiers like TramitadorExt) and case-insensitively over
-		// the whole output, in plain code (JD-A-005).
+		// Both spellings are checked: the raw output (case-sensitive) and
+		// case-insensitively over the whole output, in plain code (JD-A-005).
 		low := strings.ToLower(stdout)
 		for _, phrase := range banned {
 			if strings.Contains(stdout, phrase) || strings.Contains(low, strings.ToLower(phrase)) {
@@ -1128,6 +1153,84 @@ func TestHousingCensusOutputCarriesNoEligibilityAndNoTramitador(t *testing.T) {
 			}
 		}
 	}
+	text, _, code := runMain("housing", "census")
+	if code != 0 {
+		t.Fatalf("housing census: exit %d", code)
+	}
+	for kind, url := range housingSampleTramitadorURLs {
+		if !strings.Contains(text, "Enlace al tramitador: "+url) {
+			t.Errorf("the text output does not carry the direct tramitador link of %s (%s)", kind, url)
+		}
+	}
+	if !strings.Contains(text, app.HousingCensusLinkInstruction) {
+		t.Error("the text output does not carry the short instruction of the direct link")
+	}
+	sch := compileHousingCensusSchema(t)
+	for _, flag := range []string{"--json", "--jsonl"} {
+		stdout, _, code := runMain("housing", "census", flag)
+		if code != 0 {
+			t.Fatalf("housing census %s: exit %d", flag, code)
+		}
+		items := censusOutputItems(t, flag, stdout)
+		if len(items) != 5 {
+			t.Fatalf("housing census %s: the answer carries %d items, want 5", flag, len(items))
+		}
+		seen := map[string]bool{}
+		for _, raw := range items {
+			item, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatalf("housing census %s: parsing an item: %v", flag, err)
+			}
+			if err := sch.Validate(item); err != nil {
+				t.Errorf("housing census %s: an item does not validate against its schema: %v", flag, err)
+			}
+			var step struct {
+				Kind    string `json:"kind"`
+				Handoff struct {
+					URL string `json:"url"`
+				} `json:"handoff"`
+			}
+			if err := json.Unmarshal(raw, &step); err != nil {
+				t.Fatalf("housing census %s: decoding a step: %v", flag, err)
+			}
+			seen[step.Kind] = true
+			if want := housingSampleTramitadorURLs[step.Kind]; step.Handoff.URL != want {
+				t.Errorf("housing census %s: %s handoff.url = %q, want the published href %q", flag, step.Kind, step.Handoff.URL, want)
+			}
+		}
+		for kind := range housingSampleTramitadorURLs {
+			if !seen[kind] {
+				t.Errorf("housing census %s: the answer does not carry the procedure %s", flag, kind)
+			}
+		}
+	}
+}
+
+// censusOutputItems decodes the five step items of the census answer in
+// either contract form: the --json envelope carries them in data, the
+// --jsonl answer carries one envelope per line (CORE-01).
+func censusOutputItems(t *testing.T, flag, stdout string) []json.RawMessage {
+	t.Helper()
+	if flag == "--json" {
+		var envelope struct {
+			Data []json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+			t.Fatalf("housing census %s: stdout is not an envelope: %v", flag, err)
+		}
+		return envelope.Data
+	}
+	var items []json.RawMessage
+	for _, line := range strings.Split(strings.TrimSpace(stdout), "\n") {
+		var envelope struct {
+			Data []json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(line), &envelope); err != nil {
+			t.Fatalf("housing census %s: a line is not an envelope: %v", flag, err)
+		}
+		items = append(items, envelope.Data...)
+	}
+	return items
 }
 
 // TestHousingCensusHelpNamesTheForm: the help of the row names the census
