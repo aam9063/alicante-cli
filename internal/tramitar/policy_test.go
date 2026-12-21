@@ -86,10 +86,10 @@ func TestClassifyURLCases(t *testing.T) {
 		{"loopback sin afirma es sede cuando el trámite la declara", "http://127.0.0.1:8080/form", []string{"127.0.0.1"}, URLSede},
 		{"loopback sin afirma sin sede es outside", "http://127.0.0.1:8080/form", nil, URLOutside},
 		{"localhost sin afirma sin sede es outside", "http://localhost:8080/form", nil, URLOutside},
-		{"sede exact host", "https://bpm.alicante.es/OAC/TramitadorExt.jsp", sedeBPM, URLSede},
+		{"sede exact host", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLSede},
 		{"sede subdomain", "https://tramits.bpm.alicante.es/form", sedeBPM, URLSede},
 		{"sede suffix boundary", "https://bpm.alicante.es.evil.example/", sedeBPM, URLOutside},
-		{"sede uppercase host", "https://BPM.ALICANTE.ES/OAC/", sedeBPM, URLSede},
+		{"sede uppercase host", "https://BPM.ALICANTE.ES/OAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLSede},
 		{"w2 ciudadano all uppercase", "HTTPS://W2.ALICANTE.ES/CIUDADANO/", sedeRoot, URLIdentification},
 		{"unrelated host", "https://example.org/", sedeBPM, URLOutside},
 		{"malformed url", "not a url", sedeBPM, URLOutside},
@@ -103,6 +103,105 @@ func TestClassifyURLCases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestClassifyURLBPMEntryRule pins the entry rule of the BPM tramitador
+// (TRAMITA-05, L2/L4): the clean entry URL without the h session token is
+// identification (it redirects straight to Cl@ve/AutoFirma); only
+// /OAC/TramitadorExt.jsp with a non-empty h falls through to the sede rule,
+// and any other path, malformed query or traversal/encoded trick stays
+// identification.
+func TestClassifyURLBPMEntryRule(t *testing.T) {
+	sedeBPM := []string{"bpm.alicante.es"}
+	noBPM := []string{"ejemplo.es"}
+	cases := []struct {
+		name string
+		raw  string
+		sede []string
+		want URLVerdict
+	}{
+		{"entry without h is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&useClave=true", sedeBPM, URLIdentification},
+		{"entry without h and without sede declaration is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&useClave=true", noBPM, URLIdentification},
+		{"tramitador with h and bpm declared is sede", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&h=sesion", sedeBPM, URLSede},
+		{"tramitador with h without declaration is outside", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&h=sesion", noBPM, URLOutside},
+		{"other bpm path is identification", "https://bpm.alicante.es/OAC/SegExpStandalone.jsp?idioma=es&h=sesion", sedeBPM, URLIdentification},
+		{"bpm root is identification", "https://bpm.alicante.es/?h=sesion", sedeBPM, URLIdentification},
+		{"bpm subpath of tramitador is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp/extra?h=sesion", sedeBPM, URLIdentification},
+		{"dot segment is identification", "https://bpm.alicante.es/OAC/./TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"dot-dot traversal is identification", "https://bpm.alicante.es/OAC/../OAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"encoded dot-dot is identification", "https://bpm.alicante.es/OAC/%2e%2e/OAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"encoded slash is identification", "https://bpm.alicante.es/OAC%2fTramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"encoded backslash is identification", "https://bpm.alicante.es/OAC%5cTramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"empty h is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=", sedeBPM, URLIdentification},
+		{"blank h is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=%20", sedeBPM, URLIdentification},
+		{"h without value is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h", sedeBPM, URLIdentification},
+		{"malformed query escape is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=%zz", sedeBPM, URLIdentification},
+		{"malformed query semicolon is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=sesion;x=1", sedeBPM, URLIdentification},
+		{"h only in fragment is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp#h=sesion", sedeBPM, URLIdentification},
+		// JD-A-002: the path must be exactly /OAC/TramitadorExt.jsp. A trailing
+		// slash, a doubled slash, another case or an encoded variant of the
+		// same path stays identification (path.Clean accepted all of them).
+		{"trailing slash after the tramitador is identification", "https://bpm.alicante.es/OAC/TramitadorExt.jsp/?h=sesion", sedeBPM, URLIdentification},
+		{"doubled slash before the tramitador is identification", "https://bpm.alicante.es/OAC//TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"doubled slash at the root is identification", "https://bpm.alicante.es//OAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"differently cased tramitador is identification", "https://bpm.alicante.es/OAC/tramitadorext.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"encoded letter in the tramitador path is identification", "https://bpm.alicante.es/%4FAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"backslash in the tramitador path is identification", "https://bpm.alicante.es/OAC\\TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		// The existing identification rules must stay intact beside the new one.
+		{"w2 sports still sede", "https://w2.alicante.es/ciudadano/deportes/reservas/home.php", []string{"w2.alicante.es"}, URLSede},
+		{"clave still identification", "https://clave.gob.es/", sedeBPM, URLIdentification},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ClassifyURL(tc.raw, tc.sede); got != tc.want {
+				t.Fatalf("ClassifyURL(%q, %v) = %s, want %s", tc.raw, tc.sede, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestClassifyURLMalformedBPMURLStaysIdentification pins JD-A-003: a URL that
+// url.Parse refuses but that still names the bpm.alicante.es host with an
+// http(s) scheme is identification, never outside (a malformed URL of another
+// host, w2.alicante.es included, falls to outside, which is equally safe:
+// outside also refuses every read, write, click and capture).
+func TestClassifyURLMalformedBPMURLStaysIdentification(t *testing.T) {
+	sedeBPM := []string{"bpm.alicante.es"}
+	cases := []struct {
+		name string
+		raw  string
+		sede []string
+		want URLVerdict
+	}{
+		{"bad port", "https://bpm.alicante.es:bad/", sedeBPM, URLIdentification},
+		{"bad port on the tramitador", "https://bpm.alicante.es:bad/OAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"out of range port", "https://bpm.alicante.es:99999/OAC/TramitadorExt.jsp", sedeBPM, URLIdentification},
+		{"control character in the query", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=1\x00", sedeBPM, URLIdentification},
+		{"control character in the path", "https://bpm.alicante.es/OAC/Tramitador\x01Ext.jsp", sedeBPM, URLIdentification},
+		{"newline inside the URL", "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=1\nx", sedeBPM, URLIdentification},
+		{"userinfo with a bad port", "https://persona:clave@bpm.alicante.es:bad/", sedeBPM, URLIdentification},
+		{"userinfo on a bad port on the tramitador", "https://persona@bpm.alicante.es:bad/OAC/TramitadorExt.jsp?h=sesion", sedeBPM, URLIdentification},
+		{"userinfo without bpm is outside", "https://bpm.alicante.es:bad@evil.example/", sedeBPM, URLOutside},
+		// The asymmetry with w2: a malformed URL of w2 or of any other host
+		// is outside, and outside refuses every action just like
+		// identification does, so no page is touched either way.
+		{"malformed w2 URL falls to outside", "https://w2.alicante.es:bad/", []string{"w2.alicante.es"}, URLOutside},
+		{"malformed other host falls to outside", "https://evil.example:bad/", sedeBPM, URLOutside},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ClassifyURL(tc.raw, tc.sede); got != tc.want {
+				t.Fatalf("ClassifyURL(%q, %v) = %s, want %s", tc.raw, tc.sede, got, tc.want)
+			}
+		})
+	}
+	// The guards treat the malformed bpm URL as the identification page it
+	// is: person_action_required (3), never a page of the sede.
+	malformed := "https://bpm.alicante.es:bad/"
+	wantCode(t, GuardRead(malformed, sedeBPM), errs.TypePersonActionRequired, 3)
+	wantCode(t, GuardShot(malformed, sedeBPM), errs.TypePersonActionRequired, 3)
+	wantCode(t, GuardWrite(malformed, sedeBPM, Field{Type: "text", Name: "nombre", Label: "Nombre"}), errs.TypePersonActionRequired, 3)
+	wantCode(t, GuardClick(malformed, sedeBPM, "Continuar", true), errs.TypePersonActionRequired, 3)
 }
 
 func TestW2PathBoundaryIsIdentification(t *testing.T) {
@@ -122,7 +221,7 @@ func TestW2PathBoundaryIsIdentification(t *testing.T) {
 
 func TestIdentificationDomainsDescribesW2SportsException(t *testing.T) {
 	joined := strings.Join(IdentificationDomains(), "\n")
-	for _, want := range []string{"w2.alicante.es", "/ciudadano/deportes/"} {
+	for _, want := range []string{"w2.alicante.es", "/ciudadano/deportes/", "bpm.alicante.es", "/OAC/TramitadorExt.jsp"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("IdentificationDomains() does not mention %q: %q", want, joined)
 		}
@@ -172,7 +271,7 @@ func TestGuardsOutsideSede(t *testing.T) {
 
 func TestGuardsAllowSede(t *testing.T) {
 	sede := []string{"bpm.alicante.es"}
-	url := "https://bpm.alicante.es/OAC/TramitadorExt.jsp"
+	url := "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=sesion"
 	if err := GuardRead(url, sede); err != nil {
 		t.Fatalf("read on sede = %v, want nil", err)
 	}
@@ -241,7 +340,7 @@ func TestForbiddenFieldCases(t *testing.T) {
 		{"allowed observations", Field{Type: "textarea", Name: "observaciones", Label: "Observaciones"}, "", false},
 	}
 	sede := []string{"bpm.alicante.es"}
-	url := "https://bpm.alicante.es/OAC/form"
+	url := "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=sesion"
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := GuardWrite(url, sede, tc.field)
@@ -262,7 +361,7 @@ func TestForbiddenFieldCases(t *testing.T) {
 // names named by the spec.
 func TestButtonCases(t *testing.T) {
 	sede := []string{"bpm.alicante.es"}
-	url := "https://bpm.alicante.es/OAC/form"
+	url := "https://bpm.alicante.es/OAC/TramitadorExt.jsp?h=sesion"
 
 	signature := []string{
 		"Firmar", "Firmar y presentar", "Firma electrónica", "AutoFirma",

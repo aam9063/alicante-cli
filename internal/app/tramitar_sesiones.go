@@ -14,8 +14,10 @@ package app
 // started, and which `close` deletes with the profile and the captures.
 //
 // The catalog is the injectable one of TRAMITA-03: the real registry carries
-// the two Deportes trámites walked on 2026-12-18 (DEP-08), and an injected
-// empty catalog keeps the not_found (4) walkthrough notice covered. The
+// the three trámites walked for real (the two of Deportes on 2026-12-18,
+// DEP-08, and the certificado de empadronamiento on 2026-12-21, TRAMITA-05),
+// and an injected empty catalog keeps the not_found (4) walkthrough notice
+// covered. The
 // browser is the injectable factory of this file: the real one is
 // internal/browser (only used when Chrome exists and the caller asks for
 // it); the tests inject a fake driver, so the whole lifecycle and every
@@ -110,6 +112,12 @@ type TramitarDriverOptions struct {
 	// TargetID is the CDP target id of the tab a reconnect must land on
 	// (JD-A-002); empty lets the driver pick or create one, as before.
 	TargetID string
+	// NeedsSignature is whether the trámite of the session ends in a
+	// signature the person makes: the browser only probes the observed
+	// signature markers of the page on such a session (TRAMITA-05,
+	// JD-A-004). It comes from the catalog entry of the record's trámite on
+	// start and on every reconnect, so the driver never has to guess it.
+	NeedsSignature bool
 }
 
 // browserOptionsOf maps the app-side options to the options of
@@ -122,6 +130,7 @@ func browserOptionsOf(o TramitarDriverOptions) browser.Options {
 		WorkDir:        o.WorkDir,
 		WSURL:          o.WSURL,
 		TargetID:       o.TargetID,
+		NeedsSignature: o.NeedsSignature,
 	}
 }
 
@@ -630,12 +639,19 @@ func (a *App) tramitarReconnect(rec tramitarSessionRecord, p tramitarSessionPath
 		return nil, a.tramitarWithHandoff(rec, errs.Newf(errs.TypeBrowserUnavailable,
 			"La sesión «%s» no lleva punto de conexión del navegador: no hay navegador al que volver; ábrela de nuevo con start o usa el handoff, que siempre funciona.", rec.ID))
 	}
+	// The signature flag travels from the catalog entry of the record's
+	// trámite to the driver on every reconnect too (TRAMITA-05, JD-A-004):
+	// the browser only probes the observed signature markers on a trámite
+	// that declares a signature, and the record keeps no copy of that datum
+	// (the catalog is the single owner of the entry).
+	entry, _ := a.tramitarCatalogOf().Lookup(rec.TramiteID)
 	driver, err := a.tramitarOpenOf()(TramitarDriverOptions{
 		Provider:       rec.Provider,
 		WSURL:          ws,
 		TargetID:       rec.TargetID,
 		SedeDomains:    rec.SedeDomains,
 		SessionMinutes: rec.TTLMinutes,
+		NeedsSignature: entry.NeedsSignature,
 	})
 	if err != nil {
 		return nil, a.tramitarWithHandoff(rec, err)
@@ -745,6 +761,7 @@ func (a *App) TramitarStart(_ context.Context, q TramitarStartQuery) (TramitarSt
 		SedeDomains:    entry.SedeDomains,
 		SessionMinutes: q.TTLMinutes,
 		WorkDir:        p.Profile,
+		NeedsSignature: entry.NeedsSignature,
 	})
 	if err != nil {
 		_ = a.tramitarDeleteSessionDir(p)

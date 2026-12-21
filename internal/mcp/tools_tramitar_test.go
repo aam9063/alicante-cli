@@ -204,8 +204,8 @@ func tramitarTestEnv(t *testing.T) {
 // tramitarFixture is one test world: temporary sessions dir, fake driver
 // and a fixed clock. Most session tests handcraft the session with
 // makeSession; the catalog is the real one (the two Deportes entries walked
-// on 2026-12-18), and a fake catalog would need internal/tramitar/catalog,
-// off limits here.
+// on 2026-12-18 and the certificado de empadronamiento walked on 2026-12-21),
+// and a fake catalog would need internal/tramitar/catalog, off limits here.
 type tramitarFixture struct {
 	dir    string
 	clock  time.Time

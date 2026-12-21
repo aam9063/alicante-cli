@@ -98,17 +98,47 @@ Reglas de este documento:
 ### SRC-BPM · Tramitador online (`bpm.alicante.es/OAC/TramitadorExt.jsp`)
 
 - **Publicador:** Ayuntamiento de Alicante (sede, tramitador OAC).
-- **URLs:** `bpm.alicante.es/OAC/TramitadorExt.jsp` (sesiones en vivo, sin caché).
-- **Formato:** no registrado (pendiente de SPIKE-09, recorrido real con el propietario identificado).
-- **Robots/cabeceras:** pendiente de leer en origen.
-- **Capturas:** ninguna todavía (`testdata/tramitar/` queda para formularios vacíos del recorrido).
+- **URLs:** entrada `https://bpm.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=ES02&useClave=true`
+  (trámite ES02, certificado de empadronamiento); sin sesión redirige directamente a la identificación
+  (Cl@ve / AutoFirma), sin pantalla intermedia en `bpm`; ya autenticado, la URL queda en
+  `bpm.alicante.es/OAC/TramitadorExt.jsp` con un token de sesión en el parámetro `h`, que no se
+  guarda ni se documenta. Sesiones en vivo, sin caché.
+- **Formato:** aplicación GWT en el dominio `bpm.alicante.es`. Recorrido real del propietario con
+  certificado digital el 2026-12-21 (TRAMITA-05, sin datos personales): pantalla «Certificado de
+  empadronamiento (Principal) - Generar documento : Seleccionar tipo de Certificado», con el select
+  `ES02TIPO` (`INDIVIDUAL`, `INDIVIDUAL HISTÓRICO`, `COLECTIVO NOMBRE`, `COLECTIVO NÚMERO`),
+  los campos del trámite `ES02TIDO`, `ES02PROC`, `ES02CHKV`, `ES02CORR`, `ES02DERT`, `ES02IDI`,
+  `ES02DERV` (e internos `AUD_ACCIO`, `CLAU`, `ROL`, `USER`, `VALORSINICIALS`) y los botones GWT
+  `Retroceder`, `Cerrar`, `Guardar` y `Siguiente`
+  (`PanellJVariable_botoRetrocedir/Cancelar/Guardar/Aceptar`); el propietario eligió
+  `INDIVIDUAL`. Sigue «… : Confeccionar Documento» con el mensaje «Se está generando el documento.
+  Espere por favor.» y la fase «… : Firma con sello de órgano» («Firmado 0 de 1» con botón
+  `Siguiente`). Tras pulsar `Siguiente` aparece el PDF (justificante) y el `Siguiente` siguiente
+  devuelve el tramitador a «Seleccionar tipo de Certificado».
+- **No observado en el recorrido del 2026-12-21:** no hubo pago (no se pidió); no se recorrió Cl@ve
+  (la identificación fue con certificado digital); la pantalla de identificación no se leyó (fuera
+  de identificación solo se observaron URL, dominios, campos, botones y fases).
+- **Robots/cabeceras:** `https://bpm.alicante.es/robots.txt` responde **404** (consultado el
+  2026-12-21): no publica reglas de rastreo. El aviso legal del portal
+  `https://www.alicante.es/es/contenidos/aviso-legal` (30-03-2023) declara dominios
+  `www.alicante.es`, `www.alacant.es` y `sedeelectronica.alicante.es` y **no menciona
+  `bpm.alicante.es`**; el tramitador no muestra enlace ni texto de aviso legal.
+- **Capturas:** ninguna todavía; `testdata/tramitar/` son fixtures sintéticos escritos a mano para
+  `make browser-e2e` (no capturas de la sede) y el recorrido del 2026-12-21 no dejó capturas (la
+  pantalla de identificación no se leyó).
 - **Caché:** sin caché; hoy `do list` y `do plan` se sirven del catálogo local
-  (`internal/tramitar/catalog/`, sin red); el primer contacto con el tramitador llega con el
-  recorrido real del dueño.
+  (`internal/tramitar/catalog/`, sin red), que tras el recorrido del 2026-12-21 lleva tres
+  trámites: los dos de Deportes (SRC-DEP-PLAT) y el certificado de empadronamiento (SRC-BPM).
 - **No publica / bloqueado:** modo `tramitar` con salvaguardas en código (P-13): en dominios de
   identificación no se lee, no se escribe ni se captura; presentar sin confirm es código 2; fuera
-  de la sede, fase `outside`; la URL de conexión no sale en la salida.
-- **Estado legal:** `go condicionado`, fila pendiente de firma hasta el recorrido real. Evidencia: fila SRC-BPM.
+  de la sede, fase `outside`; la URL de conexión no sale en la salida. La política clasifica como
+  identificación toda ruta de `bpm.alicante.es` salvo `/OAC/TramitadorExt.jsp` con el parámetro
+  `h` no vacío (la página autenticada observada, sede solo si el trámite declara el host); la fase
+  «Firma con sello de órgano» («Firmado N de M») se detecta por esos marcadores y en ella la CLI
+  no pulsa ningún botón, tampoco `Siguiente`. El tramitador no publica aviso legal propio ni
+  reglas de rastreo, y el aviso legal del portal no lista su dominio.
+- **Estado legal:** `go condicionado`, fila firmada el 2026-12-11 con anotación de la lectura en
+  origen del 2026-12-21 (aviso legal del portal y `robots.txt` 404). Evidencia: fila SRC-BPM.
 
 ### SRC-NORMA · Normativa municipal
 

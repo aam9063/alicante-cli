@@ -35,13 +35,17 @@ const settleJS = `(() => document.body !== null)()`
 // Fill writes value into the field with the given ref, after the policy
 // allows the page and the field (GuardWrite with the live Field: rule 2 and
 // rule 5 of the safeguards; the forbidden fields are the person's, and the
-// file inputs too). The ref is the opaque handle of the last live read: Fill
-// re-reads the fields first, so the write always lands on what the page says
-// now, and fails when the ref no longer exists. The fill re-verifies inside
-// the page that the element at the ref's index is still the judged field
-// (same tag, type, name, autocomplete and label, JD-A-001): if the page
-// changed between the read and the write, nothing is written and a typed
-// Spanish error says so.
+// file inputs too). On a page in signature phase — by its URL act, by a
+// signature button or by the observed signature markers (TRAMITA-05, L2/L4) —
+// Fill refuses ANY write with the same typed signature-button error Click
+// refuses with, before any field is read or written (JD-A-001): the invariant
+// is symmetric with Click. The ref is the opaque handle of the last live
+// read: Fill re-reads the fields first, so the write always lands on what the
+// page says now, and fails when the ref no longer exists. The fill
+// re-verifies inside the page that the element at the ref's index is still
+// the judged field (same tag, type, name, autocomplete and label, JD-A-001):
+// if the page changed between the read and the write, nothing is written and
+// a typed Spanish error says so.
 func (s *Session) Fill(ref string, value string) error {
 	if err := s.alive(); err != nil {
 		return err
@@ -51,6 +55,9 @@ func (s *Session) Fill(ref string, value string) error {
 	}
 	url, err := s.CurrentURL()
 	if err != nil {
+		return err
+	}
+	if err := s.refuseSignaturePage(url); err != nil {
 		return err
 	}
 	fields, err := s.Fields()
@@ -128,13 +135,57 @@ func fillJS(index int, judged Field, value string) string {
 })()`, editableJS, index, string(tag), string(typ), string(name), string(ac), string(label), string(encoded))
 }
 
+// refuseSignaturePage refuses any action on a page in signature phase with
+// the typed signature-button error: the person signs or seals in the window
+// and the CLI neither presses the buttons of that page nor writes its fields.
+// The three signatures are the ones Fill and Click share: the act named by
+// the URL path (phaseFromPath), any signature button on the page
+// (ClassifyButton) and, only on a session whose trámite declares a signature
+// (NeedsSignature, JD-A-004), the observed markers of the signature page
+// («Firma con sello de órgano», «Firmado N de M»). The page verdict of the
+// policy comes first, so an identification or outside page keeps answering
+// its own typed error (safeguards 1 and 6).
+func (s *Session) refuseSignaturePage(url string) error {
+	if err := s.guardSedeRead(url); err != nil {
+		return err
+	}
+	if phase, ok := phaseFromPath(url); ok && phase == tramitar.PhaseSignature {
+		return signaturePhaseError()
+	}
+	buttons, err := s.Buttons()
+	if err != nil {
+		return err
+	}
+	for _, b := range buttons {
+		if tramitar.ClassifyButton(b.Label) == tramitar.ButtonSignature {
+			return signaturePhaseError()
+		}
+	}
+	if s.needsSignature {
+		markers, err := s.signatureMarkers()
+		if err != nil {
+			return err
+		}
+		if markers.isSignature() {
+			return signaturePhaseError()
+		}
+	}
+	return nil
+}
+
 // Click presses the button whose label matches, after the policy allows the
 // page and the button (GuardClick: signature buttons are never pressed,
-// presenting buttons demand --confirm). Without a matching visible button it
-// is not_found. It answers whether the page changed, decided with the URL
-// and the guarded text signature of the sede page (JD-A-003), never with the
-// URL alone: a POST that comes back to the same URL (the usual
-// TramitadorExt.jsp) changes the page without changing the URL.
+// presenting buttons demand --confirm). On a page already in PhaseSignature —
+// by its URL act, by a signature button or, on a session whose trámite
+// declares a signature (NeedsSignature, JD-A-004), by the observed signature
+// markers «Firma con sello de órgano» / «Firmado N de M» (TRAMITA-05, L2/L4) —
+// Click refuses ANY button with the typed signature-button error before
+// evaluating the click script: the person signs or seals in the window and
+// the CLI never presses it. Without a matching visible button it is not_found.
+// It answers whether the page changed, decided with the URL and the guarded
+// text signature of the sede page (JD-A-003), never with the URL alone: a POST
+// that comes back to the same URL (the usual TramitadorExt.jsp) changes the
+// page without changing the URL.
 func (s *Session) Click(label string, confirm bool) (bool, error) {
 	if err := s.alive(); err != nil {
 		return false, err
@@ -150,9 +201,17 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 	if err := tramitar.GuardClick(url, s.sede, label, confirm); err != nil {
 		return false, err
 	}
+	if phase, ok := phaseFromPath(url); ok && phase == tramitar.PhaseSignature {
+		return false, signaturePhaseError()
+	}
 	buttons, err := s.Buttons()
 	if err != nil {
 		return false, err
+	}
+	for _, b := range buttons {
+		if tramitar.ClassifyButton(b.Label) == tramitar.ButtonSignature {
+			return false, signaturePhaseError()
+		}
 	}
 	index := -1
 	for i, b := range buttons {
@@ -180,6 +239,9 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 	before, err := runJS[*pageSignature](s.ctx, signatureJS)
 	if err != nil {
 		return false, s.browserGone(err)
+	}
+	if s.needsSignature && before != nil && (before.OrganSeal || before.SignedCount) {
+		return false, signaturePhaseError()
 	}
 	status, err := runJS[string](s.ctx, clickJS(index, label))
 	if err != nil {
@@ -247,19 +309,32 @@ func (s *Session) Click(label string, confirm bool) (bool, error) {
 	return *before != *after, nil
 }
 
+// signaturePhaseError is the typed refusal of a signature page: the person
+// signs or seals in the window and the CLI never presses any of its buttons
+// nor writes its fields (Fill shares this refusal with Click, JD-A-001).
+func signaturePhaseError() error {
+	return errs.New(errs.TypeSignatureButton,
+		"La página es de firma con sello de órgano: la persona firma o sella el documento en la ventana y el CLI nunca pulsa sus botones ni escribe en sus campos.")
+}
+
 // pageSignature is the identity of a sede page: its URL and the length and
-// rolling hash of document.body.innerText, read before and after a click on
-// the sede page only (JD-A-003). Comparable with ==.
+// rolling hash of document.body.innerText, plus the two observed signature
+// marker booleans (TRAMITA-05, L2/L4), read before and after a click on the
+// sede page only (JD-A-003). Comparable with ==.
 type pageSignature struct {
-	URL    string `json:"url"`
-	Length int    `json:"length"`
-	Hash   int    `json:"hash"`
+	URL         string `json:"url"`
+	Length      int    `json:"length"`
+	Hash        int    `json:"hash"`
+	OrganSeal   bool   `json:"organSeal"`
+	SignedCount bool   `json:"signedCount"`
 }
 
 // signatureJS reads the identity of the page: the length and a rolling hash
-// of document.body.innerText. It runs on a sede page only: on an
-// identification or outside page no script touches the page (safeguards 1
-// and 6). It returns null on a page without body.
+// of document.body.innerText, and the two observed signature marker booleans
+// computed from the title and the visible text (never the page text itself,
+// TRAMITA-05 L2/L4). It runs on a sede page only: on an identification or
+// outside page no script touches the page (safeguards 1 and 6). It returns
+// null on a page without body.
 const signatureJS = `(() => {
   const body = document.body;
   if (body === null) return null;
@@ -267,8 +342,8 @@ const signatureJS = `(() => {
   let h = 7;
   for (let i = 0; i < text.length; i++) {
     h = (h * 31 + text.charCodeAt(i)) | 0;
-  }
-  return {length: text.length, hash: h};
+  }` + signatureMarkerJS + `
+  return {length: text.length, hash: h, organSeal: organSeal, signedCount: signedCount};
 })()`
 
 // clickJS presses the button at index of the visible button list, but only

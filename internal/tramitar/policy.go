@@ -28,8 +28,12 @@ type URLVerdict string
 // URL verdicts. The identification verdict is evaluated first: every path of
 // w2.alicante.es is identification except the observed sports subtree
 // /ciudadano/deportes/…, which is sede only when the trámite declares
-// w2.alicante.es and outside otherwise; anything that is neither is outside
-// and stops the session.
+// w2.alicante.es and outside otherwise; every path of bpm.alicante.es is
+// identification except the observed tramitador page
+// /OAC/TramitadorExt.jsp with a non-empty h session parameter (the entry URL
+// without h redirects straight to Cl@ve/AutoFirma), which is sede only when
+// the trámite declares bpm.alicante.es and outside otherwise; anything that
+// is neither is outside and stops the session.
 const (
 	URLIdentification URLVerdict = "identification"
 	URLSede           URLVerdict = "sede"
@@ -61,12 +65,17 @@ const redactedMarker = "(oculta)"
 
 // The identification side of the policy: the citizen platform w2.alicante.es
 // (the entry screen and every other path except the observed sports subtree
-// /ciudadano/deportes/…, DEP-08), the Cl@ve and FNMT hosts, any host or path
-// that names eIDAS or AutoFirma, and the loopback hosts where AutoFirma signs
-// locally.
+// /ciudadano/deportes/…, DEP-08), the OAC tramitador bpm.alicante.es (the
+// clean entry URL redirects to identification; only the observed
+// /OAC/TramitadorExt.jsp with a non-empty h session parameter is the
+// authenticated sede page, TRAMITA-05), the Cl@ve and FNMT hosts, any host or
+// path that names eIDAS or AutoFirma, and the loopback hosts where AutoFirma
+// signs locally.
 const (
-	w2Host       = "w2.alicante.es"
-	w2SportsPath = "/ciudadano/deportes/"
+	w2Host           = "w2.alicante.es"
+	w2SportsPath     = "/ciudadano/deportes/"
+	bpmHost          = "bpm.alicante.es"
+	bpmTramitadorJSP = "/OAC/TramitadorExt.jsp"
 )
 
 var (
@@ -141,17 +150,20 @@ func Safeguards() []string { return append([]string(nil), safeguards...) }
 // IdentificationDomains returns a copy of the descriptive rules that make a
 // page an identification page: suffixes, markers, w2.alicante.es (every path
 // except the observed sports subtree /ciudadano/deportes/, which is sede only
-// when the trámite declares w2.alicante.es) and the loopback hosts when the
-// path names AutoFirma (the local signing service); a loopback that is not
-// AutoFirma is the sede of the trámite if the trámite declares it, outside
-// otherwise.
+// when the trámite declares w2.alicante.es), bpm.alicante.es (every path
+// except /OAC/TramitadorExt.jsp with a non-empty h session parameter, which
+// is sede only when the trámite declares bpm.alicante.es) and the loopback
+// hosts when the path names AutoFirma (the local signing service); a loopback
+// that is not AutoFirma is the sede of the trámite if the trámite declares
+// it, outside otherwise.
 func IdentificationDomains() []string {
-	out := make([]string, 0, len(identificationSuffixes)+len(identificationMarkers)+len(loopbackHosts)+2)
+	out := make([]string, 0, len(identificationSuffixes)+len(identificationMarkers)+len(loopbackHosts)+3)
 	out = append(out, identificationSuffixes...)
 	for _, m := range identificationMarkers {
 		out = append(out, "*"+m+"*")
 	}
 	out = append(out, w2Host+" (todo camino salvo el subárbol "+w2SportsPath+", que solo es sede si el trámite declara w2.alicante.es)")
+	out = append(out, bpmHost+" (todo camino salvo "+bpmTramitadorJSP+" con el parámetro h no vacío, que solo es sede si el trámite declara bpm.alicante.es)")
 	out = append(out, "loopback (localhost, 127.0.0.1, ::1) solo con una ruta que nombra AutoFirma (afirma)")
 	return out
 }
@@ -168,8 +180,12 @@ func ForbiddenFieldTerms() []string { return append([]string(nil), forbiddenFiel
 // ClassifyURL decides what a page is for the policy. Anything that is not an
 // identification page or a page of the trámite's sede is outside.
 func ClassifyURL(rawURL string, sedeDomains []string) URLVerdict {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
+	trimmed := strings.TrimSpace(rawURL)
+	u, err := url.Parse(trimmed)
 	if err != nil || u == nil || u.Scheme == "" || u.Hostname() == "" {
+		if isMalformedBPMURL(trimmed) {
+			return URLIdentification
+		}
 		return URLOutside
 	}
 	switch strings.ToLower(u.Scheme) {
@@ -181,7 +197,7 @@ func ClassifyURL(rawURL string, sedeDomains []string) URLVerdict {
 	if host == "" {
 		return URLOutside
 	}
-	if isIdentification(host, u.Path, u.EscapedPath()) {
+	if isIdentification(host, u.Path, u.EscapedPath(), u.RawQuery) {
 		return URLIdentification
 	}
 	if matchesSede(host, sedeDomains) {
@@ -451,7 +467,17 @@ func normalizeHost(host string) string {
 // /ciudadano/deportes-fake/ stay identification. Traversal and encoded
 // segments never enter the sports subtree (JD-A-002): the path is cleaned
 // before the prefix test and any path with dot segments or encoded dots,
-// slashes or backslashes stays identification. The identification markers
+// slashes or backslashes stays identification. Every path of bpm.alicante.es
+// is identification except the observed tramitador page
+// /OAC/TramitadorExt.jsp carrying a non-empty h session parameter (TRAMITA-05,
+// L2/L4): the clean entry URL without h redirects straight to Cl@ve/AutoFirma,
+// so it is identification; with h it falls through to the sede rule (sede
+// only when the trámite declares bpm.alicante.es, outside otherwise). Any
+// other bpm path — the raw and escaped paths must be exactly
+// /OAC/TramitadorExt.jsp, so a trailing or doubled slash, another case or any
+// encoded or backslash variant is another path (JD-A-002) —, a malformed
+// query, dot segments or encoded dots, slashes or backslashes stay
+// identification. The identification markers
 // (eidas, autofirma) apply to the host and to the lowercased path, for every
 // host: "autofirma" in a path is the local signing service even on a loopback
 // or a sede domain that serves it, and also inside the sports subtree. A
@@ -459,8 +485,11 @@ func normalizeHost(host string) string {
 // local signing service, substring "afirma"); a loopback that is not
 // AutoFirma belongs to the sede when the trámite declares it and is outside
 // otherwise (TRAMITA-02, L3).
-func isIdentification(host, rawPath, escapedPath string) bool {
+func isIdentification(host, rawPath, escapedPath, rawQuery string) bool {
 	lp := strings.ToLower(rawPath)
+	if host == bpmHost && !isBPMTramitadorPage(rawPath, escapedPath, rawQuery) {
+		return true
+	}
 	if host == w2Host && !isW2SportsPath(lp, strings.ToLower(escapedPath)) {
 		return true
 	}
@@ -480,6 +509,60 @@ func isIdentification(host, rawPath, escapedPath string) bool {
 		}
 	}
 	return false
+}
+
+// isBPMTramitadorPage reports whether a URL of bpm.alicante.es is the
+// observed authenticated tramitador page: the path exactly
+// /OAC/TramitadorExt.jsp and a query with a non-empty h parameter. The test is
+// strict (JD-A-002): both the raw path and its escaped form must be exactly
+// that path, so a trailing or doubled slash, another case, a backslash, dot
+// segments or any percent-encoded spelling of it are never the tramitador
+// page (path.Clean accepted the first three) and stay identification; a
+// malformed query (an invalid escape or an unescaped semicolon, which
+// url.ParseQuery refuses) is not the page either, so that stays identification
+// too.
+func isBPMTramitadorPage(rawPath, escapedPath, rawQuery string) bool {
+	if rawPath != bpmTramitadorJSP || escapedPath != bpmTramitadorJSP {
+		return false
+	}
+	values, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(values.Get("h")) != ""
+}
+
+// isMalformedBPMURL reports whether a URL that url.Parse refused still names
+// the bpm.alicante.es host with an http(s) scheme: a malformed URL of the
+// tramitador host stays identification instead of falling to outside. Only
+// the bpm host gets this fallback: a malformed URL of w2.alicante.es or of any
+// other host is outside, and the asymmetry is safe on both sides, because
+// outside refuses every read, write, click and capture exactly like
+// identification does (guardURL): no page is touched either way.
+func isMalformedBPMURL(raw string) bool {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	var rest string
+	switch {
+	case strings.HasPrefix(lower, "https://"):
+		rest = lower[len("https://"):]
+	case strings.HasPrefix(lower, "http://"):
+		rest = lower[len("http://"):]
+	default:
+		return false
+	}
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		rest = rest[:i]
+	}
+	if at := strings.LastIndex(rest, "@"); at >= 0 {
+		rest = rest[at+1:]
+	}
+	if rest == "" || strings.HasPrefix(rest, "[") {
+		return false
+	}
+	if i := strings.LastIndex(rest, ":"); i >= 0 {
+		rest = rest[:i]
+	}
+	return normalizeHost(rest) == bpmHost
 }
 
 // isW2SportsPath reports whether a path of w2.alicante.es is the observed

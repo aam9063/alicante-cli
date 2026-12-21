@@ -70,9 +70,10 @@ un punto de conexión. El proveedor browserbase no está disponible todavía
 (es la tarea TRAMITA-06).
 
 El catálogo sirve los trámites recorridos de verdad con el propietario
-identificado (los dos de Deportes: reserva de instalaciones e inscripción
-en actividades); un identificador desconocido responde not_found
-(código 4) con los identificadores disponibles.`
+identificado: los dos de Deportes (reserva de instalaciones e inscripción
+en actividades) y el certificado de empadronamiento del tramitador del
+Ayuntamiento (bpm.alicante.es); un identificador desconocido responde
+not_found (código 4) con los identificadores disponibles.`
 
 // registerDoBody attaches the real body of the `do` row: the --browser flag
 // of the plan, the flags of the six session subcommands (TRAMITA-04) and the
