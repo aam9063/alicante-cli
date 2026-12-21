@@ -14,6 +14,17 @@ tag `v*` en `main` (REL-01).
 
 - (nada todavía)
 
+### Schema
+
+- `schemas/housing_census_step.json` añade `handoff.url`, opcional y nullable
+  (`type: ["string","null"]`, `minLength: 1`), con la URL directa del
+  tramitador de identificación que enlaza la ficha: la persona se identifica
+  con certificado o Cl@ve y sigue por su cuenta, y el programa no lo llama ni
+  rellena el formulario. Las descripciones del esquema dejan de decir que el
+  ítem nunca lleva ese enlace. El cambio es aditivo — los ítems sin `url`
+  siguen validando y los goldens no cambian — así que `schema_version` sigue
+  en `"1"` (VIV-06, P-09).
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
