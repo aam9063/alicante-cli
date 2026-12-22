@@ -12,6 +12,11 @@ tag `v*` en `main` (REL-01).
 
 ### Fixed
 
+- `presupuesto` responde en todos los ejercicios que publica el portal (2016-2026) y
+  no solo en 2025. Lee las distintas redacciones de la fecha de aprobación; cuando la
+  página no la da (2018, 2023 y 2026), `approved_on` va a `null` y la respuesta dice
+  por qué. Los importes por capítulo también salen de los PDF titulados sin tilde o
+  sin «por», y uno escaneado ya no tumba la consulta (TRIB-03).
 - `boletin` ya no falla cuando el rango incluye un día sin BOE (un domingo): ese
   día no aporta anuncios, los demás se conservan y `meta.notice` dice qué días no
   tienen sumario. Un 404 con otra forma sigue siendo `source_changed` (PUB-07).

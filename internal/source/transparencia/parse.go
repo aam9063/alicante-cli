@@ -3,6 +3,7 @@ package transparencia
 import (
 	"fmt"
 	"net/url"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -42,17 +43,19 @@ var anyYearRe = regexp.MustCompile(`\b(20\d{2})\b`)
 var titleDateRe = regexp.MustCompile(`\b(\d{1,2})/(\d{2})/(\d{4})\b`)
 
 // bodyParagraphRe isolates the introduction paragraph of an exercise page.
-var bodyParagraphRe = regexp.MustCompile(`(?s)field-name-body.*?<p>(.*?)</p>`)
+var bodyParagraphRe = regexp.MustCompile(`(?s)field-name-body.*?<p(?:\s[^>]*)?>(.*?)</p>`)
 
-// approvedRe matches the approval sentence the introduction publishes:
-// «fue aprobado definitivamente en la Junta de Gobierno Local de fecha 8 de
-// abril de 2025».
-var approvedRe = regexp.MustCompile(`aprobado[^.]{0,120}?de fecha (\d{1,2}) de (\w+) de (\d{4})`)
+// approvedRe matches the definitive approval the introduction publishes, in
+// the wordings of the exercises 2016-2025: «aprobado definitivamente en la
+// Junta de Gobierno Local de fecha 8 de abril de 2025», «… en sesión plenaria
+// el día 25 de marzo de 2021», «… Junta de Gobierno local el 14 de febrero de
+// 2024». An initial approval is never read as the definitive one.
+var approvedRe = regexp.MustCompile(`aprobado definitivamente[^.]{0,160}?\b(?:de fecha|el día|el) (\d{1,2}) de (\p{L}+) de (\d{4})`)
 
-// bopRe matches the publication sentence the introduction publishes:
-// «publicado en el Boletín Oficial de la Provincia de Alicante el 9 de abril
-// de 2025».
-var bopRe = regexp.MustCompile(`publicado en el Boletín Oficial de la Provincia de Alicante el (\d{1,2}) de (\w+) de (\d{4})`)
+// bopRe matches the publication the introduction publishes: «publicado en el
+// Boletín Oficial de la Provincia de Alicante el 9 de abril de 2025», «…
+// Provincia, con fecha 26 de marzo de 2021».
+var bopRe = regexp.MustCompile(`(?i)publicado en el Bolet[ií]n Oficial de la Provincia(?: de Alicante)?[\s,]*(?:el|con fecha) (\d{1,2}) de (\p{L}+) de (\d{4})`)
 
 // updatedRe matches the «Última actualización» stamp the page publishes for
 // itself in its classification footer; it runs on the raw HTML, before any
@@ -65,6 +68,14 @@ var docsViewRe = regexp.MustCompile(`view-documentos-relacionados`)
 
 // organismHeadingRe isolates one section heading of the documentation block.
 var organismHeadingRe = regexp.MustCompile(`(?s)<h2[^>]*>(.*?)</h2>`)
+
+// anyHeadingRe matches a heading of any level: a block that has one, but not
+// where the sections go, changed shape.
+var anyHeadingRe = regexp.MustCompile(`<h[1-6]\b`)
+
+// publicationRe marks where the introduction starts to talk about the
+// publication of the budget.
+var publicationRe = regexp.MustCompile(`(?i)\bpublic|bolet[ií]n`)
 
 // docLinkRe isolates one document link of a views-row.
 var docLinkRe = regexp.MustCompile(`(?s)<a href="([^"]+)"[^>]*>(.*?)</a>`)
@@ -171,9 +182,18 @@ func parseExercisePage(body []byte, pageURL string, year int) ([]Document, *time
 	if end := strings.Index(block, "</fieldset>"); end >= 0 {
 		block = block[:end]
 	}
+	approved, bop, err := parseIntro(html)
+	if err != nil {
+		return nil, nil, err
+	}
 	organisms := organismHeadingRe.FindAllStringIndex(block, -1)
 	if len(organisms) == 0 {
-		return nil, nil, changed("el bloque de documentación del ejercicio ya no lleva secciones con organismo")
+		if approved != nil || anyHeadingRe.MatchString(block) {
+			return nil, nil, changed("el bloque de documentación del ejercicio ya no lleva secciones con organismo")
+		}
+		// The prórroga of 2023 and the 2018 page publish their documents
+		// without sections: they carry no organism, never an invented one.
+		organisms = [][]int{{0, 0}}
 	}
 	docs := make([]Document, 0, 8)
 	for i, org := range organisms {
@@ -203,13 +223,10 @@ func parseExercisePage(body []byte, pageURL string, year int) ([]Document, *time
 			docs = append(docs, d)
 		}
 	}
+	separateIDs(docs)
 	// The municipal dates the introduction publishes travel on the documents
 	// of the section whose heading names the Ayuntamiento: the organism
 	// budgets are approved apart, and this page publishes no date for them.
-	approved, bop, err := parseIntro(html)
-	if err != nil {
-		return nil, nil, err
-	}
 	for i := range docs {
 		if strings.Contains(strings.ToLower(docs[i].Organism), "ayuntamiento") {
 			docs[i].ApprovedOn = approved
@@ -224,34 +241,53 @@ func parseExercisePage(body []byte, pageURL string, year int) ([]Document, *time
 	return docs, updated, nil
 }
 
+// separateIDs tells apart the documents a page publishes with the same
+// section and title (2022 links two «Ingresos resumen por capítulos» of the
+// same organism): each one adds the name of its own file, never its position.
+func separateIDs(docs []Document) {
+	count := make(map[string]int, len(docs))
+	for _, d := range docs {
+		count[d.ID]++
+	}
+	for i := range docs {
+		if count[docs[i].ID] > 1 {
+			docs[i].ID += "-" + slug(path.Base(docs[i].URL))
+		}
+	}
+}
+
 // parseIntro reads the two dates the introduction paragraph of an exercise
-// page publishes: the approval date and the BOP publication date. A page
-// without the paragraph, or with a sentence the parser cannot read, stops
-// the parse (P-04: nothing is guessed in).
+// page publishes: the definitive approval and the BOP publication. Each one
+// is nil when the paragraph does not give it in a wording the parser reads
+// (P-04: nothing is guessed in); the answer says so in its notice. A page
+// without the paragraph changed shape.
 func parseIntro(html string) (*model.Date, *model.Date, error) {
 	m := bodyParagraphRe.FindStringSubmatch(html)
 	if m == nil {
-		return nil, nil, changed("la página del ejercicio ya no lleva su párrafo de introducción con la fecha de aprobación")
+		return nil, nil, changed("la página del ejercicio ya no lleva su párrafo de introducción")
 	}
 	intro := cleanText(m[1])
-	var approved, bop *model.Date
-	if am := approvedRe.FindStringSubmatch(intro); am != nil {
-		d, err := spanishDate(am[3], am[2], am[1])
-		if err != nil {
-			return nil, nil, changed("la fecha de aprobación del ejercicio ya no es legible: «" + truncate(am[0], 120) + "»")
-		}
-		approved = &d
-	} else {
-		return nil, nil, changed("la página del ejercicio ya no publica la fecha de aprobación con la forma capturada")
+	// The approval comes before the publication in every wording: cutting
+	// there keeps a sentence without approval date from lending the BOP one.
+	approval := intro
+	if loc := publicationRe.FindStringIndex(intro); loc != nil {
+		approval = intro[:loc[0]]
 	}
-	if bm := bopRe.FindStringSubmatch(intro); bm != nil {
-		d, err := spanishDate(bm[3], bm[2], bm[1])
-		if err != nil {
-			return nil, nil, changed("la fecha de publicación en el BOP del ejercicio ya no es legible: «" + truncate(bm[0], 120) + "»")
-		}
-		bop = &d
+	return dateIn(approvedRe, approval), dateIn(bopRe, intro), nil
+}
+
+// dateIn reads the date a sentence names, nil when the sentence is not there
+// or its date is not legible.
+func dateIn(re *regexp.Regexp, text string) *model.Date {
+	m := re.FindStringSubmatch(text)
+	if m == nil {
+		return nil
 	}
-	return approved, bop, nil
+	d, err := spanishDate(m[3], m[2], m[1])
+	if err != nil {
+		return nil
+	}
+	return &d
 }
 
 // kindOf names what the documentation page publishes a document as: the

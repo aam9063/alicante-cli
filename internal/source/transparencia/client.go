@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -152,6 +153,11 @@ type Budget struct {
 	// empty when every summary read. The documents of the exercise serve
 	// anyway: one part that cannot be read does not sink the answer.
 	ChapterNotes []string
+	// ExerciseNote says what the approval dates of the exercise cannot: that
+	// the portal publishes a prórroga, only the initial approval, or no
+	// definitive approval date the parser reads. Empty when the date is
+	// served.
+	ExerciseNote string
 }
 
 // Client fetches and parses the portal pages and the chapter-summary PDFs.
@@ -226,7 +232,8 @@ func (c *Client) Fetch(ctx context.Context, q Query) (Budget, error) {
 	if q.Year > 0 && !listing.hasYear(year) {
 		return out, nil
 	}
-	exercise, err := c.fetchExercise(ctx, listing.exerciseURL(year), year, q)
+	row := listing.exerciseRow(year)
+	exercise, err := c.fetchExercise(ctx, row.URL, year, q)
 	if err != nil {
 		return Budget{}, err
 	}
@@ -237,6 +244,7 @@ func (c *Client) Fetch(ctx context.Context, q Query) (Budget, error) {
 	out.Items = append(exercise.Items, mods.Items...)
 	out.UpdatedAt = exercise.UpdatedAt
 	out.ChapterNotes = exercise.ChapterNotes
+	out.ExerciseNote = exerciseNote(row, exercise.Items)
 	// The freshness of the answer is the most recent of the fetches that
 	// contributed: the documents come from the exercise page and the
 	// modifications listing, not from the listing that named the exercise.
@@ -288,12 +296,31 @@ func (l listing) hasYear(year int) bool {
 	return false
 }
 
-// exerciseURL picks the documentation page of one exercise among the rows
+// exerciseNote phrases what the answer has to say about the approval of the
+// exercise, from the title of its row in the listing and the dates its page
+// gave.
+func exerciseNote(row listingEntry, docs []Document) string {
+	folded := slug(row.Title)
+	switch {
+	case strings.Contains(folded, "prorroga"):
+		return fmt.Sprintf("El portal publica el ejercicio %d como prórroga del presupuesto anterior («%s»), sin fecha de aprobación propia.", row.ExerciseYear, row.Title)
+	case strings.Contains(folded, "aprobacion-inicial"):
+		return fmt.Sprintf("El portal solo publica la aprobación inicial del ejercicio %d: todavía no es el presupuesto definitivo.", row.ExerciseYear)
+	}
+	for _, d := range docs {
+		if d.ApprovedOn != nil {
+			return ""
+		}
+	}
+	return fmt.Sprintf("La página del ejercicio %d no da una fecha de aprobación definitiva que se pueda leer, así que no se sirve ninguna: consúltala en %s.", row.ExerciseYear, row.URL)
+}
+
+// exerciseRow picks the documentation page of one exercise among the rows
 // that name it: the reusable-format rows lose against a document row, and
 // among the remaining ones the definitive approval wins over the initial
 // one, because it is the budget that stands. Everything the rule reads is
 // text the page publishes.
-func (l listing) exerciseURL(year int) string {
+func (l listing) exerciseRow(year int) listingEntry {
 	var candidates []listingEntry
 	for _, e := range l.Entries {
 		if e.ExerciseYear == year {
@@ -301,7 +328,7 @@ func (l listing) exerciseURL(year int) string {
 		}
 	}
 	if len(candidates) == 0 {
-		return ""
+		return listingEntry{}
 	}
 	var docs []listingEntry
 	for _, e := range candidates {
@@ -314,15 +341,15 @@ func (l listing) exerciseURL(year int) string {
 	}
 	for _, e := range docs {
 		if strings.Contains(e.Title, "(Aprobación Definitiva)") {
-			return e.URL
+			return e
 		}
 	}
 	for _, e := range docs {
 		if !strings.Contains(e.Title, "(Aprobación Inicial)") {
-			return e.URL
+			return e
 		}
 	}
-	return docs[0].URL
+	return docs[0]
 }
 
 // fetchListing reads the budget listing and parses it: one request per
@@ -399,30 +426,37 @@ func isChapterSummary(d *Document) bool {
 	if !strings.Contains(strings.ToLower(d.Organism), "ayuntamiento") {
 		return false
 	}
-	return chapterSide(strings.ToLower(d.Title)) != ""
+	return chapterSide(d.Title) != ""
 }
+
+// chapterSummaryRe matches the titles of a chapter summary, folded: «resumen
+// por capítulos», with or without accent, and the «resumen capítulos» of 2024.
+var chapterSummaryRe = regexp.MustCompile(`resumen-(?:por-)?capitulos?\b`)
 
 // chapterSide names the budget side a document title publishes: ingresos or
 // gastos. Empty means the title names no side.
-func chapterSide(lowerTitle string) string {
-	if strings.Contains(lowerTitle, "ingresos") && strings.Contains(lowerTitle, "resumen por capítulos") {
+func chapterSide(title string) string {
+	folded := slug(title)
+	if !chapterSummaryRe.MatchString(folded) {
+		return ""
+	}
+	if strings.Contains(folded, "ingresos") {
 		return SideIngresos
 	}
-	if strings.Contains(lowerTitle, "gastos") && strings.Contains(lowerTitle, "resumen por capítulos") {
+	if strings.Contains(folded, "gastos") {
 		return SideGastos
 	}
 	return ""
 }
 
 // fillChapters downloads one chapter-summary PDF and fills the document
-// with the chapters and the total the PDF publishes. A PDF the extraction
-// cannot read, one without a text layer, or one whose identity no longer
-// matches the exercise page stops with source_changed, never with invented
-// amounts. A PDF whose identity checks pass but whose rows the local engine
-// cannot separate is the engine's layout, not a changed shape: the document
-// stays a link without amounts and the returned note carries the reason, so
-// the answer degrades instead of sinking (one part that cannot be read does
-// not sink the answer).
+// with the chapters and the total the PDF publishes. A file that is not a
+// PDF, or one whose identity contradicts the exercise page, stops with
+// source_changed, never with invented amounts. A scanned PDF, an illegible
+// exercise header or rows the local engine cannot separate are not a changed
+// shape: the document stays a link without amounts and the returned note
+// carries the reason (one part that cannot be read does not sink the
+// answer).
 func (c *Client) fillChapters(ctx context.Context, d *Document, year int, q Query) (string, error) {
 	res, err := c.fetch(ctx, d.URL, q)
 	if err != nil {
@@ -431,7 +465,7 @@ func (c *Client) fillChapters(ctx context.Context, d *Document, year int, q Quer
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return "", changed(fmt.Sprintf("HTTP %d en el PDF de resumen por capítulos %s", res.StatusCode, d.URL))
 	}
-	chapters, total, err := parseChapterPDF(res.Body, chapterSide(strings.ToLower(d.Title)), year)
+	chapters, total, err := parseChapterPDF(res.Body, chapterSide(d.Title), year)
 	if err != nil {
 		var u *chapterUnreadable
 		if errors.As(err, &u) {

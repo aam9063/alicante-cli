@@ -209,11 +209,14 @@ func TestBudgetNoticeWhenChaptersAreUnreadable(t *testing.T) {
 		if res.Meta.Notice == nil {
 			t.Fatal("the answer carries no notice")
 		}
-		if !strings.Contains(*res.Meta.Notice, "Los importes por capítulo no se han podido leer en esta máquina") {
+		if !strings.Contains(*res.Meta.Notice, "No se han podido leer todos los importes por capítulo") {
 			t.Errorf("the notice does not say the chapter amounts could not be read: %q", *res.Meta.Notice)
 		}
 		if !strings.Contains(*res.Meta.Notice, "motor de extracción local (go) no separa sus filas de capítulo") {
 			t.Errorf("the notice does not carry the reason: %q", *res.Meta.Notice)
+		}
+		if !strings.Contains(res.Note, "motor de extracción local (go) no separa sus filas de capítulo") {
+			t.Errorf("the readable note does not carry the reason: %q", res.Note)
 		}
 		if !strings.Contains(*res.Meta.Notice, "No se calcula nada") {
 			t.Errorf("the degraded notice drops the no-computation rule: %q", *res.Meta.Notice)
@@ -233,6 +236,31 @@ func TestBudgetNoticeWhenChaptersAreUnreadable(t *testing.T) {
 	first := res.Items[0]
 	if first.Currency != nil || first.Chapters != nil || first.Total != nil {
 		t.Errorf("the degraded answer carries amounts it did not read: %+v", first)
+	}
+}
+
+// TestBudgetNoticeOfAnExerciseWithoutAmounts: the note of the exercise goes
+// into the notice, and an exercise that links no chapter summary never claims
+// to serve amounts (TRIB-03).
+func TestBudgetNoticeOfAnExerciseWithoutAmounts(t *testing.T) {
+	stub := &stubBudget{answer: transparencia.Budget{
+		Year:         2023,
+		Items:        []transparencia.Document{{ID: "x", Kind: transparencia.KindPresupuesto, Year: 2023, Title: "Decreto", URL: "https://x"}},
+		ExerciseNote: "El portal publica el ejercicio 2023 como prórroga.",
+	}}
+	res, err := New("0.0-test", WithBudgetSource(stub), WithClock(fixedClock())).Budget(context.Background(), BudgetQuery{Year: 2023})
+	if err != nil {
+		t.Fatalf("Budget: %v", err)
+	}
+	if res.Items[0].ApprovedOn != nil || res.Items[0].PublishedOn != nil || res.Items[0].Organism != "" {
+		t.Errorf("the item carries what the portal does not publish: %+v", res.Items[0])
+	}
+	notice := *res.Meta.Notice
+	if !strings.HasPrefix(notice, "El portal publica el ejercicio 2023 como prórroga. ") || !strings.Contains(notice, "la respuesta no lleva importes") {
+		t.Errorf("notice = %q", notice)
+	}
+	if strings.Contains(notice, "son los que publican los PDF") {
+		t.Errorf("the notice claims amounts the answer does not carry: %q", notice)
 	}
 }
 
