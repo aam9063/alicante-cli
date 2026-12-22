@@ -11,10 +11,12 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -446,17 +448,202 @@ func TestTramitarStartUnknownTramiteListsNothing(t *testing.T) {
 	}
 }
 
-// TestTramitarStartRejectsBrowserbase: the provider is known but arrives
-// with TRAMITA-06; it is browser_unavailable (6) and no session is created.
+// TestTramitarStartRejectsBrowserbase: browserbase is accepted as a name but
+// no remote browser or autonomous trámite is offered: browser_unavailable
+// (6) with a message that says the truth (local or cdp opens the start URL
+// in the person's browser, or the handoff), with no TRAMITA-06 promise and
+// no session created.
 func TestTramitarStartRejectsBrowserbase(t *testing.T) {
 	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
 	_, err := f.app.TramitarStart(context.Background(), TramitarStartQuery{ID: "tramen-de-prueba", Provider: "browserbase"})
 	e := typedOf(t, err, errs.TypeBrowserUnavailable, 6)
-	if !strings.Contains(e.Message, "TRAMITA-06") {
-		t.Errorf("the message does not name TRAMITA-06: %q", e.Message)
+	lower := strings.ToLower(e.Message)
+	for _, banned := range []string{"tramita-06", "todavía", "pendiente"} {
+		if strings.Contains(lower, banned) {
+			t.Errorf("the message still promises a pending task (%q): %q", banned, e.Message)
+		}
+	}
+	for _, want := range []string{"no se ofrece", "navegador remoto", "local", "cdp", "handoff"} {
+		if !strings.Contains(lower, want) {
+			t.Errorf("the message %q does not say %q", e.Message, want)
+		}
 	}
 	if entries, _ := os.ReadDir(f.dir); len(entries) != 0 {
 		t.Errorf("a rejected provider left %d entries behind", len(entries))
+	}
+}
+
+// TestTramitarSessionsCleanRemovesTheWholeRoot: the clean deletes the whole
+// sessions root (ficha, conexión, perfil and capturas) and answers how many
+// session directories it removed, stopping the local browser best-effort.
+func TestTramitarSessionsCleanRemovesTheWholeRoot(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	f.driver.url = "https://sede.ejemplo.es/tramite"
+	f.start(t)
+	f.start(t)
+	removed, err := f.app.TramitarSessionsClean()
+	if err != nil {
+		t.Fatalf("TramitarSessionsClean: %v", err)
+	}
+	if removed != 2 {
+		t.Errorf("removed = %d, want 2", removed)
+	}
+	if _, err := os.Stat(f.dir); !os.IsNotExist(err) {
+		t.Errorf("the sessions root still exists after clean: %v", err)
+	}
+	if !f.driver.terminated {
+		t.Error("the local browser of the sessions was not stopped")
+	}
+}
+
+// TestTramitarSessionsCleanWithAnAbsentRootIsFine: no sesiones root is not
+// an error: there is nothing to remove.
+func TestTramitarSessionsCleanWithAnAbsentRootIsFine(t *testing.T) {
+	a := New("0.1.0-test", WithTramitarSessionsDir(filepath.Join(t.TempDir(), "no-existe")))
+	removed, err := a.TramitarSessionsClean()
+	if err != nil {
+		t.Fatalf("TramitarSessionsClean: %v", err)
+	}
+	if removed != 0 {
+		t.Errorf("removed = %d, want 0", removed)
+	}
+}
+
+// TestTramitarSessionsCleanIgnoresAGoneBrowser: a browser that no longer
+// answers never fails the clean; the session directory is deleted anyway.
+func TestTramitarSessionsCleanIgnoresAGoneBrowser(t *testing.T) {
+	f := newTramitarSessionsFixture(t, "https://sede.ejemplo.es/tramite")
+	f.driver.url = "https://sede.ejemplo.es/tramite"
+	f.start(t)
+	f.app.tramitarOpen = func(TramitarDriverOptions) (TramitarDriver, error) {
+		return nil, errs.New(errs.TypeBrowserUnavailable, "el navegador ya no está")
+	}
+	removed, err := f.app.TramitarSessionsClean()
+	if err != nil {
+		t.Fatalf("TramitarSessionsClean: %v", err)
+	}
+	if removed != 1 {
+		t.Errorf("removed = %d, want 1", removed)
+	}
+	if _, err := os.Stat(f.dir); !os.IsNotExist(err) {
+		t.Errorf("the sessions root still exists after clean: %v", err)
+	}
+}
+
+// stallTCPListener opens a loopback port that accepts connections and never
+// answers them: a DevTools endpoint that is up but does not speak, without
+// any network beyond this machine (JD-A-002).
+func stallTCPListener(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listening on the loopback: %v", err)
+	}
+	var mu sync.Mutex
+	var conns []net.Conn
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			conns = append(conns, conn)
+			mu.Unlock()
+		}
+	}()
+	t.Cleanup(func() {
+		_ = ln.Close()
+		mu.Lock()
+		defer mu.Unlock()
+		for _, conn := range conns {
+			_ = conn.Close()
+		}
+	})
+	return ln.Addr().String()
+}
+
+// placeStalledCDPSession lays out one session whose record and 0600
+// connection file name the given cdp endpoint: the real browser.Open path is
+// taken, never the injected fake.
+func placeStalledCDPSession(t *testing.T, root, ws string) string {
+	t.Helper()
+	id := strings.Repeat("a", 32)
+	dir := filepath.Join(root, id)
+	if err := os.MkdirAll(filepath.Join(dir, "perfil"), 0o700); err != nil {
+		t.Fatalf("creating the profile dir: %v", err)
+	}
+	record := `{"id":"` + id + `","tramite_id":"empadronamiento","tramite_name":"Certificado de empadronamiento","provider":"cdp","created_at":"2026-12-21T10:00:00Z","expires_at":"2026-12-21T10:20:00Z","ttl_minutes":5,"phase":"form","sede_domains":["sede.ejemplo.es"]}`
+	if err := os.WriteFile(filepath.Join(dir, "sesion.json"), []byte(record), 0o600); err != nil {
+		t.Fatalf("writing the record: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "conexion"), []byte(ws+"\n"), 0o600); err != nil {
+		t.Fatalf("writing the connection file: %v", err)
+	}
+	return dir
+}
+
+// TestTramitarSessionsCleanDoesNotWaitForTheSessionTTL pins JD-A-002: the
+// best-effort browser stop of the clean is bounded by the short cleanup
+// timeout, so a stored cdp session whose ALICANTE_BROWSER_CDP points to an
+// endpoint that does not answer does not hold the clean for the record TTL
+// (5 minutes here). Loopback only: nothing leaves the machine.
+func TestTramitarSessionsCleanDoesNotWaitForTheSessionTTL(t *testing.T) {
+	ws := "ws://" + stallTCPListener(t) + "/devtools/browser/hang"
+	t.Setenv("ALICANTE_BROWSER_CDP", ws)
+	root := t.TempDir()
+	dir := placeStalledCDPSession(t, root, ws)
+	a := New("0.1.0-test", WithTramitarSessionsDir(root))
+	start := time.Now()
+	removed, err := a.TramitarSessionsClean()
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("TramitarSessionsClean: %v", err)
+	}
+	if removed != 1 {
+		t.Errorf("removed = %d, want 1", removed)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("the session directory survived the clean: %v", err)
+	}
+	if elapsed > 6*time.Second {
+		t.Fatalf("the clean waited %v for an endpoint that does not answer: the browser stop must be bounded by the short cleanup timeout, not by the record TTL", elapsed)
+	}
+}
+
+// TestTramitarSessionsCleanRefusesASymlinkedRoot pins JD-A-003: a sesiones
+// root that is a symlink is refused by the clean, never followed, so the
+// contents of its target are not touched.
+func TestTramitarSessionsCleanRefusesASymlinkedRoot(t *testing.T) {
+	target := t.TempDir()
+	targetSession := filepath.Join(target, strings.Repeat("b", 32))
+	if err := os.MkdirAll(filepath.Join(targetSession, "perfil"), 0o700); err != nil {
+		t.Fatalf("creating the target session: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(targetSession, "sesion.json"), []byte(`{"id":"`+strings.Repeat("b", 32)+`"}`), 0o600); err != nil {
+		t.Fatalf("writing the target record: %v", err)
+	}
+	root := filepath.Join(t.TempDir(), "sesiones")
+	if err := os.Symlink(target, root); err != nil {
+		t.Skipf("symlinks are not available here: %v", err)
+	}
+	a := New("0.1.0-test", WithTramitarSessionsDir(root))
+	removed, err := a.TramitarSessionsClean()
+	if err == nil {
+		t.Fatal("TramitarSessionsClean followed a symlinked sessions root")
+	}
+	e := typedOf(t, err, errs.TypeInternal, 1)
+	if !strings.Contains(strings.ToLower(e.Message), "enlace simbólico") {
+		t.Errorf("the refusal does not name the symlink: %q", e.Message)
+	}
+	if removed != 0 {
+		t.Errorf("removed = %d, want 0", removed)
+	}
+	if entries, err := os.ReadDir(target); err != nil || len(entries) != 1 {
+		t.Errorf("the clean touched the target of the symlink: %d entries, err %v", len(entries), err)
+	}
+	if _, err := os.Stat(targetSession); err != nil {
+		t.Errorf("the target session was deleted through the symlink: %v", err)
 	}
 }
 

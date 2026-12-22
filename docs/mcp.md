@@ -222,7 +222,7 @@ De `internal/mcp/server.go`: nombre e identidad de la implementación con `Title
 
 ## 8. Pendientes declarados
 
-- El proveedor de navegador `browserbase` de `tramitar_start` **no está disponible todavía** (TRAMITA-06): responde `browser_unavailable` y remite a `local`, `cdp` con `ALICANTE_BROWSER_CDP`, o el handoff.
+- El proveedor de navegador `browserbase` de `tramitar_start` está **fuera de alcance por decisión del dueño** (2026-12-21): no hay navegador remoto ni trámite autónomo. El enum de `provider` lo sigue aceptando, y responde `browser_unavailable` (código 6) con un mensaje honesto que remite a `local`, `cdp` con `ALICANTE_BROWSER_CDP` (el CLI abre la URL de inicio en el navegador de la persona para que se identifique con Cl@ve o certificado y siga ella) o al handoff. Sin cambio de esquema. `--allow-tramitar` sigue solo como flag de `mcp`, como está declarado.
 - Los comandos de la CLI sin cuerpo todavía (`parking` de MOV-03, `book` de DEP-08 y `school` de DEP-05) no tienen herramienta MCP: están en la lista de excepciones documentada del test de paridad y saldrán de ella cuando su tarea implemente el comando y su herramienta.
 - `transit_arrivals` de la lista histórica de §9 es `bus_arrivals` en el registro real (MOV-01).
 - El bullet de `docs/ARRANQUE.md` §9/D-05 que decía que `appointments_book` y `appointments_cancel` no existen en MCP queda **sustituido por la decisión del dueño del 2026-12-18** (ADR 0023 y Log de MCP-05) sin editar `docs/ARRANQUE.md`.

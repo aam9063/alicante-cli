@@ -23,6 +23,22 @@ tag `v*` en `main` (REL-01).
   enlace del tramitador en la ficha sigue siendo `source_changed` (código 7)
   (VIV-06).
 
+### Changed
+
+- `doctor --clean` (TRAMITA-09): borra entera la raíz `sesiones/` de tramitar
+  (ficha, fichero 0600 de conexión, perfil y capturas de todas las sesiones)
+  con cierre best-effort del navegador de cada sesión, sin tocar la
+  configuración, la caché ni la base local; `doctor` añade la comprobación
+  `tramitar-sessions` con el recuento de sesiones y la pista honesta
+  `alicante doctor --clean`. Sin cambio en `schemas/doctor.json`.
+- El proveedor `browserbase` de tramitar es **no-go por decisión del dueño**
+  (TRAMITA-06): se sigue aceptando el nombre, pero responde
+  `browser_unavailable` (código 6) con un mensaje honesto (no se ofrece
+  navegador remoto ni se tramita por ti: `local` o `cdp` abren la URL de
+  inicio en tu navegador para que te identifiques con Cl@ve o certificado y
+  sigas tú, o se usa el handoff) y deja de prometer una tarea pendiente. Sin
+  cambio de esquema.
+
 ### Schema
 
 - `schemas/housing_census_step.json` añade `handoff.url`, opcional y nullable

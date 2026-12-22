@@ -140,7 +140,7 @@ func toolTramitarStart(a *app.App) Tool {
 		Description: "Abre una sesión de tramitar en el navegador del CLI para un trámite del catálogo y responde el identificador con el que siguen tramitar_status, tramitar_fill, tramitar_shot y tramitar_click. La persona se identifica y firma en la ventana, no el agente; la URL de conexión del navegador nunca sale en la respuesta.",
 		InputSchema: objectSchema([]string{"id"}, map[string]prop{
 			"id":          stringProp("el identificador del trámite (sale de procedures_search o de `procedures do list` de la CLI)"),
-			"provider":    enumProp("el proveedor del navegador: local (un Chrome que abre el CLI), cdp (un navegador ya abierto, con su endpoint en ALICANTE_BROWSER_CDP) o browserbase (remoto; sin proveedor configurado responde browser_unavailable)", "local", "cdp", "browserbase"),
+			"provider":    enumProp("el proveedor del navegador: local (un Chrome que abre el CLI), cdp (un navegador ya abierto, con su endpoint en ALICANTE_BROWSER_CDP) o browserbase (se acepta pero no se ofrece navegador remoto ni se tramita por ti: responde browser_unavailable (6) y remite a local, cdp o el handoff)", "local", "cdp", "browserbase"),
 			"ttl_minutes": intProp("la caducidad de la sesión en minutos, de 5 a 60 (20 por defecto)"),
 		}),
 		Mutating: true,
