@@ -51,7 +51,7 @@ browser-e2e:
 
 ## preview: render the TUI frames to stdout, without a terminal
 preview:
-	NO_COLOR=1 ALICANTE_FIXTURES=1 go run ./tools/tuipreview
+	NO_COLOR=1 go run ./tools/tuipreview
 
 ## preview-color: write the screens with their exact colour, and the banner as a PNG
 preview-color:

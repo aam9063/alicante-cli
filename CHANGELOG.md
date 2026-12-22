@@ -10,6 +10,16 @@ tag `v*` en `main` (REL-01).
 
 ## [Unreleased]
 
+### Changed
+
+- `--lang` con un idioma desconocido sale con código 2, y `--lang va` avisa por stderr de
+  que la salida aún no está traducida (CORE-05).
+- `schema` sin nombre lista los esquemas disponibles, y `boletin bop` sin resultados dice
+  «en las referencias» (CORE-05).
+- El aviso de los perfiles de cita dice cómo se borran; citaba un comando que no existe. El
+  README corrige los códigos de salida y ya no documenta `ALICANTE_FIXTURES`, que nunca
+  hizo nada (CORE-05).
+
 ### Fixed
 
 - `presupuesto` responde en todos los ejercicios que publica el portal (2016-2026) y

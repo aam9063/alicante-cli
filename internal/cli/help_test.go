@@ -295,6 +295,56 @@ func TestCommonFlagsRegistered(t *testing.T) {
 	}
 }
 
+// TestLangRefusesAnUnknownLanguage: a language the CLI does not know is a
+// usage error in every command, before any request (CORE-05).
+func TestLangRefusesAnUnknownLanguage(t *testing.T) {
+	for _, args := range [][]string{{"schema", "beach", "--lang", "xx"}, {"--lang", "xx"}, {"plazo", "--from", "2026-12-22", "--days", "3", "--lang", ""}} {
+		stdout, stderr, code := runMain(args...)
+		if code != 2 || stdout != "" {
+			t.Errorf("%v: exit %d, stdout %q, want 2 and nothing", args, code, stdout)
+		}
+		if !strings.Contains(stderr, "Los valores de --lang son es y va") {
+			t.Errorf("%v: stderr %q does not name the valid values", args, stderr)
+		}
+	}
+}
+
+// TestLangRefusalUsesTheErrorEnvelope: with --json the refusal is the error
+// envelope of the contract.
+func TestLangRefusalUsesTheErrorEnvelope(t *testing.T) {
+	stdout, _, code := runMain("schema", "beach", "--lang", "xx", "--json")
+	var envelope struct {
+		Error struct {
+			Type     string `json:"type"`
+			ExitCode int    `json:"exit_code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout %q is not a JSON envelope: %v", stdout, err)
+	}
+	if code != 2 || envelope.Error.Type != string(errs.TypeUsage) || envelope.Error.ExitCode != 2 {
+		t.Errorf("exit %d, envelope %+v, want usage and 2", code, envelope.Error)
+	}
+}
+
+// TestLangValencianWarnsAndAnswersInSpanish: --lang va keeps the same output
+// and says on stderr that it is not translated yet; es and no flag say nothing.
+func TestLangValencianWarnsAndAnswersInSpanish(t *testing.T) {
+	plain, _, _ := runMain("schema", "beach")
+	stdout, stderr, code := runMain("schema", "beach", "--lang", "va")
+	if code != 0 || stdout != plain {
+		t.Errorf("--lang va: exit %d, or a different document", code)
+	}
+	if !strings.Contains(stderr, "todavía no está traducida al valenciano") {
+		t.Errorf("--lang va: stderr %q does not warn", stderr)
+	}
+	for _, args := range [][]string{{"schema", "beach", "--lang", "es"}, {"schema", "beach", "--lang", "va", "--quiet"}} {
+		if _, stderr, code := runMain(args...); code != 0 || stderr != "" {
+			t.Errorf("%v: exit %d, stderr %q, want 0 and nothing", args, code, stderr)
+		}
+	}
+}
+
 // runRoot executes a tree that the test assembled itself, capturing both
 // streams the way Main runs the shipped tree. It exists to simulate what a
 // later wave does to a row (a row-level flag, a real body, subcommands)
