@@ -6,6 +6,8 @@ El Ayuntamiento de Alicante desde la terminal y desde cualquier agente: **CLI**
 con TUI, salida legible y contrato `--json`/`--jsonl`, y **servidor MCP**
 (stdio y HTTP) para conectar la misma información a un agente.
 
+**Web del proyecto:** [alicante-cli.vercel.app](https://alicante-cli.vercel.app)
+
 Reúne lo que el Ayuntamiento de Alicante publica o deja consultar sin
 identificarse — cita previa, trámites, normativa, edictos, boletines,
 oposiciones, plenos, contratos, subvenciones, tributos, vivienda, deportes,
