@@ -8,7 +8,7 @@
   "required": ["id", "kind", "year", "organism", "title", "url", "approved_on", "published_on", "currency", "chapters", "total"],
   "properties": {
     "id": {
-      "description": "Derived from the year, the section heading and the title the portal publishes, never from a row position.",
+      "description": "Derived from the year, the section heading and the title the portal publishes, plus the file name when two documents of a section share the title; never from a row position.",
       "type": "string",
       "minLength": 1
     },
@@ -24,7 +24,7 @@
       "maximum": 2999
     },
     "organism": {
-      "description": "The section heading of the documentation page; empty on modification documents.",
+      "description": "The section heading of the documentation page; empty on modification documents and on the exercises whose page has no sections (2018 and 2023).",
       "type": "string"
     },
     "title": {
@@ -38,7 +38,7 @@
       "minLength": 1
     },
     "approved_on": {
-      "description": "The approval date the exercise page publishes in its introduction; only the documents of the municipal section carry it.",
+      "description": "The definitive approval date the exercise page publishes in its introduction; only the documents of the municipal section carry it, and it is null when the page gives none.",
       "type": ["string", "null"],
       "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
     },

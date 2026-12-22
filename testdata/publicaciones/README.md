@@ -55,6 +55,8 @@ Capturas de solo lectura de los hosts de publicaciones oficiales, hechas para
 | `sumario20261014.json` (+`.headers`) | Sumario del 14-10-2026 (BOE nº **255**) recortado y **aplanado** — NO es la forma de la API: `diario` como objeto, `resumen_secciones[]` computado y el bloque de `ADMINISTRACIÓN LOCAL` bajo `departamento_extraido` con `item[]` normalizado. La forma real está en `sumario20261014.raw.json` |
 | `sumario20261014.raw.json` (+`.headers`) | **Respuesta entera sin retocar** (388.516 B, ronda de corrección) de `sumario/20261014`: `data.sumario → diario[0] → seccion[] → departamento[] → epigrafe[] → item`, diario nº 255 (`BOE-S-2026-255`), y la trampa de `item` como objeto (un solo documento) o array (varios) |
 | `sumario20261014.xml` (+`.headers`) | La misma petición con `Accept: application/xml` (ronda de corrección): **200**, `application/xml`, 219.937 B; recortada tras el ítem `BOE-A-2026-21368` con nota de recorte al final |
+| `sumario20261220.404.xml` (+`.headers`) | Respuesta entera del 22-12-2026 a `sumario/20261220`, un domingo sin BOE: **404**, `application/xml`, «La información solicitada no existe» (PUB-07) |
+| `operacion-inexistente.404.xml` (+`.headers`) | Respuesta entera del 22-12-2026 a una operación que no existe (`sumarioX/20261220`): **404** con la misma forma y otro texto (PUB-07) |
 | `departamentos.json` (+`.headers`) | Tabla auxiliar de departamentos: taxonomía genérica, sin municipios y sin DIR3 |
 | `aviso_legal.txt` (+`.headers`) | Aviso legal y condiciones de reutilización (teléfonos/correos enmascarados) |
 

@@ -2,7 +2,9 @@ package web
 
 // This file parses the news listing of the portal (SPIKE-02 §7): the Drupal
 // view at /es/noticias whose rows carry a title link, an optional entradilla
-// and a prose publication date. The capture in testdata/sede/noticias.html
+// and a prose publication date. The page composes other views around it (menu
+// images, «Más consultadas», «Por temas») with the same row class and a pager
+// of their own, so everything is read inside the news view (SEDE-05). The capture in testdata/sede/noticias.html
 // is the shape this parser answers for; a body that stops matching it is a
 // page that changed shape and stops the parse instead of returning fewer
 // items in silence.
@@ -27,9 +29,22 @@ const SourceID = "SRC-NEWS"
 // views-row div the view opens per entry.
 var rowStart = regexp.MustCompile(`<div class="views-row views-row-\d+ views-row-(?:odd|even)[^"]*">`)
 
-// innerOpen matches the row's inner wrapper, the marker that a row div is a
-// content row and not a chrome div.
-var innerOpen = regexp.MustCompile(`views-row-inner`)
+// newsViewStart matches the opening div of the news view, the container that
+// tells its rows and its pager from the ones of the other views of the page.
+var newsViewStart = regexp.MustCompile(`<div class="[^"]*\bview-id-Noticias\b[^"]*"[^>]*>`)
+
+// divEdge matches every div boundary, opening or closing.
+var divEdge = regexp.MustCompile(`<div\b|</div\s*>`)
+
+// markupNoise matches the comments and scripts of the page, whose divs are not
+// part of its structure.
+var markupNoise = regexp.MustCompile(`(?s)<!--.*?-->|<script\b.*?</script>`)
+
+// anyView matches the container of any view of the page.
+var anyView = regexp.MustCompile(`\bview-id-\w+`)
+
+// rowLast is the class Drupal gives the last row of a view.
+var rowLast = regexp.MustCompile(`^<div class="[^"]*\bviews-row-last\b`)
 
 // newsTitle matches the title link of a row (SPIKE-02 §7): the only h2 a row
 // carries, with its canonical alias.
@@ -64,8 +79,8 @@ type NewsPage struct {
 	FromCache   bool
 }
 
-// pagerLast matches the last-page link of the listing pager (SPIKE-02 §7):
-// the only place the page states how many pages the view announces.
+// pagerLast matches the last-page link of a view's pager (SPIKE-02 §7): the
+// only place the page states how many pages the view announces.
 var pagerLast = regexp.MustCompile(`class="pager-last[^"]*"><a[^>]*href="[^"]*page=([0-9]+)"`)
 
 // parseNews parses one listing body into its news items. retrievedAt stamps
@@ -78,15 +93,19 @@ func parseNews(body []byte, retrievedAt time.Time, sourceURL string) ([]model.Ne
 }
 
 // parseNewsPage parses one listing body into its news items and the number
-// of pages the pager announces, 1 when the body carries no pager (a single
-// page listing answers one page). Every row the view opens must yield a
+// of pages the pager of the news view announces, 1 when the view carries no
+// pager (a single page listing answers one page). Every row the view opens must yield a
 // title and a link: a row that does not stops the parse with source_changed,
 // so a page that changed shape never degrades into a shorter list that looks
 // like data.
 func parseNewsPage(body []byte, retrievedAt time.Time, sourceURL string) ([]model.NewsItem, int, error) {
-	rows := splitRows(body, rowStart)
+	view, err := newsView(body)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows := splitRows(view, rowStart)
 	total := 1
-	if m := pagerLast.FindSubmatch(body); m != nil {
+	if m := pagerLast.FindSubmatch(view); m != nil {
 		last, err := strconv.Atoi(string(m[1]))
 		if err != nil {
 			return nil, 0, changed(fmt.Sprintf("el paginador de noticias no se pudo leer: %v", err))
@@ -95,6 +114,9 @@ func parseNewsPage(body []byte, retrievedAt time.Time, sourceURL string) ([]mode
 	}
 	if len(rows) == 0 {
 		return nil, 0, changed("la lista de noticias no lleva ninguna fila")
+	}
+	if !rowLast.Match(rows[len(rows)-1]) {
+		return nil, 0, changed("la vista de noticias se corta antes de su última fila")
 	}
 	items := make([]model.NewsItem, 0, len(rows))
 	for i, row := range rows {
@@ -131,23 +153,47 @@ func parseNewsPage(body []byte, retrievedAt time.Time, sourceURL string) ([]mode
 	return items, total, nil
 }
 
-// splitRows slices the body into the contents of one views-row each. The
+// newsView returns the contents of the news view, from its opening div to the
+// div that closes it. A page without the view, with a view that never closes
+// or with another view nested inside, is a page that changed shape.
+func newsView(body []byte) ([]byte, error) {
+	body = markupNoise.ReplaceAll(body, nil)
+	start := newsViewStart.FindIndex(body)
+	if start == nil {
+		return nil, changed("la página de noticias ya no lleva la vista view-id-Noticias")
+	}
+	rest := body[start[1]:]
+	depth := 1
+	for _, edge := range divEdge.FindAllIndex(rest, -1) {
+		if rest[edge[0]+1] != '/' {
+			depth++
+			continue
+		}
+		depth--
+		if depth > 0 {
+			continue
+		}
+		view := rest[:edge[0]]
+		if other := anyView.Find(view); other != nil {
+			return nil, changed(fmt.Sprintf("la vista view-id-Noticias lleva dentro otra vista (%s)", other))
+		}
+		return view, nil
+	}
+	return nil, changed("la vista view-id-Noticias de la página de noticias no se cierra")
+}
+
+// splitRows slices the news view into the contents of one views-row each. The
 // row divs nest no further row divs inside, so the starts of the row regex
-// are safe boundaries. A body with row starts but no inner wrapper (chrome
-// rows) is a page the source does not document: the parse refuses it.
-func splitRows(body []byte, start *regexp.Regexp) [][]byte {
-	locs := start.FindAllSubmatchIndex(body, -1)
+// are safe boundaries.
+func splitRows(view []byte, start *regexp.Regexp) [][]byte {
+	locs := start.FindAllIndex(view, -1)
 	rows := make([][]byte, 0, len(locs))
 	for i, loc := range locs {
-		end := len(body)
+		end := len(view)
 		if i+1 < len(locs) {
 			end = locs[i+1][0]
 		}
-		row := body[loc[0]:end]
-		if !innerOpen.Match(row) {
-			continue
-		}
-		rows = append(rows, row)
+		rows = append(rows, view[loc[0]:end])
 	}
 	return rows
 }

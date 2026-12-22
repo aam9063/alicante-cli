@@ -40,12 +40,19 @@ const budgetNoticeTail = "No se calcula nada: ni desviaciones, ni porcentajes de
 const budgetNotice = budgetNoticePrefix + budgetNoticeAmounts + budgetNoticeTail
 
 // budgetChaptersUnreadableFmt is the amounts sentence when the chapter
-// summaries could not be read on this machine (no pdftotext, or an engine
-// that lays their table out differently): the documents of the exercise
+// summaries could not be read (no pdftotext, an engine that lays their table
+// out differently, or a scanned PDF): the documents of the exercise
 // still serve, the amounts do not, and the reasons say why — the same
 // degradation rule the rest of the repository follows: one part that cannot
 // be read does not sink the answer.
-const budgetChaptersUnreadableFmt = "Los importes por capítulo no se han podido leer en esta máquina: %s. Los documentos del ejercicio se sirven igualmente, sin importes. "
+const budgetChaptersUnreadableFmt = "No se han podido leer todos los importes por capítulo: %s. "
+
+// budgetDocumentsStill follows that sentence in the notice.
+const budgetDocumentsStill = "Los documentos del ejercicio se sirven igualmente, sin esos importes. "
+
+// budgetNoAmounts is the amounts sentence of an exercise whose page links no
+// chapter summary of the municipal budget (2018, 2023 and 2026).
+const budgetNoAmounts = "La página del ejercicio no enlaza los PDF «resumen por capítulos» del presupuesto municipal: la respuesta no lleva importes. "
 
 // budgetDefaultYearPrefixFmt is the note prepended when no year is asked:
 // the exercise served is the newest one the portal publishes.
@@ -147,7 +154,11 @@ type BudgetResult struct {
 	// publishes when none was asked.
 	Year  int
 	Items []BudgetItem
-	Meta  output.Meta
+	// Note is the part of the notice that only some exercises have: a
+	// prórroga, an initial approval, no legible date, or amounts that could
+	// not be read. The readable render shows it on its own. Usually empty.
+	Note string
+	Meta output.Meta
 }
 
 // Budget lists what the portal publishes of the budget of one exercise: the
@@ -212,28 +223,54 @@ func (a *App) Budget(ctx context.Context, q BudgetQuery) (BudgetResult, error) {
 		RetrievedAt: b.RetrievedAt.Format(time.RFC3339),
 		Stale:       b.Stale,
 		Attribution: attribution,
-		Notice:      budgetNoticePtr(q.Year, b.Year, b.ChapterNotes),
+		Notice:      budgetNoticePtr(q.Year, b),
 	}
 	if b.UpdatedAt != nil {
 		published := b.UpdatedAt.Format(time.RFC3339)
 		meta.PublishedAt = &published
 	}
-	return BudgetResult{Year: b.Year, Items: items, Meta: meta.WithAge(a.now())}, nil
+	return BudgetResult{Year: b.Year, Items: items, Note: budgetNote(b), Meta: meta.WithAge(a.now())}, nil
 }
 
 // budgetNoticePtr addresses the meta notice: the amounts sentence follows
 // what the machine could read — the published ones, or the reasons the
-// chapter summaries did not — and the default-year note rides when no year
+// chapter summaries did not, or that the page links none —, the exercise note
+// of the source goes before it, and the default-year note rides when no year
 // was asked.
-func budgetNoticePtr(asked, served int, chapterNotes []string) *string {
+func budgetNoticePtr(asked int, b transparencia.Budget) *string {
 	n := budgetNotice
-	if len(chapterNotes) > 0 {
-		n = budgetNoticePrefix + fmt.Sprintf(budgetChaptersUnreadableFmt, strings.Join(chapterNotes, "; ")) + budgetNoticeTail
+	switch {
+	case len(b.ChapterNotes) > 0:
+		n = budgetNoticePrefix + fmt.Sprintf(budgetChaptersUnreadableFmt, strings.Join(b.ChapterNotes, "; ")) + budgetDocumentsStill + budgetNoticeTail
+	case len(b.Items) > 0 && !carriesAmounts(b.Items):
+		n = budgetNoticePrefix + budgetNoAmounts + budgetNoticeTail
+	}
+	if b.ExerciseNote != "" {
+		n = b.ExerciseNote + " " + n
 	}
 	if asked <= 0 {
-		n = fmt.Sprintf(budgetDefaultYearPrefixFmt, served) + n
+		n = fmt.Sprintf(budgetDefaultYearPrefixFmt, b.Year) + n
 	}
 	return &n
+}
+
+// budgetNote joins what is particular of this exercise.
+func budgetNote(b transparencia.Budget) string {
+	note := b.ExerciseNote
+	if len(b.ChapterNotes) > 0 {
+		note += " " + fmt.Sprintf(budgetChaptersUnreadableFmt, strings.Join(b.ChapterNotes, "; "))
+	}
+	return strings.TrimSpace(note)
+}
+
+// carriesAmounts reports whether any document brought its chapter amounts.
+func carriesAmounts(docs []transparencia.Document) bool {
+	for _, d := range docs {
+		if len(d.Chapters) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // currencyPtr maps the source currency onto the contract pointer; an empty

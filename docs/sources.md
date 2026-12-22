@@ -236,7 +236,8 @@ Reglas de este documento:
 - **Robots/cabeceras:** `w3.alicante.es` sin robots (404, 11-12-2026); `www.alicante.es` con
   `Crawl-delay: 10` y ninguna regla `Disallow` sobre `/es/contenidos/` (11-12-2026).
 - **Capturas:** `testdata/oposiciones/bolsas/` (SPIKE-04 §6): página municipal, listado con una
-  bolsa activa y ficha de esa bolsa; las páginas de listas con nombres no están y no se descargarán.
+  bolsa activa y ficha de esa bolsa, y las dos otra vez en «Listas provisionales» (OPO-05,
+  22-12-2026); las páginas de listas con nombres no están y no se descargarán.
 - **Caché:** 1 h en proceso, igual que oposiciones.
 - **No publica / pendiente:** aviso legal y robots de la fuente sin lectura en origen acreditada
   (la firma autoriza a trabajar la fuente, no acredita contenido, P-12).
@@ -280,11 +281,19 @@ Reglas de este documento:
   liquidacion ejercicio corriente»); también los indicadores ITA.
 - **Formato:** HTML + PDF; los importes por capítulo están en los PDF «Ingresos/Gastos resumen
   por capítulos».
+- **Redacciones de la página de ejercicio** (leídas las diez el 22-12-2026): la fecha de aprobación
+  va como «de fecha D de M de AAAA» (2025), «el día D…» (2016, 2017, 2019-2022) o «el D…» (2024), y la
+  del BOP como «el D…» o «con fecha D…». 2026 cuenta la aprobación inicial y dice que queda elevada
+  a definitiva sin dar una fecha de aprobación definitiva; 2018 no da ninguna; 2023 es el decreto de
+  prórroga de 2022. 2018 y 2023 publican sus documentos sin secciones por organismo. 2018, 2023 y
+  2026 no enlazan los PDF por capítulos (2026 publica ZIP). Los PDF de ingresos de 2019 y 2020 son
+  imágenes sin texto.
 - **Robots/cabeceras:** `www.alicante.es` con `Crawl-delay: 10`, ninguno sobre gobierno-abierto ni
   los PDF de presupuesto (releído y comparado byte a byte con la captura del 21-04-2023, TRIB-02).
 - **Capturas:** `testdata/transparencia/` (portal, listado de presupuestos, página del ejercicio
   2025, listado de modificaciones y los dos PDF «resumen por capítulos» de 2025; TRIB-02,
-  12-12-2026) más aviso legal y robots en `testdata/tributos/`.
+  12-12-2026; páginas de 2018, 2022, 2023, 2024 y 2026 y tres PDF «resumen por capítulos» de 2021
+  y 2024; TRIB-03, 22-12-2026) más aviso legal y robots en `testdata/tributos/`.
 - **Caché:** 6 h en proceso (namespace `transparencia`).
 - **No publica / pendiente:** contratos y subvenciones: los adjudicatarios son empresas; si
   aparece una persona física, P-07 (mostrar al vuelo, no indexar).
@@ -337,14 +346,18 @@ Reglas de este documento:
 ### SRC-NEWS · Noticias y agenda
 
 - **Publicador:** Ayuntamiento de Alicante.
-- **URLs:** `https://www.alicante.es/es/noticias` (vista con pager de 118 páginas), feed de
+- **URLs:** `https://www.alicante.es/es/noticias` (vista `view-id-Noticias`, una sola página), feed de
   destacadas, `https://www.alicante.es/es/agenda`.
 - **Formato/codificación:** HTML Drupal + XML; feed de destacadas con 78 items UTF-8; agenda en
   tres bloques (hoy, semana y mes) con 33 items **sin fechas en campos** (las fechas van en el
   contenido; la agenda las lleva ISO en atributos `content`, SPIKE-02 §7).
 - **Robots:** `www.alicante.es` con `Crawl-delay: 10`.
-- **Capturas:** `testdata/sede/noticias.html` (32 filas del listado), `noticias-destacadas.xml`,
-  `agenda.html`, `agenda.xml` (SPIKE-02, 10-12-2026).
+- **Capturas:** `testdata/sede/noticias.html` (página completa, SEDE-05, 22-12-2026),
+  `noticias-destacadas.xml`, `agenda.html`, `agenda.xml` (SPIKE-02, 10-12-2026).
+- **Varias vistas en la página (22-12-2026):** la página lleva 118 filas `views-row` de varias
+  vistas de Drupal (menú, «Más consultadas», «Por temas») y solo 91 son del listado, dentro de
+  `view-id-Noticias`. El único paginador (118 páginas) es de «Por temas»: con `?page=1` el listado
+  repite las mismas 91 noticias. El listado llega más o menos a un mes atrás.
 - **Caché:** 15 min (noticias) y 6 h (agenda) en proceso; sin caché persistente.
 - **Estado legal:** `go condicionado`. Evidencia: SPIKE-02 §7, fila SRC-NEWS.
 
@@ -776,7 +789,13 @@ Reglas de este documento:
   `/datos-auxiliares/departamentos`; el texto consolidado de la Ley 37/2007 se leyó en origen en
   `https://www.boe.es/buscar/act.php?id=BOE-A-2007-19814` (SPIKE-LEGAL-37-2007, 11-12-2026).
 - **Formato:** JSON REST; fricción cero (SPIKE-05).
-- **Capturas:** `testdata/publicaciones/boe/` (`sumario20261014.raw.json` es la forma real de la
+- **Día sin BOE (22-12-2026):** la API responde **404** con un cuerpo XML (aunque se pida JSON) cuyo
+  `status/text` es «La información solicitada no existe». Una operación inexistente responde 404 con
+  la misma forma y otro texto: «No se ha localizado la operación requerida.». Solo el primero es un
+  día sin sumario; cualquier otro 404 es `source_changed` (PUB-07). Un 404 no entra en la caché: un
+  día sin BOE se vuelve a pedir en cada consulta.
+- **Capturas:** `testdata/publicaciones/boe/` (`sumario20261220.404.xml` y
+  `operacion-inexistente.404.xml` son los dos 404; `sumario20261014.raw.json` es la forma real de la
   API; `sumario20261014.json` es un extracto aplanado que **no** se parsea; `departamentos.json`,
   `api.txt`, `aviso_legal.txt`, `robots.txt`, `robots_counts.txt`) (SPIKE-05, 10-12-2026); captura
   de la ley en `docs/spikes/captura-ley-37-2007.txt`.

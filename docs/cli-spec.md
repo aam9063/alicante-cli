@@ -57,7 +57,7 @@ Registrados en `internal/cli/cli.go` (`addCommonFlags`), como flags persistentes
 | `--grep` | string | `filtra por texto plano, sin expresiones regulares` |
 | `--refresh` | bool | `ignora la caché y vuelve a consultar la fuente` |
 | `--offline` | bool | `usa solo la caché y el índice local, sin red` |
-| `--lang` | string | `idioma de la salida: es o va (D-09)` (por defecto `es`) |
+| `--lang` | string | `idioma de la salida: es o va; va aún no está traducido y sale en castellano (D-09)` (por defecto `es`; otro valor sale con código 2) |
 | `--quiet` | bool | `silencia los mensajes de progreso` |
 
 Flags y variables de entorno específicas de `mcp`: [docs/mcp.md](mcp.md).
@@ -172,7 +172,7 @@ Implementación (`internal/cli/schema.go`, `internal/app/schema.go`), verificada
 
 - `alicante schema NOMBRE` escribe el documento byte por byte a stdout (el mismo fichero versionado en `schemas/`, incrustado en el binario; sin red).
 - Es la **excepción** del contrato: imprime el esquema, no el sobre de §6.1. `--json` y `--jsonl` se aceptan y no cambian nada.
-- Sin nombre (o con más de uno): error de uso que lista los disponibles; observado con el binario, sale 2 con `Indica el esquema: `alicante schema NOMBRE`, por ejemplo `alicante schema envelope`.` en stderr.
+- Sin nombre (o con más de uno): error de uso que lista los disponibles; observado con el binario, sale 2 con `Indica un esquema: `alicante schema NOMBRE`, por ejemplo `alicante schema envelope`. Los disponibles son access, …, zbe.` en stderr.
 - Los esquemas viven en `schemas/*.json` (por ejemplo `envelope.json`, `appointment.json`, `notice.json`, `handoff.json`); la validación de salida real contra ellos la hace `make golden`.
 
 ## 8. stdout vs stderr

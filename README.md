@@ -14,7 +14,7 @@ oposiciones, plenos, contratos, subvenciones, tributos, vivienda, deportes,
 movilidad, aire, playas y vida diaria — lo normaliza a JSON estable y lo sirve
 a personas y agentes. **Lectura por defecto**; `--json` es el contrato.
 
-**Versión actual: `0.2.0`** (2026-12-22) · MIT · Go 1.26 · [CHANGELOG](CHANGELOG.md)
+**Versión actual: `0.2.1`** (2026-12-22) · MIT · Go 1.26 · [CHANGELOG](CHANGELOG.md)
 
 > **Aviso de no oficial.** Este programa es un proyecto independiente y sin
 > relación oficial con el Ayuntamiento de Alicante ni con ningún concesionario
@@ -70,8 +70,8 @@ Cada release `v*` publica en [GitHub Releases](https://github.com/aam9063/alican
 los binarios para **linux, macOS y Windows** en **amd64 y arm64** y un
 `checksums.txt` con el sha256:
 
-- Linux/macOS: `alicante_v0.2.0_<os>_<arch>.tar.gz` (`linux`/`darwin` × `amd64`/`arm64`)
-- Windows: `alicante_v0.2.0_windows_<arch>.zip` (`amd64`/`arm64`)
+- Linux/macOS: `alicante_v0.2.1_<os>_<arch>.tar.gz` (`linux`/`darwin` × `amd64`/`arm64`)
+- Windows: `alicante_v0.2.1_windows_<arch>.zip` (`amd64`/`arm64`)
 - `checksums.txt`
 
 ```sh
@@ -80,7 +80,7 @@ los binarios para **linux, macOS y Windows** en **amd64 y arm64** y un
 # ${ALICANTE_INSTALL_DIR:-$HOME/.local/bin}
 sh scripts/install.sh --help               # ayuda, sin red
 sh scripts/install.sh                      # la última release
-sh scripts/install.sh --version v0.2.0     # una concreta
+sh scripts/install.sh --version v0.2.1     # una concreta
 ALICANTE_INSTALL_DIR=/usr/local/bin sh scripts/install.sh
 ```
 
@@ -121,7 +121,7 @@ Requiere **Go 1.26** (`go.mod`):
 ```sh
 make build        # deja el binario en bin/alicante (bin/alicante.exe en Windows)
 # o directamente, fijando la versión que muestra el binario:
-go build -ldflags "-X main.version=0.2.0" -o bin/alicante ./cmd/alicante
+go build -ldflags "-X main.version=0.2.1" -o bin/alicante ./cmd/alicante
 ```
 
 ## Inicio rápido
@@ -307,9 +307,11 @@ lista los disponibles. Los goldens de texto y JSON de cada comando están en
 - **`meta`**: `source`, `retrieved_at`, `age_seconds`, `stale`, `attribution`,
   `notice` (cuando hay algo honesto que decir: rango acotado, día sin número,
   fuente que no publica un campo, etc.).
-- **Códigos de salida estables**: `0` éxito, `2` uso, `3` acción de la persona
-  (identificación/firma), `4` no encontrado, `5` fuente no disponible, `6`
-  navegador no disponible, `7` fuente cambiada (`source_changed`).
+- **Códigos de salida estables**: `0` éxito, `1` error interno, `2` uso, `3`
+  acción de la persona (identificación/firma), `4` no encontrado, `5` la fuente
+  no responde, bloquea o pide esperar, `6` sin conexión, sin datos en caché con
+  `--offline` o sin navegador, `7` fuente cambiada (`source_changed`), `130`
+  interrumpido con Ctrl+C en Linux y macOS.
 - **`--offline` y `--refresh`** donde el comando tenga caché: la caché por
   fuente vive en memoria o en disco según el comando; `doctor` dice las rutas.
 
@@ -541,7 +543,6 @@ Variables de entorno más usadas:
 | `ALICANTE_BROWSER=local\|cdp\|browserbase` | proveedor de navegador de `tramitar` (también `--provider`) |
 | `ALICANTE_BROWSER_CDP` | endpoint CDP (`ws://…`) del Chrome abierto con `--remote-debugging-port` |
 | `ALICANTE_BROWSER_LIVE_URL` | URL de vista en directo para `cdp` |
-| `ALICANTE_FIXTURES=1` | modo de pruebas contra las capturas de `testdata/` (desde el repo) |
 | `ALICANTE_WATCH_*` | credenciales de los sinks de `watch` (ver tabla) |
 
 ## Verificación y desarrollo

@@ -10,9 +10,38 @@ tag `v*` en `main` (REL-01).
 
 ## [Unreleased]
 
-### Added
+## [0.2.1] - 2026-12-22
 
-- (nada todavía)
+### Changed
+
+- `--lang` con un idioma desconocido sale con código 2, y `--lang va` avisa por stderr de
+  que la salida aún no está traducida (CORE-05).
+
+### Fixed
+
+- `presupuesto` responde en todos los ejercicios que publica el portal (2016-2026) y
+  no solo en 2025. Lee las distintas redacciones de la fecha de aprobación; cuando la
+  página no la da (2018, 2023 y 2026), `approved_on` va a `null` y la respuesta dice
+  por qué. Los importes por capítulo también salen de los PDF titulados sin tilde o
+  sin «por», y uno escaneado ya no tumba la consulta (TRIB-03).
+- `boletin` ya no falla cuando el rango incluye un día sin BOE (un domingo): ese
+  día no aporta anuncios, los demás se conservan y `meta.notice` dice qué días no
+  tienen sumario. Un 404 con otra forma sigue siendo `source_changed` (PUB-07).
+- `cita dias --from` con una fecha posterior al horizonte de la gestión sale con código 2
+  y nombra el último día consultable, en vez de una lista vacía con `retrieved_at` en el
+  año 1 (CITA-04).
+- `noticias` vuelve a funcionar contra el portal real: lee solo la vista de
+  noticias y no las del menú, «Más consultadas» y «Por temas». Tampoco sigue el
+  paginador de «Por temas», que repetía las mismas noticias, y `meta.notice` dice
+  de qué día es la más antigua que publica el portal (SEDE-05).
+- `bolsas` ya no falla cuando una bolsa pasa a «Listas provisionales»: comparte con
+  `oposiciones` los ocho estados, las ocho fases de la ficha y los siete turnos. Un
+  rótulo desconocido sigue siendo `source_changed` (OPO-05).
+- `schema` sin nombre lista los esquemas disponibles, y `boletin bop` sin resultados dice
+  «en las referencias» (CORE-05).
+- El aviso de los perfiles de cita dice cómo se borran; citaba un comando que no existe. El
+  README corrige los códigos de salida y ya no documenta `ALICANTE_FIXTURES`, que nunca
+  hizo nada (CORE-05).
 
 ## [0.2.0] - 2026-12-22
 

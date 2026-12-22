@@ -603,7 +603,7 @@ XDG en Linux, equivalentes en macOS y Windows (igual que trafico-cli). Config TO
 - `regulations`, `articles` con índice FTS5 para `regs search` (texto público, sin datos personales).
 - `job_status_history` para el historial de estados que observamos.
 - `watch_state` con identificador y hash de la última entrada vista. Nunca el contenido de edictos.
-- `profiles` opcional para citas: cifrado no; se avisa de que vive en un fichero `0600` y se puede borrar con `alicante profile rm`.
+- `profiles` opcional para citas: cifrado no; se avisa de que vive en un fichero `0600` y se borra eliminando ese fichero o la entrada del perfil (no hay subcomando para ello).
 - Sesiones de tramitar: **fuera de SQLite**. Un directorio temporal `0700` por sesión con la URL de conexión (`0600`), el perfil del navegador y las capturas. `close`, la caducidad o `alicante doctor --clean` lo borran entero. Nunca se guardan los datos que se rellenaron.
 
 ---
@@ -731,7 +731,7 @@ alicante-cli/
 | Navegador | `internal/browser` contra una sede falsa en `httptest` (formulario, página de identificación simulada, firma, justificante) con Chrome headless; build tag `browser` | Job propio en ubuntu (los runners traen Chrome); no en macOS ni Windows |
 | Terminal | Golden del índice y de la ayuda por grupo; test de que todo comando visible está en un grupo; golden de la salida legible por comando; TUI con teatest a tamaño fijo; banner sin color con `NO_COLOR` y ausente con `--json` o sin terminal | Sí |
 | Punta a punta | Binario real, HOME temporal, `httptest` que sirve las capturas; códigos 3, 5, 6, 7 | Sí |
-| En vivo | Una petición por fuente, validación de forma | Job nocturno, no bloquea PR; abre issue "La web del Ayuntamiento ha cambiado: <fuente>" |
+| En vivo | Una petición por fuente, validación de forma | Job `live`, solo a mano (`workflow_dispatch`); no bloquea PR ni abre issues |
 
 Reglas:
 
@@ -761,7 +761,7 @@ Igual que trafico-cli (su `docs/ARRANQUE.md` §10), sin cambios de fondo:
 - Cada tarea nace de `dev` como `al/<id>-descripcion` o `fix/<descripcion>`. Rebase sobre `dev` antes del PR.
 - El agente commitea, pushea, abre el PR contra `dev` y lo mergea con rebase cuando el CI está verde y el review gate tiene informe. La rama se borra al mergear.
 - Nunca push ni merge a `main`.
-- CI: copia de `trafico-cli/.github/workflows/ci.yml` (matriz ubuntu, macos, windows; `make check`; job `review-report` con `scripts/require_review.sh`; job nocturno `live` con `ALICANTE_LIVE=1 go test -tags live ./...`). Prefijos de ID para el gate: `H|SPIKE|OPS|CORE|MODEL|SRC|CITA|SEDE|TRAMITA|FARMA|DIA|VIV|DEP|NORM|URB|OPO|PUB|PLENO|CONT|SUBV|TRIB|PLZ|MOV|ENV|WATCH|MCP|TUI|UX|AGENT|QA|REL|REF|CHORE`.
+- CI: copia de `trafico-cli/.github/workflows/ci.yml` (matriz ubuntu, macos, windows; `make check`; job `review-report` con `scripts/require_review.sh`; job `live`, solo a mano, con `ALICANTE_LIVE=1 go test -tags live ./...`). Prefijos de ID para el gate: `H|SPIKE|OPS|CORE|MODEL|SRC|CITA|SEDE|TRAMITA|FARMA|DIA|VIV|DEP|NORM|URB|OPO|PUB|PLENO|CONT|SUBV|TRIB|PLZ|MOV|ENV|WATCH|MCP|TUI|UX|AGENT|QA|REL|REF|CHORE`.
 
 ---
 
@@ -795,7 +795,7 @@ Puntos que H-01 tiene que mirar sí o sí:
 | Riesgo | Mitigación |
 |---|---|
 | alc-connect ya cubre cita previa de Alicante | No competir ahí: igualar en la Ola 2 y ganar con normativa, empleo, publicaciones, MCP y vigilancias |
-| La web del Ayuntamiento cambia (Drupal, PHP propio, app Angular) | Un paquete por fuente, código 7, capturas reales, job nocturno con issue automática |
+| La web del Ayuntamiento cambia (Drupal, PHP propio, app Angular) | Un paquete por fuente, código 7, capturas reales, job `live` a mano |
 | Extracción de PDF mala (columnas, sello CSV, tablas fiscales) | SPIKE-03 con 10 normas reales y métrica de calidad; `pdftotext` opcional; texto marcado `extraction_quality` |
 | Citar una norma derogada o una versión vieja | `regs sync` compara `sha256` y fecha; cada artículo lleva referencia BOP; aviso fijo de que manda el boletín |
 | Agente que reserva citas sin permiso | Sin reserva en MCP, `--confirm` obligatorio, regla en la skill, test de herramientas mutantes |
@@ -809,7 +809,7 @@ Puntos que H-01 tiene que mirar sí o sí:
 | Navegador remoto ve datos de la sesión | `local` por defecto, Browserbase solo con opt-in explícito, región UE, grabación desactivada, aviso en `plan` |
 | La sede cambia el formulario o el flujo de Cl@ve | Campos leídos en vivo, fase `outside`, catálogo con fecha del último recorrido real, `doctor` avisa si un trámite lleva más de 90 días sin recorrerse |
 | Cl@ve falla para la sede (le pasó a Novelda en diciembre de 2026 según alc-connect) | `doctor` y `plan` comprueban el estado de Cl@ve y ofrecen certificado como alternativa |
-| Farmacia de guardia equivocada o caducada (es salud) | Nunca se da una caché de otro día; la salida lleva siempre la fecha del turno, la fuente y el teléfono del COF para confirmar; en la skill, "si es urgente, llama a la farmacia antes de ir; ante una emergencia, 112"; job nocturno específico para esta fuente |
+| Farmacia de guardia equivocada o caducada (es salud) | Nunca se da una caché de otro día; la salida lleva siempre la fecha del turno, la fuente y el teléfono del COF para confirmar; en la skill, "si es urgente, llama a la farmacia antes de ir; ante una emergencia, 112"; prueba en vivo de esta fuente, que se lanza a mano |
 | Bots que acaparan plazas en sorteos, cursos o pistas | P-11 extendido: avisos, nunca inscripción ni reserva automática; sin consultas a la plataforma con la sesión de la persona salvo una acción suya |
 | Datos de menores en el Deporte Escolar | Solo equipos, centros y categorías; nunca nombres de deportistas, ni en caché ni en avisos |
 | Precio o bonificación mal aplicados | Se citan los artículos de la ordenanza y se dice siempre que la bonificación exige empadronamiento y se solicita aparte |
@@ -875,7 +875,7 @@ Prefijos: H, SPIKE, OPS, CORE, MODEL, SRC, CITA, SEDE, TRAMITA, FARMA, DIA, VIV,
 | SEDE-04 | `access` y estado de Cl@ve en `doctor` |
 | PUB-01 | `news` y `events` |
 | UX-01 | Banner (SPIKE-11) y pantalla de inicio de la TUI con el índice |
-| FARMA-01 | `pharmacies` (ahora, por fecha, por zona), con su job nocturno; si SPIKE-12 da no-go, enlace oficial + teléfono |
+| FARMA-01 | `pharmacies` (ahora, por fecha, por zona), con su prueba en vivo; si SPIKE-12 da no-go, enlace oficial + teléfono |
 | UX-03 | Buscador universal (`search`, `/` en la TUI, herramienta MCP) sobre comandos y catálogo; se amplía solo con cada índice nuevo |
 | TUI-01 | Pantallas por grupo y detalle de cita y trámite |
 

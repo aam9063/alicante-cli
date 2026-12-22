@@ -147,6 +147,11 @@ func renderBudgetText(w io.Writer, res app.BudgetResult) error {
 	if _, err := fmt.Fprintf(w, "Presupuesto municipal · ejercicio %d · %s\n\n", res.Year, budgetCount(len(res.Items))); err != nil {
 		return err
 	}
+	if res.Note != "" {
+		if _, err := fmt.Fprintf(w, "%s\n\n", res.Note); err != nil {
+			return err
+		}
+	}
 	if len(res.Items) == 0 {
 		if _, err := fmt.Fprintln(w, "El portal no publica documentación de este ejercicio."); err != nil {
 			return err

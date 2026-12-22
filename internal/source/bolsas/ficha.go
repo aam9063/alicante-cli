@@ -127,15 +127,6 @@ var (
 	fichaLinkRe  = regexp.MustCompile(`(?s)<a\s+href="([^"]*)"[^>]*>(.*?)</a>`)
 )
 
-// faseActualTokens is the closed vocabulary of the «Fase actual» labels
-// observed in the fichas (SPIKE-04 §6: the same vocabulary as the
-// oposiciones fichas), onto the same normalized tokens the listing uses.
-var faseActualTokens = map[string]string{
-	"Publicadas las bases de la convocatoria":           model.JobCallStatePublicacionBases,
-	"Abierto el plazo de presentación de instancias":    model.JobCallStatePlazoInstancias,
-	"Finalizado el plazo de presentación de instancias": model.JobCallStateFinPlazoInstancias,
-}
-
 // isDocumentLink reports whether the link target is a document of the
 // bolsa: a bases page of the ficha site itself or an official publication
 // PDF. Everything else the ficha links — the lists of admitted and excluded
@@ -191,7 +182,7 @@ func parseFicha(body []byte, retrievedAt time.Time, year int, nconv, idconv stri
 		return Ficha{}, changed("la ficha de la bolsa no lleva su cabecera «Fase actual»")
 	}
 	label := strings.Join(strings.Fields(stripTags(string(m[1]))), " ")
-	status, ok := faseActualTokens[label]
+	status, ok := model.JobCallStateOfPhase(label)
 	if !ok {
 		return Ficha{}, changed(fmt.Sprintf("la ficha de la bolsa %d/%s/%s publica una fase actual desconocida: %q", year, nconv, idconv, label))
 	}

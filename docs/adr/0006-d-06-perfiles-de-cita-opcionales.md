@@ -18,14 +18,15 @@ Sí, opcional, `0600`, borrable.
 
 - El almacenamiento vive en `internal/config/config.go`: nada se guarda hasta
   que la persona lo pide (opt-in), el fichero TOML va con permisos `0600`, no va
-  cifrado y es borrable con `alicante profile rm`.
-- Al guardar un perfil, la CLI imprime el aviso `ProfilesNotice` verbatim
+  cifrado y se borra eliminando el fichero o la entrada del perfil.
+- Ningún comando guarda perfiles todavía: `profiles.toml` se edita a mano. El que
+  los guarde tiene que imprimir el aviso `ProfilesNotice` verbatim
   (definido en `internal/config/config.go`): «Los perfiles no van cifrados: se
-  guardan en un fichero TOML con permisos 0600 y se pueden borrar con 'alicante
-  profile rm'.»
+  guardan en profiles.toml con permisos 0600 y se borran eliminando ese fichero o
+  la entrada del perfil.»
 - `appointments` usa el perfil con el flag `--profile`
   (`internal/cli/appointments.go`).
-- Pendiente: el subcomando `alicante profile rm` citado por el aviso aún no está
-  registrado en `internal/cli/commands.go`.
+- No hay subcomando para borrar perfiles; el aviso citaba uno que no existía y se
+  corrigió en CORE-05.
 - Los perfiles nunca van a `testdata/` ni a los logs (AGENTS.md §5.1: nada de
   datos personales versionados).

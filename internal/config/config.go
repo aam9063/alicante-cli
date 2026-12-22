@@ -17,7 +17,7 @@ const (
 // Profile holds the personal data a person may want the CLI to remember for
 // booking an appointment (docs/ARRANQUE.md §3 P-07, §7.3, D-06). Saving it is
 // opt-in: nothing is stored unless the person asks for it, the file is 0600,
-// it is not encrypted and it is deletable with `alicante profile rm`.
+// it is not encrypted and it is deleted by removing the file or its entry.
 type Profile struct {
 	// Name identifies the profile in the CLI (`--profile NAME`).
 	Name string `toml:"name"`
@@ -46,7 +46,7 @@ type Profile struct {
 // ProfilesNotice is the user-facing warning about the profiles file
 // (docs/ARRANQUE.md §7.3): the CLI prints it verbatim when it saves a profile.
 // User-facing text is Spanish.
-const ProfilesNotice = "Los perfiles no van cifrados: se guardan en un fichero TOML con permisos 0600 y se pueden borrar con 'alicante profile rm'."
+const ProfilesNotice = "Los perfiles no van cifrados: se guardan en profiles.toml con permisos 0600 y se borran eliminando ese fichero o la entrada del perfil."
 
 // Config is the whole alicante-cli configuration (docs/ARRANQUE.md §7).
 type Config struct {

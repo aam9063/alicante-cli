@@ -29,3 +29,11 @@ Fichas: `headers-resumen.txt` (cabeceras de todas las peticiones, con la
 `sedeelectronica-robots-404.txt`, `servicios.html`, `inhabiles.html`,
 `carpeta-ciudadana.html`, `ficha-tramite-empadronamiento.html`,
 `noticias.html`, `noticias-destacadas.xml`, `agenda.html`, `agenda.xml`.
+
+`noticias.html` es de otra fecha y otra tarea: la página completa del
+22-12-2026 (SEDE-05), con el menú y todas sus vistas. Conserva las
+118 filas, sus clases, sus fechas y el paginador; salvo la primera noticia, los
+titulares, entradillas, enlaces e imágenes de las filas van sustituidos por
+texto neutro (`noticia-N`, `mas-vistos-N`, `por-temas-N`), porque el portal
+nombra a particulares. También van ocultos el teléfono del pie y el
+`theme_token` de Drupal.

@@ -240,8 +240,8 @@ func TestNewsEndToEnd(t *testing.T) {
 		if envelope.SchemaVersion != "1" {
 			t.Errorf("alicante %v: schema_version %q, want 1", args, envelope.SchemaVersion)
 		}
-		if len(envelope.Data) != 32 {
-			t.Errorf("alicante %v: data holds %d news, want the 32 of the capture", args, len(envelope.Data))
+		if len(envelope.Data) != 91 {
+			t.Errorf("alicante %v: data holds %d news, want the 91 of the capture", args, len(envelope.Data))
 		}
 		if envelope.Meta.Source != "SRC-NEWS" {
 			t.Errorf("alicante %v: meta source %q, want SRC-NEWS", args, envelope.Meta.Source)
@@ -256,8 +256,8 @@ func TestNewsEndToEnd(t *testing.T) {
 				t.Errorf("alicante %v: item %s carries a relative url %q", args, item.ID, item.URL)
 			}
 		}
-		if envelope.Meta.Notice == nil || !strings.Contains(*envelope.Meta.Notice, "118") {
-			t.Errorf("alicante %v: the meta must state the announced depth (T5): %v", args, envelope.Meta.Notice)
+		if envelope.Meta.Notice == nil || !strings.Contains(*envelope.Meta.Notice, "2026-11-23") {
+			t.Errorf("alicante %v: the meta must say how far back the listing goes: %v", args, envelope.Meta.Notice)
 		}
 	}
 }

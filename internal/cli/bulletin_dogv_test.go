@@ -136,7 +136,7 @@ func sampleBulletinDogvResult() app.BulletinResult {
 // TestGoldenBulletinDogvText pins the readable render of the DOGV branch.
 func TestGoldenBulletinDogvText(t *testing.T) {
 	var buf bytes.Buffer
-	if err := renderBulletinTextOf(&buf, "DOGV", "API del DOGV (dogv.gva.es)", "números consultados", sampleBulletinDogvResult()); err != nil {
+	if err := renderBulletinTextOf(&buf, "DOGV", "API del DOGV (dogv.gva.es)", "los números consultados", sampleBulletinDogvResult()); err != nil {
 		t.Fatalf("renderBulletinTextOf: %v", err)
 	}
 	checkGolden(t, "bulletin-dogv.txt", buf.String())

@@ -104,11 +104,11 @@ func (b *builder) runBulletin(c *cobra.Command, args []string) error {
 func boletinEmptyWord(boletin string) string {
 	switch boletin {
 	case "dogv":
-		return "números consultados"
+		return "los números consultados"
 	case "bop":
-		return "referencias publicadas por el Ayuntamiento"
+		return "las referencias publicadas por el Ayuntamiento"
 	}
-	return "sumarios consultados"
+	return "los sumarios consultados"
 }
 
 // boletinLabel is the header label of each boletín branch. The bare row and
@@ -201,7 +201,7 @@ func bulletinCount(n int) string {
 // header with what it is and how many there are, one block per announcement,
 // and a footer with the source and the freshness.
 func renderBulletinText(w io.Writer, res app.BulletinResult) error {
-	return renderBulletinTextOf(w, "BOE", "API de datos abiertos del BOE", "sumarios consultados", res)
+	return renderBulletinTextOf(w, "BOE", "API de datos abiertos del BOE", "los sumarios consultados", res)
 }
 
 // renderBulletinTextOf writes the readable render of one boletín branch:
@@ -215,7 +215,7 @@ func renderBulletinTextOf(w io.Writer, boletin, apiLabel, emptyWord string, res 
 		return err
 	}
 	if len(res.Entries) == 0 {
-		if _, err := fmt.Fprintf(w, "Sin anuncios del Ayuntamiento en los %s.\n", emptyWord); err != nil {
+		if _, err := fmt.Fprintf(w, "Sin anuncios del Ayuntamiento en %s.\n", emptyWord); err != nil {
 			return err
 		}
 	}

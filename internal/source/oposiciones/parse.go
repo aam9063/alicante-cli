@@ -120,43 +120,10 @@ func collapseWhitespace(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// statusTokens is the closed vocabulary of the eight states the source
-// publishes (SPIKE-04 §4), misspelling «exámen» included, onto the
-// normalized tokens of the model.
-var statusTokens = map[string]string{
-	"Publicación bases":      model.JobCallStatePublicacionBases,
-	"Plazo instancias":       model.JobCallStatePlazoInstancias,
-	"Fin plazo instancias":   model.JobCallStateFinPlazoInstancias,
-	"Listas provisionales":   model.JobCallStateListasProvisionales,
-	"Listas definitivas":     model.JobCallStateListasDefinitivas,
-	"Fecha primer exámen":    model.JobCallStateFechaPrimerExamen,
-	"Calificación oposición": model.JobCallStateCalificacionOposicion,
-	"Calificación global":    model.JobCallStateCalificacionGlobal,
-}
-
-// shiftTokens is the closed vocabulary of the seven shifts the source
-// publishes (SPIKE-04 §7), compounds included, onto the tokens of the model.
-var shiftTokens = map[string]model.JobCallShift{
-	"Libre":                          model.ShiftLibre,
-	"Libre-diversidad funcional":     model.ShiftLibreDiversidadFuncional,
-	"Promoción Interna":              model.ShiftPromocionInterna,
-	"Promoción Interadministrativa":  model.ShiftPromocionInteradministrativa,
-	"Movilidad":                      model.ShiftMovilidad,
-	"Estabilización":                 model.ShiftEstabilizacion,
-	"Estabilización-diver.funcional": model.ShiftEstabilizacionDiversidadFuncional,
-}
-
-// accessTokens is the closed vocabulary of the three access types (§4).
-var accessTokens = map[string]model.JobCallAccess{
-	"Oposición":          model.AccessOposicion,
-	"Concurso":           model.AccessConcurso,
-	"Concurso-Oposición": model.AccessConcursoOposicion,
-}
-
 // mapStatus maps one verbatim state label onto the model token; any other
 // value means the web changed shape and stops the parse.
 func mapStatus(text string) (string, error) {
-	token, ok := statusTokens[text]
+	token, ok := model.JobCallStateOfLabel(text)
 	if !ok {
 		return "", changed(fmt.Sprintf("la lista de oposiciones publica un estado desconocido: %q", text))
 	}
@@ -166,7 +133,7 @@ func mapStatus(text string) (string, error) {
 // mapShift maps one verbatim shift label onto the model token; any other
 // value stops the parse.
 func mapShift(text string) (model.JobCallShift, error) {
-	token, ok := shiftTokens[text]
+	token, ok := model.JobCallShiftOfLabel(text)
 	if !ok {
 		return "", changed(fmt.Sprintf("la lista de oposiciones publica un turno desconocido: %q", text))
 	}
@@ -176,7 +143,7 @@ func mapShift(text string) (model.JobCallShift, error) {
 // mapAccess maps one verbatim access label onto the model token; any other
 // value stops the parse.
 func mapAccess(text string) (model.JobCallAccess, error) {
-	token, ok := accessTokens[text]
+	token, ok := model.JobCallAccessOfLabel(text)
 	if !ok {
 		return "", changed(fmt.Sprintf("la lista de oposiciones publica un acceso desconocido: %q", text))
 	}

@@ -32,6 +32,8 @@ func budgetFixtureServer(t *testing.T) *httptest.Server {
 		"presupuesto-general-ayuntamiento-alicante-2025": {readBudgetCapture(t, "presupuesto-2025.html"), "text/html; charset=utf-8"},
 		"01-ingresos-resumen-capitulos_0.pdf":            {readBudgetCapture(t, "ingresos-resumen-capitulos-2025.pdf"), "application/pdf"},
 		"03-gastos-resumen-capitulos.pdf":                {readBudgetCapture(t, "gastos-resumen-capitulos-2025.pdf"), "application/pdf"},
+		"alicante-ejercicio-2026":                        {readBudgetCapture(t, "presupuesto-2026.html"), "text/html; charset=utf-8"},
+		"2022-ejercicio-2023":                            {readBudgetCapture(t, "presupuesto-2023.html"), "text/html; charset=utf-8"},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for suffix, page := range pages {
@@ -225,7 +227,7 @@ func budgetEnginePresent(t *testing.T) bool {
 // budgetDegradedNotice is the sentence the meta notice carries when the
 // chapter amounts could not be read on this machine; the cli asserts the
 // same fragment the use case builds.
-const budgetDegradedNotice = "Los importes por capítulo no se han podido leer en esta máquina"
+const budgetDegradedNotice = "No se han podido leer todos los importes por capítulo"
 
 // TestBudgetEndToEnd: `alicante budget --json` and the alias path
 // `presupuesto --json` against the captures served on loopback return the
@@ -499,6 +501,44 @@ func TestBudgetLimitEndToEnd(t *testing.T) {
 	}
 }
 
+// TestBudgetProrrogaEndToEnd: 2023 serves its decree and says in the text that
+// it is a prórroga; without --year, 2026 answers with a null approval date and
+// the reason in the notice (TRIB-03, S4).
+func TestBudgetProrrogaEndToEnd(t *testing.T) {
+	t.Setenv("ALICANTE_BASE_URL_TRANSPARENCIA", budgetFixtureServer(t).URL)
+	stdout, stderr, code := runMain("presupuesto", "--year", "2023")
+	if code != 0 {
+		t.Fatalf("presupuesto --year 2023: exit code %d, stderr %q", code, stderr)
+	}
+	for _, want := range []string{"como prórroga del presupuesto anterior", "Decreto de prórroga del Presupuesto Gral de 2022 para el ejercicio 2023"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the text does not say %q: %q", want, stdout)
+		}
+	}
+	stdout, stderr, code = runMain("presupuesto", "--json")
+	if code != 0 {
+		t.Fatalf("presupuesto --json: exit code %d, stderr %q", code, stderr)
+	}
+	var envelope struct {
+		Data []struct {
+			Year       int     `json:"year"`
+			ApprovedOn *string `json:"approved_on"`
+		} `json:"data"`
+		Meta struct {
+			Notice string `json:"notice"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
+		t.Fatalf("stdout is not an envelope: %v", err)
+	}
+	if len(envelope.Data) < 5 || envelope.Data[0].Year != 2026 || envelope.Data[0].ApprovedOn != nil {
+		t.Errorf("data = %+v, want the documents of 2026 without approval date", envelope.Data)
+	}
+	if !strings.Contains(envelope.Meta.Notice, "no da una fecha de aprobación definitiva") {
+		t.Errorf("notice = %q, want it to say why the date is missing", envelope.Meta.Notice)
+	}
+}
+
 // TestBudgetTextModeEndToEnd: the readable render through the binary names
 // the documents as the pages publish them, and stdout carries only the
 // result. Without the PDF engine the documents still list, with no amount
@@ -518,6 +558,9 @@ func TestBudgetTextModeEndToEnd(t *testing.T) {
 	if !budgetEnginePresent(t) {
 		if strings.Contains(stdout, "Capítulo 1 ") || strings.Contains(stdout, "Total publicado por la fuente") {
 			t.Errorf("the degraded render carries amounts the engine could not read")
+		}
+		if !strings.Contains(stdout, budgetDegradedNotice) {
+			t.Errorf("the degraded render does not say why the amounts are missing")
 		}
 		if strings.Contains(stdout, "error") {
 			t.Errorf("stdout carries a diagnostic: %q", firstLine(stdout))

@@ -587,7 +587,7 @@ func TestGoldenAppointmentsNextJSONL(t *testing.T) {
 // its --jsonl consumer one line with `data: []` and the meta, so the notice
 // that names the reason survives; zero bytes would drop it (review CITA-02).
 func TestAppointmentsEmptyWalkJSONLKeepsTheNotice(t *testing.T) {
-	notice := "Ningún día con hueco en el horizonte de la gestión (3 días desde el 2026-12-11)."
+	notice := "Ningún día con hueco desde el 2026-12-11: la gestión abre citas con 3 días de antelación."
 	meta := output.Meta{Source: "SRC-CITA", Notice: &notice}
 	for name, render := range map[string]func(io.Writer) error{
 		"dias": func(w io.Writer) error {
@@ -694,6 +694,20 @@ func TestAppointmentsDaysEndToEnd(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "2026-12-12") || !strings.Contains(stdout, "horas libres") {
 		t.Errorf("the readable output does not name the days with hueco:\n%s", stdout)
+	}
+}
+
+// TestAppointmentsDaysBeyondTheHorizonEndToEnd: a --from past the window of
+// the gestión exits 2 and names the last day (CITA-04).
+func TestAppointmentsDaysBeyondTheHorizonEndToEnd(t *testing.T) {
+	withFixedClock(t)
+	t.Setenv("ALICANTE_BASE_URL_CITA", citaFixtureServer(t).URL)
+	stdout, stderr, code := runMain("cita", "dias", "R-A", "--from", "2027-06-01")
+	if code != 2 || stdout != "" {
+		t.Fatalf("exit code %d, stdout %q, want 2 and nothing", code, stdout)
+	}
+	if !strings.Contains(stderr, "último día consultable es el 2026-12-25") {
+		t.Errorf("stderr does not name the last day: %q", stderr)
 	}
 }
 

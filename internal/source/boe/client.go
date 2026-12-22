@@ -105,6 +105,9 @@ type Day struct {
 	// Total is the number of items the day's sumario carries before the
 	// emisor filter.
 	Total int
+	// NoPublication marks a day without BOE (a Sunday, or a sumario the API
+	// does not serve yet): there is no sumario to read and no items.
+	NoPublication bool
 	// RetrievedAt, AgeSeconds, Stale, FromCache are the freshness fields
 	// internal/httpx hands back.
 	RetrievedAt time.Time
@@ -158,7 +161,9 @@ func (c *Client) SourceURL() string { return SumarioURL }
 // department catalogue (each one request per cache window at most, P-06) and
 // answers the day filtered by the emisor criterion (S5): only the
 // announcements of the Ayuntamiento de Alicante enter. A day where the
-// Ayuntamiento publishes nothing answers an empty list, never an error.
+// Ayuntamiento publishes nothing answers an empty list, never an error, and a
+// day without BOE answers NoPublication (PUB-07); that answer is a 404, which
+// internal/httpx never caches, so each query asks a missing day again.
 func (c *Client) Announcements(ctx context.Context, date string, q Query) (Day, error) {
 	if !validDay(date) {
 		return Day{}, errs.Newf(errs.TypeUsage, "La fecha del sumario del BOE debe ser AAAAMMDD: se recibió %q.", date)
@@ -177,6 +182,16 @@ func (c *Client) Announcements(ctx context.Context, date string, q Query) (Day, 
 	})
 	if err != nil {
 		return Day{}, mapFetchError(err)
+	}
+	if res.StatusCode == 404 && isMissingSumario(res.Body) {
+		return Day{
+			Date:          date,
+			NoPublication: true,
+			RetrievedAt:   res.RetrievedAt.Truncate(time.Second),
+			AgeSeconds:    res.AgeSeconds,
+			Stale:         res.Stale,
+			FromCache:     res.FromCache,
+		}, nil
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return Day{}, changed(fmtStatusCode(res.StatusCode, c.sumarioDayURL(date)))
