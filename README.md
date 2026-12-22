@@ -1,8 +1,6 @@
 # alicante-cli
 
-<!-- HUECO GIF LANZAMIENTO: cuando tengas el GIF, sustituye la línea de abajo por la imagen.
-     Por ejemplo: ![alicante-cli en la terminal](docs/assets/launch.gif) -->
-<p align="center"><em>🎬 [hueco para el GIF del vídeo launch]</em></p>
+![alicante-cli en la terminal: la TUI, oposiciones con el plazo abierto, cómputo de plazos y salida --json](docs/assets/launch.gif)
 
 El Ayuntamiento de Alicante desde la terminal y desde cualquier agente: **CLI**
 con TUI, salida legible y contrato `--json`/`--jsonl`, y **servidor MCP**
@@ -102,6 +100,17 @@ fallarán hasta que el tap/bucket exista):
 brew tap aam9063/tap https://github.com/aam9063/homebrew-tap && brew install aam9063/tap/alicante
 scoop bucket add aam9063 https://github.com/aam9063/scoop-bucket && scoop install aam9063/alicante
 ```
+
+### Con Go
+
+Con **Go 1.26** instalado, en Linux, macOS o Windows:
+
+```sh
+go install github.com/aam9063/alicante-cli/cmd/alicante@latest
+```
+
+Deja el binario en `$(go env GOPATH)/bin` (o en `GOBIN`, si lo tienes
+definido); esa carpeta tiene que estar en el `PATH`.
 
 ### Compilar desde el código
 
@@ -304,9 +313,7 @@ lista los disponibles. Los goldens de texto y JSON de cada comando están en
 
 ## MCP: servidor para agentes
 
-<!-- HUECO GIF MCP: cuando tengas el GIF, sustituye la línea de abajo por la imagen.
-     Por ejemplo: ![Servidor MCP de alicante-cli](docs/assets/mcp.gif) -->
-<p align="center"><em>🎬 [hueco para el GIF de MCP]</em></p>
+![El servidor MCP de alicante-cli en Claude: cómo empadronarse y qué oposiciones tienen el plazo abierto](docs/assets/mcp.gif)
 
 El mismo binario es un **servidor MCP** que expone los casos de uso de la CLI a
 agentes, con el mismo contrato JSON y las mismas salvaguardas.
