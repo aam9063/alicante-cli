@@ -12,6 +12,14 @@ tag `v*` en `main` (REL-01).
 
 ### Added
 
+- (nada todavía)
+
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Pantallas TUI de solo lectura para todas las filas del índice con cuerpo (TUI-04 a TUI-11): urbanismo, boletín, noticias y agenda; bolsas; vivienda; deportes; pleno, contratos y subvenciones; presupuesto, tributos, plazo e inhábiles; bus, tram, aire y playas; vida diaria (farmacias, reciclaje, agua, zbe, grúa, equipamientos, calle, objetos perdidos y aviso) y acceder. Renderizan los mismos hechos y palabras que la salida legible del CLI, con `meta`, atribución y avisos honestos, estados vacíos sin inventar datos y lecturas en vivo de los casos de uso; `plazo`, `calle` y `acceder` son pantallas informativas honestas (no consultan la fuente) porque su caso de uso exige una entrada que la interfaz no puede pedir. Seam interno `WithSportsSource` para probar las pantallas de Deportes.
+- `tramitar`: el catálogo suma el **certificado de empadronamiento** (BPM `ES02`, recorrido real con certificado digital el 2026-12-21), con su URL de inicio, botones observados y lo no observado dicho (sin pago; Cl@ve no recorrido). Salvaguardas nuevas: toda URL de `bpm.alicante.es` se clasifica como identificación salvo la página exacta del tramitador con token `h`; la fase de firma («Firma con sello de órgano» / «Firmado N de M») se detecta solo en trámites con `NeedsSignature` y `click`/`fill` la rechazan — la firma/sello lo hace la persona. Fila legal SRC-BPM anotada (aviso legal del portal leído y `robots.txt` 404, con el límite honesto de que no lista `bpm.alicante.es`).
 - `vivienda census` (y `housing census`) devuelve en `handoff.url` la URL directa
   del tramitador de identificación que publica cada una de las cinco fichas del
   censo (el `href` exacto de su `field-tramite-enlace`): la persona se identifica
