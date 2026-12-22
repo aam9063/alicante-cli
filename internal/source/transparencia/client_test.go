@@ -27,6 +27,12 @@ func fixtureServer(t *testing.T) *httptest.Server {
 		"presupuesto-general-ayuntamiento-alicante-2025": {capture(t, "presupuesto-2025.html"), "text/html; charset=utf-8"},
 		"01-ingresos-resumen-capitulos_0.pdf":            {capture(t, "ingresos-resumen-capitulos-2025.pdf"), "application/pdf"},
 		"03-gastos-resumen-capitulos.pdf":                {capture(t, "gastos-resumen-capitulos-2025.pdf"), "application/pdf"},
+		"alicante-ejercicio-2026":                        {capture(t, "presupuesto-2026.html"), "text/html; charset=utf-8"},
+		"alicante-2024":                                  {capture(t, "presupuesto-2024.html"), "text/html; charset=utf-8"},
+		"01-resumen-capitulos-ingresos.pdf":              {capture(t, "ingresos-resumen-capitulos-2024.pdf"), "application/pdf"},
+		"03-caratula-presup-gastos-enmiendas.pdf":        {capture(t, "gastos-resumen-capitulos-2024.pdf"), "application/pdf"},
+		"2022-ejercicio-2023":                            {capture(t, "presupuesto-2023.html"), "text/html; charset=utf-8"},
+		"2018-formato-reutilizable":                      {capture(t, "presupuesto-2018.html"), "text/html; charset=utf-8"},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for suffix, page := range pages {
@@ -155,6 +161,53 @@ func TestFetchAssemblesTheExercise(t *testing.T) {
 	}
 }
 
+// TestFetchServesEveryPublishedShape: the exercises whose page is worded or
+// laid out in another way than 2025 answer with their documents, and the note
+// says what their dates cannot (TRIB-03, S4). Without --year the newest one,
+// 2026, is served from its definitive row.
+func TestFetchServesEveryPublishedShape(t *testing.T) {
+	client := NewClient(fixtureServer(t).URL, "0.0-test")
+	for _, tc := range []struct {
+		asked, year, docs int
+		note              string
+	}{
+		{0, 2026, 5, "no da una fecha de aprobación definitiva"},
+		{2024, 2024, 34, ""},
+		{2023, 2023, 1, "prórroga del presupuesto anterior («Decreto prórroga Presupuesto 2022 para ejercicio 2023»)"},
+		{2018, 2018, 5, "no da una fecha de aprobación definitiva"},
+	} {
+		b, err := client.Fetch(testContext(t), Query{Year: tc.asked})
+		if err != nil {
+			t.Errorf("%d: %v", tc.year, err)
+			continue
+		}
+		docs := 0
+		for _, d := range b.Items {
+			if d.Kind != KindModificacion {
+				docs++
+			}
+		}
+		if b.Year != tc.year || docs != tc.docs {
+			t.Errorf("%d: year %d with %d documents, want %d", tc.year, b.Year, docs, tc.docs)
+		}
+		if tc.year == 2024 && len(b.ChapterNotes) == 0 && (b.Items[0].Total == nil || *b.Items[0].Total != "359.259.905,51" || len(b.Items[0].Chapters) != 7) {
+			t.Errorf("2024: the ingresos summary gives %d chapters and total %v", len(b.Items[0].Chapters), b.Items[0].Total)
+		}
+		if (tc.note == "") != (b.ExerciseNote == "") || !strings.Contains(b.ExerciseNote, tc.note) {
+			t.Errorf("%d: note %q, want %q", tc.year, b.ExerciseNote, tc.note)
+		}
+	}
+}
+
+// TestExerciseNoteInitialApproval: while the listing only carries the initial
+// approval of an exercise, the answer says it is not the definitive budget.
+func TestExerciseNoteInitialApproval(t *testing.T) {
+	row := listing{Entries: []listingEntry{{Title: "Presupuesto municipal 2027 (Aprobación Inicial)", URL: "https://x", ExerciseYear: 2027}}}.exerciseRow(2027)
+	if note := exerciseNote(row, nil); !strings.Contains(note, "solo publica la aprobación inicial del ejercicio 2027") {
+		t.Errorf("note = %q", note)
+	}
+}
+
 // TestFetchServesTheCacheWithinTheWindow: the second fetch of the same
 // window is served from the cache, no new request (P-06).
 func TestFetchServesTheCacheWithinTheWindow(t *testing.T) {
@@ -196,8 +249,7 @@ func TestFetchUnknownYearIsEmpty(t *testing.T) {
 
 // TestFetchDefaultYearIsTheNewestPublished: with no year asked, the newest
 // exercise the listing publishes is the one served, through a synthetic
-// listing in the captured shape (the committed listing also names 2026,
-// whose page no fixture carries).
+// listing in the captured shape whose newest exercise is 2025.
 func TestFetchDefaultYearIsTheNewestPublished(t *testing.T) {
 	listing := `<div class="field field-name-field-itemtransparencia-enlace"><a href="` + fixtureURL2025alt + `">Presupuesto municipal 2025 (formato reutilizable)</a></div>
 <div class="field field-name-field-itemtransparencia-enlace"><a href="/es/contenidos/presupuesto-general-ayuntamiento-alicante-2025">Presupuesto municipal 2025</a></div>`

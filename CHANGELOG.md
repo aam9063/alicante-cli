@@ -22,6 +22,11 @@ tag `v*` en `main` (REL-01).
 - `bolsas` ya no falla cuando una bolsa pasa a «Listas provisionales»: comparte con
   `oposiciones` los ocho estados, las ocho fases de la ficha y los siete turnos. Un
   rótulo desconocido sigue siendo `source_changed` (OPO-05).
+- `presupuesto` responde en todos los ejercicios que publica el portal (2016-2026) y
+  no solo en 2025. Lee las distintas redacciones de la fecha de aprobación; cuando la
+  página no la da (2018, 2023 y 2026), `approved_on` va a `null` y la respuesta dice
+  por qué. Los importes por capítulo también salen de los PDF titulados sin tilde o
+  sin «por», y uno escaneado ya no tumba la consulta (TRIB-03).
 
 ## [0.2.0] - 2026-12-22
 

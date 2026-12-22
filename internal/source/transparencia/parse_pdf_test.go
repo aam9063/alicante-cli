@@ -1,7 +1,9 @@
 package transparencia
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -90,6 +92,54 @@ func TestParseChapterPDFGastos(t *testing.T) {
 	}
 }
 
+// TestParseChapterPDFOverlappedHeader: the 2021 summary prints two header
+// lines over each other, so its exercise reads as «Ejercicio EcAoLnIó…del Año
+// 2021»; the year is still there and the table is the same (TRIB-03).
+func TestParseChapterPDFOverlappedHeader(t *testing.T) {
+	chapters, total, err := parseChapterPDF(capture(t, "ingresos-resumen-capitulos-2021.pdf"), SideIngresos, 2021)
+	var u *chapterUnreadable
+	if errors.As(err, &u) {
+		t.Skipf("the local engine does not separate the rows: %v", err)
+	}
+	if err != nil {
+		t.Fatalf("parseChapterPDF: %v", err)
+	}
+	if len(chapters) != 7 || total == nil || *total != "274.252.555,90" {
+		t.Fatalf("%d chapters and total %v, want 7 and 274.252.555,90", len(chapters), total)
+	}
+	if last := chapters[6]; last.Number != 8 || last.Amount != "868.029,75" {
+		t.Errorf("last chapter = %+v, want the 8 with 868.029,75", last)
+	}
+}
+
+// TestParseChapterPDFScannedPage: a summary without text layer (2019 and
+// 2020) degrades with its reason instead of sinking the exercise.
+func TestParseChapterPDFScannedPage(t *testing.T) {
+	var b bytes.Buffer
+	b.WriteString("%PDF-1.4\n")
+	var offsets []int
+	for i, obj := range []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>",
+	} {
+		offsets = append(offsets, b.Len())
+		fmt.Fprintf(&b, "%d 0 obj\n%s\nendobj\n", i+1, obj)
+	}
+	xref := b.Len()
+	b.WriteString("xref\n0 4\n0000000000 65535 f \n")
+	for _, off := range offsets {
+		fmt.Fprintf(&b, "%010d 00000 n \n", off)
+	}
+	fmt.Fprintf(&b, "trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", xref)
+
+	_, _, err := parseChapterPDF(b.Bytes(), SideIngresos, 2020)
+	var u *chapterUnreadable
+	if !errors.As(err, &u) || !strings.Contains(u.detail, "imagen sin texto") {
+		t.Fatalf("error = %v, want the unreadable outcome of a scanned page", err)
+	}
+}
+
 // TestParseChapterPDFWrongExercise: a PDF of another exercise stops the
 // parse, it is never served as the answer of the year.
 func TestParseChapterPDFWrongExercise(t *testing.T) {
@@ -169,6 +219,14 @@ func TestChapterSideFromTitle(t *testing.T) {
 		t.Errorf("side %q, want ingresos", side)
 	}
 	if side := chapterSide("gastos resumen por capítulos"); side != SideGastos {
+		t.Errorf("side %q, want gastos", side)
+	}
+	// The portal also writes it without «por» (2024) and without accent (2019
+	// and 2022).
+	if side := chapterSide("Presupuesto Municipal de ingresos. Resumen capítulos"); side != SideIngresos {
+		t.Errorf("side %q, want ingresos", side)
+	}
+	if side := chapterSide("Presupuesto municipal de gastos. Resumen por capitulos"); side != SideGastos {
 		t.Errorf("side %q, want gastos", side)
 	}
 	if side := chapterSide("presupuesto ingresos. clasificación económica"); side != "" {

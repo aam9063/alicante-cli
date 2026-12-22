@@ -25,8 +25,9 @@ import (
 // instead of inventing or mispairing an amount, and source_changed stays
 // for an identity that no longer matches.
 
-// pdfYearRe marks the header the PDF publishes for its exercise.
-var pdfYearRe = regexp.MustCompile(`Ejercicio Económico del Año (\d{4})`)
+// pdfYearRe marks the header the PDF publishes for its exercise. The words in
+// between are loose because the 2021 summaries print another line over them.
+var pdfYearRe = regexp.MustCompile(`Ejercicio [^\n]{0,40}del Año (\d{4})`)
 
 // pdfTotalRe marks the total row the PDF publishes.
 var pdfTotalRe = regexp.MustCompile(`TOTAL PRESUPUESTO DE (INGRESOS|GASTOS)`)
@@ -51,10 +52,10 @@ var pdfNoiseRe = regexp.MustCompile(`^(Capítulo|Capitulo|Descripcion|Descripci�
 // declaring source_changed.
 var errNoChapterRows = errors.New("sin filas de capítulo legibles")
 
-// chapterUnreadable is the outcome of a chapter-summary PDF whose identity
-// checks pass — it declares the exercise and the total the exercise page
-// links it as — but whose rows the local extraction engine cannot separate:
-// the engine's layout, not a changed shape. The caller degrades (the
+// chapterUnreadable is the outcome of a chapter-summary PDF that contradicts
+// nothing but cannot be read: a scanned page, an illegible exercise header, or
+// rows the local extraction engine cannot separate. None of them is a changed
+// shape. The caller degrades (the
 // documents of the exercise still serve, with the reason in the meta
 // notice); source_changed stays for a page whose shape changed, never for
 // an engine that cannot read.
@@ -69,6 +70,11 @@ func (e *chapterUnreadable) Error() string { return e.detail }
 // rounding, no derived figure (S6).
 func parseChapterPDF(body []byte, side string, year int) ([]Chapter, *string, error) {
 	ex, err := pdftext.Extract(bytes.NewReader(body), int64(len(body)))
+	if errors.Is(err, pdftext.ErrNoTextLayer) {
+		// The summaries of 2019 and 2020 are scanned pages.
+		return nil, nil, &chapterUnreadable{detail: fmt.Sprintf(
+			"el PDF de %s del ejercicio %d es una imagen sin texto", side, year)}
+	}
 	if err != nil {
 		return nil, nil, changed(fmt.Sprintf("el PDF de %s del ejercicio %d ya no se puede leer: %v", side, year, err))
 	}
@@ -79,18 +85,26 @@ func parseChapterPDF(body []byte, side string, year int) ([]Chapter, *string, er
 		return nil, nil, changed(fmt.Sprintf("el PDF de %s del ejercicio %d perdió la página %s: los capítulos podrían estar incompletos", side, year, ex.LowReason))
 	}
 	text := ex.Text
+	m := pdfTotalRe.FindStringSubmatch(text)
+	if m == nil && ex.Engine == pdftext.EngineGo {
+		// The 2024 ingresos summary: the Go engine reads its registry seal
+		// and not the table under it.
+		return nil, nil, &chapterUnreadable{detail: fmt.Sprintf(
+			"el motor de extracción local (%s) no lee la tabla del PDF de %s del ejercicio %d", ex.Engine, side, year)}
+	}
+	if m == nil {
+		return nil, nil, changed(fmt.Sprintf("el PDF de %s ya no lleva su fila de total", side))
+	} else if sideOfPDF(m[1]) != side {
+		return nil, nil, changed(fmt.Sprintf("el PDF enlazado como %s declara ser de %s", side, strings.ToLower(m[1])))
+	}
 	if m := pdfYearRe.FindStringSubmatch(text); m != nil {
 		got, _ := strconv.Atoi(m[1])
 		if got != year {
 			return nil, nil, changed(fmt.Sprintf("el PDF de %s declara el ejercicio %d, no el %d que la página del ejercicio enlaza", side, got, year))
 		}
 	} else {
-		return nil, nil, changed(fmt.Sprintf("el PDF de %s ya no declara el ejercicio con la forma capturada", side))
-	}
-	if m := pdfTotalRe.FindStringSubmatch(text); m == nil {
-		return nil, nil, changed(fmt.Sprintf("el PDF de %s ya no lleva su fila de total", side))
-	} else if sideOfPDF(m[1]) != side {
-		return nil, nil, changed(fmt.Sprintf("el PDF enlazado como %s declara ser de %s", side, strings.ToLower(m[1])))
+		return nil, nil, &chapterUnreadable{detail: fmt.Sprintf(
+			"el PDF de %s del ejercicio %d no declara su ejercicio de forma legible", side, year)}
 	}
 	chapters, err := chaptersOf(text, side)
 	if err != nil {
