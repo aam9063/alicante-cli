@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -155,25 +157,42 @@ func TestResolveProviderReconnectCDPNeedsEnv(t *testing.T) {
 	}
 }
 
-// TestResolveProviderBrowserbaseNotFaked pins the TRAMITA-06 boundary:
-// `browserbase` is a known name, it is not implemented here, and the
-// rejection is browser_unavailable (exit code 6), so the caller falls back to
-// the handoff. Never a fake integration.
+// TestResolveProviderBrowserbaseNotFaked pins the owner's decision (2026-12-21):
+// `browserbase` is accepted as a name but this CLI offers no remote browser
+// and does not tramitar by itself; the answer is browser_unavailable (exit
+// code 6) with an honest message that sends the person to local or cdp (the
+// CLI opens the start URL in their browser) or to the handoff. Never a fake
+// integration and never a pending-task promise.
 func TestResolveProviderBrowserbaseNotFaked(t *testing.T) {
-	_, err := resolveProvider(Options{Provider: "browserbase"})
-	errType(t, err, errs.TypeBrowserUnavailable, 6)
-	if !strings.Contains(err.(*errs.Error).Message, "TRAMITA-06") {
-		t.Fatalf("the rejection should name the task that will bring it: %v", err)
+	_, resolveErr := resolveProvider(Options{Provider: "browserbase"})
+	for _, err := range []error{resolveErr, ValidateProvider("browserbase")} {
+		errType(t, err, errs.TypeBrowserUnavailable, 6)
+		msg := err.(*errs.Error).Message
+		lower := strings.ToLower(msg)
+		for _, banned := range []string{"tramita-06", "todavía", "pendiente"} {
+			if strings.Contains(lower, banned) {
+				t.Errorf("the browserbase message still promises a pending task (%q): %q", banned, msg)
+			}
+		}
+		for _, want := range []string{"no se ofrece", "navegador remoto", "local", "cdp", "cl@ve", "certificado", "handoff"} {
+			if !strings.Contains(lower, want) {
+				t.Errorf("the browserbase message does not say %q: %q", want, msg)
+			}
+		}
 	}
 }
 
 // TestResolveProviderUnknown pins that any other name is a usage error in
-// Spanish, naming the valid providers.
+// Spanish, naming the valid providers and without the old TRAMITA-06 promise.
 func TestResolveProviderUnknown(t *testing.T) {
 	_, err := resolveProvider(Options{Provider: "firefox"})
 	errType(t, err, errs.TypeUsage, 2)
-	if !strings.Contains(err.(*errs.Error).Message, "local y cdp") {
+	msg := err.(*errs.Error).Message
+	if !strings.Contains(msg, "local y cdp") {
 		t.Fatalf("the usage error should name the valid providers: %v", err)
+	}
+	if strings.Contains(strings.ToLower(msg), "tramita-06") {
+		t.Errorf("the usage error still promises TRAMITA-06: %q", msg)
 	}
 }
 
@@ -825,5 +844,56 @@ func TestClickAllowsNavigationButtonOnNormalFormPage(t *testing.T) {
 	got, want := kindsOf(f.scripts), []string{"buttons", "signature", "click", "settle", "signature"}
 	if !sameKinds(got, want) {
 		t.Errorf("the scripts evaluated were %v, want %v: a normal page still clicks once", got, want)
+	}
+}
+
+// TestOpenConnectTimeoutBoundsTheDial pins JD-A-002: a ConnectTimeout bounds
+// how long Open waits for an endpoint that accepts the connection and never
+// answers the DevTools handshake, so the best-effort cleanup of
+// doctor --clean cannot wait for the session TTL of the record. The endpoint
+// is a loopback listener: nothing leaves the machine.
+func TestOpenConnectTimeoutBoundsTheDial(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listening on the loopback: %v", err)
+	}
+	var mu sync.Mutex
+	var conns []net.Conn
+	defer func() {
+		_ = ln.Close()
+		mu.Lock()
+		defer mu.Unlock()
+		for _, conn := range conns {
+			_ = conn.Close()
+		}
+	}()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			// Held without an answer: the handshake never completes.
+			mu.Lock()
+			conns = append(conns, conn)
+			mu.Unlock()
+		}
+	}()
+	ws := "ws://" + ln.Addr().String() + "/devtools/browser/hang"
+	t.Setenv(envCDP, ws)
+	start := time.Now()
+	s, err := Open(Options{
+		Provider:       ProviderCDP,
+		WSURL:          ws,
+		SessionMinutes: 5,
+		ConnectTimeout: 400 * time.Millisecond,
+	})
+	elapsed := time.Since(start)
+	if s != nil {
+		_ = s.Close()
+	}
+	errType(t, err, errs.TypeBrowserUnavailable, 6)
+	if elapsed > 5*time.Second {
+		t.Fatalf("Open waited %v for an endpoint that does not answer: ConnectTimeout must bound it, not the dial default or the session TTL", elapsed)
 	}
 }

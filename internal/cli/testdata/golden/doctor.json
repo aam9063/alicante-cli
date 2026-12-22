@@ -38,6 +38,12 @@
           "bytes": 995328
         },
         {
+          "id": "tramitar-sessions",
+          "status": "ok",
+          "detail": "No hay sesiones de tramitar abiertas.",
+          "path": "/home/persona/.local/share/alicante-cli/sesiones"
+        },
+        {
           "id": "clave",
           "status": "unchecked",
           "detail": "Cl@ve no se comprueba desde aquí: el CLI nunca la consulta por su cuenta."

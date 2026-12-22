@@ -1,1 +1,1 @@
-El proveedor "nope" no existe: los proveedores son local y cdp (browserbase llega con TRAMITA-06).
+El proveedor "nope" no existe: los proveedores son local y cdp (browserbase no se ofrece: no hay navegador remoto).

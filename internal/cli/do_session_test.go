@@ -578,13 +578,23 @@ func TestTramitarSessionErrorExitCodes(t *testing.T) {
 		t.Errorf("the message does not name the TTL range: %q", stderr)
 	}
 	checkGolden(t, "do-session-ttl-usage.txt", stderr)
-	// browserbase: browser_unavailable (6) naming TRAMITA-06.
+	// browserbase: browser_unavailable (6) with the honest no-go (no remote
+	// browser; local or cdp opens the start URL in the person's browser, or
+	// the handoff), no TRAMITA-06 promise.
 	_, stderr, code = runMain("procedures", "do", "start", "tramen-de-prueba", "--provider", "browserbase")
 	if code != 6 {
 		t.Fatalf("start with --provider browserbase: exit %d, want 6\nstderr: %s", code, stderr)
 	}
-	if !strings.Contains(stderr, "TRAMITA-06") {
-		t.Errorf("the message does not name TRAMITA-06: %q", stderr)
+	lower := strings.ToLower(stderr)
+	for _, banned := range []string{"tramita-06", "todavía", "pendiente"} {
+		if strings.Contains(lower, banned) {
+			t.Errorf("the message still promises a pending task (%q): %q", banned, stderr)
+		}
+	}
+	for _, want := range []string{"no se ofrece", "navegador remoto", "local", "cdp", "handoff"} {
+		if !strings.Contains(lower, want) {
+			t.Errorf("the message %q does not say %q", stderr, want)
+		}
 	}
 	checkGolden(t, "do-session-browserbase.txt", stderr)
 }

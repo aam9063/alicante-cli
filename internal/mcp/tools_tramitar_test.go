@@ -383,6 +383,35 @@ func TestTramitarStartOfARealIDStartsWithTheCatalogEntry(t *testing.T) {
 	}
 }
 
+// TestTramitarStartBrowserbaseIsAnHonestNoGo: the enum still accepts
+// browserbase, and the answer is browser_unavailable (6) with the honest
+// message of the owner's decision — no remote browser, no TRAMITA-06
+// promise — and no session created.
+func TestTramitarStartBrowserbaseIsAnHonestNoGo(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	session := tramitarServerOverPipes(t, f.app, nil, WithAllowTramitar(true))
+	text := tramitarCall(t, session, "tramitar_start", map[string]any{"id": "empadronamiento", "provider": "browserbase"})
+	eType, eCode, message := tramitarErrorEnvelope(t, text)
+	if eType != "browser_unavailable" || eCode != 6 {
+		t.Errorf("error = %s/%d, want browser_unavailable/6\nTEXT:\n%s", eType, eCode, text)
+	}
+	lower := strings.ToLower(message)
+	for _, banned := range []string{"tramita-06", "todavía", "pendiente"} {
+		if strings.Contains(lower, banned) {
+			t.Errorf("the MCP message still promises a pending task (%q): %q", banned, message)
+		}
+	}
+	for _, want := range []string{"no se ofrece", "navegador remoto", "handoff"} {
+		if !strings.Contains(lower, want) {
+			t.Errorf("the MCP message %q does not say %q", message, want)
+		}
+	}
+	if entries, _ := os.ReadDir(f.dir); len(entries) != 0 {
+		t.Errorf("a rejected provider left %d entries behind", len(entries))
+	}
+}
+
 // TestTramitarPlanAnswersTheEmptyCatalogHonestly: with an injected empty
 // catalog, the plan tool answers not_found (4) with the honest notice of the
 // walkthrough rule, as the §6.3 envelope of the CLI row (MCP-04).

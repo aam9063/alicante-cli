@@ -24,7 +24,7 @@
       "minLength": 1
     },
     "provider": {
-      "description": "the browser backend of the session: local (window on this machine) or cdp (attached over DevTools); browserbase arrives with TRAMITA-06",
+      "description": "the browser backend of the session: local (window on this machine) or cdp (attached over DevTools); browserbase is accepted but not offered (no remote browser): it answers browser_unavailable (exit code 6), and the CLI opens the start URL with local or cdp so the person identifies herself with Cl@ve or certificate, or gives the handoff",
       "type": "string",
       "enum": ["local", "cdp"]
     },

@@ -11,6 +11,7 @@ Correcto
   + runtime: Compilado para linux/amd64 con go1.26.12
   + config: La configuración local: existe (712 B).
   + data: La base local (índice de normativa y estado de las vigilancias): existe (972.0 KB).
+  + tramitar-sessions: No hay sesiones de tramitar abiertas.
   + schemas: El binario lleva 48 esquemas del contrato (`alicante schema NOMBRE`).
 
 Fuente: instalación local · consultado hace menos de un minuto
