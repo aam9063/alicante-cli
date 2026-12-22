@@ -53,7 +53,8 @@ const appointmentsLong = "Las gestiones con cita se listan con `cita servicios [
 	"`cita proxima` entiende por mañana las horas anteriores a las 14:00 y por\n" +
 	"tarde las de las 14:00 en adelante. Sin `--from`, `cita dias` empieza mañana;\n" +
 	"las dos recorren el horizonte que la propia gestión publica (su maxCitas),\n" +
-	"un día por petición, y sin hueco en todo el horizonte avisan de ello.\n\n" +
+	"un día por petición, y sin hueco en todo el horizonte avisan de ello. Un\n" +
+	"`--from` posterior al último día consultable es un error que lo nombra.\n\n" +
 	"SERVICIO se escribe ÁREA-COLA, por ejemplo R-A (Sanciones de Tráfico).\n" +
 	"Esa forma compuesta es una unión de alicante-cli: la fuente no tiene ese\n" +
 	"código; una cita se identifica con el par (idServicio, idCola), dos letras\n" +

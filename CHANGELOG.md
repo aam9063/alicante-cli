@@ -27,6 +27,9 @@ tag `v*` en `main` (REL-01).
   página no la da (2018, 2023 y 2026), `approved_on` va a `null` y la respuesta dice
   por qué. Los importes por capítulo también salen de los PDF titulados sin tilde o
   sin «por», y uno escaneado ya no tumba la consulta (TRIB-03).
+- `cita dias --from` con una fecha posterior al horizonte de la gestión sale con código 2
+  y nombra el último día consultable, en vez de una lista vacía con `retrieved_at` en el
+  año 1 (CITA-04).
 
 ## [0.2.0] - 2026-12-22
 
