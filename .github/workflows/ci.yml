@@ -3,16 +3,17 @@ name: ci
 on:
   # Feature branches are checked through their pull request; running both push
   # and pull_request fired two identical runs per commit. The macOS leg lives on
-  # the push to the integration branches, where it adds something.
+  # manual dispatch (GitHub's hosted macOS arm64 runners have been scarce since
+  # November 2026 and cancel queued jobs after 15 minutes), where it adds
+  # something.
   push:
     branches: [main, dev]
   pull_request:
-  schedule:
-    - cron: "17 5 * * *" # nightly live check of every source
+  workflow_dispatch:
 
 jobs:
   check:
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     strategy:
       # One system failing must not cancel the other: the report is worth the
       # same either way.
@@ -41,7 +42,7 @@ jobs:
   # The tramitar browser end to end (ARRANQUE §8, row «Navegador»): only on
   # ubuntu, where the runners bring Chrome; not on macOS, not on Windows.
   browser-e2e:
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -53,13 +54,12 @@ jobs:
       - name: Browser e2e (make)
         run: make browser-e2e
 
-  # The free macOS runners queue for many minutes, which left every pull request
-  # waiting on a check that told the reviewer nothing new. macOS runs on every
-  # push to dev and main instead: the code that actually lands is verified on
-  # all three systems there, and a break that only shows on macOS is fixed
-  # forward on dev rather than blocking the review of the next change.
+  # The free macOS runners queue for many minutes (and since November 2026 the
+  # hosted macOS arm64 pool can cancel a job after 15 minutes in the queue
+  # without ever assigning a runner). The macOS leg stays available on manual
+  # workflow_dispatch; ubuntu and windows cover every push and pull request.
   check-macos:
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -93,8 +93,11 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: bash scripts/require_review.sh "$PR_TITLE"
 
+  # The live source check failed whenever an external source did not answer
+  # from the runner, turning the nightly run red for reasons outside the repo.
+  # It stays available on manual workflow_dispatch.
   live:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
