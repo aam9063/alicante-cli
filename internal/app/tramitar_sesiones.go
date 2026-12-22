@@ -14,8 +14,10 @@ package app
 // started, and which `close` deletes with the profile and the captures.
 //
 // The catalog is the injectable one of TRAMITA-03: the real registry carries
-// the two Deportes trámites walked on 2026-12-18 (DEP-08), and an injected
-// empty catalog keeps the not_found (4) walkthrough notice covered. The
+// the three trámites walked for real (the two of Deportes on 2026-12-18,
+// DEP-08, and the certificado de empadronamiento on 2026-12-21, TRAMITA-05),
+// and an injected empty catalog keeps the not_found (4) walkthrough notice
+// covered. The
 // browser is the injectable factory of this file: the real one is
 // internal/browser (only used when Chrome exists and the caller asks for
 // it); the tests inject a fake driver, so the whole lifecycle and every
@@ -57,6 +59,12 @@ const (
 	tramitarRemoveAttempts = 20
 	tramitarRemoveDelay    = 250 * time.Millisecond
 )
+
+// tramitarCleanupTimeout bounds the best-effort browser stop of the cleanup
+// (JD-A-002): a stored cdp session whose ALICANTE_BROWSER_CDP points to an
+// endpoint that does not answer must not hold the clean for the record TTL.
+// It bounds both the websocket dial and the allocation of the reconnect.
+const tramitarCleanupTimeout = 3 * time.Second
 
 // TramitarDriver is the browser behind a tramitar session, as the use cases
 // see it. The real driver is a session of internal/browser, which applies
@@ -110,6 +118,16 @@ type TramitarDriverOptions struct {
 	// TargetID is the CDP target id of the tab a reconnect must land on
 	// (JD-A-002); empty lets the driver pick or create one, as before.
 	TargetID string
+	// NeedsSignature is whether the trámite of the session ends in a
+	// signature the person makes: the browser only probes the observed
+	// signature markers of the page on such a session (TRAMITA-05,
+	// JD-A-004). It comes from the catalog entry of the record's trámite on
+	// start and on every reconnect, so the driver never has to guess it.
+	NeedsSignature bool
+	// ConnectTimeout bounds how long the open waits for the browser to
+	// answer; zero keeps the session TTL. The best-effort cleanup of the
+	// stored sessions sets it to tramitarCleanupTimeout (JD-A-002).
+	ConnectTimeout time.Duration
 }
 
 // browserOptionsOf maps the app-side options to the options of
@@ -121,7 +139,9 @@ func browserOptionsOf(o TramitarDriverOptions) browser.Options {
 		SessionMinutes: o.SessionMinutes,
 		WorkDir:        o.WorkDir,
 		WSURL:          o.WSURL,
+		ConnectTimeout: o.ConnectTimeout,
 		TargetID:       o.TargetID,
+		NeedsSignature: o.NeedsSignature,
 	}
 }
 
@@ -250,7 +270,9 @@ func (a *App) tramitarOpenOf() TramitarDriverFactory {
 // tramitarValidateProvider checks a provider name with exactly the resolution
 // browser.Open applies, so the arguments of `start` are rejected before any
 // file of the session exists: an unknown name is a usage error (2) and
-// browserbase is browser_unavailable (6) naming TRAMITA-06.
+// browserbase is browser_unavailable (6) with the honest no-go (no remote
+// browser: local or cdp opens the start URL in the person's browser, or the
+// handoff).
 func tramitarValidateProvider(name string) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
@@ -550,11 +572,13 @@ func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSes
 	}
 	// The cleanup only needs the browser, not the tab of the record (the
 	// tab may be gone and the browser still running), so the reconnect
-	// carries no target id.
+	// carries no target id. The reconnect is best effort and bounded by the
+	// short cleanup timeout (JD-A-002): an endpoint that does not answer
+	// must not hold the clean for the record TTL.
 	recon := rec
 	recon.Provider = provider
 	recon.TargetID = ""
-	if driver, err := a.tramitarReconnect(recon, p); err == nil {
+	if driver, err := a.tramitarReconnectTimeout(recon, p, tramitarCleanupTimeout); err == nil {
 		if provider == string(browser.ProviderLocal) {
 			_ = driver.Terminate()
 		} else {
@@ -562,6 +586,63 @@ func (a *App) tramitarCleanupSessionDir(rec tramitarSessionRecord, p tramitarSes
 		}
 	}
 	return a.tramitarDeleteSessionDir(p)
+}
+
+// TramitarSessionsClean deletes the whole sessions root of the app data dir
+// (every sesiones/<id>: ficha, 0600 connection file, profile and captures)
+// and answers how many session directories it removed. The browser behind
+// each session is stopped best-effort with the existing cleanup
+// (tramitarCleanupSessionDir), bounded by tramitarCleanupTimeout; a browser
+// that is already gone never fails the clean, and nothing outside the
+// sesiones root is touched. A root that does not exist is not an error; a
+// root that is a symlink or not a directory is refused, never followed
+// (JD-A-003).
+func (a *App) TramitarSessionsClean() (int, error) {
+	root, err := a.tramitarSessionsRoot()
+	if err != nil {
+		return 0, err
+	}
+	// Lstat, never Stat: a symlinked root would make the clean delete the
+	// contents of whatever the link points to (JD-A-003).
+	info, err := os.Lstat(root)
+	if os.IsNotExist(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, errs.Newf(errs.TypeInternal,
+			"No se ha podido leer el directorio de sesiones de tramitar en %s: %v.", root, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return 0, errs.Newf(errs.TypeInternal,
+			"La ruta de las sesiones de tramitar en %s es un enlace simbólico: no se sigue ni se borra lo que hay en su destino.", root)
+	}
+	if !info.IsDir() {
+		return 0, errs.Newf(errs.TypeInternal,
+			"La ruta de las sesiones de tramitar en %s existe pero no es una carpeta.", root)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return 0, errs.Newf(errs.TypeInternal,
+			"No se han podido leer las sesiones de tramitar en %s: %v.", root, err)
+	}
+	removed := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		p := tramitarSessionPathsOf(root, entry.Name())
+		// The metadata may be gone or unreadable: the cleanup still runs and
+		// infers the provider from the connection file, and the directory is
+		// deleted either way.
+		rec, _, _ := tramitarLoadRecord(p)
+		_ = a.tramitarCleanupSessionDir(rec, p)
+		removed++
+	}
+	if err := a.tramitarRemoveDir(root); err != nil {
+		return removed, errs.Newf(errs.TypeInternal,
+			"No se ha podido borrar del todo el directorio de sesiones de tramitar en %s: %v.", root, err)
+	}
+	return removed, nil
 }
 
 // tramitarStoredProviderOf infers the provider of a session whose record
@@ -618,8 +699,16 @@ func tramitarIsLoopbackHost(host string) bool {
 // to the endpoint ALICANTE_BROWSER_CDP still names. TargetID (JD-A-002)
 // makes the reconnect land on the tab the session was driving. The TTL of
 // the record bounds the context of the reconnect; the expiry of the session
-// itself is the record's, already checked.
+// itself is the record's, already checked. A non-zero connectTimeout bounds
+// the open instead of the TTL, for the best-effort cleanup (JD-A-002).
 func (a *App) tramitarReconnect(rec tramitarSessionRecord, p tramitarSessionPaths) (TramitarDriver, error) {
+	return a.tramitarReconnectTimeout(rec, p, 0)
+}
+
+// tramitarReconnectTimeout is tramitarReconnect with an explicit bound of
+// the open: zero keeps the session TTL, and tramitarCleanupTimeout is what
+// the best-effort cleanup of the stored sessions uses (JD-A-002).
+func (a *App) tramitarReconnectTimeout(rec tramitarSessionRecord, p tramitarSessionPaths, connectTimeout time.Duration) (TramitarDriver, error) {
 	raw, err := os.ReadFile(p.Conn)
 	if err != nil {
 		return nil, a.tramitarWithHandoff(rec, errs.Newf(errs.TypeBrowserUnavailable,
@@ -630,12 +719,20 @@ func (a *App) tramitarReconnect(rec tramitarSessionRecord, p tramitarSessionPath
 		return nil, a.tramitarWithHandoff(rec, errs.Newf(errs.TypeBrowserUnavailable,
 			"La sesión «%s» no lleva punto de conexión del navegador: no hay navegador al que volver; ábrela de nuevo con start o usa el handoff, que siempre funciona.", rec.ID))
 	}
+	// The signature flag travels from the catalog entry of the record's
+	// trámite to the driver on every reconnect too (TRAMITA-05, JD-A-004):
+	// the browser only probes the observed signature markers on a trámite
+	// that declares a signature, and the record keeps no copy of that datum
+	// (the catalog is the single owner of the entry).
+	entry, _ := a.tramitarCatalogOf().Lookup(rec.TramiteID)
 	driver, err := a.tramitarOpenOf()(TramitarDriverOptions{
 		Provider:       rec.Provider,
 		WSURL:          ws,
 		TargetID:       rec.TargetID,
 		SedeDomains:    rec.SedeDomains,
 		SessionMinutes: rec.TTLMinutes,
+		NeedsSignature: entry.NeedsSignature,
+		ConnectTimeout: connectTimeout,
 	})
 	if err != nil {
 		return nil, a.tramitarWithHandoff(rec, err)
@@ -662,7 +759,8 @@ type TramitarSession struct {
 }
 
 // TramitarStartQuery is the query of `do start`: the id of the trámite, the
-// provider (local, cdp or browserbase) and the optional TTL in minutes.
+// provider (local or cdp; browserbase is accepted and refused honestly) and
+// the optional TTL in minutes.
 type TramitarStartQuery struct {
 	ID         string
 	Provider   string
@@ -705,8 +803,8 @@ func WithTramitarRemoveRetry(remove func(string) error, attempts int, delay time
 // TramitarStart opens a tramitar session: it resolves the arguments before
 // any file exists (an unknown trámite is not_found 4 naming the available
 // ids, or the walkthrough notice when the catalog is empty; an unknown
-// provider is usage 2; browserbase is browser_unavailable 6 naming
-// TRAMITA-06), opens the browser with the sede domains of the trámite and
+// provider is usage 2; browserbase is browser_unavailable 6 with the honest
+// no-go of no remote browser), opens the browser with the sede domains of the trámite and
 // the TTL of tramitar.SessionTTL, navigates to the start URL and stores the
 // session. The connection URL goes to the 0600 file and never to the output
 // (safeguard 7).
@@ -745,6 +843,7 @@ func (a *App) TramitarStart(_ context.Context, q TramitarStartQuery) (TramitarSt
 		SedeDomains:    entry.SedeDomains,
 		SessionMinutes: q.TTLMinutes,
 		WorkDir:        p.Profile,
+		NeedsSignature: entry.NeedsSignature,
 	})
 	if err != nil {
 		_ = a.tramitarDeleteSessionDir(p)

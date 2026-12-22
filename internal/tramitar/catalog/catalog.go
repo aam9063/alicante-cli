@@ -5,9 +5,11 @@
 //
 // The golden rule of this package (§5.5): a trámite enters the catalog only
 // after it has been walked for real, end to end, with the identified owner
-// (SPIKE-09). The registry holds the two Deportes entries walked on
-// 2026-12-18 (DEP-08), and nothing else: no placeholder and no invented
-// trámite may be added to make a command look alive, because a plan that
+// (SPIKE-09). The registry holds the trámites walked for real: the two
+// Deportes entries walked on 2026-12-18 (DEP-08) and the certificado de
+// empadronamiento walked on 2026-12-21 (TRAMITA-05), and nothing else: no
+// placeholder and no invented trámite may be added to make a command look
+// alive, because a plan that
 // names an unwalked trámite would be inventing its sede domains, its buttons
 // and its data.
 package catalog
@@ -95,6 +97,7 @@ var allowedMethods = map[string]bool{
 var registry = []Entry{
 	deportesInscripcionActividades,
 	deportesReservaInstalaciones,
+	empadronamiento,
 }
 
 // All returns the entries of the catalog in deterministic order by ID. The

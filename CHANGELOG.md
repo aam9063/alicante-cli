@@ -14,6 +14,52 @@ tag `v*` en `main` (REL-01).
 
 - (nada todavía)
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Pantallas TUI de solo lectura para todas las filas del índice con cuerpo (TUI-04 a TUI-11): urbanismo, boletín, noticias y agenda; bolsas; vivienda; deportes; pleno, contratos y subvenciones; presupuesto, tributos, plazo e inhábiles; bus, tram, aire y playas; vida diaria (farmacias, reciclaje, agua, zbe, grúa, equipamientos, calle, objetos perdidos y aviso) y acceder. Renderizan los mismos hechos y palabras que la salida legible del CLI, con `meta`, atribución y avisos honestos, estados vacíos sin inventar datos y lecturas en vivo de los casos de uso; `plazo`, `calle` y `acceder` son pantallas informativas honestas (no consultan la fuente) porque su caso de uso exige una entrada que la interfaz no puede pedir. Seam interno `WithSportsSource` para probar las pantallas de Deportes.
+- `tramitar`: el catálogo suma el **certificado de empadronamiento** (BPM `ES02`, recorrido real con certificado digital el 2026-12-21), con su URL de inicio, botones observados y lo no observado dicho (sin pago; Cl@ve no recorrido). Salvaguardas nuevas: toda URL de `bpm.alicante.es` se clasifica como identificación salvo la página exacta del tramitador con token `h`; la fase de firma («Firma con sello de órgano» / «Firmado N de M») se detecta solo en trámites con `NeedsSignature` y `click`/`fill` la rechazan — la firma/sello lo hace la persona. Fila legal SRC-BPM anotada (aviso legal del portal leído y `robots.txt` 404, con el límite honesto de que no lista `bpm.alicante.es`).
+- `vivienda census` (y `housing census`) devuelve en `handoff.url` la URL directa
+  del tramitador de identificación que publica cada una de las cinco fichas del
+  censo (el `href` exacto de su `field-tramite-enlace`): la persona se identifica
+  con certificado o Cl@ve y sigue por su cuenta. El render de texto y la pantalla
+  TUI muestran «Enlace al tramitador: <url>» con su instrucción corta, `--json` y
+  `--jsonl` la llevan en el contrato, y los avisos, la ayuda y la descripción MCP
+  de `housing_census` dejan de decir que el tramitador «no se llama ni se enlaza»:
+  el programa no lo llama, no rellena la solicitud y no presenta nada. Perder el
+  enlace del tramitador en la ficha sigue siendo `source_changed` (código 7)
+  (VIV-06).
+
+### Changed
+
+- El banner de la TUI es ahora el mosaico de la Explanada a todo el ancho, en azul
+  marino, crema y rosa, con las ondas de semicírculos del pavimento real (D-15).
+- `doctor --clean` (TRAMITA-09): borra entera la raíz `sesiones/` de tramitar
+  (ficha, fichero 0600 de conexión, perfil y capturas de todas las sesiones)
+  con cierre best-effort del navegador de cada sesión, sin tocar la
+  configuración, la caché ni la base local; `doctor` añade la comprobación
+  `tramitar-sessions` con el recuento de sesiones y la pista honesta
+  `alicante doctor --clean`. Sin cambio en `schemas/doctor.json`.
+- El proveedor `browserbase` de tramitar es **no-go por decisión del dueño**
+  (TRAMITA-06): se sigue aceptando el nombre, pero responde
+  `browser_unavailable` (código 6) con un mensaje honesto (no se ofrece
+  navegador remoto ni se tramita por ti: `local` o `cdp` abren la URL de
+  inicio en tu navegador para que te identifiques con Cl@ve o certificado y
+  sigas tú, o se usa el handoff) y deja de prometer una tarea pendiente. Sin
+  cambio de esquema.
+
+### Schema
+
+- `schemas/housing_census_step.json` añade `handoff.url`, opcional y nullable
+  (`type: ["string","null"]`, `minLength: 1`), con la URL directa del
+  tramitador de identificación que enlaza la ficha: la persona se identifica
+  con certificado o Cl@ve y sigue por su cuenta, y el programa no lo llama ni
+  rellena el formulario. Las descripciones del esquema dejan de decir que el
+  ítem nunca lleva ese enlace. El cambio es aditivo — los ítems sin `url`
+  siguen validando y los goldens no cambian — así que `schema_version` sigue
+  en `"1"` (VIV-06, P-09).
+
 ## [0.1.0] - 2026-12-18
 
 ### Added

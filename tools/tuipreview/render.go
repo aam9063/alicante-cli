@@ -2,8 +2,7 @@ package main
 
 // This file turns the frames of the interface into files a person can look at
 // outside a terminal: an HTML page with the exact truecolour of every cell, and
-// a PNG of the banner drawing, which is what the terminal shows as two vertical
-// pixels per character cell (the ▀ upper half block).
+// a PNG of the banner drawing with the shape of every block element.
 
 import (
 	"fmt"
@@ -15,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/aam9063/alicante-cli/tools/drawbanner/banner"
 )
 
 // cell is one character of a frame with the colours the renderer gave it.
@@ -31,9 +32,6 @@ var (
 	defaultText       = color.RGBA{R: 0xd8, G: 0xd8, B: 0xd8, A: 0xff}
 	defaultBackground = color.RGBA{R: 0x10, G: 0x10, B: 0x14, A: 0xff}
 )
-
-// blockGlyphs are the characters of the banner drawing.
-const blockGlyphs = "▀█ "
 
 // parseLine decodes one rendered row into its cells.
 func parseLine(s string) []cell {
@@ -152,10 +150,10 @@ func htmlEscape(s string) string {
 	return r.Replace(s)
 }
 
-// writeBannerPNG draws the mosaic rows of a frame as a PNG: one character cell
-// is two vertical pixels, the way the terminal shows it, scaled up so a person
-// can see it. It is how the drawing the generator produced is compared with the
-// PNG it came from (assets/banner/banner.png).
+// writeBannerPNG draws the mosaic rows of a frame as a PNG: every character
+// cell with the shape of its block element, scale pixels wide and twice as
+// tall, the way the terminal shows it. It is how the drawing the generator
+// produced is compared with assets/banner/banner.png.
 func writeBannerPNG(path, frame string, scale int) error {
 	var art [][]cell
 	for _, line := range strings.Split(frame, "\n") {
@@ -180,15 +178,15 @@ func writeBannerPNG(path, frame string, scale int) error {
 	img := image.NewRGBA(image.Rect(0, 0, cols*scale, len(art)*2*scale))
 	for y, row := range art {
 		for x, c := range row {
-			top, bottom := c.fg, c.bg
-			if !c.fgSet {
-				top = defaultText
+			for py := 0; py < 2*scale; py++ {
+				for px := 0; px < scale; px++ {
+					dot := c.bg
+					if banner.Filled(c.r, px*banner.CellW/scale, py*banner.CellH/(2*scale)) {
+						dot = c.fg
+					}
+					img.SetRGBA(x*scale+px, y*2*scale+py, dot)
+				}
 			}
-			if !c.bgSet {
-				bottom = c.bg
-			}
-			fill(img, x*scale, y*2*scale, scale, scale, top)
-			fill(img, x*scale, y*2*scale+scale, scale, scale, bottom)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -202,26 +200,13 @@ func writeBannerPNG(path, frame string, scale int) error {
 	return png.Encode(f, img)
 }
 
-// isArtRow reports whether every cell of a row is a glyph of the drawing and at
-// least one of them carries colour: that is a row of the banner.
+// isArtRow reports whether every cell of a row has a background colour: only
+// the rows of the banner do.
 func isArtRow(cells []cell) bool {
-	coloured := false
 	for _, c := range cells {
-		if !strings.ContainsRune(blockGlyphs, c.r) {
+		if !c.bgSet {
 			return false
 		}
-		if c.fgSet || c.bgSet {
-			coloured = true
-		}
 	}
-	return coloured
-}
-
-// fill paints one square of the image.
-func fill(img *image.RGBA, x, y, w, h int, c color.RGBA) {
-	for dy := 0; dy < h; dy++ {
-		for dx := 0; dx < w; dx++ {
-			img.SetRGBA(x+dx, y+dy, c)
-		}
-	}
+	return len(cells) > 0
 }

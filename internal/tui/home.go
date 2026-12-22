@@ -333,6 +333,7 @@ func (m *homeModel) contentLines() []string {
 	var lines []string
 	if m.banner != nil {
 		lines = append(lines, m.nameLines...)
+		lines = append(lines, "") // keeps the pale letters off the cream tiles
 		lines = append(lines, m.banner[:m.revealed]...)
 		lines = append(lines, "")
 	}

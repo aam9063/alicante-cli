@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -372,6 +373,59 @@ func TestTramitarPlanUnknownIDWithAnEmptyCatalogIsNotFoundAndHonest(t *testing.T
 	}
 }
 
+// TestTramitarSessionThreadsNeedsSignatureToTheBrowser pins JD-A-004 on the
+// app side: the signature flag of the catalog entry reaches the driver options
+// on start and on every reconnect (the record keeps no copy of it: the catalog
+// stays the owner of the entry), so the browser only probes the observed
+// signature markers of the page on a trámite that declares a signature.
+func TestTramitarSessionThreadsNeedsSignatureToTheBrowser(t *testing.T) {
+	for _, needs := range []bool{true, false} {
+		t.Run(fmt.Sprintf("needs_signature=%t", needs), func(t *testing.T) {
+			entry := fakeTramitarEntry()
+			entry.NeedsSignature = needs
+			driver := &fakeTramitarBrowser{
+				sede:     []string{"sede.ejemplo.es"},
+				url:      "https://sede.ejemplo.es/tramite",
+				connURL:  "ws://127.0.0.1:9222/devtools/browser/fake-id-12345",
+				targetID: tramitarFakeTargetID,
+			}
+			var last TramitarDriverOptions
+			opens := 0
+			a := New("0.1.0-test",
+				WithTramitarCatalog(fakeTramitarCatalog{entries: []catalog.Entry{entry}}),
+				WithTramitarCDPEnv(func() string { return "" }),
+				WithClock(func() time.Time { return tramitarFixedClock }),
+				WithTramitarSessionsDir(t.TempDir()),
+				WithTramitarBrowserFactory(func(opts TramitarDriverOptions) (TramitarDriver, error) {
+					last = opts
+					opens++
+					return driver, nil
+				}))
+			res, err := a.TramitarStart(context.Background(), TramitarStartQuery{ID: entry.ID})
+			if err != nil {
+				t.Fatalf("TramitarStart: %v", err)
+			}
+			if last.NeedsSignature != needs {
+				t.Fatalf("start opened the driver with NeedsSignature=%v, want %v", last.NeedsSignature, needs)
+			}
+			last = TramitarDriverOptions{}
+			if _, err := a.TramitarStatus(context.Background(), TramitarSessionQuery{Session: res.Session.ID}); err != nil {
+				t.Fatalf("TramitarStatus (reconnect): %v", err)
+			}
+			if opens < 2 {
+				t.Fatalf("the reconnect did not open the driver again (%d opens)", opens)
+			}
+			if last.NeedsSignature != needs {
+				t.Fatalf("the reconnect opened the driver with NeedsSignature=%v, want %v", last.NeedsSignature, needs)
+			}
+		})
+	}
+	// The mapping to the browser options carries the flag unchanged.
+	if got := browserOptionsOf(TramitarDriverOptions{NeedsSignature: true}); !got.NeedsSignature {
+		t.Error("browserOptionsOf dropped NeedsSignature")
+	}
+}
+
 // TestTramitarPlanUnknownIDWithACatalogNamesTheAvailable: with entries in the
 // catalog, the not-found error lists the ids that exist.
 func TestTramitarPlanUnknownIDWithACatalogNamesTheAvailable(t *testing.T) {
@@ -406,16 +460,17 @@ func TestTramitarPlanRejectsAnUnknownBrowser(t *testing.T) {
 	}
 }
 
-// TestTramitarListServesTheRealCatalog: the real registry serves the two
-// trámites walked on 2026-12-18 (DEP-08), in deterministic order by id and
-// without the empty-catalogue notice.
+// TestTramitarListServesTheRealCatalog: the real registry serves the three
+// trámites walked for real: the two of Deportes on 2026-12-18 (DEP-08) and
+// the certificado de empadronamiento on 2026-12-21 (TRAMITA-05), in
+// deterministic order by id and without the empty-catalogue notice.
 func TestTramitarListServesTheRealCatalog(t *testing.T) {
 	a := New("0.1.0-test", WithClock(func() time.Time { return tramitarFixedClock }))
 	res, err := a.TramitarList(context.Background())
 	if err != nil {
 		t.Fatalf("TramitarList: %v", err)
 	}
-	want := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"}
+	want := []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones", "empadronamiento"}
 	if len(res.Entries) != len(want) {
 		t.Fatalf("the real catalog serves %d entries, want %d", len(res.Entries), len(want))
 	}
@@ -434,7 +489,7 @@ func TestTramitarListServesTheRealCatalog(t *testing.T) {
 // certificate, the plan data and the ten safeguards.
 func TestTramitarPlanOfTheRealCatalogIsTheHandoff(t *testing.T) {
 	a := New("0.1.0-test", WithClock(func() time.Time { return tramitarFixedClock }))
-	for _, id := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades"} {
+	for _, id := range []string{"deportes-reserva-instalaciones", "deportes-inscripcion-actividades", "empadronamiento"} {
 		entry, ok := catalog.Lookup(id)
 		if !ok {
 			t.Fatalf("the real catalog does not carry %q", id)
@@ -463,15 +518,15 @@ func TestTramitarPlanOfTheRealCatalogIsTheHandoff(t *testing.T) {
 }
 
 // TestTramitarPlanOfTheRealRegistryUnknownIDNamesTheAvailable: an unknown id
-// on the real registry is not_found (4) and names both available ids.
+// on the real registry is not_found (4) and names every available id.
 func TestTramitarPlanOfTheRealRegistryUnknownIDNamesTheAvailable(t *testing.T) {
 	a := New("0.1.0-test", WithClock(func() time.Time { return tramitarFixedClock }))
-	_, err := a.TramitarPlan(context.Background(), TramitarPlanQuery{ID: "empadronamiento", Browser: "none"})
+	_, err := a.TramitarPlan(context.Background(), TramitarPlanQuery{ID: "tramen-desconocido", Browser: "none"})
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Type != errs.TypeNotFound {
 		t.Fatalf("want not_found from the real registry, got: %v", err)
 	}
-	for _, id := range []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones"} {
+	for _, id := range []string{"deportes-inscripcion-actividades", "deportes-reserva-instalaciones", "empadronamiento"} {
 		if !strings.Contains(e.Message, id) {
 			t.Errorf("the not_found does not name %q: %q", id, e.Message)
 		}

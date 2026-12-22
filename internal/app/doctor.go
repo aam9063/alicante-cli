@@ -13,9 +13,13 @@ import (
 
 // This file holds the use case of the `doctor` row (OPS-03, ARRANQUE §5.1:
 // «Diagnóstico: fuentes, Cl@ve, caché y esquemas»). It reads the local state
-// and nothing else: it fetches no source, so the answer is the same offline and
-// it never sends a request just to say whether something answers. What it
-// cannot observe it reports as unchecked, with the way to use it.
+// and nothing else: it makes neither a source request nor a Cl@ve request, so
+// the answer is the same offline. The only connection it can open is the
+// best-effort browser stop of the stored tramitar sessions that
+// `doctor --clean` runs (loopback for a local session, the configured
+// ALICANTE_BROWSER_CDP endpoint for cdp), bounded by
+// tramitarCleanupTimeout. What it cannot observe it reports as unchecked,
+// with the way to use it.
 
 // DoctorCheck is one line of the diagnosis.
 type DoctorCheck struct {
@@ -49,13 +53,37 @@ const (
 	DoctorUnchecked = "unchecked"
 )
 
+// DoctorOptions selects the work of one diagnosis.
+type DoctorOptions struct {
+	// Clean deletes the whole tramitar sessions root before diagnosing
+	// (TramitarSessionsClean).
+	Clean bool
+}
+
 // Doctor diagnoses the local installation: the paths, the config, the profiles,
-// the cache and the schemas the binary carries. Cl@ve and the sources are named
-// as unchecked: this command never touches the network.
+// the cache, the tramitar sessions and the schemas the binary carries. Cl@ve
+// and the sources are named as unchecked: this command makes no source or
+// Cl@ve request. `doctor --clean` is the only path that opens a connection,
+// the best-effort browser stop of the stored tramitar sessions (loopback for
+// local, the configured CDP endpoint for cdp).
 func (a *App) Doctor() (DoctorResult, error) {
+	return a.DoctorWith(DoctorOptions{})
+}
+
+// DoctorWith runs the diagnosis; with Clean it first deletes the whole
+// tramitar sessions root and the tramitar-sessions check then reports how
+// many sessions were removed. A clean that fails is not returned as an error:
+// it is reported as a problem inside the tramitar-sessions check, so the rest
+// of the diagnosis still renders (JD-A-006).
+func (a *App) DoctorWith(opts DoctorOptions) (DoctorResult, error) {
 	paths, err := config.ResolvePaths(nil)
 	if err != nil {
 		return DoctorResult{}, err
+	}
+	cleaned := 0
+	var cleanErr error
+	if opts.Clean {
+		cleaned, cleanErr = a.TramitarSessionsClean()
 	}
 	checks := []DoctorCheck{
 		{ID: "version", Status: DoctorOK, Detail: "Binario alicante-cli " + a.version},
@@ -65,6 +93,7 @@ func (a *App) Doctor() (DoctorResult, error) {
 		fileCheck("data", paths.DataPath, "La base local (índice de normativa y estado de las vigilancias)"),
 		dirCheck("cache", paths.CacheDir, "La carpeta de caché de las fuentes"),
 		a.configCheck(paths.ConfigPath),
+		a.tramitarSessionsCheck(opts.Clean, cleaned, cleanErr),
 		schemaCheck(),
 		{
 			ID:     "clave",
@@ -90,6 +119,87 @@ func (a *App) Doctor() (DoctorResult, error) {
 			Attribution: attribution,
 		}.WithAge(a.now()),
 	}, nil
+}
+
+// tramitarSessionsCheck reports the tramitar sessions stored under the app
+// data dir (ARRANQUE §7.3, safeguard 7): how many session directories there
+// are and the honest way to delete them all. cleaned is the number
+// TramitarSessionsClean removed when Clean ran, and cleanErr is why the clean
+// failed, when it did (JD-A-006): the failure is reported here as a problem so
+// the rest of the diagnosis still renders.
+func (a *App) tramitarSessionsCheck(clean bool, cleaned int, cleanErr error) DoctorCheck {
+	check := DoctorCheck{ID: "tramitar-sessions"}
+	root, err := a.tramitarSessionsRoot()
+	if err != nil {
+		check.Status = DoctorError
+		check.Detail = "Las sesiones de tramitar no se pudieron comprobar: " + err.Error()
+		return check
+	}
+	check.Path = root
+	if clean {
+		if cleanErr != nil {
+			check.Status = DoctorError
+			check.Detail = "Las sesiones de tramitar no se han podido borrar: " + cleanErr.Error()
+			return check
+		}
+		switch cleaned {
+		case 0:
+			check.Status = DoctorMissing
+			check.Detail = "No había sesiones de tramitar que borrar."
+		case 1:
+			check.Status = DoctorOK
+			check.Detail = "Se ha borrado 1 sesión de tramitar (ficha, conexión, perfil y capturas)."
+		default:
+			check.Status = DoctorOK
+			check.Detail = fmt.Sprintf("Se han borrado %d sesiones de tramitar (ficha, conexión, perfil y capturas).", cleaned)
+		}
+		return check
+	}
+	// Lstat, never Stat: a symlinked root is refused, never followed nor
+	// counted through the link (JD-A-003).
+	info, err := os.Lstat(root)
+	switch {
+	case os.IsNotExist(err):
+		check.Status = DoctorMissing
+		check.Detail = "No hay sesiones de tramitar: la carpeta de sesiones no existe todavía."
+		return check
+	case err != nil:
+		check.Status = DoctorError
+		check.Detail = "Las sesiones de tramitar no se pudieron leer: " + err.Error()
+		return check
+	case info.Mode()&os.ModeSymlink != 0:
+		check.Status = DoctorError
+		check.Detail = "Las sesiones de tramitar: la ruta es un enlace simbólico y no se sigue."
+		return check
+	case !info.IsDir():
+		check.Status = DoctorError
+		check.Detail = "Las sesiones de tramitar: la ruta existe pero no es una carpeta."
+		return check
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		check.Status = DoctorError
+		check.Detail = "Las sesiones de tramitar no se pudieron leer: " + err.Error()
+		return check
+	}
+	count := 0
+	for _, entry := range entries {
+		if entry.IsDir() {
+			count++
+		}
+	}
+	switch count {
+	case 0:
+		check.Status = DoctorOK
+		check.Detail = "No hay sesiones de tramitar abiertas."
+	case 1:
+		check.Status = DoctorOK
+		check.Detail = "Hay 1 sesión de tramitar abierta: `alicante doctor --clean` la borra entera (ficha, conexión, perfil y capturas)."
+	default:
+		check.Status = DoctorOK
+		check.Detail = fmt.Sprintf("Hay %d sesiones de tramitar abiertas: `alicante doctor --clean` las borra enteras (ficha, conexión, perfil y capturas).", count)
+	}
+	return check
 }
 
 // fileCheck reports whether a file exists and its size.

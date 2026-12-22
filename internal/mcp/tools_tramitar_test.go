@@ -204,8 +204,8 @@ func tramitarTestEnv(t *testing.T) {
 // tramitarFixture is one test world: temporary sessions dir, fake driver
 // and a fixed clock. Most session tests handcraft the session with
 // makeSession; the catalog is the real one (the two Deportes entries walked
-// on 2026-12-18), and a fake catalog would need internal/tramitar/catalog,
-// off limits here.
+// on 2026-12-18 and the certificado de empadronamiento walked on 2026-12-21),
+// and a fake catalog would need internal/tramitar/catalog, off limits here.
 type tramitarFixture struct {
 	dir    string
 	clock  time.Time
@@ -380,6 +380,35 @@ func TestTramitarStartOfARealIDStartsWithTheCatalogEntry(t *testing.T) {
 	}
 	if f.driver.url != "https://w2.alicante.es/ciudadano/deportes/reservas/instalaciones/" {
 		t.Errorf("driver navigated to %q, want the StartURL", f.driver.url)
+	}
+}
+
+// TestTramitarStartBrowserbaseIsAnHonestNoGo: the enum still accepts
+// browserbase, and the answer is browser_unavailable (6) with the honest
+// message of the owner's decision — no remote browser, no TRAMITA-06
+// promise — and no session created.
+func TestTramitarStartBrowserbaseIsAnHonestNoGo(t *testing.T) {
+	tramitarTestEnv(t)
+	f := newTramitarFixture(t)
+	session := tramitarServerOverPipes(t, f.app, nil, WithAllowTramitar(true))
+	text := tramitarCall(t, session, "tramitar_start", map[string]any{"id": "empadronamiento", "provider": "browserbase"})
+	eType, eCode, message := tramitarErrorEnvelope(t, text)
+	if eType != "browser_unavailable" || eCode != 6 {
+		t.Errorf("error = %s/%d, want browser_unavailable/6\nTEXT:\n%s", eType, eCode, text)
+	}
+	lower := strings.ToLower(message)
+	for _, banned := range []string{"tramita-06", "todavía", "pendiente"} {
+		if strings.Contains(lower, banned) {
+			t.Errorf("the MCP message still promises a pending task (%q): %q", banned, message)
+		}
+	}
+	for _, want := range []string{"no se ofrece", "navegador remoto", "handoff"} {
+		if !strings.Contains(lower, want) {
+			t.Errorf("the MCP message %q does not say %q", message, want)
+		}
+	}
+	if entries, _ := os.ReadDir(f.dir); len(entries) != 0 {
+		t.Errorf("a rejected provider left %d entries behind", len(entries))
 	}
 }
 

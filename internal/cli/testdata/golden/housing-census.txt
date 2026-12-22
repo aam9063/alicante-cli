@@ -13,7 +13,9 @@ Censo de demandantes de vivienda pública en arrendamiento · 5 trámites
        - Modelo de «alta»: https://www.alicante.es/sites/default/files/documentos/202409/modelo-alta.pdf
      Bases: Bases generales del censo de demandantes de vivienda — https://www.alicante.es/sites/default/files/documentos/202409/bases-censo-demandantes-vivienda.pdf
 
-     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no llama al tramitador, no rellena la solicitud y no presenta nada: la identificación y la firma son de la persona, y el enlace directo del tramitador que publica la ficha viaja en este handoff para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Enlace al tramitador: https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true
+       Ábrelo tú en el navegador: te identificas con certificado o Cl@ve y sigues por tu cuenta. El programa no llama al tramitador, no rellena la solicitud y no presenta nada.
 
  2  [renovacion] Renovación de la inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante
 
@@ -29,7 +31,9 @@ Censo de demandantes de vivienda pública en arrendamiento · 5 trámites
        — Ficha de trámite «Renovación de la inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante» del Ayuntamiento (SRC-PMVA) (https://www.alicante.es/es/tramites/ficha-renovacion)
        Si la inscripción es del 2025-03-14, la vigencia de dos años llega hasta el 2027-03-14 y la renovación debe pedirse dentro de ese periodo. La fecha no se guarda: solo se usó para esta aritmética.
 
-     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no llama al tramitador, no rellena la solicitud y no presenta nada: la identificación y la firma son de la persona, y el enlace directo del tramitador que publica la ficha viaja en este handoff para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Enlace al tramitador: https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV14&useClave=true
+       Ábrelo tú en el navegador: te identificas con certificado o Cl@ve y sigues por tu cuenta. El programa no llama al tramitador, no rellena la solicitud y no presenta nada.
 
  3  [modificacion] Modificación de los datos de inscripción en el Censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante
 
@@ -43,7 +47,9 @@ Censo de demandantes de vivienda pública en arrendamiento · 5 trámites
      Modelos:
        - Modelo de «modificacion»: https://www.alicante.es/sites/default/files/documentos/202409/modelo-modificacion.pdf
 
-     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no llama al tramitador, no rellena la solicitud y no presenta nada: la identificación y la firma son de la persona, y el enlace directo del tramitador que publica la ficha viaja en este handoff para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Enlace al tramitador: https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV03&useClave=true
+       Ábrelo tú en el navegador: te identificas con certificado o Cl@ve y sigues por tu cuenta. El programa no llama al tramitador, no rellena la solicitud y no presenta nada.
 
  4  [baja-persona] Baja de una persona en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante
 
@@ -58,7 +64,9 @@ Censo de demandantes de vivienda pública en arrendamiento · 5 trámites
        - Modelo de «baja-persona»: https://www.alicante.es/sites/default/files/documentos/202409/modelo-baja-persona.pdf
      Bases: Bases generales del censo de demandantes de vivienda — https://www.alicante.es/sites/default/files/documentos/202409/bases-censo-demandantes-vivienda.pdf
 
-     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no llama al tramitador, no rellena la solicitud y no presenta nada: la identificación y la firma son de la persona, y el enlace directo del tramitador que publica la ficha viaja en este handoff para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Enlace al tramitador: https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV04&useClave=true
+       Ábrelo tú en el navegador: te identificas con certificado o Cl@ve y sigues por tu cuenta. El programa no llama al tramitador, no rellena la solicitud y no presenta nada.
 
  5  [baja-unidad] Baja de toda la unidad convivencial en el censo de demandantes de viviendas públicas en arrendamiento del Patronato Municipal de la Vivienda de Alicante
 
@@ -73,7 +81,9 @@ Censo de demandantes de vivienda pública en arrendamiento · 5 trámites
        - Modelo de «baja-unidad»: https://www.alicante.es/sites/default/files/documentos/202409/modelo-baja-unidad.pdf
      Bases: Bases generales del censo de demandantes de vivienda — https://www.alicante.es/sites/default/files/documentos/202409/bases-censo-demandantes-vivienda.pdf
 
-     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no presenta nada: la identificación y la firma son de la persona, y el tramitador con identificación (Cl@ve) que la ficha enlaza no se llama ni se enlaza desde aquí. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Cómo se presenta: Este trámite se presenta en los canales que su ficha publica: Sede Electrónica con identificación, las oficinas del Patronato (previa cita) o las oficinas de Correos. Este comando no llama al tramitador, no rellena la solicitud y no presenta nada: la identificación y la firma son de la persona, y el enlace directo del tramitador que publica la ficha viaja en este handoff para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La forma de presentación publicada, tal cual la escribe la ficha, está en las líneas de objeto y observaciones.
+     Enlace al tramitador: https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV05&useClave=true
+       Ábrelo tú en el navegador: te identificas con certificado o Cl@ve y sigues por tu cuenta. El programa no llama al tramitador, no rellena la solicitud y no presenta nada.
 
 Fuente: SRC-PMVA · Patronato Municipal de la Vivienda · consultado hace 5 min
-El censo no publica el estado del expediente de ninguna persona: lo que el Patronato resuelve sobre cada inscripción no sale en estas páginas. La presentación del trámite pide identificación (Cl@ve o certificado digital) y se hace en los canales que las fichas publican, no aquí: este comando no presenta nada y el tramitador con identificación que las fichas enlazan no se llama ni se enlaza. La elegibilidad la decide el Patronato: este comando solo sirve lo que las fichas publican.
+El censo no publica el estado del expediente de ninguna persona: lo que el Patronato resuelve sobre cada inscripción no sale en estas páginas. La presentación del trámite pide identificación (Cl@ve o certificado digital) y se hace en los canales que las fichas publican, no aquí: este comando no llama al tramitador, no rellena la solicitud y no presenta nada; el enlace directo del tramitador que publica cada ficha viaja en handoff.url para que la persona se identifique con certificado o Cl@ve y siga por su cuenta. La elegibilidad la decide el Patronato: este comando solo sirve lo que las fichas publican.

@@ -11,9 +11,10 @@ package app
 // in the window; the CLI never does.
 //
 // The catalog comes from internal/tramitar/catalog (injectable for the
-// tests): it holds the two Deportes trámites walked for real with the
-// identified owner on 2026-12-18 (DEP-08). An injected empty catalog keeps
-// the honest empty-list and walkthrough-notice answers covered.
+// tests): it holds the three trámites walked for real with the identified
+// owner (the two of Deportes on 2026-12-18, DEP-08, and the certificado de
+// empadronamiento on 2026-12-21, TRAMITA-05). An injected empty catalog
+// keeps the honest empty-list and walkthrough-notice answers covered.
 
 import (
 	"context"

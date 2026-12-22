@@ -40,6 +40,7 @@ Notas verificadas en el código:
 
 - `help [TEMA]` (alias `ayuda`), grupo `herramientas`: sin tema imprime el índice; con el id de un grupo imprime esa sección; con un comando o alias imprime su página de ayuda. La ruta de familia repite el cuerpo: `procedures do` == `tramitar`, `jobs pools` == `bolsas`, `sports calendar` == `calendario` (el builder cuelga un comando de ruta bajo la raíz de familia y re-despacha).
 - Un comando desconocido responde: `Comando desconocido: «zzz». Ejecuta `alicante help` para ver el índice.` con el código 2 (observado con `bin/alicante zzz`).
+- `doctor` no lleva subcomandos propios; su flag `--clean` borra entera la raíz `sesiones/` de tramitar (ficha, fichero 0600 de conexión, perfil y capturas de todas las sesiones) antes de diagnosticar, sin tocar la configuración, la caché ni la base local, y un argumento posicional sigue siendo error de uso (2). La comprobación `tramitar-sessions` cuenta las sesiones abiertas y nombra `alicante doctor --clean`.
 - La lista completa y con enlaces a fuentes es [docs/feature-map.md](feature-map.md).
 
 ## 3. Flags globales (persistentes)
@@ -187,5 +188,6 @@ Regla (§6.1 y AGENTS §5.1): **stdout solo lleva el resultado; el diagnóstico 
 
 Nada inventado; lo que el binario no hace, se dice:
 
-- `--allow-tramitar` como flag global del CLI: **no implementado**; solo existe en `mcp` (§3 y [docs/mcp.md](mcp.md)).
+- `--allow-tramitar` como flag global del CLI: **no implementado**; solo existe en `mcp` (§3 y [docs/mcp.md](mcp.md)). El dueño decidió el 2026-12-21 dejarlo como está.
+- El proveedor de navegador `browserbase` de tramitar (`--provider browserbase` en `procedures do start`/`tramitar iniciar` y `ALICANTE_BROWSER=browserbase`) está **fuera de alcance por decisión del dueño** (2026-12-21): no hay navegador remoto ni trámite autónomo. El nombre se sigue aceptando, pero responde `browser_unavailable` (código 6) con un mensaje honesto: `local` o `cdp` abren la URL de inicio en tu navegador para que te identifiques con Cl@ve o certificado y sigas tú, o se usa el handoff. Ningún esquema cambia.
 - El código 7 (`source_changed`) con enlace a issue prellenada es el contrato de §6.3; su verificación punta a punta depende del recorrido en vivo, no se cubre aquí.

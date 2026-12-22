@@ -93,6 +93,22 @@ var newSportsSource = func(version string) SportsSource {
 	return s
 }
 
+// WithSportsSource replaces the dep-web sports source (tests).
+func WithSportsSource(s SportsSource) Option {
+	return func(a *App) { a.sports = s }
+}
+
+// sportsSource is the dep-web source of the App: the one injected with
+// WithSportsSource when there is one, and the source newSportsSource
+// builds otherwise, keeping that hook var and its replacement seam
+// available to tests.
+func (a *App) sportsSource() SportsSource {
+	if a.sports != nil {
+		return a.sports
+	}
+	return newSportsSource(a.version)
+}
+
 // SportsFacilitiesQuery is the query of the `sports facilities` command
 // (§5.1). The kind filter matches the published type of each ficha; the
 // plain-text grep runs over the name, the address and the schedule; both
@@ -193,7 +209,7 @@ func (a *App) SportsFacilities(ctx context.Context, q SportsFacilitiesQuery) (Sp
 	if q.Limit < 0 {
 		return SportsFacilitiesResult{}, errs.New(errs.TypeUsage, "La opción --limit no admite números negativos: usa un número de resultados positivo, o cero para no limitar.")
 	}
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	guide, err := src.FetchGuide(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
 	if err != nil {
 		return SportsFacilitiesResult{}, err

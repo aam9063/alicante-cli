@@ -1051,7 +1051,7 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 			return sportsWithDigest("Subvenciones y ayudas del deporte", depweb.SubvencionesHubURL, kept), nil
 		},
 		"track": func(ctx context.Context, spec watch.Spec) ([]watch.Entry, error) {
-			src := newSportsSource(a.version)
+			src := a.sportsSource()
 			ficha, err := src.FetchTrackFicha(ctx, depweb.Query{})
 			if err != nil {
 				return nil, err

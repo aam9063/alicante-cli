@@ -1,112 +1,87 @@
 package banner
 
 import (
-	"image"
+	"bytes"
+	"fmt"
 	"image/color"
 	"image/png"
 	"os"
 	"testing"
 )
 
-// grids are the cell grids the banner is rendered on: the reference drawing
-// and the grid of each terminal width (tools/img2blocks derives the art of
-// 44, 66 and 88 columns from exactly these grids).
-var grids = [][3]int{
-	{RefCols, RefRows, Cell},
-	{44, 11, 1},
-	{66, 17, 1},
-	{88, 22, 1},
-}
-
-// pixel returns the RGBA colour of one pixel of the drawing.
-func pixel(t *testing.T, img *image.RGBA, x, y int) color.RGBA {
-	t.Helper()
-	return color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
-}
-
-// TestDrawIsDeterministic: the banner is drawn from fixed geometry and a
-// seeded star field, so the same grid always produces the same image (D-15:
-// nothing is random that is not seeded fixed).
+// TestDrawIsDeterministic: the banner is pure geometry, so the same grid
+// always produces the same image (D-15).
 func TestDrawIsDeterministic(t *testing.T) {
-	for _, g := range grids {
-		first := Draw(g[0], g[1], g[2])
-		second := Draw(g[0], g[1], g[2])
-		if first.Bounds() != second.Bounds() {
-			t.Fatalf("bounds differ for %v", g)
+	for _, g := range Grids {
+		if !bytes.Equal(Draw(g.Cols, g.Rows).Pix, Draw(g.Cols, g.Rows).Pix) {
+			t.Fatalf("two draws of the grid %v differ", g)
 		}
-		for y := first.Rect.Min.Y; y < first.Rect.Max.Y; y++ {
-			for x := first.Rect.Min.X; x < first.Rect.Max.X; x++ {
-				if first.At(x, y) != second.At(x, y) {
-					t.Fatalf("grid %v: two draws differ at (%d, %d)", g, x, y)
+	}
+}
+
+// TestBandsAreChainedHalfCircles pins the pattern at hand-computed points,
+// for half circles of radius 10: the first column hangs its crescents, the
+// second one raises them, and the bands follow blue, cream, pink, cream.
+func TestBandsAreChainedHalfCircles(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		x, y float64
+		want color.RGBA
+	}{
+		{"inside the hanging cream disc", 10, 5, Cream},
+		{"blue crescent at its lowest", 10, 15, Blue},
+		{"cream under the blue crescent", 10, 25, Cream},
+		{"pink crescent at its lowest", 10, 35, Pink},
+		{"the band is higher at the side of the column", 0.1, 5, Blue},
+		{"rising cream over the pink", 30, 5, Cream},
+		{"rising pink at its highest", 30, 15, Pink},
+		{"rising cream under the pink", 30, 25, Cream},
+		{"rising blue at its highest", 30, 35, Blue},
+		{"blue left of a joint", 19.99, 5, Blue},
+		{"blue right of a joint", 20.01, 5, Blue},
+		{"one wave to the right", 50, 15, Blue},
+		{"one repeat below", 10, 55, Blue},
+	} {
+		if got := BandAt(10, c.x, c.y); got != c.want {
+			t.Errorf("%s: (%v, %v) is %v, want %v", c.name, c.x, c.y, got, c.want)
+		}
+	}
+}
+
+// TestEveryGridShowsTheWholePalette: each terminal grid keeps solid cells of
+// the three colours, an even number of rows and crescents that point down in
+// one column and up in the next.
+func TestEveryGridShowsTheWholePalette(t *testing.T) {
+	for _, g := range Grids {
+		t.Run(fmt.Sprintf("%dcolumns", g.Cols), func(t *testing.T) {
+			if g.Rows%2 != 0 {
+				t.Errorf("the grid has %d rows; a character cell carries two", g.Rows)
+			}
+			img := Draw(g.Cols, g.Rows)
+			solid := map[color.RGBA]int{}
+			for y := 0; y < g.Rows; y++ {
+				for x := 0; x < g.Cols; x++ {
+					solid[img.RGBAAt(x, y)]++
 				}
 			}
-		}
+			for _, c := range []color.RGBA{Blue, Cream, Pink} {
+				if solid[c] < g.Cols {
+					t.Errorf("only %d solid cells of %v; the band is lost in the blend", solid[c], c)
+				}
+			}
+			radius := g.Rows / 4
+			if c := img.RGBAAt(radius, g.Rows-1-radius/2); c != Pink {
+				t.Errorf("the bottom of the first column is %v, want the pink crescent", c)
+			}
+			if c := img.RGBAAt(g.Rows*3/4, g.Rows-1); c != Blue {
+				t.Errorf("the bottom of the second column is %v, want the blue crescent", c)
+			}
+		})
 	}
 }
 
-// isNight reports whether a pixel belongs to the night sky: dark and
-// blue-led, never one of the bright elements (star, moon, tiles).
-func isNight(c color.RGBA) bool {
-	return c.R < 100 && c.G < 110 && c.B < 150 && c.B > c.R
-}
-
-// isMosaic reports whether a pixel is one of the three colours of the
-// Explanada tiles: red, cream or dark blue.
-func isMosaic(c color.RGBA) bool {
-	return c == red || c == cream || c == deepBlue
-}
-
-// isStone reports whether a pixel belongs to the silhouette: the hill body
-// or the castle outline on its ridge.
-func isStone(c color.RGBA) bool {
-	return c == hillCol || c == castleCol
-}
-
-// TestReferenceMotif: night sky at the top, the Benacantil with the outline
-// of the Santa Bárbara castle on its ridge behind, and the wavy mosaic of
-// the Explanada in the foreground (D-15).
-func TestReferenceMotif(t *testing.T) {
-	img := DrawReference()
-	if c := pixel(t, img, 2, 2); !isNight(c) {
-		t.Errorf("the top-left corner is %v, want night sky", c)
-	}
-	if c := pixel(t, img, RefCols*Cell/2, (RefRows-2)*Cell); !isMosaic(c) {
-		t.Errorf("the foreground is %v, want a tile colour of the Explanada", c)
-	}
-	// The peak of the Benacantil sits around 57 % of the width; its body
-	// rises well over half the sky above the mosaic.
-	if c := pixel(t, img, Cell*100+2, Cell*20+2); !isStone(c) {
-		t.Errorf("the hill body at the peak is %v, want the silhouette", c)
-	}
-	// The castle wall and its merlons sit above the ridge, in a lighter
-	// stone against the sky.
-	if c := pixel(t, img, Cell*88+2, Cell*12+2); c != castleCol {
-		t.Errorf("the castle outline is %v, want %v", c, castleCol)
-	}
-}
-
-// TestReferenceMosaicWaves: the bands of the mosaic undulate, so the same
-// band colour does not start at the same row on every column.
-func TestReferenceMosaicWaves(t *testing.T) {
-	img := DrawReference()
-	row := Cell * (mosaicLine + 2)
-	same := true
-	for x := Cell; x < RefCols*Cell-Cell; x += Cell {
-		if pixel(t, img, x, row) != pixel(t, img, 0, row) {
-			same = false
-			break
-		}
-	}
-	if same {
-		t.Fatal("the mosaic band is a straight line: the tiles do not undulate")
-	}
-}
-
-// TestSceneMatchesTheReferencePNG: the committed reference drawing is
-// exactly this scene on the reference grid, cell by cell. It is the chain
-// that makes the terminal art and the PNG two renderings of the same
-// drawing: the art of every width is checked against the scene, and the
-// scene is checked against the PNG here.
+// TestSceneMatchesTheReferencePNG: the committed reference drawing is exactly
+// this scene on the reference grid.
 func TestSceneMatchesTheReferencePNG(t *testing.T) {
 	f, err := os.Open("../../../assets/banner/banner.png")
 	if err != nil {
@@ -121,74 +96,11 @@ func TestSceneMatchesTheReferencePNG(t *testing.T) {
 	if img.Bounds() != want.Bounds() {
 		t.Fatalf("the reference drawing is %v, want %v", img.Bounds(), want.Bounds())
 	}
-	stars := starField(RefCols, RefRows)
-	for cy := 0; cy < RefRows; cy++ {
-		for cx := 0; cx < RefCols; cx++ {
-			expect := ColorAt(RefCols, RefRows, cx, cy, stars)
-			for dy := 0; dy < Cell; dy++ {
-				for dx := 0; dx < Cell; dx++ {
-					got := color.RGBAModel.Convert(img.At(cx*Cell+dx, cy*Cell+dy)).(color.RGBA)
-					if got != expect {
-						t.Fatalf("the reference drawing at cell (%d, %d) pixel (+%d, +%d) is %v, want %v", cx, cy, dx, dy, got, expect)
-					}
-				}
+	for y := 0; y < want.Rect.Dy(); y++ {
+		for x := 0; x < want.Rect.Dx(); x++ {
+			if got := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA); got != want.RGBAAt(x, y) {
+				t.Fatalf("the reference drawing at (%d, %d) is %v, want %v", x, y, got, want.RGBAAt(x, y))
 			}
-		}
-	}
-}
-
-// TestSceneUndulatesAtEveryWidth: the mosaic of every terminal grid
-// undulates like the drawing: along a row of tiles the colour changes with
-// the column, so the bands stay waves instead of straight bars at 44, 66
-// and 88 columns.
-func TestSceneUndulatesAtEveryWidth(t *testing.T) {
-	for _, g := range grids[1:] {
-		cols, rows := g[0], g[1]
-		stars := starField(cols, rows)
-		row := mosaicLine*rows/RefRows + 2
-		classes := map[color.RGBA]int{red: 0, cream: 1, deepBlue: 2}
-		first := classes[ColorAt(cols, rows, 0, row, stars)]
-		changed := false
-		for cx := 1; cx < cols && !changed; cx++ {
-			if classes[ColorAt(cols, rows, cx, row, stars)] != first {
-				changed = true
-			}
-		}
-		if !changed {
-			t.Fatalf("at %d columns the mosaic row %d is one flat colour: the bands do not undulate", cols, row)
-		}
-	}
-}
-
-// TestSceneKeepsItsMotifAtEveryWidth: the silhouette with its castle, the
-// moon and the stars survive on the grid of every terminal width, one cell
-// of the grid per element where the width allows them.
-func TestSceneKeepsItsMotifAtEveryWidth(t *testing.T) {
-	for _, g := range grids[1:] {
-		cols, rows := g[0], g[1]
-		stars := starField(cols, rows)
-		var castle, moon, star int
-		for cy := 0; cy < rows; cy++ {
-			for cx := 0; cx < cols; cx++ {
-				c := ColorAt(cols, rows, cx, cy, stars)
-				switch {
-				case c == castleCol:
-					castle++
-				case c == moonCol:
-					moon++
-				case c == starCol:
-					star++
-				}
-			}
-		}
-		if castle == 0 {
-			t.Errorf("at %d columns the castle outline disappeared", cols)
-		}
-		if moon == 0 {
-			t.Errorf("at %d columns the moon disappeared", cols)
-		}
-		if star < 2 {
-			t.Errorf("at %d columns only %d stars survive, want at least 2", cols, star)
 		}
 	}
 }

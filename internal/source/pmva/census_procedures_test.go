@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/aam9063/alicante-cli/internal/httpx"
@@ -146,9 +147,11 @@ func TestCensusProcedurePublishedContent(t *testing.T) {
 
 // censoFixtureServer serves the five committed census captures the way
 // the portal serves them; the host is 127.0.0.1, the only host a test may
-// touch (ARRANQUE §10).
-func censoFixtureServer(t *testing.T) *httptest.Server {
+// touch (ARRANQUE §10). The counter tells how many requests the fetch
+// made, so a call to the tramitador the sheets link would show.
+func censoFixtureServer(t *testing.T) (*httptest.Server, *atomic.Int64) {
 	t.Helper()
+	var hits atomic.Int64
 	mux := http.NewServeMux()
 	for _, def := range censusProcedureDefs {
 		name := map[CensusKind]string{
@@ -163,26 +166,32 @@ func censoFixtureServer(t *testing.T) *httptest.Server {
 			t.Fatalf("reading the capture %s: %v", name, err)
 		}
 		mux.HandleFunc(def.Path, func(w http.ResponseWriter, _ *http.Request) {
+			hits.Add(1)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write(body)
 		})
 	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return srv
+	return srv, &hits
 }
 
 // TestClientFetchCensusProcedures: the client fetches the five census
 // sheets over HTTP (loopback) and hands them to the parser, in the
-// lifecycle order of the table.
+// lifecycle order of the table. One request per sheet and none to the
+// tramitador the sheets link: the program never calls it.
 func TestClientFetchCensusProcedures(t *testing.T) {
-	client := NewWithClient(censoFixtureServer(t).URL, httpx.New(httpx.Options{TestMode: true, Cache: httpx.NewCache(nil)}))
+	srv, hits := censoFixtureServer(t)
+	client := NewWithClient(srv.URL, httpx.New(httpx.Options{TestMode: true, Cache: httpx.NewCache(nil)}))
 	procedures, err := client.FetchCensusProcedures(t.Context(), Query{})
 	if err != nil {
 		t.Fatalf("FetchCensusProcedures: %v", err)
 	}
 	if got, want := len(procedures), 5; got != want {
 		t.Fatalf("the fetch answered %d procedures, want %d", got, want)
+	}
+	if got, want := hits.Load(), int64(len(censusProcedureDefs)); got != want {
+		t.Errorf("the fetch made %d requests, want one per sheet (%d) and none to the tramitador", got, want)
 	}
 	for i, def := range censusProcedureDefs {
 		if procedures[i].Kind != def.Kind {
@@ -252,11 +261,19 @@ func TestCensusProcedureURLs(t *testing.T) {
 	}
 }
 
-// TestCensusProceduresNeverCarryTheTramitadorURL pins the hard rule over
-// the five sheets: the identification tramitador each presentation block
-// links is never carried in any parsed field — the submission is a
-// handoff the person makes.
-func TestCensusProceduresNeverCarryTheTramitadorURL(t *testing.T) {
+// TestCensusProceduresCarryThePublishedTramitadorURL pins that the exact
+// href each ficha publishes in its field-tramite-enlace link travels on
+// the parsed procedure: the published URL is data for the person to
+// identify with certificate or Cl@ve and continue on their own, and the
+// program never calls it.
+func TestCensusProceduresCarryThePublishedTramitadorURL(t *testing.T) {
+	want := map[CensusKind]string{
+		CensusAlta:         "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV02&useClave=true",
+		CensusRenovacion:   "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV14&useClave=true",
+		CensusModificacion: "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV03&useClave=true",
+		CensusBajaPersona:  "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV04&useClave=true",
+		CensusBajaUnidad:   "https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&texpcod=PV05&useClave=true",
+	}
 	var procedures []CensusProcedure
 	for _, def := range censusProcedureDefs {
 		procedure, err := parseCensusProcedure(censoFixture(t, map[CensusKind]string{
@@ -269,11 +286,16 @@ func TestCensusProceduresNeverCarryTheTramitadorURL(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: parseCensusProcedure: %v", def.Kind, err)
 		}
+		if procedure.TramitadorURL != want[def.Kind] {
+			t.Errorf("%s: TramitadorURL = %q, want the published href %q", def.Kind, procedure.TramitadorURL, want[def.Kind])
+		}
 		procedures = append(procedures, procedure)
 	}
 	dump := censusProcedureStringDump(procedures)
-	if strings.Contains(dump, "TramitadorExt") || strings.Contains(dump, "bpmpmv") {
-		t.Error("a parsed census sheet carries the identification tramitador URL")
+	for kind, url := range want {
+		if !strings.Contains(dump, url) {
+			t.Errorf("the parsed %s sheet does not carry the published tramitador href %q", kind, url)
+		}
 	}
 }
 
@@ -302,6 +324,9 @@ func TestCensusProceduresChanged(t *testing.T) {
 		// The whole tramitador URL goes — the regex pins both markers of
 		// the tramitador (TramitadorExt and useClave).
 		{"alta loses its identification tramitador inside the enlace field", alta, censusProcedureDefs[0], "TramitadorExt.jsp?idioma=es&amp;texpcod=PV02&amp;useClave=true", "otro-portal.ejemplo/otro.jsp"},
+		// The field stays and the anchor goes: the tramitador href is gone,
+		// so the sheet has no direct link to hand the person.
+		{"alta loses the tramitador anchor of the enlace field", alta, censusProcedureDefs[0], `<a href="https://bpmpmv.alicante.es/OAC/TramitadorExt.jsp?idioma=es&amp;texpcod=PV02&amp;useClave=true">Acceso al trámite</a>`, "Acceso al trámite"},
 		{"modificacion loses its documentation field", modificacion, censusProcedureDefs[2], "field-tramite-documentacion", "field-tramite-otro"},
 		{"renovacion loses its two-year rule", renovacion, censusProcedureDefs[1], "durante un plazo de dos años", "durante el plazo que la ficha diga"},
 	}

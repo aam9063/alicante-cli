@@ -18,8 +18,13 @@
 //   - `cdp`: connects to ALICANTE_BROWSER_CDP=ws://...; the live view URL is
 //     only surfaced through Session.LiveURL when the person gave it in
 //     ALICANTE_BROWSER_LIVE_URL.
-//   - `browserbase` (and any other name) is not implemented here (it is
-//     TRAMITA-06): it is rejected with a clear Spanish error, never faked.
+//   - `browserbase` is out of scope by the owner's decision (2026-12-21):
+//     this CLI uses no remote browser and does not tramitar by itself. The
+//     name is accepted and answers browser_unavailable (exit code 6) with an
+//     honest message that sends the caller to local or cdp (the CLI opens the
+//     start URL in the person's browser so she identifies with Cl@ve or
+//     certificate and continues herself) or to the handoff. Any other name is
+//     a usage error.
 //
 // The connection URL never comes out in a message, a log or an error: every
 // place a browser URL could reach the output passes through
@@ -53,13 +58,16 @@ import (
 type Provider string
 
 // The providers of ARRANQUE §5.5 that this package implements. `browserbase`
-// is a known name but not implemented (TRAMITA-06): it is rejected, not faked.
+// is an accepted name but out of scope by the owner's decision (2026-12-21):
+// no remote browser, no autonomous tramitación; it answers
+// browser_unavailable honestly, never faked.
 const (
 	ProviderLocal Provider = "local"
 	ProviderCDP   Provider = "cdp"
 )
 
-// providerBrowserbase is the name TRAMITA-06 will implement.
+// providerBrowserbase is the accepted-but-out-of-scope provider name: it
+// answers browser_unavailable with the honest no-go of browserbaseNoGo.
 const providerBrowserbase = "browserbase"
 
 // Environment variables. ALICANTE_BROWSER chooses the provider when the
@@ -80,6 +88,13 @@ type Options struct {
 	// SedeDomains are the domains of the trámite's sede, passed to the
 	// policy unchanged.
 	SedeDomains []string
+	// NeedsSignature is whether the trámite of the session ends in a
+	// signature the person makes (the catalog entry's NeedsSignature,
+	// TRAMITA-05). Only such a session probes the observed signature markers
+	// of the page («Firma con sello de órgano», «Firmado N de M»), so a page
+	// of a trámite that never signs cannot turn into the signature phase by a
+	// false positive of its text (JD-A-004).
+	NeedsSignature bool
 	// SessionMinutes is the session lifetime; 0 means the default 20, and
 	// tramitar.SessionTTL accepts only 5..60.
 	SessionMinutes int
@@ -109,6 +124,13 @@ type Options struct {
 	// same browser. Empty means the allocator picks or creates a target,
 	// as before.
 	TargetID string
+	// ConnectTimeout bounds how long Open waits for the browser to answer:
+	// the websocket dial and the first allocation. Zero keeps the defaults
+	// (the dial timeout of the transport and the session TTL as the parent
+	// of the session). The best-effort cleanup of stored sessions
+	// (doctor --clean) sets it to a few seconds, so an endpoint that does
+	// not answer does not hold the clean for the record TTL (JD-A-002).
+	ConnectTimeout time.Duration
 }
 
 // Session is one tramitar browser session. One command runs one action
@@ -116,7 +138,11 @@ type Options struct {
 type Session struct {
 	provider Provider
 	sede     []string
-	deadline time.Time
+	// needsSignature says whether the trámite declares a signature the
+	// person makes: the observed signature markers of the page are only
+	// consulted on such a session (JD-A-004).
+	needsSignature bool
+	deadline       time.Time
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -147,11 +173,12 @@ type resolvedProvider struct {
 }
 
 // resolveProvider applies the golden rule of provider resolution: Options
-// first, then ALICANTE_BROWSER, then `local`. `browserbase` is known but not
-// implemented (TRAMITA-06): browser_unavailable (exit code 6), so the caller
-// falls back to the handoff. Any other name is a usage error. An explicit
-// endpoint (Options.WSURL) is always a stored reconnect of TRAMITA-04, and
-// it is validated before it is trusted (JD-A-006).
+// first, then ALICANTE_BROWSER, then `local`. `browserbase` is accepted but
+// out of scope by the owner's decision: no remote browser and no autonomous
+// tramitación, so it answers browser_unavailable (exit code 6) with the
+// honest message of browserbaseNoGo. Any other name is a usage error. An
+// explicit endpoint (Options.WSURL) is always a stored reconnect of
+// TRAMITA-04, and it is validated before it is trusted (JD-A-006).
 func resolveProvider(opts Options) (resolvedProvider, error) {
 	p := opts.Provider
 	if p == "" {
@@ -203,13 +230,26 @@ func resolveProvider(opts Options) (resolvedProvider, error) {
 		}
 		return resolvedProvider{provider: ProviderCDP, wsURL: env}, nil
 	case providerBrowserbase:
-		return resolvedProvider{}, errs.Newf(errs.TypeBrowserUnavailable,
-			"El proveedor browserbase no está disponible todavía (es la tarea TRAMITA-06): usa local, o cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.")
+		return resolvedProvider{}, browserbaseNoGo()
 	default:
-		return resolvedProvider{}, errs.Newf(errs.TypeUsage,
-			"El proveedor %q no existe: los proveedores son local y cdp (browserbase llega con TRAMITA-06).",
-			string(p))
+		return resolvedProvider{}, unknownProviderError(string(p))
 	}
+}
+
+// browserbaseNoGo is the honest answer of the browserbase provider (owner
+// decision 2026-12-21): no remote browser and no autonomous tramitación. It
+// is browser_unavailable (exit code 6) so the caller opens the start URL in
+// the person's browser with local or cdp, or uses the handoff.
+func browserbaseNoGo() error {
+	return errs.New(errs.TypeBrowserUnavailable,
+		"El proveedor browserbase no se ofrece: este CLI no usa un navegador remoto ni tramita por ti. Usa local o cdp para abrir la URL de inicio en tu navegador (tú te identificas con Cl@ve o certificado y sigues tú), o el handoff, que siempre funciona.")
+}
+
+// unknownProviderError is the usage error (2) of a provider name that is
+// neither local, cdp nor the accepted browserbase.
+func unknownProviderError(name string) error {
+	return errs.Newf(errs.TypeUsage,
+		"El proveedor %q no existe: los proveedores son local y cdp (browserbase no se ofrece: no hay navegador remoto).", name)
 }
 
 // wsLoopbackEndpoint reports whether raw is a ws:// or wss:// URL whose host
@@ -228,21 +268,19 @@ func wsLoopbackEndpoint(raw string) bool {
 }
 
 // ValidateProvider checks a provider name the caller resolves before it
-// opens anything: local and cdp exist, browserbase is known but arrives with
-// TRAMITA-06 (browser_unavailable, exit code 6), anything else is a usage
-// error (2). The names are the same resolution Open applies; whether the
-// endpoint of cdp is configured is Open's to answer.
+// opens anything: local and cdp exist, browserbase is accepted but out of
+// scope by the owner's decision (browser_unavailable, exit code 6, with the
+// honest message of browserbaseNoGo), anything else is a usage error (2).
+// The names are the same resolution Open applies; whether the endpoint of
+// cdp is configured is Open's to answer.
 func ValidateProvider(p Provider) error {
 	switch p {
 	case ProviderLocal, ProviderCDP:
 		return nil
 	case providerBrowserbase:
-		return errs.Newf(errs.TypeBrowserUnavailable,
-			"El proveedor browserbase no está disponible todavía (es la tarea TRAMITA-06): usa local, o cdp con ALICANTE_BROWSER_CDP, o el handoff, que siempre funciona.")
+		return browserbaseNoGo()
 	default:
-		return errs.Newf(errs.TypeUsage,
-			"El proveedor %q no existe: los proveedores son local y cdp (browserbase llega con TRAMITA-06).",
-			string(p))
+		return unknownProviderError(string(p))
 	}
 }
 
@@ -262,8 +300,14 @@ func Open(opts Options) (*Session, error) {
 	}
 	// The parent carries the TTL of the session (safeguard 7): when it
 	// expires, the browser stops. Its cancel travels with the Session, and
-	// Close calls it together with the browser context cancel.
-	parent, pcancel := context.WithTimeout(context.Background(), ttl)
+	// Close calls it together with the browser context cancel. A caller that
+	// only needs a best-effort open (the cleanup of doctor --clean) bounds
+	// the wait with ConnectTimeout instead of the session TTL (JD-A-002).
+	parentTTL := ttl
+	if opts.ConnectTimeout > 0 && opts.ConnectTimeout < parentTTL {
+		parentTTL = opts.ConnectTimeout
+	}
+	parent, pcancel := context.WithTimeout(context.Background(), parentTTL)
 	return openOn(parent, pcancel, res, ttl, opts)
 }
 
@@ -274,12 +318,13 @@ func Open(opts Options) (*Session, error) {
 // s.parentCancel, set before the browser context is created).
 func openOn(parent context.Context, pcancel context.CancelFunc, res resolvedProvider, ttl time.Duration, opts Options) (*Session, error) {
 	s := &Session{
-		provider:     res.provider,
-		sede:         append([]string(nil), opts.SedeDomains...),
-		deadline:     time.Now().Add(ttl),
-		parentCancel: pcancel,
-		wsURL:        res.wsURL,
-		liveURL:      os.Getenv(envLiveURL),
+		provider:       res.provider,
+		sede:           append([]string(nil), opts.SedeDomains...),
+		needsSignature: opts.NeedsSignature,
+		deadline:       time.Now().Add(ttl),
+		parentCancel:   pcancel,
+		wsURL:          res.wsURL,
+		liveURL:        os.Getenv(envLiveURL),
 	}
 	fail := func(err error) (*Session, error) {
 		pcancel()
@@ -372,7 +417,13 @@ func (s *Session) startLocal(parent context.Context, opts Options) error {
 // popups or extra tabs in the same browser. The endpoint itself never comes
 // out: errors carry it only redacted.
 func (s *Session) startCDP(parent context.Context, opts Options) error {
-	allocCtx, acancel := remote.NewAllocator(parent, s.wsURL)
+	var allocOpts []remote.Option
+	if opts.ConnectTimeout > 0 {
+		// The dial of the websocket is bounded by the caller's short
+		// ConnectTimeout instead of the dial default (JD-A-002).
+		allocOpts = append(allocOpts, remote.WithDialTimeout(opts.ConnectTimeout))
+	}
+	allocCtx, acancel := remote.NewAllocator(parent, s.wsURL, allocOpts...)
 	_ = acancel
 	var ctxOpts []chromedp.ContextOption
 	if id := strings.TrimSpace(opts.TargetID); id != "" {

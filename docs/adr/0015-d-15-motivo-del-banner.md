@@ -1,4 +1,4 @@
-# D-15 · Motivo del banner: mosaico de la Explanada y Benacantil de noche, dibujo propio
+# D-15 · Motivo del banner: mosaico de la Explanada, dibujo propio
 
 ## Estado
 
@@ -13,14 +13,19 @@ fotos ni de obras de terceros.
 
 ## Decisión
 
-Mosaico de la Explanada y Benacantil de noche, dibujo propio. Distinto del de
-alc-connect.
+Mosaico de la Explanada a todo el ancho, en azul marino, crema y rosa: semicírculos
+encadenados que cuelgan en una columna y suben en la siguiente. Dibujo propio,
+calculado con geometría. Distinto del de alc-connect.
+
+Revisión del 22-12-2026: la primera versión ponía el mosaico al pie del
+Benacantil de noche. Con tan pocas filas, las ondas no se reconocían, así que el
+mosaico ocupa ahora todo el dibujo.
 
 ## Consecuencias
 
-- El dibujo es `assets/banner/banner.png` y se pasa por `tools/img2blocks.go`
-  para generarlo en bloques: `go generate ./internal/tui` regenera
-  `internal/tui/banner_gen.go` desde el PNG.
+- El dibujo maestro es `assets/banner/banner.png`. `go generate ./internal/tui`
+  regenera `internal/tui/banner_gen.go` con `tools/img2blocks.go`, que calcula el
+  arte desde la geometría de `tools/drawbanner/banner` y valida el PNG contra ella.
 - Los ficheros de la TUI son `internal/tui/banner.go`, `internal/tui/banner_gen.go`
   y `internal/tui/banner_test.go`; el test `TestBannerSpellsTheName` fija que las
   letras del banner digan `ALICANTE-CLI`.

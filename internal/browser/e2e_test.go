@@ -49,6 +49,20 @@ func fakeSede(t *testing.T) *httptest.Server {
 			_, _ = w.Write([]byte(html))
 		})
 	}
+	// The observed signature page of the BPM tramitador (TRAMITA-05, L2/ L4):
+	// the markers live in the title and the visible text while the only button
+	// is the navigation label «Siguiente».
+	mux.HandleFunc("/firma-sello", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head><title>Certificado de empadronamiento (Principal) - Generar documento : Firma con sello de órgano</title></head><body><h1>Firma con sello de órgano</h1><p>Firmado 0 de 1</p><button type="button">Siguiente</button></body></html>`))
+	})
+	// The same observed marker text under a path that names no act (JD-A-004):
+	// only a session whose trámite declares a signature reads it as the
+	// signature page; on any other session it stays a normal page.
+	mux.HandleFunc("/sello", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head><title>Firma con sello de órgano</title></head><body><h1>Firma con sello de órgano</h1><p>Firmado 0 de 1</p><button type="button">Siguiente</button></body></html>`))
+	})
 	// The same-URL POST page (JD-A-003): the form posts to its own URL and
 	// the server answers with a different body — the shape the Tramitador
 	// uses: the URL does not change, the page does.
@@ -65,25 +79,40 @@ func fakeSede(t *testing.T) *httptest.Server {
 	return srv
 }
 
-// openSession opens a headless local session against the fake sede, with the
-// sede declared exactly as the trámite would declare it. It skips the test
+// openSessionWithOptions opens a headless local session against the fake
+// sede, with the sede declared exactly as the trámite would declare it and
+// the given extra options (NeedsSignature, TRAMITA-05). It skips the test
 // cleanly when no Chrome or Chromium is found on the machine.
-func openSession(t *testing.T) (*httptest.Server, *Session) {
+func openSessionWithOptions(t *testing.T, opts Options) (*httptest.Server, *Session) {
 	t.Helper()
 	if _, err := chromeExecutable(""); err != nil {
 		t.Skip("no Chrome or Chromium found on this machine: make browser-e2e needs one installed (the fake sede itself is served by httptest, the skip is only about the browser)")
 	}
 	srv := fakeSede(t)
-	s, err := Open(Options{
-		Provider:    ProviderLocal,
-		Headless:    true,
-		SedeDomains: []string{"127.0.0.1"},
-	})
+	opts.Provider = ProviderLocal
+	opts.Headless = true
+	opts.SedeDomains = []string{"127.0.0.1"}
+	s, err := Open(opts)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	return srv, s
+}
+
+// openSession opens a headless local session against the fake sede.
+func openSession(t *testing.T) (*httptest.Server, *Session) {
+	t.Helper()
+	return openSessionWithOptions(t, Options{})
+}
+
+// openSignatureSession opens the same fake sede session for a trámite that
+// declares a signature the person makes (NeedsSignature, TRAMITA-05
+// JD-A-004): only such a session probes the observed signature markers of
+// the page.
+func openSignatureSession(t *testing.T) (*httptest.Server, *Session) {
+	t.Helper()
+	return openSessionWithOptions(t, Options{NeedsSignature: true})
 }
 
 func errTypeOfE2E(t *testing.T, err error) *errs.Error {
@@ -405,7 +434,8 @@ func TestE2EInPageVerification(t *testing.T) {
 
 // TestE2ESignaturePageIsPhaseSignature pins the phase rule on a sede page
 // whose button is a signature button: the session reports signature and
-// refuses to press it, even with --confirm.
+// refuses to press it, even with --confirm, and refuses to write a field
+// there too (JD-A-001).
 func TestE2ESignaturePageIsPhaseSignature(t *testing.T) {
 	srv, s := openSession(t)
 	if err := s.Navigate(srv.URL + "/firma"); err != nil {
@@ -420,6 +450,68 @@ func TestE2ESignaturePageIsPhaseSignature(t *testing.T) {
 	}
 	_, err = s.Click("Firmar", true)
 	wantType(t, err, errs.TypeSignatureButton, 2)
+	err = s.Fill("f0", "nunca")
+	wantType(t, err, errs.TypeSignatureButton, 2)
+}
+
+// TestE2ESignatureMarkerPageRefusesSiguiente pins the observed signature
+// page end to end (TRAMITA-05, L2/L4; JD-A-004) on a session whose trámite
+// declares a signature: «Firma con sello de órgano» and «Firmado 0 de 1» make
+// the page PhaseSignature even though the URL has no signature token and the
+// only button is «Siguiente»; Click refuses it with the typed signature-button
+// error, Fill refuses to write there too, and the page stays untouched.
+func TestE2ESignatureMarkerPageRefusesSiguiente(t *testing.T) {
+	srv, s := openSignatureSession(t)
+	if err := s.Navigate(srv.URL + "/sello"); err != nil {
+		t.Fatalf("Navigate /sello: %v", err)
+	}
+	phase, err := s.Phase()
+	if err != nil {
+		t.Fatalf("Phase: %v", err)
+	}
+	if phase != tramitar.PhaseSignature {
+		t.Fatalf("phase of the signature marker page = %s, want signature", phase)
+	}
+	changed, err := s.Click("Siguiente", true)
+	if changed {
+		t.Fatal("a refused click on the signature page reported a page change")
+	}
+	wantType(t, err, errs.TypeSignatureButton, 2)
+	err = s.Fill("f0", "nunca")
+	wantType(t, err, errs.TypeSignatureButton, 2)
+	url, err := s.CurrentURL()
+	if err != nil {
+		t.Fatalf("CurrentURL after the refused click: %v", err)
+	}
+	if !strings.HasSuffix(url, "/sello") {
+		t.Fatalf("after the refused click the page changed to %s: the signature page must not be pressed", url)
+	}
+}
+
+// TestE2ESignatureMarkerPageOnANonSignatureSessionStaysNormal pins the other
+// side of JD-A-004 end to end: the same marker text under the same URL on a
+// session whose trámite does not declare a signature is not the signature
+// phase — the markers are not even probed, the page has no form and its
+// «Siguiente» button is a plain navigation press.
+func TestE2ESignatureMarkerPageOnANonSignatureSessionStaysNormal(t *testing.T) {
+	srv, s := openSession(t)
+	if err := s.Navigate(srv.URL + "/sello"); err != nil {
+		t.Fatalf("Navigate /sello: %v", err)
+	}
+	phase, err := s.Phase()
+	if err != nil {
+		t.Fatalf("Phase: %v", err)
+	}
+	if phase != tramitar.PhasePage {
+		t.Fatalf("phase of the marker page on a non-signature session = %s, want page", phase)
+	}
+	changed, err := s.Click("Siguiente", true)
+	if err != nil {
+		t.Fatalf("Click Siguiente on a non-signature session: %v", err)
+	}
+	if changed {
+		t.Error("changed = true on a page that did not navigate")
+	}
 }
 
 // TestE2ESedePageWithoutFormIsPhasePage pins the last branch of the phase

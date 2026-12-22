@@ -132,7 +132,7 @@ func (a *App) SportsTrack(ctx context.Context, q SportsTrackQuery) (SportsTrackR
 	if !sportsTrackModeKnown(q.Mode) {
 		return SportsTrackResult{}, errs.New(errs.TypeUsage, "El modo de `sports track` debe ser uno de: "+strings.Join(sportsTrackModes, ", ")+".")
 	}
-	src := newSportsSource(a.version)
+	src := a.sportsSource()
 	ficha, err := src.FetchTrackFicha(ctx, depweb.Query{Refresh: q.Refresh, Offline: q.Offline})
 	if err != nil {
 		return SportsTrackResult{}, err
