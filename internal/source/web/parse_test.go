@@ -3,16 +3,18 @@ package web
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/model"
 )
 
 // The captured pages of the portal are the fixtures the parsers answer for
 // (SPIKE-02 §7): the news listing keeps its Drupal rows and the agenda keeps
-// its three quicktab blocks. Every test below reads the real capture, never
-// a hand-built snippet.
+// its three quicktab blocks. The tests read the real captures; the hand-built
+// listings only cover shapes the captures do not publish.
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -34,31 +36,31 @@ func TestParseNewsListing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseNews: %v", err)
 	}
-	// The capture keeps 32 rows of the listing (SPIKE-02 §7): the parser
-	// answers for every row it saw, never silently fewer.
-	if len(items) != 32 {
-		t.Fatalf("want 32 news items, got %d", len(items))
+	// The full page carries 118 rows in six views and 91 of them are the
+	// news listing (SEDE-05): the parser answers for exactly those.
+	if len(items) != 91 {
+		t.Fatalf("want 91 news items, got %d", len(items))
 	}
 	first := items[0]
-	if first.Title != "Alicante abre el nuevo Parque de La Torreta con 29 elementos de juego y áreas deportivas" {
+	if first.Title != "Alicante agiliza la Vía Parque con la expropiación del suelo necesario para un nuevo tramo" {
 		t.Errorf("first title = %q", first.Title)
 	}
-	wantURL := "https://www.alicante.es/es/noticias/alicante-abre-nuevo-parque-torreta-29-elementos-juego-y-areas-deportivas"
+	wantURL := "https://www.alicante.es/es/noticias/alicante-agiliza-parque-expropiacion-del-suelo-necesario-nuevo-tramo"
 	if first.URL != wantURL {
 		t.Errorf("first url = %q", first.URL)
 	}
-	if first.ID != "alicante-abre-nuevo-parque-torreta-29-elementos-juego-y-areas-deportivas" {
+	if first.ID != "alicante-agiliza-parque-expropiacion-del-suelo-necesario-nuevo-tramo" {
 		t.Errorf("first id = %q", first.ID)
 	}
-	if first.PublishedAt == nil || first.PublishedAt.Format("2006-01-02") != "2026-12-10" {
+	if first.PublishedAt == nil || first.PublishedAt.Format("2006-01-02") != "2026-12-22" {
 		t.Errorf("first published_at = %v", first.PublishedAt)
 	}
 	// The publication day is midnight in the zone the site serves: décembre
 	// in Madrid is +01:00, so the offset pins the zone and a naive UTC date
 	// would fail here.
 	if first.PublishedAt != nil {
-		if got := first.PublishedAt.Format("2006-01-02T15:04:05Z07:00"); got != "2026-12-10T00:00:00+01:00" {
-			t.Errorf("published_at = %s, want 2026-12-10T00:00:00+01:00 (Madrid)", got)
+		if got := first.PublishedAt.Format("2006-01-02T15:04:05Z07:00"); got != "2026-12-22T00:00:00+01:00" {
+			t.Errorf("published_at = %s, want 2026-12-22T00:00:00+01:00 (Madrid)", got)
 		}
 	}
 	if first.Summary == nil || *first.Summary == "" {
@@ -172,26 +174,123 @@ func TestParseAgendaChangedShape(t *testing.T) {
 	}
 }
 
-func TestParseNewsPageAnnouncesPagerTotal(t *testing.T) {
+// newsListing wraps rows and an optional pager in the container of the news
+// view, the shape the portal publishes around the listing.
+func newsListing(rows, pager string) []byte {
+	return []byte(`<div class="view view-Noticias view-id-Noticias view-display-id-block_1"><div class="view-content">` + rows + `</div>` + pager + `</div>`)
+}
+
+// newsRow builds one well-formed row of the listing.
+func newsRow(slug, title string) string {
+	return `<div class="views-row views-row-1 views-row-odd views-row-first views-row-last"><div class="views-row-inner"><h2><a href="/es/noticias/` + slug + `">` + title + `</a></h2></div></div>`
+}
+
+// newsPager links the last page of the listing, zero-based as the portal
+// writes it.
+func newsPager(last string) string {
+	return `<ul class="pager"><li class="pager-last last"><a href="/es/noticias?page=` + last + `">última »</a></li></ul>`
+}
+
+// TestParseNewsLeavesTheOtherViewsOut (SEDE-05): the menu, «Más consultadas»
+// and «Por temas» publish rows with the same class, and none of them is news
+// of the listing.
+func TestParseNewsLeavesTheOtherViewsOut(t *testing.T) {
+	items, err := parseNews(fixture(t, "noticias.html"), testTime(t), "x")
+	if err != nil {
+		t.Fatalf("parseNews: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, item := range items {
+		if seen[item.ID] {
+			t.Errorf("%s is listed twice", item.ID)
+		}
+		seen[item.ID] = true
+	}
+	last := items[len(items)-1]
+	if last.ID != "noticia-91" {
+		t.Errorf("last item = %s, want the last row of the news view", last.ID)
+	}
+	for _, foreign := range []string{"por-temas-1", "por-temas-15", "mas-vistos-1", "mas-vistos-10"} {
+		if seen[foreign] {
+			t.Errorf("%s belongs to another view, not to the listing", foreign)
+		}
+	}
+}
+
+// TestParseNewsStopsWhenTheViewChanges: losing the container, its end or the
+// title of one of its rows is a changed source, never a shorter list.
+func TestParseNewsStopsWhenTheViewChanges(t *testing.T) {
+	full := string(fixture(t, "noticias.html"))
+	good := newsRow("una", "Una")
+	bodies := map[string][]byte{
+		"without the news view": []byte(strings.ReplaceAll(full, "view-id-Noticias", "view-id-Otra")),
+		"unclosed view":         []byte(strings.TrimSuffix(string(newsListing(good, "")), "</div>")),
+		"empty view":            newsListing("", ""),
+		"row without title":     newsListing(good+`<div class="views-row views-row-2 views-row-even views-row-last"><div class="views-row-inner"></div></div>`, ""),
+		"row without wrapper":   newsListing(good+`<div class="views-row views-row-2 views-row-even views-row-last"></div>`, ""),
+		"view cut short":        newsListing(strings.Replace(good, " views-row-last", "", 1)+`</div></div>`+good, ""),
+		"view nesting another":  newsListing(good+`<div class="view view-otra view-id-otra">`+good+`</div>`, ""),
+	}
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			_, err := parseNews(body, testTime(t), "x")
+			e, ok := err.(*errs.Error)
+			if !ok || e.Type != errs.TypeSourceChanged {
+				t.Fatalf("error %v, want source_changed", err)
+			}
+		})
+	}
+}
+
+// TestParseNewsIgnoresTheDivsOfComments: a div inside a comment neither ends
+// the view early nor stretches it over the next one.
+func TestParseNewsIgnoresTheDivsOfComments(t *testing.T) {
+	for _, comment := range []string{"<!-- </div></div></div> -->", "<!-- <div> -->"} {
+		first := strings.Replace(newsRow("una", "Una"), " views-row-last", "", 1)
+		body := append(newsListing(first+comment+newsRow("dos", "Dos"), ""), newsRow("ajena", "Ajena")...)
+		items, err := parseNews(body, testTime(t), "x")
+		if err != nil {
+			t.Fatalf("%s: %v", comment, err)
+		}
+		if len(items) != 2 || items[1].ID != "dos" {
+			t.Errorf("%s: items = %+v, want the two rows of the view", comment, items)
+		}
+	}
+}
+
+// TestParseNewsPageIgnoresThePagerOfAnotherView (SEDE-05): the only pager of
+// the page belongs to «Por temas»; ?page=N repeats the same news listing, so
+// the listing has one page.
+func TestParseNewsPageIgnoresThePagerOfAnotherView(t *testing.T) {
 	body := fixture(t, "noticias.html")
-	items, total, err := parseNewsPage(body, testTime(t), "https://www.alicante.es/es/noticias")
+	if !pagerLast.Match(body) {
+		t.Fatal("the capture lost the pager this test is about")
+	}
+	_, total, err := parseNewsPage(body, testTime(t), "x")
 	if err != nil {
 		t.Fatalf("parseNewsPage: %v", err)
 	}
-	if len(items) != 32 {
-		t.Fatalf("want 32 items, got %d", len(items))
+	if total != 1 {
+		t.Errorf("pages total = %d, want 1", total)
 	}
-	// The capture's pager links the last page as ?page=117, so the listing
-	// announces 118 pages (SPIKE-02 §7).
+}
+
+// TestParseNewsPageReadsItsOwnPager: a pager inside the news view is the
+// depth of the listing.
+func TestParseNewsPageReadsItsOwnPager(t *testing.T) {
+	_, total, err := parseNewsPage(newsListing(newsRow("una", "Una"), newsPager("117")), testTime(t), "x")
+	if err != nil {
+		t.Fatalf("parseNewsPage: %v", err)
+	}
 	if total != 118 {
 		t.Errorf("pages total = %d, want 118", total)
 	}
 }
 
 func TestParseNewsPageWithoutPagerReadsOne(t *testing.T) {
-	// A row-only body without the pager still answers its rows; the walk
-	// then stops after the first page instead of guessing a depth.
-	body := []byte(`<div class="views-row views-row-1 views-row-odd views-row-first"><div class="views-row-inner"><h2><a href="/es/noticias/una">Una</a></h2></div></div>`)
+	// A listing without a pager still answers its rows; the walk then stops
+	// after the first page instead of guessing a depth.
+	body := newsListing(newsRow("una", "Una"), "")
 	items, total, err := parseNewsPage(body, testTime(t), "https://www.alicante.es/es/noticias")
 	if err != nil {
 		t.Fatalf("parseNewsPage: %v", err)

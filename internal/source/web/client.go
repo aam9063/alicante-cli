@@ -40,12 +40,10 @@ const (
 // names it, so a paginated reading waits like the site asks (P-06).
 const PageDelay = 10 * time.Second
 
-// MaxPages is the documented top of the news walk (T5): the listing
-// announces 118 pages and the feed carries only the featured news, so
-// «todas las noticias» is a bounded traversal. Ten pages is 300+ rows in the
-// order the portal publishes them, enough for every reading of the command,
-// and the meta says how many pages were read and where the rest is (P-06:
-// one page per request, never a crawl).
+// MaxPages is the documented top of the news walk (T5). The listing publishes
+// one page today (SEDE-05: the 118 pages belong to «Por temas»); the cap holds
+// if its view ever announces more, and the meta says how many pages were read
+// (P-06: one page per request, never a crawl).
 const MaxPages = 10
 
 // The cache namespaces of the two pages inside internal/httpx.

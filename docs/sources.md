@@ -337,14 +337,18 @@ Reglas de este documento:
 ### SRC-NEWS · Noticias y agenda
 
 - **Publicador:** Ayuntamiento de Alicante.
-- **URLs:** `https://www.alicante.es/es/noticias` (vista con pager de 118 páginas), feed de
+- **URLs:** `https://www.alicante.es/es/noticias` (vista `view-id-Noticias`, una sola página), feed de
   destacadas, `https://www.alicante.es/es/agenda`.
 - **Formato/codificación:** HTML Drupal + XML; feed de destacadas con 78 items UTF-8; agenda en
   tres bloques (hoy, semana y mes) con 33 items **sin fechas en campos** (las fechas van en el
   contenido; la agenda las lleva ISO en atributos `content`, SPIKE-02 §7).
 - **Robots:** `www.alicante.es` con `Crawl-delay: 10`.
-- **Capturas:** `testdata/sede/noticias.html` (32 filas del listado), `noticias-destacadas.xml`,
-  `agenda.html`, `agenda.xml` (SPIKE-02, 10-12-2026).
+- **Capturas:** `testdata/sede/noticias.html` (página completa, SEDE-05, 22-12-2026),
+  `noticias-destacadas.xml`, `agenda.html`, `agenda.xml` (SPIKE-02, 10-12-2026).
+- **Varias vistas en la página (22-12-2026):** la página lleva 118 filas `views-row` de varias
+  vistas de Drupal (menú, «Más consultadas», «Por temas») y solo 91 son del listado, dentro de
+  `view-id-Noticias`. El único paginador (118 páginas) es de «Por temas»: con `?page=1` el listado
+  repite las mismas 91 noticias. El listado llega más o menos a un mes atrás.
 - **Caché:** 15 min (noticias) y 6 h (agenda) en proceso; sin caché persistente.
 - **Estado legal:** `go condicionado`. Evidencia: SPIKE-02 §7, fila SRC-NEWS.
 

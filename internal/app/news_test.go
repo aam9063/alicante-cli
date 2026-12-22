@@ -279,6 +279,30 @@ func ids(events []model.Event) []string {
 	return out
 }
 
+// TestNewsNoticeNamesTheOldestNewsOfASinglePage (SEDE-05): the portal lists
+// its news in one page, so the notice says how far back it goes and never
+// advises a bigger --limit.
+func TestNewsNoticeNamesTheOldestNewsOfASinglePage(t *testing.T) {
+	a, news, _ := newTestApp(t)
+	news.feed.PagesTotal = 1
+	res, err := a.News(context.Background(), NewsQuery{Grep: "parque"})
+	if err != nil {
+		t.Fatalf("News: %v", err)
+	}
+	want := "La lista de noticias no anuncia más páginas que las leídas: la noticia más antigua que publica es del 2026-12-01."
+	if res.Meta.Notice == nil || *res.Meta.Notice != want {
+		t.Errorf("notice = %v, want %q", res.Meta.Notice, want)
+	}
+	news.feed.Items = nil
+	res, err = a.News(context.Background(), NewsQuery{})
+	if err != nil {
+		t.Fatalf("News: %v", err)
+	}
+	if *res.Meta.Notice != "La lista de noticias no anuncia más páginas que las leídas." {
+		t.Errorf("notice without dates = %q", *res.Meta.Notice)
+	}
+}
+
 // TestNewsNoticeSaysWhenTheWalkStoppedEarly: a walk cut short by a page that
 // could not be read must not advise raising --limit (that is not the cure):
 // the notice says the reading stopped and what the person can do.
