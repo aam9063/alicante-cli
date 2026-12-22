@@ -343,9 +343,9 @@ La referencia es trafico-cli tal como está hoy en `main` (PR #91): `trafico` si
 
 **Banner (UX-01).**
 
-- Mismo pipeline que trafico-cli: un PNG propio en `assets/banner/banner.png`, convertido a medias celdas en varios anchos por `tools/img2blocks.go` (se copia tal cual), animación de revelado y versión sin color para terminales de 256 colores.
+- Dibujo propio en `assets/banner/banner.png`; `tools/img2blocks.go` calcula la misma escena en varios anchos con bloques de Unicode (mitades, cuadrantes y octavos), animación de revelado y versión sin color para terminales de 256 colores.
 - Nombre `ALICANTE-CLI` en letras FIGlet estándar, encima del dibujo, con un test que fija las letras (como `TestBannerSpellsTheName`).
-- Motivo propio y reconocible de la ciudad, y distinto del de alc-connect (que usa la Senyera, el castillo, la playa con palmeras, la uva y el turrón). Propuesta: el mosaico ondulado de la Explanada en primer plano y la silueta del Benacantil al fondo, de noche. Se dibuja nuevo; no se parte de fotos ni de obras de terceros (D-15).
+- Motivo propio y reconocible de la ciudad, y distinto del de alc-connect (que usa la Senyera, el castillo, la playa con palmeras, la uva y el turrón). El mosaico ondulado de la Explanada a todo el ancho, en azul marino, crema y rosa. Se dibuja nuevo; no se parte de fotos ni de obras de terceros (D-15).
 - El banner solo sale para personas: nunca en una tubería, con `--json`, en CI ni para un agente. `NO_COLOR=1` lo deja sin color y `ALICANTE_NO_BANNER=1` lo quita.
 
 **Índice agrupado (UX-02).** Es lo primero que se ve: en la pantalla de inicio de la TUI y en `alicante`, `alicante --help` y `alicante help` fuera de ella. Cobra tiene grupos de comandos (`AddGroup`/`GroupID`); se usan con una plantilla de ayuda propia:
@@ -622,7 +622,7 @@ XDG en Linux, equivalentes en macOS y Windows (igual que trafico-cli). Config TO
 | SQLite | `modernc.org/sqlite` con FTS5 | Sin CGO |
 | MCP | `github.com/modelcontextprotocol/go-sdk` (misma versión que trafico-cli) | SDK oficial |
 | TUI | Bubbletea + Lipgloss, con el banner y el menú de trafico-cli como base | |
-| Banner | `tools/img2blocks.go` de trafico-cli (PNG → medias celdas generadas como código Go) | El binario no lleva decodificador de imágenes |
+| Banner | `tools/img2blocks.go` propio (escena geométrica → bloques de Unicode generados como código Go) | El binario no lleva decodificador de imágenes |
 | Navegador (tramitar) | `github.com/chromedp/chromedp` (CDP en Go puro) | Sin Node ni Playwright: sigue siendo un binario. Habla con Chrome local, con cualquier CDP remoto y con Browserbase (que expone CDP). D-14 |
 | Búsqueda difusa | Pliegue propio (mayúsculas, tildes, valenciano) + `sahilm/fuzzy` o equivalente para comandos; FTS5 para contenido | |
 | Fechas | `time` con `time/tzdata` embebido | |
@@ -677,7 +677,7 @@ alicante-cli/
 │   ├── store/  watch/  output/  errs/  config/
 │   └── agentdocs/                SKILL.md y recetas embebidas
 ├── assets/banner/banner.png      dibujo propio (D-15)
-├── tools/img2blocks.go           copiado de trafico-cli
+├── tools/img2blocks.go           generador propio del arte del banner
 ├── schemas/
 ├── testdata/
 │   └── <source>/                 capturas reales recortadas y anonimizadas
@@ -1017,7 +1017,7 @@ Prefijos: H, SPIKE, OPS, CORE, MODEL, SRC, CITA, SEDE, TRAMITA, FARMA, DIA, VIV,
 | D-12 | ¿Ampliar a otros municipios? | No. El foco en Alicante es la ventaja frente a alc-connect |
 | D-13 | Modelo del implementador y del revisor | Distintos; decidir con la tasa de hallazgos aceptados (como D-04 de trafico-cli) |
 | D-14 | Motor de navegador | chromedp (Go puro, un binario). Alternativa: `playwright-go`, que necesita descargar su driver y navegadores; solo si SPIKE-10 encuentra algo que chromedp no hace |
-| D-15 | Motivo del banner | Mosaico de la Explanada y Benacantil de noche, dibujo propio. Distinto del de alc-connect |
+| D-15 | Motivo del banner | Mosaico de la Explanada a todo el ancho, dibujo propio. Distinto del de alc-connect |
 | D-16 | ¿Tramitar en MCP? | Solo con `--allow-tramitar` y elicitation para presentar; nunca por defecto |
 | D-17 | Nombre del subcomando | `procedures do` con alias `tramitar` (alternativa: `tramitar` como comando de primer nivel en inglés `file`) |
 | D-18 | ¿Farmacias de guardia aunque no sean del Ayuntamiento? | Sí, por uso diario, con fila legal propia (EXT-FARMA) y salvaguardas de frescura; si no hay go, enlace y teléfono |

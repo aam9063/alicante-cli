@@ -25,6 +25,8 @@ tag `v*` en `main` (REL-01).
 
 ### Changed
 
+- El banner de la TUI es ahora el mosaico de la Explanada a todo el ancho, en azul
+  marino, crema y rosa, con las ondas de semicírculos del pavimento real (D-15).
 - `doctor --clean` (TRAMITA-09): borra entera la raíz `sesiones/` de tramitar
   (ficha, fichero 0600 de conexión, perfil y capturas de todas las sesiones)
   con cierre best-effort del navegador de cada sesión, sin tocar la
