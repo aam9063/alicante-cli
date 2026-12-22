@@ -1067,6 +1067,36 @@ func TestJobCrossBOEConsultsTheLinkedDayAndStaysSilent(t *testing.T) {
 	}
 }
 
+// TestJobCrossSaysTheLinkedDayHasNoSumario (PUB-07): a linked day without BOE
+// was consulted, and the note says there is no sumario instead of a sumario
+// without announcements.
+func TestJobCrossSaysTheLinkedDayHasNoSumario(t *testing.T) {
+	ficha := stubFicha(model.JobCallStateListasProvisionales, madridTime(2026, 12, 10), crossDocs()...)
+	jobs := &stubJobsSource{listing: crossListing(2025, "10", "20", "Ingeniero Industrial"), ficha: ficha}
+	missing := boe.Day{Date: "20261014", NoPublication: true}
+	a := newStubCrossApp(t, jobs, crossEdictosFeed(), &stubCrossBOE{day: missing}, &stubDOGV{}, &stubJobStore{})
+	res, err := a.JobCross(context.Background(), JobCrossQuery{Identifier: "2025/10"})
+	if err != nil {
+		t.Fatalf("JobCross: %v", err)
+	}
+	for _, check := range res.Items[0].Checks {
+		if check.Source != boe.SourceID {
+			continue
+		}
+		if !check.Checked {
+			t.Error("the BOE answered, checked must be true")
+		}
+		if check.Note == nil {
+			t.Fatal("the BOE part carries no note")
+		}
+		if !strings.Contains(*check.Note, "el BOE no tiene sumario del 2026-10-14") || strings.Contains(*check.Note, "no trae ningún anuncio") {
+			t.Errorf("note %q must say the day has no sumario", *check.Note)
+		}
+		return
+	}
+	t.Fatal("the cross carries no BOE part")
+}
+
 // TestJobCrossMatchesTheTablonByIdentifier (S5): an edicto whose title
 // carries the AÑO/NCONV reference of the call matches by identifier, and the
 // output says how.
