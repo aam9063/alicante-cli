@@ -15,6 +15,10 @@ tag `v*` en `main` (REL-01).
 - `boletin` ya no falla cuando el rango incluye un día sin BOE (un domingo): ese
   día no aporta anuncios, los demás se conservan y `meta.notice` dice qué días no
   tienen sumario. Un 404 con otra forma sigue siendo `source_changed` (PUB-07).
+- `noticias` vuelve a funcionar contra el portal real: lee solo la vista de
+  noticias y no las del menú, «Más consultadas» y «Por temas». Tampoco sigue el
+  paginador de «Por temas», que repetía las mismas noticias, y `meta.notice` dice
+  de qué día es la más antigua que publica el portal (SEDE-05).
 
 ## [0.2.0] - 2026-12-22
 

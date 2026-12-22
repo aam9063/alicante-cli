@@ -106,7 +106,7 @@ func (a *App) News(ctx context.Context, q NewsQuery) (NewsResult, error) {
 	if err != nil {
 		return NewsResult{}, err
 	}
-	notice := newsNotice(feed.PagesRead, feed.PagesTotal, feed.Truncated)
+	notice := newsNotice(feed)
 	meta := output.Meta{
 		Source:      web.SourceID,
 		SourceURL:   web.NewsURL,
@@ -149,8 +149,8 @@ func pagesFor(limit int) int {
 	if limit <= 0 {
 		return 1
 	}
-	// The captured listing carries 32 rows per page (SPIKE-02 §7); the walk
-	// asks for the pages the limit needs, rounded up, capped by the source.
+	// 32 rows per page is a cautious guess for a listing that paginates; the
+	// source stops at the last page it announces, today the first.
 	pages := (limit + 31) / 32
 	if pages > web.MaxPages {
 		pages = web.MaxPages
@@ -160,17 +160,35 @@ func pagesFor(limit int) int {
 
 // newsNotice is the honest sentence the meta carries about the depth of the
 // walk (T5): how many pages were read, how many the listing announces and
-// that the rest stays on the portal.
-func newsNotice(read, total int, truncated bool) string {
-	if truncated {
+// that the rest stays on the portal. A listing read whole says how far back it
+// goes, because the portal keeps older news out of it (SEDE-05).
+func newsNotice(feed web.NewsFeed) string {
+	read, total := feed.PagesRead, feed.PagesTotal
+	if feed.Truncated {
 		// The walk stopped because a page could not be read: raising the
 		// limit is not the cure, so the notice never advises it.
 		return "Se leyeron " + strconv.Itoa(read) + " de " + strconv.Itoa(total) + " páginas de la lista de noticias: una página posterior no se pudo leer. Vuelve a intentarlo más tarde."
 	}
 	if total <= read {
-		return "La lista de noticias no anuncia más páginas que las leídas."
+		notice := "La lista de noticias no anuncia más páginas que las leídas"
+		if oldest := oldestNews(feed.Items); oldest != nil {
+			notice += ": la noticia más antigua que publica es del " + oldest.In(model.Madrid()).Format("2006-01-02")
+		}
+		return notice + "."
 	}
 	return "Se leyeron " + strconv.Itoa(read) + " de " + strconv.Itoa(total) + " páginas de la lista de noticias: el resto sigue en el portal (sube --limit para leer más)."
+}
+
+// oldestNews returns the earliest publication day of the items, nil when none
+// carries one.
+func oldestNews(items []model.NewsItem) *time.Time {
+	var oldest *time.Time
+	for _, item := range items {
+		if item.PublishedAt != nil && (oldest == nil || item.PublishedAt.Before(*oldest)) {
+			oldest = item.PublishedAt
+		}
+	}
+	return oldest
 }
 
 // filterNews applies the query to the page order: date window, plain-text
