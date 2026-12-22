@@ -236,7 +236,8 @@ Reglas de este documento:
 - **Robots/cabeceras:** `w3.alicante.es` sin robots (404, 11-12-2026); `www.alicante.es` con
   `Crawl-delay: 10` y ninguna regla `Disallow` sobre `/es/contenidos/` (11-12-2026).
 - **Capturas:** `testdata/oposiciones/bolsas/` (SPIKE-04 §6): página municipal, listado con una
-  bolsa activa y ficha de esa bolsa; las páginas de listas con nombres no están y no se descargarán.
+  bolsa activa y ficha de esa bolsa, y las dos otra vez en «Listas provisionales» (OPO-05,
+  22-12-2026); las páginas de listas con nombres no están y no se descargarán.
 - **Caché:** 1 h en proceso, igual que oposiciones.
 - **No publica / pendiente:** aviso legal y robots de la fuente sin lectura en origen acreditada
   (la firma autoriza a trabajar la fuente, no acredita contenido, P-12).

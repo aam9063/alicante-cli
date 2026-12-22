@@ -32,7 +32,7 @@ const (
 // (SPIKE-04 §4), as normalized tokens. The source prints Spanish labels,
 // misspelling included («Fecha primer exámen»); the tokens drop the accent
 // of the misspelling and the mapping of every observed label lives in
-// internal/source/oposiciones.
+// job_labels.go.
 const (
 	JobCallStatePublicacionBases      = "publicacion_bases"
 	JobCallStatePlazoInstancias       = "plazo_instancias"

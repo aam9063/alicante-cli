@@ -27,6 +27,8 @@ número con forma de teléfono, sea municipal o no.
 | `listas/lista_prov.2024.n3.id14.indice.main.html` | Índice de letras de la lista provisional de admitidos y excluidos (rangos a-f, g-l, m-q, r-z y «Todos (191)»; sin nombres) | `GET https://w3.alicante.es/rrhh/oposiciones/lista_prov.php?anyo=2024&idconv=14&nconv=3&letras=1` |
 | `bolsas/empleo-temporal-ayuntamiento.main.html` | Página municipal de empleo temporal que enlaza a los procesos selectivos de bolsas | `GET https://www.alicante.es/es/contenidos/empleo-temporal-ayuntamiento` |
 | `bolsas/bolsas.listado.main.html` | Lista de bolsas en w3 (una entrada activa) | `GET https://w3.alicante.es/rrhh/bolsas/` |
+| `bolsas/bolsas.listado.provisionales.main.html` | La misma lista el 22-12-2026, con la bolsa en «Listas provisionales» (OPO-05; teléfonos ocultos) | `GET https://w3.alicante.es/rrhh/bolsas/` |
+| `bolsas/bolsa.2026.n501.id1.provisionales.main.html` | Ficha de esa bolsa el 22-12-2026, en «Listas provisionales de admitidos y excluidos» (OPO-05; las listas con nombres no se han descargado) | `GET https://w3.alicante.es/rrhh/bolsas/bolsa.php?anyo=2026&nconv=501&idconv=1` |
 | `bolsas/bolsa.2026.n501.id1.main.html` | Ficha de la bolsa activa | `GET https://w3.alicante.es/rrhh/bolsas/bolsa.php?anyo=2026&nconv=501&idconv=1` |
 
 No se capturaron: páginas de listas con nombres (`lista_prov.php?letras=2..4`
