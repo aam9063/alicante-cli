@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,4 +63,22 @@ func TestGoldenBulletinBopJSON(t *testing.T) {
 		t.Fatalf("renderBulletinEnvelope: %v", err)
 	}
 	checkGolden(t, "bulletin-bop.json", buf.String())
+}
+
+// TestBulletinEmptyTextAgrees: the empty answer of each branch reads as
+// Spanish, article included (CORE-05).
+func TestBulletinEmptyTextAgrees(t *testing.T) {
+	for boletin, want := range map[string]string{
+		"bop":  "Sin anuncios del Ayuntamiento en las referencias publicadas por el Ayuntamiento.",
+		"dogv": "Sin anuncios del Ayuntamiento en los números consultados.",
+		"boe":  "Sin anuncios del Ayuntamiento en los sumarios consultados.",
+	} {
+		var buf bytes.Buffer
+		if err := renderBulletinTextOf(&buf, boletinLabel(boletin), boletinAPILabel(boletin), boletinEmptyWord(boletin), app.BulletinResult{}); err != nil {
+			t.Fatalf("%s: %v", boletin, err)
+		}
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("%s: %q does not say %q", boletin, buf.String(), want)
+		}
+	}
 }

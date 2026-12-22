@@ -11,6 +11,6 @@
 // file in the same directory plus rename) with permission 0600, because both
 // hold personal data (P-07). Profiles for appointments live in their own
 // profiles.toml next to config.toml, not in the SQLite store: they are the
-// only personal data the CLI keeps, they are not encrypted, and they can be
-// deleted with `alicante profile rm` (docs/ARRANQUE.md §7.3, D-06).
+// only personal data the CLI keeps, they are not encrypted, and they are
+// deleted by removing the file or the entry of the profile (D-06).
 package config

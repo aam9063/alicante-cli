@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/app"
+	"github.com/aam9063/alicante-cli/internal/config"
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/mattn/go-isatty"
@@ -157,7 +158,28 @@ func New(version string) *cobra.Command {
 		return b.renderIndex(out)
 	}
 	b.root.SetHelpFunc(helpFunc(b))
+	b.root.PersistentPreRunE = checkLang
 	return b.root
+}
+
+// checkLang refuses a --lang the CLI does not know and warns that va is not
+// translated yet, before the body of any command runs (D-09).
+func checkLang(c *cobra.Command, _ []string) error {
+	lang, err := c.Flags().GetString("lang")
+	if err != nil {
+		return usageFlag(err)
+	}
+	switch lang {
+	case config.LangSpanish:
+		return nil
+	case config.LangValencian:
+		if quiet, err := c.Flags().GetBool("quiet"); err == nil && quiet {
+			return nil
+		}
+		return output.Warnf(c.ErrOrStderr(), "La salida todavía no está traducida al valenciano: va en castellano.")
+	default:
+		return errs.Newf(errs.TypeUsage, "Idioma desconocido: «%s». Los valores de --lang son es y va.", lang)
+	}
 }
 
 // addCommonFlags registers the common flags of ARRANQUE §5.2 as persistent
@@ -173,7 +195,7 @@ func addCommonFlags(root *cobra.Command) {
 	fs.String("grep", "", "filtra por texto plano, sin expresiones regulares")
 	fs.Bool("refresh", false, "ignora la caché y vuelve a consultar la fuente")
 	fs.Bool("offline", false, "usa solo la caché y el índice local, sin red")
-	fs.String("lang", "es", "idioma de la salida: es o va (D-09)")
+	fs.String("lang", "es", "idioma de la salida: es o va; va aún no está traducido y sale en castellano (D-09)")
 	fs.Bool("quiet", false, "silencia los mensajes de progreso")
 }
 
