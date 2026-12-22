@@ -281,11 +281,19 @@ Reglas de este documento:
   liquidacion ejercicio corriente»); también los indicadores ITA.
 - **Formato:** HTML + PDF; los importes por capítulo están en los PDF «Ingresos/Gastos resumen
   por capítulos».
+- **Redacciones de la página de ejercicio** (leídas las diez el 22-12-2026): la fecha de aprobación
+  va como «de fecha D de M de AAAA» (2025), «el día D…» (2016, 2017, 2019-2022) o «el D…» (2024), y la
+  del BOP como «el D…» o «con fecha D…». 2026 cuenta la aprobación inicial y dice que queda elevada
+  a definitiva sin dar una fecha de aprobación definitiva; 2018 no da ninguna; 2023 es el decreto de
+  prórroga de 2022. 2018 y 2023 publican sus documentos sin secciones por organismo. 2018, 2023 y
+  2026 no enlazan los PDF por capítulos (2026 publica ZIP). Los PDF de ingresos de 2019 y 2020 son
+  imágenes sin texto.
 - **Robots/cabeceras:** `www.alicante.es` con `Crawl-delay: 10`, ninguno sobre gobierno-abierto ni
   los PDF de presupuesto (releído y comparado byte a byte con la captura del 21-04-2023, TRIB-02).
 - **Capturas:** `testdata/transparencia/` (portal, listado de presupuestos, página del ejercicio
   2025, listado de modificaciones y los dos PDF «resumen por capítulos» de 2025; TRIB-02,
-  12-12-2026) más aviso legal y robots en `testdata/tributos/`.
+  12-12-2026; páginas de 2018, 2022, 2023, 2024 y 2026 y tres PDF «resumen por capítulos» de 2021
+  y 2024; TRIB-03, 22-12-2026) más aviso legal y robots en `testdata/tributos/`.
 - **Caché:** 6 h en proceso (namespace `transparencia`).
 - **No publica / pendiente:** contratos y subvenciones: los adjudicatarios son empresas; si
   aparece una persona física, P-07 (mostrar al vuelo, no indexar).

@@ -2,12 +2,15 @@ package transparencia
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
+	"github.com/aam9063/alicante-cli/internal/model"
 )
 
 // capture reads one committed capture of the source.
@@ -83,7 +86,7 @@ func TestListingExerciseURLSelection(t *testing.T) {
 		{2019, "https://www.alicante.es/es/contenidos/presupuesto-municipal-2019"},
 	}
 	for _, c := range cases {
-		if got := l.exerciseURL(c.year); got != c.want {
+		if got := l.exerciseRow(c.year).URL; got != c.want {
 			t.Errorf("exerciseURL(%d) = %q, want %q", c.year, got, c.want)
 		}
 	}
@@ -210,18 +213,121 @@ func TestParseExercisePageChangedShape(t *testing.T) {
 	}
 }
 
-// TestParseExercisePageIntroDatesAreRequired: an introduction without a
-// readable approval date stops the parse instead of serving documents
-// without the date the page publishes (P-04).
-func TestParseExercisePageIntroDatesAreRequired(t *testing.T) {
-	page := `<div class="field field-name-body"><p>El presupuesto del ejercicio.</p></div>
+// TestParseExercisePageWithoutApprovalDate: an introduction that gives no
+// definitive approval date the parser can read leaves both dates null; the
+// documents of the page still serve (TRIB-03, P-04).
+func TestParseExercisePageWithoutApprovalDate(t *testing.T) {
+	for name, intro := range map[string]string{
+		"no date":               `El presupuesto del ejercicio.`,
+		"initial approval only": `El Pleno acordó aprobar inicialmente el Presupuesto, aprobado inicialmente el día 29 de diciembre de 2025.`,
+		"only the BOP date":     `El Presupuesto fue aprobado definitivamente y publicado en el Boletín Oficial, con fecha 26 de marzo de 2021.`,
+		"another BOP wording":   `El Presupuesto fue aprobado definitivamente por el Pleno y se publicó en el BOP el 9 de abril de 2025.`,
+		"unknown month":         `El Presupuesto fue aprobado definitivamente el día 25 de marzzo de 2021.`,
+	} {
+		page := `<div class="field field-name-body"><p>` + intro + `</p></div>
 <fieldset><div class="view view-documentos-relacionados"><div class="view-content"><h2>Ayuntamiento</h2>
-<div class="views-row"><a href="https://www.alicante.es/x.pdf">Ingresos resumen por capítulos</a></div>
+<div class="views-row"><a href="https://www.alicante.es/x.pdf">Memoria</a></div>
 </div></div></fieldset>`
-	if _, _, err := parseExercisePage([]byte(page), "https://x", 2025); err == nil {
-		t.Fatal("a page without approval date parsed without error")
-	} else if !isChanged(err) {
-		t.Fatalf("error type = %v, want source_changed", err)
+		docs, _, err := parseExercisePage([]byte(page), "https://x", 2025)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(docs) != 1 || docs[0].ApprovedOn != nil {
+			t.Errorf("%s: docs = %+v, want one document without approval date", name, docs)
+		}
+	}
+}
+
+// TestParseExercisePageEveryWording: the introduction words the two dates
+// differently each year, and each capture yields what its page publishes
+// (TRIB-03, S4). An empty date is one the page does not give.
+func TestParseExercisePageEveryWording(t *testing.T) {
+	for _, tc := range []struct {
+		year          int
+		docs          int
+		organism      string
+		approved, bop string
+		updated       string
+	}{
+		{2026, 5, "Presupuesto General del Ayuntamiento de Alicante 2026", "", "", "2026-03-06"},
+		{2024, 34, "Presupuesto General del Ayuntamiento de Alicante 2024", "2024-02-14", "2024-02-15", "2025-03-18"},
+		{2023, 1, "", "", "", "2024-01-25"},
+		{2022, 37, "Presupuesto General del Ayuntamiento de Alicante 2022", "2022-03-30", "2022-03-31", "2023-04-20"},
+		{2018, 5, "", "", "", ""},
+	} {
+		docs, updated, err := parseExercisePage(capture(t, fmt.Sprintf("presupuesto-%d.html", tc.year)), "https://x", tc.year)
+		if err != nil {
+			t.Errorf("%d: %v", tc.year, err)
+			continue
+		}
+		if len(docs) != tc.docs {
+			t.Errorf("%d: %d documents, want %d", tc.year, len(docs), tc.docs)
+			continue
+		}
+		if docs[0].Organism != tc.organism {
+			t.Errorf("%d: organism %q, want %q", tc.year, docs[0].Organism, tc.organism)
+		}
+		if got := dateText(docs[0].ApprovedOn); got != tc.approved {
+			t.Errorf("%d: approved on %q, want %q", tc.year, got, tc.approved)
+		}
+		if got := dateText(docs[0].PublishedOn); got != tc.bop {
+			t.Errorf("%d: published on %q, want %q", tc.year, got, tc.bop)
+		}
+		if tc.updated != "" && (updated == nil || updated.Format("2006-01-02") != tc.updated) {
+			t.Errorf("%d: updated %v, want %s", tc.year, updated, tc.updated)
+		}
+		seen := map[string]bool{}
+		for _, d := range docs {
+			if seen[d.ID] {
+				t.Errorf("%d: the id %q names two documents", tc.year, d.ID)
+			}
+			seen[d.ID] = true
+		}
+	}
+}
+
+// dateText renders an optional date, empty when the page gives none.
+func dateText(d *model.Date) string {
+	if d == nil {
+		return ""
+	}
+	return d.String()
+}
+
+// TestParseIntroWordings: the wordings of the exercises 2016-2021, verbatim
+// from their pages (read 2026-12-22).
+func TestParseIntroWordings(t *testing.T) {
+	for _, tc := range []struct{ intro, approved, bop string }{
+		{"El Presupuesto Municipal de 2021 fue aprobado definitivamente por el Ayuntamiento en sesión plenaria el día 25 de marzo de 2021 y fue publicado en el Boletín Oficial de la Provincia,, con fecha 26 de marzo de 2021.", "2021-03-25", "2021-03-26"},
+		{"El Presupuesto Municipal de 2020 fue aprobado definitivamente por el Ayuntamiento en sesión plenaria el día 23 de mayo de 2020 y fue publicado en el Boletín Oficial de la Provincia,, con fecha 25 de mayo de 2020", "2020-05-23", "2020-05-25"},
+		{"El Presupuesto Municipal de 2019 fue aprobado definitivamente por el Ayuntamiento en sesion plenaria el día 16 de abril de 2019 y fue publicado en el Boletín Oficial de la Provincia, con fecha 17 de abril de 2019.", "2019-04-16", "2019-04-17"},
+		{"El Presupuesto Municipal de 2017 fue aprobado definitivamente por el Ayuntamiento en sesión Plenaria el día 12 de mayo de 2017 y publicado en el Boletin Oficial de la Provincia, con fecha 17 de mayo de 2017.", "2017-05-12", "2017-05-17"},
+		{"El Presupuesto Municipal de 2016 fue aprobado definitivamente por el Ayuntamiento en sesión Plenaria el día 28 de abril de 2016 y publicado en el Boletín Oficial de la Provincia, con fecha 2 de mayo de 2016.", "2016-04-28", "2016-05-02"},
+	} {
+		approved, bop, err := parseIntro(`<div class="field-name-body"><p>` + tc.intro + `</p></div>`)
+		if err != nil {
+			t.Errorf("%s: %v", tc.approved, err)
+			continue
+		}
+		if dateText(approved) != tc.approved || dateText(bop) != tc.bop {
+			t.Errorf("dates %q/%q, want %q/%q", dateText(approved), dateText(bop), tc.approved, tc.bop)
+		}
+	}
+}
+
+// TestParseExercisePageLosingItsSections: a page that states its definitive
+// approval but lost its organism sections changed shape; without them the
+// dates and the amounts would have no document to sit on.
+func TestParseExercisePageLosingItsSections(t *testing.T) {
+	page := regexp.MustCompile(`(?s)<h2[^>]*>.*?</h2>`).ReplaceAll(capture(t, "presupuesto-2025.html"), nil)
+	if _, _, err := parseExercisePage(page, "https://x", 2025); !isChanged(err) {
+		t.Errorf("2025 without headings: error = %v, want source_changed", err)
+	}
+	// 2026 gives no approval date: its headings on another level tell.
+	page = regexp.MustCompile(`(</?)h2\b`).ReplaceAll(capture(t, "presupuesto-2026.html"), []byte("${1}h3"))
+	if _, _, err := parseExercisePage(page, "https://x", 2026); !isChanged(err) {
+		t.Errorf("2026 with other headings: error = %v, want source_changed", err)
 	}
 }
 
