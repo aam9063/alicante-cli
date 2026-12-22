@@ -548,6 +548,86 @@ func TestAppointmentDaysFromInThePastIsUsage(t *testing.T) {
 	}
 }
 
+// TestAppointmentDaysFromBeyondTheHorizonIsUsage: a --from after the last day
+// the gestión opens is refused naming that day, without asking for any slot
+// (CITA-04).
+func TestAppointmentDaysFromBeyondTheHorizonIsUsage(t *testing.T) {
+	now := fixedNow
+	for _, day := range []string{"2026-12-14", "2027-06-01"} {
+		src := newCita02Source()
+		from := mustAppDate(t, day)
+		_, err := newCitaApp(src, &now).AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A", From: &from})
+		var e *errs.Error
+		if !errors.As(err, &e) || e.Type != errs.TypeUsage {
+			t.Fatalf("--from %s: error %v, want usage", day, err)
+		}
+		if !strings.Contains(e.Message, day) || !strings.Contains(e.Message, "último día consultable es el 2026-12-13") {
+			t.Errorf("message %q must name the date and the last consultable day", e.Message)
+		}
+		if len(src.slotsCalls) != 0 {
+			t.Errorf("the walk made %d requests for an impossible range", len(src.slotsCalls))
+		}
+	}
+	// The last day itself is still consultable.
+	src := newCita02Source()
+	from := mustAppDate(t, "2026-12-13")
+	res, err := newCitaApp(src, &now).AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A", From: &from})
+	if err != nil {
+		t.Fatalf("--from on the last day: %v", err)
+	}
+	if len(src.slotsCalls) != 1 {
+		t.Errorf("the walk asked %v, want only the last day", src.slotsCalls)
+	}
+	if notice := res.Meta.Notice; notice == nil || !strings.Contains(*notice, "desde el 2026-12-13") || !strings.Contains(*notice, "3 días de antelación") {
+		t.Errorf("notice %v, want the start and the horizon counted from today", notice)
+	}
+}
+
+// TestAppointmentDaysCountsTheDaysOfMadrid: on a machine in UTC, at 23:30 of
+// the 9th it is already the 10th in Alicante, and the window starts there.
+func TestAppointmentDaysCountsTheDaysOfMadrid(t *testing.T) {
+	now := time.Date(2026, 12, 9, 23, 30, 0, 0, time.UTC)
+	src := newCita02Source()
+	from := mustAppDate(t, "2026-12-13")
+	if _, err := newCitaApp(src, &now).AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A", From: &from}); err != nil {
+		t.Errorf("--from on the last day of Madrid: %v", err)
+	}
+	src = newCita02Source()
+	if _, err := newCitaApp(src, &now).AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A"}); err != nil {
+		t.Fatalf("AppointmentDays: %v", err)
+	}
+	if len(src.slotsCalls) != 3 || src.slotsCalls[0] != "R-A@2026-12-11" {
+		t.Errorf("the walk asked %v, want the three days from 2026-12-11", src.slotsCalls)
+	}
+}
+
+// TestAppointmentWalksWithoutDaysKeepTheRetrievalTime: a gestión with horizon
+// 0 has no day to ask, and both answers carry the time its listing was read.
+func TestAppointmentWalksWithoutDaysKeepTheRetrievalTime(t *testing.T) {
+	now := fixedNow
+	src := newCita02Source()
+	src.gestiones["R"][0].DaysAhead = intPtr(0)
+	a := newCitaApp(src, &now)
+	days, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A"})
+	if err != nil {
+		t.Fatalf("AppointmentDays: %v", err)
+	}
+	from := mustAppDate(t, "2026-12-20")
+	var e *errs.Error
+	if _, err := a.AppointmentDays(context.Background(), DaysQuery{Area: "R", Queue: "A", From: &from}); !errors.As(err, &e) || e.Type != errs.TypeUsage {
+		t.Errorf("--from beyond a horizon of 0: error %v, want usage", err)
+	}
+	next, err := a.AppointmentNext(context.Background(), NextQuery{Area: "R", Queue: "A"})
+	if err != nil {
+		t.Fatalf("AppointmentNext: %v", err)
+	}
+	for name, got := range map[string]string{"days": days.Meta.RetrievedAt, "next": next.Meta.RetrievedAt} {
+		if got != fixedNow.Format(time.RFC3339) {
+			t.Errorf("%s: retrieved_at %q, want the time of the listing", name, got)
+		}
+	}
+}
+
 // TestAppointmentDaysAreaWithoutGestionesIsNotFound: an área whose listing
 // carries no gestión cannot read as «son: .»: the error says the área has
 // none (review CITA-02).
