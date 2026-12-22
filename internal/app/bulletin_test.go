@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aam9063/alicante-cli/internal/model"
+	"github.com/aam9063/alicante-cli/internal/source/boe"
 	"github.com/aam9063/alicante-cli/internal/source/dogv"
 	"github.com/aam9063/alicante-cli/internal/store"
 )
@@ -251,6 +252,81 @@ func TestBulletinDOGVSkipsDaysWithoutPublication(t *testing.T) {
 	}
 	if len(stub.dates) != 3 {
 		t.Errorf("walked %d days, want the three of the range", len(stub.dates))
+	}
+}
+
+// stubBOE answers one BOE day per date; a date it does not name is a day
+// without sumario, and the dates it was asked for show the walk.
+type stubBOE struct {
+	byDate map[string]boe.Day
+	dates  []string
+}
+
+func (s *stubBOE) Announcements(_ context.Context, date string, _ boe.Query) (boe.Day, error) {
+	s.dates = append(s.dates, date)
+	if d, ok := s.byDate[date]; ok {
+		return d, nil
+	}
+	return boe.Day{Date: date, NoPublication: true, RetrievedAt: time.Date(2026, 12, 21, 8, 0, 0, 0, time.UTC)}, nil
+}
+
+// TestBulletinBOESkipsDaysWithoutSumario pins PUB-07 through the use case: a
+// Sunday inside the range contributes no entries, keeps the ones of the other
+// days, and the notice names it.
+func TestBulletinBOESkipsDaysWithoutSumario(t *testing.T) {
+	published := func(date, id string) boe.Day {
+		return boe.Day{
+			Date:        date,
+			RetrievedAt: time.Date(2026, 12, 21, 8, 0, 0, 0, time.UTC),
+			Items:       []boe.Announcement{{ID: id, Title: "Resolución del Ayuntamiento de Alicante/Alacant."}},
+		}
+	}
+	stub := &stubBOE{byDate: map[string]boe.Day{
+		"20261219": published("20261219", "BOE-A-2026-1"),
+		"20261221": published("20261221", "BOE-A-2026-2"),
+	}}
+	clock := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	a := New("0.1-test", WithBOESource(stub), WithClock(func() time.Time { return clock }))
+	since := model.NewDate(2026, 12, 19)
+	res, err := a.BulletinBOE(context.Background(), BulletinQuery{Since: &since})
+	if err != nil {
+		t.Fatalf("BulletinBOE over a range with a Sunday: %v", err)
+	}
+	if len(res.Entries) != 2 || res.Entries[0].ID != "BOE-A-2026-1" || res.Entries[1].ID != "BOE-A-2026-2" {
+		t.Errorf("entries = %+v, want the two published days", res.Entries)
+	}
+	if len(stub.dates) != 3 {
+		t.Errorf("walked %v, want the three days of the range", stub.dates)
+	}
+	if res.Meta.Notice == nil || !strings.Contains(*res.Meta.Notice, "El BOE no tiene sumario del 2026-12-20:") {
+		t.Errorf("notice %v does not name the day without sumario", res.Meta.Notice)
+	}
+}
+
+// TestBulletinBOETodayWithoutSumario: without --since, a day without BOE is
+// an empty answer with its real freshness, and several missing days are all
+// named.
+func TestBulletinBOETodayWithoutSumario(t *testing.T) {
+	stub := &stubBOE{}
+	clock := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	a := New("0.1-test", WithBOESource(stub), WithClock(func() time.Time { return clock }))
+	res, err := a.BulletinBOE(context.Background(), BulletinQuery{})
+	if err != nil {
+		t.Fatalf("BulletinBOE on a day without BOE: %v", err)
+	}
+	if res.Entries == nil || len(res.Entries) != 0 {
+		t.Errorf("entries = %#v, want an empty list", res.Entries)
+	}
+	if res.Meta.RetrievedAt != "2026-12-21T08:00:00Z" || res.Meta.AgeSeconds == nil || *res.Meta.AgeSeconds != 3600 {
+		t.Errorf("freshness = %s, %v; want the stamp of the fetch", res.Meta.RetrievedAt, res.Meta.AgeSeconds)
+	}
+	since := model.NewDate(2026, 12, 20)
+	res, err = a.BulletinBOE(context.Background(), BulletinQuery{Since: &since})
+	if err != nil {
+		t.Fatalf("BulletinBOE over two days without BOE: %v", err)
+	}
+	if !strings.Contains(*res.Meta.Notice, "El BOE no tiene sumario de estos días: 2026-12-20, 2026-12-21.") {
+		t.Errorf("notice %q does not name both days", *res.Meta.Notice)
 	}
 }
 

@@ -776,7 +776,13 @@ Reglas de este documento:
   `/datos-auxiliares/departamentos`; el texto consolidado de la Ley 37/2007 se leyó en origen en
   `https://www.boe.es/buscar/act.php?id=BOE-A-2007-19814` (SPIKE-LEGAL-37-2007, 11-12-2026).
 - **Formato:** JSON REST; fricción cero (SPIKE-05).
-- **Capturas:** `testdata/publicaciones/boe/` (`sumario20261014.raw.json` es la forma real de la
+- **Día sin BOE (22-12-2026):** la API responde **404** con un cuerpo XML (aunque se pida JSON) cuyo
+  `status/text` es «La información solicitada no existe». Una operación inexistente responde 404 con
+  la misma forma y otro texto: «No se ha localizado la operación requerida.». Solo el primero es un
+  día sin sumario; cualquier otro 404 es `source_changed` (PUB-07). Un 404 no entra en la caché: un
+  día sin BOE se vuelve a pedir en cada consulta.
+- **Capturas:** `testdata/publicaciones/boe/` (`sumario20261220.404.xml` y
+  `operacion-inexistente.404.xml` son los dos 404; `sumario20261014.raw.json` es la forma real de la
   API; `sumario20261014.json` es un extracto aplanado que **no** se parsea; `departamentos.json`,
   `api.txt`, `aviso_legal.txt`, `robots.txt`, `robots_counts.txt`) (SPIKE-05, 10-12-2026); captura
   de la ley en `docs/spikes/captura-ley-37-2007.txt`.

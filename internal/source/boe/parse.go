@@ -2,6 +2,7 @@ package boe
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"strings"
 	"time"
@@ -65,6 +66,34 @@ type rawSumario struct {
 			Diario    json.RawMessage `json:"diario"`
 		} `json:"sumario"`
 	} `json:"data"`
+}
+
+// missingSumarioText is the status text of the 404 the API answers for a day
+// without BOE. An unknown operation answers another text with the same shape
+// (captures sumario20261220.404.xml and operacion-inexistente.404.xml,
+// docs/sources.md EXT-BOE).
+const missingSumarioText = "La información solicitada no existe"
+
+// rawNotFound is the body of a 404 of the API: XML, whatever Accept asked.
+type rawNotFound struct {
+	XMLName xml.Name `xml:"response"`
+	Code    string   `xml:"status>code"`
+	Text    string   `xml:"status>text"`
+	Data    struct {
+		Inner string `xml:",innerxml"`
+	} `xml:"data"`
+}
+
+// isMissingSumario reports whether the body of a 404 is the documented answer
+// for a day without BOE. Any other 404 is a route that changed.
+func isMissingSumario(body []byte) bool {
+	var root rawNotFound
+	if err := xml.Unmarshal(body, &root); err != nil {
+		return false
+	}
+	return strings.TrimSpace(root.Code) == "404" &&
+		strings.TrimSpace(root.Text) == missingSumarioText &&
+		strings.TrimSpace(root.Data.Inner) == ""
 }
 
 // rawAnnouncement is one item of the sumario before the emisor criterion

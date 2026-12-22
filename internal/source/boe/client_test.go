@@ -164,8 +164,8 @@ func TestAnnouncementsDayDownIsUpstreamUnavailable(t *testing.T) {
 	}
 }
 
-// TestAnnouncementsUnknownDayIsSourceChanged: a 404 on the documented day
-// endpoint means the API no longer answers as documented: source_changed with
+// TestAnnouncementsUnknownDayIsSourceChanged: a 404 without the documented
+// body means the API no longer answers as documented: source_changed with
 // the pre-filled issue link (exit 7, S11).
 func TestAnnouncementsUnknownDayIsSourceChanged(t *testing.T) {
 	srv := newCountingServer(t)
@@ -178,6 +178,67 @@ func TestAnnouncementsUnknownDayIsSourceChanged(t *testing.T) {
 	}
 	if !strings.Contains(e.Message, "issues/new") {
 		t.Errorf("message %q does not carry the pre-filled issue link", e.Message)
+	}
+}
+
+// boeNotFoundFixture reads one captured 404 answer of the API.
+func boeNotFoundFixture(t *testing.T, name string) []byte {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "publicaciones", "boe", name))
+	if err != nil {
+		t.Fatalf("reading the capture: %v", err)
+	}
+	return body
+}
+
+// TestAnnouncementsDayWithoutSumario: a day without BOE (a Sunday) answers a
+// 404 whose body says the requested information does not exist. It is a day
+// without publication, never a changed source (PUB-07).
+func TestAnnouncementsDayWithoutSumario(t *testing.T) {
+	srv := newCountingServer(t)
+	srv.sumarioStatus = http.StatusNotFound
+	srv.sumarioBody = boeNotFoundFixture(t, "sumario20261220.404.xml")
+	day, err := newTestClient(srv).Announcements(context.Background(), "20261220", Query{})
+	if err != nil {
+		t.Fatalf("a day without BOE failed: %v", err)
+	}
+	if !day.NoPublication {
+		t.Error("NoPublication = false, want true for a day without sumario")
+	}
+	if len(day.Items) != 0 || day.Total != 0 {
+		t.Errorf("a day without sumario carries %d items of %d", len(day.Items), day.Total)
+	}
+	if day.Date != "20261220" {
+		t.Errorf("Date = %q, want the day asked", day.Date)
+	}
+	if day.RetrievedAt.IsZero() {
+		t.Error("RetrievedAt is zero: the answer lost the stamp of its fetch (P-08)")
+	}
+}
+
+// TestAnnouncementsOtherNotFoundIsSourceChanged: only the documented body is
+// a day without sumario; every other 404 is a route that changed (exit 7).
+func TestAnnouncementsOtherNotFoundIsSourceChanged(t *testing.T) {
+	missing := string(boeNotFoundFixture(t, "sumario20261220.404.xml"))
+	bodies := map[string]string{
+		"unknown operation":  string(boeNotFoundFixture(t, "operacion-inexistente.404.xml")),
+		"html page":          "<html><body>La información solicitada no existe</body></html>",
+		"empty body":         "",
+		"other status code":  strings.Replace(missing, "<code>404</code>", "<code>400</code>", 1),
+		"carries some data":  strings.Replace(missing, "<data/>", "<data><sumario/></data>", 1),
+		"truncated document": missing[:len(missing)/2],
+	}
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			srv := newCountingServer(t)
+			srv.sumarioStatus = http.StatusNotFound
+			srv.sumarioBody = []byte(body)
+			_, err := newTestClient(srv).Announcements(context.Background(), "20261220", Query{})
+			e, ok := err.(*errs.Error)
+			if !ok || e.Type != errs.TypeSourceChanged {
+				t.Fatalf("error %v, want source_changed", err)
+			}
+		})
 	}
 }
 

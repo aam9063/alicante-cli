@@ -10,9 +10,11 @@ tag `v*` en `main` (REL-01).
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- (nada todavía)
+- `boletin` ya no falla cuando el rango incluye un día sin BOE (un domingo): ese
+  día no aporta anuncios, los demás se conservan y `meta.notice` dice qué días no
+  tienen sumario. Un 404 con otra forma sigue siendo `source_changed` (PUB-07).
 
 ## [0.2.0] - 2026-12-22
 

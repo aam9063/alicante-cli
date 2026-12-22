@@ -807,14 +807,16 @@ func (a *App) jobCrossChecks(ctx context.Context, year int, nconv string, card m
 // criterion and its cache included, one request per distinct day. A BOE
 // that does not answer degrades into an honest note (S6).
 func (a *App) jobCrossBOE(ctx context.Context, links []JobCrossLink, ident, callTitle string, q JobCrossQuery) JobCrossCheck {
-	return a.jobCrossBulletin(ctx, links, ident, callTitle, q, "boe", boe.SourceID, func(day model.Date) ([]model.BulletinEntry, bool, error) {
+	return a.jobCrossBulletin(ctx, links, ident, callTitle, q, "boe", boe.SourceID, func(day model.Date) ([]model.BulletinEntry, string, error) {
 		d, err := a.boe.Announcements(ctx, day.Time().Format(boe.DayLayout), boe.Query{Refresh: q.Refresh, Offline: q.Offline})
 		if err != nil {
-			return nil, false, err
+			return nil, "", err
 		}
-		empty := len(d.Items) == 0
+		if d.NoPublication {
+			return nil, "el BOE no tiene sumario del " + day.String() + ".", nil
+		}
 		entries, err := bulletinEntries(d)
-		return entries, empty, err
+		return entries, crossEmptyNote(boe.SourceID, day, len(d.Items)), err
 	})
 }
 
@@ -823,22 +825,22 @@ func (a *App) jobCrossBOE(ctx context.Context, links []JobCrossLink, ident, call
 // criterion and its cache included, one request per distinct day. A DOGV
 // that does not answer degrades into an honest note (S6).
 func (a *App) jobCrossDOGV(ctx context.Context, links []JobCrossLink, ident, callTitle string, q JobCrossQuery) JobCrossCheck {
-	return a.jobCrossBulletin(ctx, links, ident, callTitle, q, "dogv", dogv.SourceID, func(day model.Date) ([]model.BulletinEntry, bool, error) {
+	return a.jobCrossBulletin(ctx, links, ident, callTitle, q, "dogv", dogv.SourceID, func(day model.Date) ([]model.BulletinEntry, string, error) {
 		d, err := a.dogv.Announcements(ctx, day.Time().Format(dogv.DayLayout), dogv.Query{Refresh: q.Refresh, Offline: q.Offline})
 		if err != nil {
-			return nil, false, err
+			return nil, "", err
 		}
-		empty := len(d.Items) == 0
 		entries, err := dogvEntries(d)
-		return entries, empty, err
+		return entries, crossEmptyNote(dogv.SourceID, day, len(d.Items)), err
 	})
 }
 
 // jobCrossBulletin runs the check of one bulletin source over the days its
-// links stamp: consult, match, and say what happened. The fetch closure is
-// the only thing that differs between the BOE and the DOGV, and it is the
-// use case each one already has (S4).
-func (a *App) jobCrossBulletin(ctx context.Context, links []JobCrossLink, ident, callTitle string, q JobCrossQuery, bulletin, source string, fetch func(model.Date) ([]model.BulletinEntry, bool, error)) JobCrossCheck {
+// links stamp: consult, match, and say what happened. The fetch closure
+// answers the entries of a day and, when it has none, why; it is the only
+// thing that differs between the BOE and the DOGV, and it is the use case
+// each one already has (S4).
+func (a *App) jobCrossBulletin(ctx context.Context, links []JobCrossLink, ident, callTitle string, q JobCrossQuery, bulletin, source string, fetch func(model.Date) ([]model.BulletinEntry, string, error)) JobCrossCheck {
 	check := JobCrossCheck{Source: source, Matches: []JobCrossMatch{}}
 	var dates []model.Date
 	seen := map[string]bool{}
@@ -859,6 +861,7 @@ func (a *App) jobCrossBulletin(ctx context.Context, links []JobCrossLink, ident,
 	}
 	matches := make([]JobCrossMatch, 0, len(dates))
 	emptyNotes := make([]string, 0, len(dates))
+	allPlain := true
 	for _, day := range dates {
 		check.Consulted = append(check.Consulted, day.String())
 		entries, empty, err := fetch(day)
@@ -870,8 +873,9 @@ func (a *App) jobCrossBulletin(ctx context.Context, links []JobCrossLink, ident,
 			check.Note = &note
 			return check
 		}
-		if empty {
-			emptyNotes = append(emptyNotes, crossBulletinArticle(source)+" del "+day.String()+" no trae ningún anuncio del Ayuntamiento de Alicante.")
+		if empty != "" {
+			emptyNotes = append(emptyNotes, empty)
+			allPlain = allPlain && empty == crossEmptyNote(source, day, 0)
 			continue
 		}
 		for _, e := range entries {
@@ -895,7 +899,11 @@ func (a *App) jobCrossBulletin(ctx context.Context, links []JobCrossLink, ident,
 			if len(dates) > 1 {
 				b.WriteString("s " + strings.Join(dayStrings(dates), ", "))
 			}
-			b.WriteString(": no trae ningún anuncio del Ayuntamiento de Alicante.")
+			if allPlain {
+				b.WriteString(": no trae ningún anuncio del Ayuntamiento de Alicante.")
+			} else {
+				b.WriteString(": " + strings.Join(emptyNotes, " "))
+			}
 		} else {
 			b.WriteString("Se consultó " + crossBulletinArticle(source) + " del " + dates[0].String())
 			if len(dates) > 1 {
@@ -911,6 +919,15 @@ func (a *App) jobCrossBulletin(ctx context.Context, links []JobCrossLink, ident,
 	}
 	check.Matches = matches
 	return check
+}
+
+// crossEmptyNote is the sentence of a published day without announcements of
+// the Ayuntamiento, empty when the day carries some.
+func crossEmptyNote(source string, day model.Date, items int) string {
+	if items > 0 {
+		return ""
+	}
+	return crossBulletinArticle(source) + " del " + day.String() + " no trae ningún anuncio del Ayuntamiento de Alicante."
 }
 
 // dayStrings renders the consulted days as their ISO form.

@@ -114,11 +114,15 @@ func (a *App) BulletinBOE(ctx context.Context, q BulletinQuery) (BulletinResult,
 		entries   []model.BulletinEntry
 		retrieved time.Time
 		stale     bool
+		missing   []string
 	)
 	for day := first; !day.Time().After(last.Time()); {
 		d, err := a.boe.Announcements(ctx, day.Time().Format(boe.DayLayout), boe.Query{Refresh: q.Refresh, Offline: q.Offline})
 		if err != nil {
 			return BulletinResult{}, err
+		}
+		if d.NoPublication {
+			missing = append(missing, day.String())
 		}
 		dayEntries, err := bulletinEntries(d)
 		if err != nil {
@@ -138,7 +142,7 @@ func (a *App) BulletinBOE(ctx context.Context, q BulletinQuery) (BulletinResult,
 		RetrievedAt: retrieved.Format(time.RFC3339),
 		Stale:       stale,
 		Attribution: boeAttribution,
-		Notice:      ptrNotice(boeRangeNotice(first, last, capped)),
+		Notice:      ptrNotice(boeRangeNotice(first, last, capped, missing)),
 	}
 	meta = meta.WithAge(a.now())
 	return BulletinResult{Entries: filterBulletin(entries, q), Meta: meta}, nil
@@ -225,6 +229,10 @@ func (a *App) BulletinDOGV(ctx context.Context, q BulletinQuery) (BulletinResult
 // date the API stamps is the entry's date (P-04); the day endpoint consulted
 // is the entry's provenance.
 func bulletinEntries(d boe.Day) ([]model.BulletinEntry, error) {
+	if d.NoPublication {
+		// A day without BOE carries no entries and is no error (PUB-07).
+		return nil, nil
+	}
 	t, err := time.Parse(boe.DayLayout, d.Date)
 	if err != nil {
 		return nil, errs.Newf(errs.TypeSourceChanged,
@@ -318,9 +326,10 @@ func dogvEntries(d dogv.Day) ([]model.BulletinEntry, error) {
 func ptrNotice(text string) *string { return &text }
 
 // boeRangeNotice is the honest range sentence of meta.notice (S8): what was
-// consulted, the cap when it applied, and the citation and P-07 sentences the
-// reuse conditions and the edicto rule demand.
-func boeRangeNotice(first, last model.Date, capped bool) string {
+// consulted, the cap when it applied, the days without BOE by their date
+// (PUB-07), and the citation and P-07 sentences the reuse conditions and the
+// edicto rule demand.
+func boeRangeNotice(first, last model.Date, capped bool, missing []string) string {
 	var b strings.Builder
 	if first == last {
 		b.WriteString("Se consultó el sumario del BOE del " + first.String() + ". ")
@@ -329,6 +338,13 @@ func boeRangeNotice(first, last model.Date, capped bool) string {
 	}
 	if capped {
 		b.WriteString("El rango --since se acota a 7 días: la API del BOE sirve el sumario de un día por petición. ")
+	}
+	switch len(missing) {
+	case 0:
+	case 1:
+		b.WriteString("El BOE no tiene sumario del " + missing[0] + ": no hay anuncios que leer de ese día. ")
+	default:
+		b.WriteString("El BOE no tiene sumario de estos días: " + strings.Join(missing, ", ") + ". No hay anuncios que leer de ellos. ")
 	}
 	b.WriteString(boeCitationNotice)
 	return b.String()
