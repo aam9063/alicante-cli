@@ -21,7 +21,7 @@ repositorio.
 | 0012 | D-12 | No ampliar a otros municipios: el foco es Alicante | [0012-d-12-foco-en-alicante.md](0012-d-12-foco-en-alicante.md) |
 | 0013 | D-13 | Modelos del implementador y del revisor: distintos, decididos con la tasa de hallazgos aceptados | [0013-d-13-modelos-implementador-y-revisor.md](0013-d-13-modelos-implementador-y-revisor.md) |
 | 0014 | D-14 | Motor de navegador: chromedp | [0014-d-14-motor-de-navegador-chromedp.md](0014-d-14-motor-de-navegador-chromedp.md) |
-| 0015 | D-15 | Motivo del banner: mosaico de la Explanada y Benacantil de noche, dibujo propio | [0015-d-15-motivo-del-banner.md](0015-d-15-motivo-del-banner.md) |
+| 0015 | D-15 | Motivo del banner: mosaico de la Explanada, dibujo propio | [0015-d-15-motivo-del-banner.md](0015-d-15-motivo-del-banner.md) |
 | 0016 | D-16 | Tramitar en MCP: solo con `--allow-tramitar` y elicitation para presentar | [0016-d-16-tramitar-en-mcp-con-allow-tramitar.md](0016-d-16-tramitar-en-mcp-con-allow-tramitar.md) |
 | 0017 | D-17 | Nombre del subcomando: `procedures do` con alias `tramitar` | [0017-d-17-nombre-del-subcomando-tramitar.md](0017-d-17-nombre-del-subcomando-tramitar.md) |
 | 0018 | D-18 | Farmacias de guardia: sí, con fila legal propia y salvaguardas de frescura; sin go, enlace y teléfono | [0018-d-18-farmacias-de-guardia.md](0018-d-18-farmacias-de-guardia.md) |

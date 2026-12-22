@@ -1,8 +1,7 @@
 // Command drawbanner draws the banner of alicante-cli (UX-01, D-15) by
 // rasterising the scene of tools/drawbanner/banner on the grid of the
 // reference drawing: 176 by 44 cells, 4 pixels per cell. The drawing is
-// deterministic: the same run always writes the same PNG, and the only
-// "randomness" (the stars) comes from a fixed seed.
+// deterministic: the same run always writes the same PNG.
 //
 // Usage: go run ./tools/drawbanner -out assets/banner/banner.png
 package main
