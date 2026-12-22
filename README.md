@@ -84,7 +84,7 @@ sh scripts/install.sh --version v0.2.0     # una concreta
 ALICANTE_INSTALL_DIR=/usr/local/bin sh scripts/install.sh
 ```
 
-En **Windows**, descargá el zip de la release, descomprimilo y poné
+En **Windows**, descarga el zip de la release, descomprímelo y pon
 `alicante.exe` en una carpeta del `PATH` (por ejemplo `%USERPROFILE%\bin`).
 Verifica el sha256 con `sha256sum` (Git Bash) o `Get-FileHash` (PowerShell)
 contra `checksums.txt`. El binario no está firmado con certificado de código,
