@@ -19,6 +19,9 @@ tag `v*` en `main` (REL-01).
   noticias y no las del menú, «Más consultadas» y «Por temas». Tampoco sigue el
   paginador de «Por temas», que repetía las mismas noticias, y `meta.notice` dice
   de qué día es la más antigua que publica el portal (SEDE-05).
+- `bolsas` ya no falla cuando una bolsa pasa a «Listas provisionales»: comparte con
+  `oposiciones` los ocho estados, las ocho fases de la ficha y los siete turnos. Un
+  rótulo desconocido sigue siendo `source_changed` (OPO-05).
 
 ## [0.2.0] - 2026-12-22
 
