@@ -307,9 +307,11 @@ lista los disponibles. Los goldens de texto y JSON de cada comando están en
 - **`meta`**: `source`, `retrieved_at`, `age_seconds`, `stale`, `attribution`,
   `notice` (cuando hay algo honesto que decir: rango acotado, día sin número,
   fuente que no publica un campo, etc.).
-- **Códigos de salida estables**: `0` éxito, `2` uso, `3` acción de la persona
-  (identificación/firma), `4` no encontrado, `5` fuente no disponible, `6`
-  navegador no disponible, `7` fuente cambiada (`source_changed`).
+- **Códigos de salida estables**: `0` éxito, `1` error interno, `2` uso, `3`
+  acción de la persona (identificación/firma), `4` no encontrado, `5` la fuente
+  no responde, bloquea o pide esperar, `6` sin conexión, sin datos en caché con
+  `--offline` o sin navegador, `7` fuente cambiada (`source_changed`), `130`
+  interrumpido con Ctrl+C en Linux y macOS.
 - **`--offline` y `--refresh`** donde el comando tenga caché: la caché por
   fuente vive en memoria o en disco según el comando; `doctor` dice las rutas.
 
@@ -541,7 +543,6 @@ Variables de entorno más usadas:
 | `ALICANTE_BROWSER=local\|cdp\|browserbase` | proveedor de navegador de `tramitar` (también `--provider`) |
 | `ALICANTE_BROWSER_CDP` | endpoint CDP (`ws://…`) del Chrome abierto con `--remote-debugging-port` |
 | `ALICANTE_BROWSER_LIVE_URL` | URL de vista en directo para `cdp` |
-| `ALICANTE_FIXTURES=1` | modo de pruebas contra las capturas de `testdata/` (desde el repo) |
 | `ALICANTE_WATCH_*` | credenciales de los sinks de `watch` (ver tabla) |
 
 ## Verificación y desarrollo

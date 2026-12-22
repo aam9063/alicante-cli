@@ -60,6 +60,9 @@ func TestSchemaRequiresAName(t *testing.T) {
 	if stdout != "" {
 		t.Errorf("stdout = %q, want empty", stdout)
 	}
+	if !strings.Contains(stderr, "beach") || !strings.Contains(stderr, "zbe") {
+		t.Errorf("stderr = %q, want the names the binary carries", stderr)
+	}
 	if !strings.Contains(stderr, "NOMBRE") {
 		t.Errorf("stderr = %q, want the usage line", stderr)
 	}

@@ -30,6 +30,13 @@ tag `v*` en `main` (REL-01).
 - `cita dias --from` con una fecha posterior al horizonte de la gestión sale con código 2
   y nombra el último día consultable, en vez de una lista vacía con `retrieved_at` en el
   año 1 (CITA-04).
+- `--lang` con un idioma desconocido sale con código 2, y `--lang va` avisa por stderr de
+  que la salida aún no está traducida (CORE-05).
+- `schema` sin nombre lista los esquemas disponibles, y `boletin bop` sin resultados dice
+  «en las referencias» (CORE-05).
+- El aviso de los perfiles de cita dice cómo se borran; citaba un comando que no existe. El
+  README corrige los códigos de salida y ya no documenta `ALICANTE_FIXTURES`, que nunca
+  hizo nada (CORE-05).
 
 ## [0.2.0] - 2026-12-22
 

@@ -67,7 +67,7 @@ Esto no tiene interfaz gráfica: lo que se verifica es el binario, su salida, su
 |---|---|
 | Compilar | `make build` (deja `bin/alicante`) |
 | Ejecutar contra capturas, sin red | `make e2e` (levanta `httptest` con `testdata/` y apunta `ALICANTE_BASE_URL_<FUENTE>` a él) |
-| Probar un comando a mano | `ALICANTE_FIXTURES=1 bin/alicante <comando> --json \| jq .` |
+| Probar un comando a mano | `ALICANTE_BASE_URL_<FUENTE>=http://127.0.0.1:<puerto> bin/alicante <comando> --json \| jq .`, con un servidor local que sirva `testdata/<fuente>/` |
 | Código de salida | `bin/alicante <comando>; echo $?` |
 | Validar contra el esquema | `bin/alicante schema <nombre>` y `make golden` |
 | MCP | `make mcp-smoke` (cliente del SDK que lista herramientas, comprueba `readOnlyHint` y llama a cada una contra capturas) |
@@ -100,7 +100,7 @@ Vive en `docs/feature-map.md`. Te dice **dónde está cada funcionalidad y cómo
 ## <comando> (alias: <alias>)
 - Qué es (para la persona): <una línea>
 - Subcomandos y flags: <...>
-- Cómo reproducir: `ALICANTE_FIXTURES=1 bin/alicante <...> --json`
+- Cómo reproducir: `ALICANTE_BASE_URL_<FUENTE>=http://127.0.0.1:<puerto> bin/alicante <...> --json`
 - Herramienta MCP: <nombre> (readOnlyHint: true) | ninguna
 - Grupo del índice: <CITAS Y TRÁMITES | NORMATIVA Y PUBLICACIONES | EMPLEO PÚBLICO | AYUNTAMIENTO Y DINERO PÚBLICO | CIUDAD | HERRAMIENTAS> · número de atajo
 - Pantalla TUI: <ruta de teclas> | ninguna
@@ -240,7 +240,7 @@ Las evals viven en `evals/<skill>/` (rúbrica, tareas, resultados por fecha).
 - Las skills de verificación se construyen y se observan **en local** primero (gentle-shell en tu máquina): mira cómo el agente maneja el binario y corrige donde se pierde.
 - Solo cuando funcionen en local, en agentes en la nube.
 - Automatizaciones sobre las mismas skills:
-  - **Vigía nocturno** (`.github/workflows/ci.yml`, job `live`): una petición por fuente; si una web cambia, abre la issue "La web del Ayuntamiento ha cambiado: <fuente>" con la diferencia de forma.
+  - **Comprobación en vivo** (`.github/workflows/ci.yml`, job `live`): los tests `live` de cada fuente. Se lanza a mano (`workflow_dispatch`); no está programada ni abre issues.
   - **Triaje de issues**: toma la issue, la ubica en el Feature Map, reproduce con capturas, mira si `dev` ya lo arregla y abre PR o deja el hallazgo.
 
 Escala poco a poco: de 1 agente de confianza a varios en paralelo solo sobre fuentes distintas (superficies disjuntas). Paralelismo sin confianza solo quema tokens.
@@ -251,7 +251,7 @@ Escala poco a poco: de 1 agente de confianza a varios en paralelo solo sobre fue
 
 - **Stack:** Go (versión de trafico-cli), cobra (con grupos de comandos), go-toml/v2, `modernc.org/sqlite` con FTS5, MCP Go SDK oficial (stdio y HTTP), Bubbletea + Lipgloss, chromedp, GoReleaser.
 - **Estructura:** `cmd/alicante`, `internal/{cli,mcp,tui,app,httpx,source/*,model,filter,deadline,pdftext,search,tramitar,browser,store,watch,output,errs,config,agentdocs,archtest}`, `assets/banner/`, `tools/img2blocks.go`, `schemas/`, `testdata/<fuente>/`, `docs/`, `odd/`, `evals/`, `scripts/`.
-- **Entornos:** local (capturas, `ALICANTE_FIXTURES=1`), CI (sin red), job nocturno (en vivo, solo lectura).
+- **Entornos:** local (capturas, `ALICANTE_BASE_URL_<FUENTE>`), CI (sin red), job `live` a mano (en vivo, solo lectura).
 - **Glosario:** `docs/glossary.md` (edicto, OEP, turno libre, promoción interna, estabilización, BOP, DOGV, PLACSP, BDNS, DIR3, Cl@ve, handoff, día inhábil, JGL, ROP, ITA).
 - **Responsable:** Albert (`aam9063`). Él autoriza olas, firma `docs/legal.md` y mueve `dev` → `main`.
 - **Comandos:** `make build` · `make check` · `make test` · `make e2e` · `make golden` · `make bench` · `make mcp-smoke` · `make tui-smoke` · `make browser-e2e` · `make fixtures-scrub` · `go generate ./internal/tui` · `ALICANTE_LIVE=1 go test -tags live ./...`

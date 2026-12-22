@@ -2,6 +2,7 @@ package cli
 
 import (
 	"io"
+	"strings"
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/spf13/cobra"
@@ -35,12 +36,14 @@ func registerSchemaBody(b *builder, _ cmdSpec, cmd *cobra.Command) {
 
 // runSchema runs the body: one name in, the schema out.
 func (b *builder) runSchema(c *cobra.Command, args []string) error {
-	if len(args) != 1 {
-		e := errs.New(errs.TypeUsage, "Indica el esquema: `alicante schema NOMBRE`, por ejemplo `alicante schema envelope`.")
-		e.Detail = "sin nombre; ejecuta el comando con uno de los disponibles"
-		return e
-	}
 	a := newApp(b.version)
+	if len(args) != 1 {
+		names, err := a.SchemaNames()
+		if err != nil {
+			return err
+		}
+		return errs.Newf(errs.TypeUsage, "Indica un esquema: `alicante schema NOMBRE`, por ejemplo `alicante schema envelope`. Los disponibles son %s.", strings.Join(names, ", "))
+	}
 	res, err := a.Schema(args[0])
 	if err != nil {
 		return err

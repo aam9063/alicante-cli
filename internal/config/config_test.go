@@ -122,13 +122,16 @@ func TestValidateConfig(t *testing.T) {
 	}
 }
 
-func TestProfilesNoticeMentionsPermissionsAndCommand(t *testing.T) {
-	// S4: the notice must warn that profiles live unencrypted in a 0600 file
-	// and can be deleted with `alicante profile rm`. The CLI prints it verbatim.
-	for _, want := range []string{"0600", "alicante profile rm"} {
+func TestProfilesNoticeMentionsPermissionsAndDeletion(t *testing.T) {
+	// The notice must warn that profiles live unencrypted in a 0600 file and
+	// say how to delete them. The CLI prints it verbatim.
+	for _, want := range []string{"0600", "profiles.toml", "borra"} {
 		if !strings.Contains(ProfilesNotice, want) {
 			t.Errorf("ProfilesNotice = %q, want it to contain %q", ProfilesNotice, want)
 		}
+	}
+	if strings.Contains(ProfilesNotice, "profile rm") {
+		t.Errorf("ProfilesNotice = %q names a command that does not exist", ProfilesNotice)
 	}
 }
 

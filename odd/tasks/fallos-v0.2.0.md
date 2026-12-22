@@ -44,15 +44,26 @@ Riesgo: S1, S2, S3, S5 ninguno; S4 cambia lo que otros consumen solo donde hoy h
 
 ## Tasks
 
-- [ ] T1 · PUB-07 · S1 · en línea · `al/pub-07`
-- [ ] T2 · SEDE-05 · S2 · en línea · `al/sede-05`
-- [ ] T3 · OPO-05 · S3 · en línea · `al/opo-05`
-- [ ] T4 · TRIB-03 · S4 · en línea · `al/trib-03`
-- [ ] T5 · CITA-04 · S5 · en línea · `al/cita-04`
-- [ ] T6 · CORE-05 · S6 · en línea · `al/core-05`
+- [x] T1 · PUB-07 · S1 · en línea · `al/pub-07` · #136
+- [x] T2 · SEDE-05 · S2 · en línea · `al/SEDE-05-noticias` · #137
+- [x] T3 · OPO-05 · S3 · en línea · `al/OPO-05-bolsas` · #138
+- [x] T4 · TRIB-03 · S4 · en línea · `al/TRIB-03-presupuesto` · #139
+- [x] T5 · CITA-04 · S5 · en línea · `al/CITA-04-dias` · #140
+- [x] T6 · CORE-05 · S6 · en línea · `al/CORE-05-menores` · último PR de la pila
 
 ## Log
 
 L1 (dueño, 2026-12-22, verbatim): «QUÉ HAY QUE ARREGLAR: el dueño dice que "hay que arreglar cosas" — pídele la lista concreta antes de asumir.» […] «Te paso los fallos por aquí: "C:\Users\alber\Downloads\alicante-cli-fallos-v0.2.0.md"». Tras presentarle el plan y preguntar por `dev`: «ok, avanza».
 
 L2 (2026-12-22): los seis fallos se reproducen con el binario de `99780c0`. El BOE usa dos cuerpos de 404: «La información solicitada no existe» (día sin sumario) y «No se ha localizado la operación requerida.» (ruta inexistente). El 404 llega en XML aunque se pida JSON.
+
+L3 (2026-12-22): hallazgos que no estaban en el informe.
+
+- `noticias`: el único paginador de la página es de «Por temas»; el listado son siempre las mismas 91 noticias.
+- `bolsas`: el vocabulario corto estaba también en la ficha («Fase actual»), no solo en el listado.
+- `presupuesto`: 2018 comparte el problema de 2023; ingresos de 2019 y 2020 son PDF escaneados; los títulos sin tilde o sin «por» dejaban importes fuera; 2022 repetía un `id`.
+- `cita dias`: «hoy» se contaba en la zona horaria del equipo y no en la de Madrid.
+
+L4 (2026-12-22): evidencia. Cada tarea tiene su rojo previo, su comprobación en vivo o contra las páginas del día, y su informe en `odd/reviews/`. Las ramas van apiladas en el orden de T1 a T6. La descripción de `id` y `organism` en `schemas/budget_item.json` va en su propio PR.
+
+L5 (2026-12-22): pendiente del dueño. Con qué frecuencia lanzar las comprobaciones en vivo, y la versión que publique estos arreglos. Al publicarla hay que actualizar «Problemas conocidos» en `landing-alicante-cli`.
