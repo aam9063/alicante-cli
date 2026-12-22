@@ -228,8 +228,14 @@ func (a *App) citaWalk(ctx context.Context, area, queue string, from model.Date,
 	// never from --from: a start moved forward cannot widen the window the
 	// source publishes (P-04), and it cannot make the walk ask days the
 	// source would answer with an empty list.
-	lastDay := a.now().AddDate(0, 0, horizon)
+	lastDay := a.now().In(model.Madrid()).AddDate(0, 0, horizon)
 	last := model.NewDate(lastDay.Year(), lastDay.Month(), lastDay.Day())
+	if from.Time().After(last.Time()) && from.Time().After(tomorrowOf(a.now()).Time()) {
+		// Only a --from starts later than tomorrow.
+		return horizon, nil, retrieved, stale, nil, errs.Newf(errs.TypeUsage,
+			"La fecha --from %s queda fuera del horizonte de la gestión %s-%s, que abre citas con %d días de antelación: el último día consultable es el %s.",
+			from.String(), area, queue, horizon, last.String())
+	}
 	for i := 0; i < horizon; i++ {
 		t := from.Time().AddDate(0, 0, i)
 		date := model.NewDate(t.Year(), t.Month(), t.Day())
@@ -259,6 +265,10 @@ func (a *App) citaWalk(ctx context.Context, area, queue string, from model.Date,
 		if stop != nil && stop(day) {
 			break
 		}
+	}
+	if retrieved.IsZero() {
+		// No day was asked: the answer rests on the listing of gestiones.
+		retrieved, stale = gestiones.RetrievedAt, gestiones.Stale
 	}
 	return horizon, days, retrieved, stale, courtesy, nil
 }
@@ -484,9 +494,10 @@ func unknownQueueError(area, queue string, gestiones []cita.Gestion) *errs.Error
 }
 
 // tomorrowOf is the default start of the walks: tomorrow with the injected
-// clock, the first day a person can still book.
+// clock, the first day a person can still book. The days are those of the
+// office, whatever the zone of the machine.
 func tomorrowOf(now time.Time) model.Date {
-	t := now.AddDate(0, 0, 1)
+	t := now.In(model.Madrid()).AddDate(0, 0, 1)
 	return model.NewDate(t.Year(), t.Month(), t.Day())
 }
 
@@ -541,7 +552,7 @@ func (a *App) AppointmentDays(ctx context.Context, q DaysQuery) (DaysResult, err
 		Attribution: attribution,
 	}
 	if len(days) == 0 {
-		notice := fmt.Sprintf("Ningún día con hueco en el horizonte de la gestión (%d días desde el %s).", horizon, start.String())
+		notice := fmt.Sprintf("Ningún día con hueco desde el %s: la gestión abre citas con %d días de antelación.", start.String(), horizon)
 		meta.Notice = &notice
 	} else if courtesy != nil {
 		meta.Notice = courtesy

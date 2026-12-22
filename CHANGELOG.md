@@ -20,6 +20,9 @@ tag `v*` en `main` (REL-01).
 - `boletin` ya no falla cuando el rango incluye un día sin BOE (un domingo): ese
   día no aporta anuncios, los demás se conservan y `meta.notice` dice qué días no
   tienen sumario. Un 404 con otra forma sigue siendo `source_changed` (PUB-07).
+- `cita dias --from` con una fecha posterior al horizonte de la gestión sale con código 2
+  y nombra el último día consultable, en vez de una lista vacía con `retrieved_at` en el
+  año 1 (CITA-04).
 - `noticias` vuelve a funcionar contra el portal real: lee solo la vista de
   noticias y no las del menú, «Más consultadas» y «Por temas». Tampoco sigue el
   paginador de «Por temas», que repetía las mismas noticias, y `meta.notice` dice
