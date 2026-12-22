@@ -135,6 +135,52 @@ func TestFetchFichaStopsOnMissingFase(t *testing.T) {
 	assertChanged(t, err)
 }
 
+// TestParseFichaReadsTheProvisionalListsPhase: the ficha of 2026-12-22 is in
+// its provisional lists, and the links to the lists of people stay out of the
+// documents (OPO-05, S4, P-07).
+func TestParseFichaReadsTheProvisionalListsPhase(t *testing.T) {
+	ficha, err := parseFicha(fichaFixture(t, "bolsa.2026.n501.id1.provisionales.main.html"), madrid(2026, 12, 22), 2026, "501", "1")
+	if err != nil {
+		t.Fatalf("parseFicha: %v", err)
+	}
+	if ficha.Status != model.JobCallStateListasProvisionales {
+		t.Errorf("status = %q, want listas_provisionales", ficha.Status)
+	}
+	if len(ficha.Documents) != 5 {
+		t.Errorf("documents = %d, want the five bases of the ficha", len(ficha.Documents))
+	}
+	for _, d := range ficha.Documents {
+		if d.URL != nil && (strings.Contains(*d.URL, "lista_") || strings.Contains(*d.URL, "bpm.alicante.es") || strings.Contains(*d.URL, "instancia")) {
+			t.Errorf("document %s is not a document of the bolsa", *d.URL)
+		}
+	}
+}
+
+// TestParseFichaKnowsEveryPhase: the eight phases of the oposiciones fichas.
+func TestParseFichaKnowsEveryPhase(t *testing.T) {
+	body := string(fichaFixture(t, "bolsa.2026.n501.id1.provisionales.main.html"))
+	for label, want := range map[string]string{
+		"Publicadas las bases de la convocatoria":           model.JobCallStatePublicacionBases,
+		"Abierto el plazo de presentación de instancias":    model.JobCallStatePlazoInstancias,
+		"Finalizado el plazo de presentación de instancias": model.JobCallStateFinPlazoInstancias,
+		"Listas provisionales de admitidos y excluidos":     model.JobCallStateListasProvisionales,
+		"Listas definitivas de admitidos y excluidos":       model.JobCallStateListasDefinitivas,
+		"Lugar y fecha del primer ejercicio":                model.JobCallStateFechaPrimerExamen,
+		"Lista de aprobados de la oposición":                model.JobCallStateCalificacionOposicion,
+		"Calificación global de la convocatoria":            model.JobCallStateCalificacionGlobal,
+	} {
+		page := strings.Replace(body, "Fase actual: Listas provisionales de admitidos y excluidos", "Fase actual: "+label, 1)
+		ficha, err := parseFicha([]byte(page), madrid(2026, 12, 22), 2026, "501", "1")
+		if err != nil {
+			t.Errorf("%q: %v", label, err)
+			continue
+		}
+		if ficha.Status != want {
+			t.Errorf("%q = %q, want %q", label, ficha.Status, want)
+		}
+	}
+}
+
 // TestFetchFichaStopsOnUnknownFase: a «Fase actual» label the source has
 // never published stops the parse with source_changed.
 func TestFetchFichaStopsOnUnknownFase(t *testing.T) {

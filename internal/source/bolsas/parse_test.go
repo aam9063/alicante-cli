@@ -169,6 +169,65 @@ func TestParseListingCountsLinksAndCards(t *testing.T) {
 	assertChanged(t, err)
 }
 
+// TestParseListingReadsTheProvisionalListsState: the capture of 2026-12-22
+// publishes the only active bolsa in «Listas provisionales» (OPO-05).
+func TestParseListingReadsTheProvisionalListsState(t *testing.T) {
+	calls, err := parseListing(fichaFixture(t, "bolsas.listado.provisionales.main.html"), madrid(2026, 12, 22), ListURL)
+	if err != nil {
+		t.Fatalf("parseListing: %v", err)
+	}
+	if len(calls) != 1 || calls[0].ID != "2026/501/1" || calls[0].Status != model.JobCallStateListasProvisionales {
+		t.Errorf("calls = %+v, want 2026/501/1 in listas_provisionales", calls)
+	}
+}
+
+// TestParseListingKnowsEveryState and TestParseListingKnowsEveryShift: the
+// cards of the bolsas share the vocabulary of the oposiciones cards.
+func TestParseListingKnowsEveryState(t *testing.T) {
+	for label, want := range map[string]string{
+		"Publicación bases":      model.JobCallStatePublicacionBases,
+		"Plazo instancias":       model.JobCallStatePlazoInstancias,
+		"Fin plazo instancias":   model.JobCallStateFinPlazoInstancias,
+		"Listas provisionales":   model.JobCallStateListasProvisionales,
+		"Listas definitivas":     model.JobCallStateListasDefinitivas,
+		"Fecha primer exámen":    model.JobCallStateFechaPrimerExamen,
+		"Calificación oposición": model.JobCallStateCalificacionOposicion,
+		"Calificación global":    model.JobCallStateCalificacionGlobal,
+	} {
+		body := replaceIn(t, listingFixture(t), `Estado:</strong> Fin plazo instancias`, `Estado:</strong> `+label)
+		calls, err := parseListing(body, madrid(2026, 12, 22), ListURL)
+		if err != nil {
+			t.Errorf("%q: %v", label, err)
+			continue
+		}
+		if calls[0].Status != want {
+			t.Errorf("%q = %q, want %q", label, calls[0].Status, want)
+		}
+	}
+}
+
+func TestParseListingKnowsEveryShift(t *testing.T) {
+	for label, want := range map[string]model.JobCallShift{
+		"Libre":                          model.ShiftLibre,
+		"Libre-diversidad funcional":     model.ShiftLibreDiversidadFuncional,
+		"Promoción Interna":              model.ShiftPromocionInterna,
+		"Promoción Interadministrativa":  model.ShiftPromocionInteradministrativa,
+		"Movilidad":                      model.ShiftMovilidad,
+		"Estabilización":                 model.ShiftEstabilizacion,
+		"Estabilización-diver.funcional": model.ShiftEstabilizacionDiversidadFuncional,
+	} {
+		body := replaceIn(t, listingFixture(t), `Turno:</strong> Libre`, `Turno:</strong> `+label)
+		calls, err := parseListing(body, madrid(2026, 12, 22), ListURL)
+		if err != nil {
+			t.Errorf("%q: %v", label, err)
+			continue
+		}
+		if calls[0].Shift == nil || *calls[0].Shift != want {
+			t.Errorf("%q = %v, want %q", label, calls[0].Shift, want)
+		}
+	}
+}
+
 // TestParseListingUnknownStatusStops: a state label the source has never
 // published is a shape change, never an invented token (P-04).
 func TestParseListingUnknownStatusStops(t *testing.T) {
