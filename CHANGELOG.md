@@ -10,6 +10,8 @@ tag `v*` en `main` (REL-01).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-23
+
 ### Changed
 
 - La skill (`alicante skills`) cubre tramitar con navegador, vivienda, deportes, ZBE,
