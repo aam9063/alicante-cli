@@ -364,7 +364,20 @@ alicante mcp --http --allow-tramitar --token <secreto>
   tiene herramienta MCP, salvo las excepciones documentadas (`mcp`, `skills`,
   `schema` y los comandos sin cuerpo `parking`, `book` y `school`).
 
-Ejemplo de configuración de un cliente MCP por stdio:
+### Conectar tu agente
+
+Con `alicante` instalado y en el `PATH`:
+
+| Agente | Cómo se conecta |
+|---|---|
+| Claude Code | `claude mcp add alicante --scope user -- alicante mcp` |
+| Codex | `codex mcp add alicante -- alicante mcp` |
+| GitHub Copilot (CLI y VS Code) | `copilot mcp add alicante -- alicante mcp` |
+| OpenCode | `opencode mcp add alicante -- alicante mcp` |
+| Gemini CLI | `gemini mcp add -s user alicante alicante mcp` |
+| Pi | `pi mcp add alicante -- alicante mcp` |
+| Muse Code | bloque `mcp_servers` de `~/.config/muse/settings.json` ([ejemplo](docs/mcp.md#muse-code)) |
+| Claude Desktop, Cursor y otros | el JSON `mcpServers` de abajo |
 
 ```json
 {
@@ -377,8 +390,20 @@ Ejemplo de configuración de un cliente MCP por stdio:
 }
 ```
 
-La lista completa de herramientas por familia, sus argumentos y sus
-salvaguardas está en [`docs/mcp.md`](docs/mcp.md).
+Si el agente no encuentra el programa, pon en `command` la ruta completa del
+binario. **Instinct** no tiene, por ahora, una forma documentada de añadir un
+servidor MCP propio.
+
+Para los agentes que leen skills (Claude Code, Codex, GitHub Copilot, OpenCode,
+Gemini CLI, Muse Code…), instala también la que enseña a usar la CLI (necesita
+Node):
+
+```sh
+npx skills add aam9063/alicante-cli -g
+```
+
+Los detalles de cada agente, la instalación de la skill sin Node, la lista
+completa de herramientas y sus salvaguardas están en [`docs/mcp.md`](docs/mcp.md).
 
 ## Tramitar: tú te identificas y firmas
 
