@@ -67,6 +67,9 @@ type parsedPage struct {
 // still serve (the walk is capped at two pages), so the flag is only read
 // when the API publishes it.
 func parseSearch(body []byte) (parsedPage, error) {
+	if !json.Valid(body) {
+		return parsedPage{}, notJSON("la búsqueda")
+	}
 	var root rawSearch
 	if err := json.Unmarshal(body, &root); err != nil {
 		return parsedPage{}, changed(fmt.Sprintf("el cuerpo de la búsqueda no es el JSON del API de BDNS: %v", err))
@@ -143,6 +146,9 @@ func parseRow(raw rawRow) (Row, error) {
 // convocatoria_948274.raw.json publishes its window only as prose
 // (textInicio/textFin), and that is a real shape the source serves (P-04).
 func parseDetail(body []byte, wantCode string) (Detail, error) {
+	if !json.Valid(body) {
+		return Detail{}, notJSON("el detalle")
+	}
 	var raw rawDetail
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return Detail{}, changed(fmt.Sprintf("el cuerpo del detalle no es el JSON del API de BDNS: %v", err))
