@@ -22,7 +22,7 @@ import (
 
 // version is the build version. Release builds override it with
 // -ldflags "-X main.version=<tag>".
-var version = "0.2.1"
+var version = "0.2.2"
 
 func main() {
 	// The TUI home of UX-01 and the screens below the index of TUI-01: the
