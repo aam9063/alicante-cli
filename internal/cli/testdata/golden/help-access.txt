@@ -17,3 +17,15 @@ input se rechaza con un aviso en lugar de inventar un enlace.
 La respuesta es el handoff de §6.4: el enlace de la carpeta y las
 instrucciones para que te identifiques tú. Este programa nunca sigue la
 identificación, no pide credenciales ni guarda la sesión de la carpeta.
+
+Opciones comunes (algunas no aplican a todos los comandos):
+  --grep VALOR   filtra por texto plano, sin expresiones regulares
+  --json         escribe la salida como JSON del contrato
+  --jsonl        escribe la salida como JSONL, un resultado por línea
+  --lang VALOR   idioma de la salida: es o va; va aún no está traducido y sale en castellano (por defecto: es)
+  --limit N      limita el número de resultados
+  --offline      usa solo la caché y el índice local, sin red
+  --quiet        silencia los mensajes de progreso
+  --refresh      ignora la caché y vuelve a consultar la fuente
+  --since VALOR  solo resultados desde esta fecha (AAAA-MM-DD)
+  --until VALOR  solo resultados hasta esta fecha (AAAA-MM-DD)
