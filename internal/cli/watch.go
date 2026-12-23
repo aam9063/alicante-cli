@@ -113,7 +113,7 @@ func newWatchAdd(b *builder) *cobra.Command {
 		Short:  "Guarda una vigilancia en la configuración local",
 		RunE:   b.runWatchAdd,
 	}
-	c.Flags().String("type", "", "tipo de vigilancia (la tabla de §5.3)")
+	c.Flags().String("type", "", "tipo de vigilancia: uno de los que lista la ayuda de `vigilar`")
 	c.Flags().String("subject", "", "asunto que la vigilancia mira (según el tipo)")
 	c.Flags().String("every", "", "periodo entre consultas (30m, 6h, 24h)")
 	c.Flags().StringArray("sink", nil, "canal de aviso (repetible: stdout, file, desktop, smtp, telegram, ntfy, webhook)")

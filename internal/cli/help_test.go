@@ -12,6 +12,7 @@ import (
 
 	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // update regenerates the golden files when the test run passes -update
@@ -98,6 +99,43 @@ func TestGoldenCommandHelp(t *testing.T) {
 		t.Fatalf("alicante cita --help: exit code %d, want 0", code)
 	}
 	checkGolden(t, "help-cita.txt", stdout)
+}
+
+// TestHelpListsTheOptionsOfEveryCommand: the help page of every visible
+// command names each of its own options and the common ones, in Spanish.
+func TestHelpListsTheOptionsOfEveryCommand(t *testing.T) {
+	root := New("0.1.0")
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, sub := range c.Commands() {
+			if !sub.Hidden {
+				walk(sub)
+			}
+		}
+		if c == root || c.Name() == "help" {
+			return
+		}
+		var buf bytes.Buffer
+		c.SetOut(&buf)
+		if err := c.Help(); err != nil {
+			t.Fatalf("%s: %v", c.CommandPath(), err)
+		}
+		page := buf.String()
+		_, list, ok := strings.Cut(page, "\nOpciones comunes")
+		if !ok || !strings.Contains(list, "  --json ") {
+			t.Errorf("%s: the help page lists no common options", c.CommandPath())
+		}
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			if f.Hidden || f.Name == "help" {
+				return
+			}
+			_, own, _ := strings.Cut(page, "\nOpciones:\n")
+			if !strings.Contains(own, "--"+f.Name+" ") {
+				t.Errorf("%s: the help page does not list --%s", c.CommandPath(), f.Name)
+			}
+		})
+	}
+	walk(root)
 }
 
 // TestEveryVisibleCommandHasGroupAndIndexRow is the P-14 rule of ARRANQUE §3

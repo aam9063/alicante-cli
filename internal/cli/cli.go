@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/aam9063/alicante-cli/internal/app"
 	"github.com/aam9063/alicante-cli/internal/config"
@@ -13,6 +14,7 @@ import (
 	"github.com/aam9063/alicante-cli/internal/output"
 	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // RunTUI opens the TUI home (UX-01). The composition root (cmd/alicante)
@@ -195,7 +197,7 @@ func addCommonFlags(root *cobra.Command) {
 	fs.String("grep", "", "filtra por texto plano, sin expresiones regulares")
 	fs.Bool("refresh", false, "ignora la caché y vuelve a consultar la fuente")
 	fs.Bool("offline", false, "usa solo la caché y el índice local, sin red")
-	fs.String("lang", "es", "idioma de la salida: es o va; va aún no está traducido y sale en castellano (D-09)")
+	fs.String("lang", "es", "idioma de la salida: es o va; va aún no está traducido y sale en castellano")
 	fs.Bool("quiet", false, "silencia los mensajes de progreso")
 }
 
@@ -291,9 +293,53 @@ func helpFunc(b *builder) func(*cobra.Command, []string) {
 			_, _ = fmt.Fprintln(w, "")
 			_, _ = fmt.Fprintln(w, c.Long)
 		}
+		writeFlags(w, "Opciones", c.LocalFlags())
+		writeFlags(w, "Opciones comunes (algunas no aplican a todos los comandos)", c.InheritedFlags())
 		if pending {
 			_, _ = fmt.Fprintln(w, "\nEste comando todavía no está implementado.")
 		}
+	}
+}
+
+// writeFlags lists the options of one help page under title, in one column,
+// with their Spanish placeholder and their default when it is not empty.
+// Hidden options and the --help cobra adds are left out; a set with nothing
+// to show prints nothing.
+func writeFlags(w io.Writer, title string, fs *pflag.FlagSet) {
+	type row struct{ name, usage string }
+	var rows []row
+	width := 0
+	fs.VisitAll(func(f *pflag.Flag) {
+		if f.Hidden || f.Deprecated != "" || f.Name == "help" {
+			return
+		}
+		name := "--" + f.Name
+		if f.Shorthand != "" {
+			name = "-" + f.Shorthand + ", " + name
+		}
+		usage := f.Usage
+		if kind := f.Value.Type(); kind != "bool" {
+			switch kind {
+			case "int":
+				name += " N"
+			case "duration":
+				name += " DURACIÓN"
+			default:
+				name += " VALOR"
+			}
+			if f.DefValue != "" && f.DefValue != "0" && f.DefValue != "0s" && f.DefValue != "[]" {
+				usage += " (por defecto: " + f.DefValue + ")"
+			}
+		}
+		rows = append(rows, row{name, usage})
+		width = max(width, utf8.RuneCountInString(name))
+	})
+	if len(rows) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintf(w, "\n%s:\n", title)
+	for _, r := range rows {
+		_, _ = fmt.Fprintf(w, "  %-*s  %s\n", width, r.name, r.usage)
 	}
 }
 

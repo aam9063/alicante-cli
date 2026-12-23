@@ -33,3 +33,30 @@ SERVICIO se escribe ÁREA-COLA, por ejemplo R-A (Sanciones de Tráfico).
 Esa forma compuesta es una unión de alicante-cli: la fuente no tiene ese
 código; una cita se identifica con el par (idServicio, idCola), dos letras
 separadas, y el id de la cola es local a su área.
+
+Opciones:
+  --afternoon            solo horas de tarde (desde las 14:00) con `cita proxima`
+  --area VALOR           solo las gestiones de esta área (la letra de la cita previa, por ejemplo R)
+  --before VALOR         no buscar más allá de este día con `cita proxima` (AAAA-MM-DD)
+  --code VALOR           el código de la cita (lo dio la reserva)
+  --confirm              confirmar de verdad: sin esto, reservar y anular simulan
+  --date VALOR           el día de las horas libres (AAAA-MM-DD)
+  --document VALOR       el documento con el que se reservó la cita (DNI, NIE, pasaporte o CIF)
+  --document-type VALOR  el tipo de documento: NIF, NIE, PASAPORTE o CIF
+  --from VALOR           el primer día del recorrido de `cita dias` (AAAA-MM-DD; por defecto, mañana)
+  --from-file VALOR      un fichero de perfil TOML con los datos de la persona
+  --morning              solo horas de mañana (antes de las 14:00) con `cita proxima`
+  --profile VALOR        el perfil con los datos de la persona (un perfil guardado)
+  --time VALOR           la hora del hueco que se reserva (HH:MM)
+
+Opciones comunes (algunas no aplican a todos los comandos):
+  --grep VALOR   filtra por texto plano, sin expresiones regulares
+  --json         escribe la salida como JSON del contrato
+  --jsonl        escribe la salida como JSONL, un resultado por línea
+  --lang VALOR   idioma de la salida: es o va; va aún no está traducido y sale en castellano (por defecto: es)
+  --limit N      limita el número de resultados
+  --offline      usa solo la caché y el índice local, sin red
+  --quiet        silencia los mensajes de progreso
+  --refresh      ignora la caché y vuelve a consultar la fuente
+  --since VALOR  solo resultados desde esta fecha (AAAA-MM-DD)
+  --until VALOR  solo resultados hasta esta fecha (AAAA-MM-DD)
