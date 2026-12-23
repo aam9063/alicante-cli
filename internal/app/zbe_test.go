@@ -236,8 +236,9 @@ func TestZbeRejectsUnknownLabel(t *testing.T) {
 }
 
 // TestZbeLabelSelectsLiteralPassages: --label keeps the passages whose
-// published text mentions the asked label, literally (DIA-05 S1); with no
-// flag every passage passes.
+// published text mentions the asked label, literally (DIA-05 S1), plus the
+// one that publishes the access restriction of the Casco Antiguo, which names
+// no label and applies to all of them; with no flag every passage passes.
 func TestZbeLabelSelectsLiteralPassages(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -245,11 +246,11 @@ func TestZbeLabelSelectsLiteralPassages(t *testing.T) {
 		want  []string
 	}{
 		{name: "sin filtro", label: "", want: []string{"Pregunta 1", "Pregunta 3", "Pregunta 5", "Pregunta 12", "Pregunta 13"}},
-		{name: "cero", label: "0", want: []string{"Pregunta 13"}},
-		{name: "eco", label: "eco", want: []string{"Pregunta 13"}},
-		{name: "C", label: "C", want: []string{"Pregunta 13"}},
-		{name: "B", label: "B", want: []string{"Pregunta 13"}},
-		{name: "sin etiqueta", label: "NONE", want: []string{"Pregunta 5"}},
+		{name: "cero", label: "0", want: []string{"Pregunta 3", "Pregunta 13"}},
+		{name: "eco", label: "eco", want: []string{"Pregunta 3", "Pregunta 13"}},
+		{name: "C", label: "C", want: []string{"Pregunta 3", "Pregunta 13"}},
+		{name: "B", label: "B", want: []string{"Pregunta 3", "Pregunta 13"}},
+		{name: "sin etiqueta", label: "NONE", want: []string{"Pregunta 3", "Pregunta 5"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -270,6 +271,34 @@ func TestZbeLabelSelectsLiteralPassages(t *testing.T) {
 				if got[i] != want {
 					t.Fatalf("label %q served %v, want %v", tc.label, got, tc.want)
 				}
+			}
+		})
+	}
+}
+
+// TestZbeLabelNoticeNamesTheAddedRestriction: the notice says that the Casco
+// Antiguo passage was added, only when it was, and the other filters still
+// apply over it.
+func TestZbeLabelNoticeNamesTheAddedRestriction(t *testing.T) {
+	const added = "restricción de acceso al casco antiguo"
+	for _, tc := range []struct {
+		name  string
+		query ZbeQuery
+		want  bool
+	}{
+		{"label", ZbeQuery{Label: "B"}, true},
+		{"no label", ZbeQuery{}, false},
+		{"grep drops it", ZbeQuery{Label: "B", Grep: "libertad de circulación"}, false},
+		{"limit cuts it", ZbeQuery{Label: "B", Limit: 1}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newZbeStubApp(t, &zbeStub{page: sampleZbePage()}, nil)
+			res, err := a.Zbe(context.Background(), tc.query)
+			if err != nil {
+				t.Fatalf("Zbe: %v", err)
+			}
+			if got := strings.Contains(*res.Meta.Notice, added); got != tc.want {
+				t.Errorf("notice names the added passage = %v, want %v: %s", got, tc.want, *res.Meta.Notice)
 			}
 		})
 	}

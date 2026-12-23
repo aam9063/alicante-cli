@@ -432,7 +432,7 @@ func toolZbe(a *app.App) Tool {
 		Name:        "zbe",
 		Description: "Qué dice la ordenanza de la Zona de Bajas Emisiones (ZBE) de Alicante para tu caso, citada: artículos de la ordenanza (Pleno de 30-12-2024, BOP nº 5 de 9-1-2025) desde el índice local de normativa y preguntas frecuentes del portal. No interpreta: cita; nunca dice si tu vehículo puede entrar. El alta en la plataforma es un handoff: los canales oficiales, nunca una solicitud que este programa envíe.",
 		InputSchema: objectSchema(nil, map[string]prop{
-			"label":    enumProp("filtra los pasajes por etiqueta ambiental: 0 es CERO, none es «sin etiqueta»/«sin distintivo»", "0", "ECO", "C", "B", "none"),
+			"label":    enumProp("filtra los pasajes por etiqueta ambiental: 0 es CERO, none es «sin etiqueta»/«sin distintivo»; incluye siempre los pasajes de la restricción del casco antiguo", "0", "ECO", "C", "B", "none"),
 			"resident": boolProp("pasajes que afectan a residentes («residente», «empadronado», «propietario», «garaje»)"),
 			"grep":     stringProp("filtra por texto plano, sin expresiones regulares"),
 			"limit":    intProp("máximo de pasajes a devolver"),

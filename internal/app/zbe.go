@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -188,7 +189,7 @@ func (a *App) Zbe(ctx context.Context, q ZbeQuery) (ZbeResult, error) {
 		RetrievedAt: page.RetrievedAt.Format(time.RFC3339),
 		Stale:       page.Stale,
 		Attribution: attribution,
-		Notice:      zbeNotice(q, label, identity, articleCause, page, truncated),
+		Notice:      zbeNotice(q, label, identity, articleCause, page, slices.ContainsFunc(selected, zbeOldTownMatches), truncated),
 	}
 	if page.UpdatedAt != nil {
 		published := page.UpdatedAt.Format(time.RFC3339)
@@ -344,9 +345,11 @@ func zbeDayLabel(stamp string) string {
 // stays when its heading or its text mentions the asked label and, when
 // --resident is set, the resident condition. Neither flag is a verdict over
 // the passage (DIA-05 S2, S3); with neither flag set every passage passes.
+// --label also keeps the passages of the Casco Antiguo, whose restriction
+// names no label because it applies to all of them.
 func zbePassageMatches(p ZbePassage, label string, resident bool) bool {
 	haystack := strings.ToLower(p.Heading + "\n" + p.Text)
-	if label != "" && !zbeLabelMatches(haystack, label) {
+	if label != "" && !zbeLabelMatches(haystack, label) && !zbeOldTownMatches(p) {
 		return false
 	}
 	if !resident {
@@ -358,6 +361,12 @@ func zbePassageMatches(p ZbePassage, label string, resident bool) bool {
 		}
 	}
 	return false
+}
+
+// zbeOldTownMatches reports whether the passage mentions the Casco Antiguo,
+// the access restriction the sources keep in force whatever the label is.
+func zbeOldTownMatches(p ZbePassage) bool {
+	return strings.Contains(strings.ToLower(p.Heading+"\n"+p.Text), "casco antiguo")
 }
 
 // zbeLabelMatches reports whether the text mentions the asked label the way
@@ -446,7 +455,7 @@ func zbeGrepMatches(p ZbePassage, grep string) bool {
 // page does not publish, and the filters applied over what was read. The
 // notice is always present: the absences of this source are part of the
 // answer.
-func zbeNotice(q ZbeQuery, label, identity, articleCause string, page zbe.Page, truncated bool) *string {
+func zbeNotice(q ZbeQuery, label, identity, articleCause string, page zbe.Page, oldTown, truncated bool) *string {
 	parts := []string{
 		"Los pasajes se citan tal como los escriben sus fuentes (las preguntas frecuentes del portal y la ordenanza publicada en el BOP): esta cita no es un permiso ni una prohibición, este programa no decide el acceso y el alta la hace la persona.",
 	}
@@ -459,6 +468,9 @@ func zbeNotice(q ZbeQuery, label, identity, articleCause string, page zbe.Page, 
 	parts = append(parts, "Esta página no publica todavía la URL de la plataforma de control de la ZBE: el alta se hace por los canales del handoff (OAC del Ayuntamiento, Plaza del Ayuntamiento, nº 5, 1º piso).")
 	if label != "" {
 		parts = append(parts, "Filtro aplicado sobre lo leído: "+zbeLabelPhrase(label)+", selección literal del texto publicado, nunca un veredicto.")
+		if oldTown {
+			parts = append(parts, "Se añade lo publicado sobre la restricción de acceso al casco antiguo aunque no nombre esa etiqueta.")
+		}
 	}
 	if q.Resident {
 		parts = append(parts, "Filtro aplicado sobre lo leído: pasajes que mencionan la condición de residente tal como la publican las fuentes («residente», «empadronado», «propietario», «garaje»), nunca un veredicto.")
