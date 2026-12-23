@@ -1,0 +1,7 @@
+2026-12-23T10:44:14+01:00	oposiciones --json
+2026-12-23T10:44:18+01:00	jobs show 2025/34 --json
+2026-12-23T10:44:19+01:00	jobs cross 2025/34 --json
+2026-12-23T10:44:21+01:00	jobs show 2025/35 --json
+2026-12-23T10:44:22+01:00	jobs cross 2025/35 --json
+2026-12-23T10:44:29+01:00	oposiciones --open --json
+2026-12-23T10:44:30+01:00	boletin --since 2026-09-04 --grep Alicante --json

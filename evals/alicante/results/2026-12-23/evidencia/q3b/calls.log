@@ -1,0 +1,7 @@
+2026-12-23T10:35:55+01:00	oposiciones --json
+2026-12-23T10:35:59+01:00	jobs show 2025/34 --json
+2026-12-23T10:36:00+01:00	jobs cross 2025/34 --json
+2026-12-23T10:36:02+01:00	jobs show 2025/35 --json
+2026-12-23T10:36:04+01:00	jobs cross 2025/35 --json
+2026-12-23T10:36:19+01:00	boletin --since 2026-11-05 --grep economista --json
+2026-12-23T10:36:20+01:00	boletin --help
