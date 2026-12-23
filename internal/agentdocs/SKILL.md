@@ -19,8 +19,7 @@ el «sí» de la persona en esta conversación:
 Cada comando escribe su resultado en stdout y los diagnósticos en stderr. Si un
 comando contesta «Este comando todavía no está implementado» (hoy `parking`,
 `reservar` y `escolar`), dilo y ofrece la web oficial, en vez de inventar la
-respuesta. Usa las opciones de las recetas: `--help` no las lista en todos los
-comandos.
+respuesta. Si dudas de una opción, `alicante COMANDO --help` las lista todas.
 
 ## Reglas
 
@@ -72,8 +71,9 @@ comandos.
   inscripción y la entrada en la cuenta las hace la persona.
 - ZBE: da el artículo o la pregunta frecuente en su cita literal, sin resumirla
   antes ni después. No digas «puedes entrar» ni «no puedes», tampoco con otras
-  palabras («tu etiqueta está entre las que pueden circular»). Pide `zbe` sin
-  `--label`: el filtro deja fuera excepciones como la del Casco Antiguo.
+  palabras («tu etiqueta está entre las que pueden circular»). Cita también la
+  restricción de acceso al Casco Antiguo que trae la salida: no depende de la
+  etiqueta.
 - Al citar una norma, da su título, el artículo y la referencia de publicación
   (BOP o DOGV, número y fecha) y di que la versión oficial es la del boletín. No
   interpretes: cita. `regs show ID --article N` sirve el artículo, no un resumen.

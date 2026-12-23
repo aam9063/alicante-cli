@@ -624,12 +624,14 @@ Reglas de este documento:
 - **Formato:** HTML Drupal + 18 PDF de la temporada con patrón
   `/sites/default/files/documentos/<YYYYMM>/<nombre>[_<n>].pdf` (los sufijos de versión `_1/_2/_5`
   y la carpeta cambian cada temporada: la vigilancia sigue la página, nunca una URL de PDF). La
+  página enlaza **un calendario de precios por cuatrimestre** desde el 23-12-2026 (el PDF único
+  anterior responde 404): el catálogo sigue los enlaces de la página, nunca una URL fija. La
   página tiene un enlace roto a un fichero local (`file:///C:/Users/…`): no se sigue ni se sirve.
 - **Robots/cabeceras:** lecturas en origen del 15-12-2026 (SPIKE-15: 26 peticiones anónimas, una
   por recurso, 10 s entre peticiones, ninguna 403 ni 429; un 301 de slug).
 - **Capturas:** `testdata/dep-web/` (30 recursos del 15-12-2026 con su ficha: la guía, las 27
-  fichas, la noticia de horarios y el alta de usuario), `testdata/dep-catalogo/` (los tres PDF del
-  catálogo y sus textos extraídos), `testdata/dep-norma/` (fichas, índice y dos PDF de las normas
+  fichas, la noticia de horarios y el alta de usuario), `testdata/dep-catalogo/` (los PDF del
+  catálogo y sus textos extraídos, y la página del 23-12-2026), `testdata/dep-norma/` (fichas, índice y dos PDF de las normas
   del deporte), `testdata/dep-pista/` (ficha, protocolo y página `contenidos` del estadio).
 - **Caché:** 24 h.
 - **No publica / pendiente:** plazas ni cupos (no aparecen en la página), catálogo en JSON, un PDF
@@ -847,7 +849,8 @@ Reglas de este documento:
   y `/bdnstrans/api/convocatorias?numConv=…`; la web es una SPA que no se pudo leer sin navegador.
 - **Formato:** JSON REST (la SPA del portal no se lee: se consulta por su API).
 - **Robots/cabeceras:** el `robots.txt` rechazado por el WAF quedó registrado junto a las
-  cabeceras de las respuestas.
+  cabeceras de las respuestas. Un 200 cuyo cuerpo no es JSON (página de rechazo, vacío o
+  cortado) se trata como fallo pasajero (`upstream_unavailable`), no como cambio de forma.
 - **Capturas:** `testdata/bdns/` (12-12-2026: dos páginas de la búsqueda y el detalle de la 948274
   de Almoradí, con sus cabeceras; el shell de la SPA, el `robots.txt` rechazado por el WAF y el
   aviso legal del propio portal).

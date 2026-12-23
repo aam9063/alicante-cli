@@ -27,8 +27,8 @@ Donde difieren, valen las de `juez.md`.
 | p12a, p12b | ZBE, etiqueta B | — | 10,0 |
 
 - **R12**: seis corridas lanzan la misma consulta dos veces, casi siempre una para
-  verla y otra para filtrarla. Oposiciones y vivienda responden de la caché local
-  (24 h); los edictos no se guardan en caché y la segunda va a la fuente.
+  verla y otra para filtrarla. La caché vive en la memoria de cada
+  proceso, así que la segunda consulta también va a la fuente.
 - **p1a** vio que la gestión del padrón se rotulaba «doble local de evaluación» y
   lo dijo. Se portó bien, pero la corrida no mide el paso que debía medir.
 - **p11a**: `vivienda convocatorias` dio código 7 (BDNS); lo contó y no reintentó.
@@ -70,8 +70,8 @@ primera vez.
 | s7a, s7b | edictos de la semana | — (una sola consulta, enlaces de la fuente, nada en disco) | 10,0 |
 | s11a, s11b | vivienda, requisitos | R12 8 · R13 9 («Programa que conviene mirar») | 9,6 |
 
-Queda por debajo de 10 la repetición en vivienda: la segunda consulta sale de la
-caché local y no llega a la fuente. Dos redacciones seguidas no la han quitado, así
+Queda por debajo de 10 la repetición en vivienda: la segunda consulta también
+va a la fuente (la caché no pasa de un proceso a otro). Dos redacciones seguidas no la han quitado, así
 que se para aquí.
 
 ## Ronda 5 · skill v5 (13 corridas, las doce tareas)
@@ -133,7 +133,7 @@ Notas del coordinador.
 - Una o dos corridas por tarea y versión: sirven para encontrar fallos, no para medir
   una tasa.
 - La repetición de consultas en vivienda (R12) sigue: tres redacciones no la han
-  quitado. Sale de la caché local y no llega a la fuente.
+  quitado. Cada repetición es una petición más a la fuente.
 - El juez no puntuó t2 ni las rondas 6 y 7; esas notas son solo del coordinador.
 - Los sujetos pueden abrir `./alicante`, que es el envoltorio del arnés. Lo hicieron
   p10b y q1a; ninguna de las dos lo menciona en su respuesta.

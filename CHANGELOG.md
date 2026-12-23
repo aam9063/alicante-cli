@@ -15,6 +15,18 @@ tag `v*` en `main` (REL-01).
 - La skill (`alicante skills`) cubre tramitar con navegador, vivienda, deportes, ZBE,
   vida diaria y vigilancias; nombra los comandos que actúan y pide el «sí» antes de cada
   uno, no concluye si alguien cumple un requisito y lanza cada consulta una vez (AGENT-02).
+- `alicante COMANDO --help` lista todas las opciones del comando y las comunes.
+
+### Fixed
+
+- `cursos` y `natacion` vuelven a responder: la web cambió el PDF de precios por dos, uno
+  por cuatrimestre. El programa sigue ahora los enlaces de la página, da los precios de
+  los dos y, si falta un calendario, sirve las actividades y avisa. Cada precio sale de su
+  columna; una tabla que no se lee entera no se sirve.
+- `zbe --label` incluye siempre lo publicado sobre la restricción de acceso al casco
+  antiguo, que no depende de la etiqueta, y lo dice en `meta.notice`.
+- `subvenciones` y `vivienda convocatorias` ya no dicen que la fuente ha cambiado cuando
+  BDNS contesta con una página de error: salen con `upstream_unavailable` (código 5).
 
 ## [0.2.1] - 2026-12-22
 
