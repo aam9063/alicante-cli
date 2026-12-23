@@ -13,6 +13,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +62,9 @@ type SportsPriceEntry struct {
 	Sessions  int     `json:"sessions"`
 	PriceEur  float64 `json:"price_eur"`
 	SourceURL string  `json:"source_url"`
+	// Period is the cuatrimestre of the calendar the row comes from. The
+	// JSON contract tells the calendars apart by source_url and the notice.
+	Period string `json:"-"`
 }
 
 // SportsCoursesCatalog is the item of the answer: the season, the
@@ -74,13 +78,19 @@ type SportsCoursesCatalog struct {
 // SportsCoursesResult is the answer of the row: the catalogue and the meta.
 type SportsCoursesResult struct {
 	Catalog SportsCoursesCatalog
-	Meta    output.Meta
+	// Incomplete says that a price calendar the page links could not be
+	// read. Its footer names one of the activities, so the set served may
+	// lack it: a watch must not compare it.
+	Incomplete bool
+	Meta       output.Meta
 }
 
 // The notices of the catalogue.
 const (
-	sportsCoursesSourcesNotice = "El catálogo sale de los PDF que enlaza la página de actividades deportivas municipales: las descripciones de actividades acuáticas y físicas y el calendario de precios de gradas. Los precios son los publicados sin bonificar: las bonificaciones solo se aplican a las personas empadronadas."
+	sportsCoursesSourcesNotice = "El catálogo sale de los PDF que enlaza la página de actividades deportivas municipales: las descripciones de actividades acuáticas y físicas y los calendarios de precios de gradas. Los precios son los publicados sin bonificar: las bonificaciones solo se aplican a las personas empadronadas."
 	sportsCoursesNoFacility    = "La fuente no atribuye instalación a cada actividad: los horarios por instalación están en los PDF de cada instalación que enlaza la página de actividades. --facility no filtra por eso y la respuesta va vacía."
+	sportsCoursesPeriods       = "Cada precio lleva en source_url el calendario del que sale:"
+	sportsCoursesPricesMissing = "Faltan precios en esta respuesta: no se pudo leer ahora su calendario en la web municipal. Consulta:"
 	sportsCoursesDegraded      = "El lector de PDF de este entorno no decodifica con su maqueta estos documentos; se sirve lo que se pudo leer y el enlace al PDF:"
 )
 
@@ -107,6 +117,12 @@ func (a *App) SportsCourses(ctx context.Context, q SportsCoursesQuery) (SportsCo
 	if len(cat.Degraded) > 0 {
 		notices = append(notices, sportsCoursesDegraded+" "+strings.Join(cat.Degraded, ", "))
 	}
+	if len(cat.PricesMissing) > 0 {
+		notices = append(notices, sportsCoursesPricesMissing+" "+strings.Join(cat.PricesMissing, ", "))
+	}
+	if periods := sportsPricePeriods(cat.Prices); len(periods) > 0 {
+		notices = append(notices, sportsCoursesPeriods+" "+strings.Join(periods, ", ")+".")
+	}
 	entries := make([]SportsCourseEntry, 0, len(cat.Activities))
 	if q.Facility != "" {
 		notices = append(notices, sportsCoursesNoFacility)
@@ -122,7 +138,7 @@ func (a *App) SportsCourses(ctx context.Context, q SportsCoursesQuery) (SportsCo
 	for _, p := range cat.Prices {
 		prices = append(prices, SportsPriceEntry{
 			Kind: p.Kind, Days: p.Days, Sessions: p.Sessions,
-			PriceEur: p.PriceEur, SourceURL: depweb.PricesCalendarURL,
+			PriceEur: p.PriceEur, SourceURL: p.SourceURL, Period: p.Period,
 		})
 	}
 	meta := output.Meta{
@@ -138,9 +154,29 @@ func (a *App) SportsCourses(ctx context.Context, q SportsCoursesQuery) (SportsCo
 	}
 	meta = meta.WithAge(a.now())
 	return SportsCoursesResult{
-		Catalog: SportsCoursesCatalog{Season: optionalOf(cat.Season), Courses: entries, Prices: prices},
-		Meta:    meta,
+		Catalog:    SportsCoursesCatalog{Season: optionalOf(cat.Season), Courses: entries, Prices: prices},
+		Meta:       meta,
+		Incomplete: slices.ContainsFunc(cat.PricesMissing, func(url string) bool { return url != depweb.ActivitiesURL }),
 	}, nil
+}
+
+// sportsPricePeriods names the calendars the prices come from, each once and
+// in the order of the page: «1º cuatrimestre (URL)».
+func sportsPricePeriods(prices []depweb.CoursePrice) []string {
+	var out []string
+	last := ""
+	for _, p := range prices {
+		if p.SourceURL == last {
+			continue
+		}
+		last = p.SourceURL
+		name := p.Period
+		if name == "" {
+			name = "calendario"
+		}
+		out = append(out, name+" ("+p.SourceURL+")")
+	}
+	return out
 }
 
 // SportsSwim answers `sports swim` (DEP-02): the same catalogue with the

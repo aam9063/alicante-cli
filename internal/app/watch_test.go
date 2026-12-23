@@ -1327,6 +1327,11 @@ func TestWatchTrackProbeFiltersBySubject(t *testing.T) {
 // entities hub (dep-ent).
 func sportsWatchApp(t *testing.T) *App {
 	t.Helper()
+	return sportsWatchAppWithPage(t, "dep-web", "actividades-deportivas.html")
+}
+
+func sportsWatchAppWithPage(t *testing.T, dir, page string) *App {
+	t.Helper()
 	mux := http.NewServeMux()
 	file := func(dir, name, ct string) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) {
@@ -1338,18 +1343,31 @@ func sportsWatchApp(t *testing.T) *App {
 			_, _ = w.Write(body)
 		}
 	}
-	mux.HandleFunc("/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas", file("dep-web", "actividades-deportivas.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas", file(dir, page, "text/html; charset=utf-8"))
 	mux.HandleFunc("/es/tramites/deportes", file("dep-web", "tramites-deportes.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("/es/contenidos/subvenciones-ambito-del-deporte", file("dep-ent", "subvenciones-hub.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf", file("dep-catalogo", "descripcion_actv._acuaticas.pdf", "application/pdf"))
 	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf", file("dep-catalogo", "descripcion_actividades_fisicas.pdf", "application/pdf"))
-	mux.HandleFunc("/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf", file("dep-catalogo", "_calendario_precios_gradas_2026-2027.pdf", "application/pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202405/calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf", file("dep-catalogo", "calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf", "application/pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202406/2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf", file("dep-catalogo", "2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf", "application/pdf"))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	t.Setenv("ALICANTE_BASE_URL_DEP_WEB", srv.URL)
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	return New("test")
+}
+
+// TestWatchSportsCourseProbeRefusesAnIncompleteCatalogue: the old page links
+// a calendar the server no longer has. Its footer names an activity, so the
+// probe fails and keeps its state instead of reporting that it was removed.
+func TestWatchSportsCourseProbeRefusesAnIncompleteCatalogue(t *testing.T) {
+	a := sportsWatchApp(t)
+	_, err := sportsProbe(t, a, "sports-course")(context.Background(), watch.Spec{Kind: "sports-course"})
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Type != errs.TypeUpstreamUnavailable {
+		t.Fatalf("error = %v, want upstream_unavailable", err)
+	}
 }
 
 func sportsProbe(t *testing.T, a *App, kind watch.Kind) watch.Probe {
@@ -1413,7 +1431,7 @@ func TestWatchSportsWindowProbeAnswersTheSeasonWindows(t *testing.T) {
 // TestWatchSportsCourseProbeAnswersTheCatalogue: one entry per activity of
 // the catalogue that the engine could read.
 func TestWatchSportsCourseProbeAnswersTheCatalogue(t *testing.T) {
-	a := sportsWatchApp(t)
+	a := sportsWatchAppWithPage(t, "dep-catalogo", "actividades-deportivas-2026-12-23.html")
 	spec := watch.Spec{ID: "v-sports-course", Kind: "sports-course", Subject: "yoga", Every: 24 * time.Hour, Sinks: []string{"stdout"}}
 	entries, err := sportsProbe(t, a, "sports-course")(context.Background(), spec)
 	if err != nil {
