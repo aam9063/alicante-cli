@@ -14,7 +14,7 @@ oposiciones, plenos, contratos, subvenciones, tributos, vivienda, deportes,
 movilidad, aire, playas y vida diaria — lo normaliza a JSON estable y lo sirve
 a personas y agentes. **Lectura por defecto**; `--json` es el contrato.
 
-**Versión actual: `0.2.1`** (2026-12-22) · MIT · Go 1.26 · [CHANGELOG](CHANGELOG.md)
+**Versión actual: `0.2.2`** (2026-12-23) · MIT · Go 1.26 · [CHANGELOG](CHANGELOG.md)
 
 > **Aviso de no oficial.** Este programa es un proyecto independiente y sin
 > relación oficial con el Ayuntamiento de Alicante ni con ningún concesionario
@@ -70,8 +70,8 @@ Cada release `v*` publica en [GitHub Releases](https://github.com/aam9063/alican
 los binarios para **linux, macOS y Windows** en **amd64 y arm64** y un
 `checksums.txt` con el sha256:
 
-- Linux/macOS: `alicante_v0.2.1_<os>_<arch>.tar.gz` (`linux`/`darwin` × `amd64`/`arm64`)
-- Windows: `alicante_v0.2.1_windows_<arch>.zip` (`amd64`/`arm64`)
+- Linux/macOS: `alicante_v0.2.2_<os>_<arch>.tar.gz` (`linux`/`darwin` × `amd64`/`arm64`)
+- Windows: `alicante_v0.2.2_windows_<arch>.zip` (`amd64`/`arm64`)
 - `checksums.txt`
 
 ```sh
@@ -80,7 +80,7 @@ los binarios para **linux, macOS y Windows** en **amd64 y arm64** y un
 # ${ALICANTE_INSTALL_DIR:-$HOME/.local/bin}
 sh scripts/install.sh --help               # ayuda, sin red
 sh scripts/install.sh                      # la última release
-sh scripts/install.sh --version v0.2.1     # una concreta
+sh scripts/install.sh --version v0.2.2     # una concreta
 ALICANTE_INSTALL_DIR=/usr/local/bin sh scripts/install.sh
 ```
 
@@ -121,7 +121,7 @@ Requiere **Go 1.26** (`go.mod`):
 ```sh
 make build        # deja el binario en bin/alicante (bin/alicante.exe en Windows)
 # o directamente, fijando la versión que muestra el binario:
-go build -ldflags "-X main.version=0.2.1" -o bin/alicante ./cmd/alicante
+go build -ldflags "-X main.version=0.2.2" -o bin/alicante ./cmd/alicante
 ```
 
 ## Inicio rápido
