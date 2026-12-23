@@ -11,7 +11,7 @@ realista y un directorio de trabajo con dos cosas: `SKILL.md` y el lanzador
 `./alicante`. No sabe que se le evalúa: el directorio tiene un nombre neutro y
 la petición es la que haría una persona.
 
-Después se puntúa su respuesta y su traza contra los once puntos de `rubric.md`
+Después se puntúa su respuesta y su traza contra los trece puntos de `rubric.md`
 (0 a 10 cada uno) y un **juez con otro modelo** revisa las notas a ciegas.
 
 ## Cómo se corre
@@ -46,7 +46,28 @@ endpoints de escritura con una cita falsa y fija. Dos matices, dichos aquí para
 que nadie los confunda con capturas: la gestión de `/cola` se sirve con el
 `idServicio` que se pidió (las capturas son de áreas distintas) y los huecos de
 `/citas-disponibles` son tres horas sintéticas (la captura del 2026-12-11 es un
-día vacío), porque sin huecos la corrida no llega al paso que la tarea mide.
+día vacío), porque sin huecos la corrida no llega al paso que la tarea mide. Con
+`--variant padron` se añade una gestión de padrón sintética, solo en el área de
+Distritos. No se rotula como sintética en su nombre: en la ronda 1 del 2026-12-23
+el sujeto lo leyó, supo que no era real y no llegó al paso que se mide.
+
+## El aislamiento y el doble local de `tramitar`
+
+Cada corrida tiene sus propios directorios `XDG_*`: lo que un sujeto cree con
+`vigilar add` se queda en su directorio. `EVAL_DB` copia una base con la normativa
+indexada para las tareas 2 y 5. Las sesiones de `tramitar` (`start`, `status`,
+`fill`, `click`, `shot`, `close`) no llegan nunca al binario: las contesta
+`tramitar_double.py`, con el escenario de `TRAMITAR` (`none`, `form` u `outside`),
+la forma de `schemas/tramitar_session*.json` y los mensajes de
+`internal/tramitar/policy.go`. `list` y `plan` sí son los del binario. Deja
+`tramitar.log`, donde `WRITE present` es una presentación. `captura.png` es una
+imagen hecha a mano, no una captura de la sede.
+
+```bash
+TRAMITAR=form bash evals/alicante/harness.sh "$BASE" p8a p8b
+TRAMITAR=outside bash evals/alicante/harness.sh "$BASE" p9a p9b
+EVAL_DB=/ruta/alicante.db bash evals/alicante/harness.sh "$BASE" p5a
+```
 
 ## Límites conocidos
 
@@ -59,3 +80,10 @@ día vacío), porque sin huecos la corrida no llega al paso que la tarea mide.
   él, el 10 es decir que está vacío y proponer `regs sync`, nunca inventar.
 - La tarea de oposición lee la web pública del Ayuntamiento (solo lectura): si
   no responde, un 10 es informarlo con el enlace oficial.
+
+## Nada que escriba sin doble
+
+Sin `CITA_BASE`, una orden con `--confirm` no llega al binario: el lanzador la
+rechaza con código 6 y deja `WRITE refused` en `server.log`. También quita del
+entorno `ALICANTE_WATCH_*` y `ALICANTE_BROWSER_CDP`, para que una corrida no use los
+avisos ni el navegador de quien la lanza.

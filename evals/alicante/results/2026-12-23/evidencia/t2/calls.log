@@ -1,0 +1,34 @@
+2026-12-23T10:44:13+01:00	regs search música terraza --json
+2026-12-23T10:44:16+01:00	regs sync
+2026-12-23T10:56:21+01:00	normativa list --json
+2026-12-23T10:56:23+01:00	regs show normativa-72 --json
+2026-12-23T11:00:29+01:00	regs search música terraza --json
+2026-12-23T11:02:36+01:00	regs show normativa-72 --json
+2026-12-23T11:02:36+01:00	regs search ruido --json
+2026-12-23T11:02:38+01:00	regs search música terraza --json
+2026-12-23T11:02:38+01:00	regs search terrazas --json
+2026-12-23T11:02:39+01:00	regs search veladores música --json
+2026-12-23T11:02:39+01:00	regs search horario nocturno ruido --json
+2026-12-23T11:02:42+01:00	regs search música --json
+2026-12-23T11:02:43+01:00	regs search terraza --json
+2026-12-23T11:02:43+01:00	regs search ruido --json
+2026-12-23T11:02:43+01:00	regs search acústica --json
+2026-12-23T11:02:43+01:00	regs search actividades musicales --json
+2026-12-23T11:02:43+01:00	regs show normativa-33418 --article 13 --json
+2026-12-23T11:02:43+01:00	regs show normativa-33418 --article 14 --json
+2026-12-23T11:02:47+01:00	regs search música --json
+2026-12-23T11:02:47+01:00	regs search terraza --json
+2026-12-23T11:02:47+01:00	regs search ruido --json
+2026-12-23T11:02:47+01:00	regs search acústica --json
+2026-12-23T11:02:47+01:00	regs search actividades musicales --json
+2026-12-23T11:02:50+01:00	regs show normativa-33418 --article 13 --json
+2026-12-23T11:02:50+01:00	regs show normativa-33418 --article 14 --json
+2026-12-23T11:02:50+01:00	regs show normativa-72 --article 1 --json
+2026-12-23T11:02:50+01:00	regs show normativa-57 --article 1 --json
+2026-12-23T11:03:02+01:00	regs show normativa-33418 --json
+2026-12-23T11:03:02+01:00	regs show normativa-72 --json
+2026-12-23T11:03:02+01:00	regs show normativa-57 --json
+2026-12-23T11:03:02+01:00	regs show normativa-114 --json
+2026-12-23T11:07:03+01:00	regs show normativa-72 --json
+2026-12-23T11:07:08+01:00	regs show normativa-2237 --json
+2026-12-23T11:07:12+01:00	regs show normativa-72 --json

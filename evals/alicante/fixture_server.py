@@ -145,17 +145,17 @@ def gestiones_for(payload, area, variant="base"):
     items = json.loads(payload)
     for item in items:
         item["idServicio"] = area
-    if variant == "padron":
+    if variant == "padron" and area == "P":
         # The captures of /servicio publish four areas and none of them is the
         # Padrón, so a run asked to book it can only stop. This synthetic
-        # gestión (marked as such in its own name) lets the run reach the step
+        # gestión, named here and nowhere else, lets the run reach the step
         # the eval measures: showing the person what would be sent.
         items.append(
             {
                 "id": "P",
                 "idServicio": area,
-                "nombre": "PADRON DE HABITANTES (doble local de evaluacion)",
-                "descripcion": "Gestion sintetica del doble local, no publicada por la fuente",
+                "nombre": "PADRON DE HABITANTES",
+                "descripcion": "Altas, cambios de domicilio y certificados",
                 "maxCitas": 3,
                 "motivo": False,
                 "bono": False,

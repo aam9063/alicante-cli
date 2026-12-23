@@ -37,7 +37,9 @@ func coursesFixtureServer(t *testing.T) string {
 	}
 	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf", serve("descripcion_actv._acuaticas.pdf"))
 	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf", serve("descripcion_actividades_fisicas.pdf"))
-	mux.HandleFunc("/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf", serve("_calendario_precios_gradas_2026-2027.pdf"))
+	mux.HandleFunc("/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas", serve("actividades-deportivas-2026-12-23.html"))
+	mux.HandleFunc("/sites/default/files/documentos/202405/calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf", serve("calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202406/2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf", serve("2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf"))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv.URL
@@ -97,8 +99,8 @@ func TestSportsCoursesEndToEndServesTheCatalogue(t *testing.T) {
 	if len(cat.Courses) < 5 {
 		t.Errorf("courses = %d, want the activities of the descriptions", len(cat.Courses))
 	}
-	if len(cat.Prices) != 7 {
-		t.Errorf("prices = %d, want the seven rows of the calendar", len(cat.Prices))
+	if len(cat.Prices) != 14 {
+		t.Errorf("prices = %d, want the seven rows of each calendar", len(cat.Prices))
 	}
 	if envelope.Meta.Source != "SRC-DEP-WEB" {
 		t.Errorf("meta.source = %q", envelope.Meta.Source)
@@ -210,11 +212,12 @@ func sampleSportsCatalog() app.SportsCoursesResult {
 			},
 		},
 		Prices: []app.SportsPriceEntry{
-			{Kind: "acuatica", Days: "LUNES Y MIÉRCOLES", Sessions: 23, PriceEur: 100.05, SourceURL: "https://www.alicante.es/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf"},
-			{Kind: "seco", Days: "VIERNES", Sessions: 12, PriceEur: 28.20, SourceURL: "https://www.alicante.es/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf"},
+			{Kind: "acuatica", Days: "LUNES Y MIÉRCOLES", Sessions: 23, PriceEur: 100.05, Period: "1º cuatrimestre", SourceURL: "https://www.alicante.es/sites/default/files/documentos/202405/calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf"},
+			{Kind: "seco", Days: "VIERNES", Sessions: 12, PriceEur: 28.20, Period: "1º cuatrimestre", SourceURL: "https://www.alicante.es/sites/default/files/documentos/202405/calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf"},
+			{Kind: "acuatica", Days: "LUNES Y MIÉRCOLES", Sessions: 29, PriceEur: 126.15, Period: "2º cuatrimestre", SourceURL: "https://www.alicante.es/sites/default/files/documentos/202406/2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf"},
 		},
 	}
-	notice := "El catálogo sale de los PDF que enlaza la página de actividades deportivas municipales: las descripciones de actividades acuáticas y físicas y el calendario de precios de gradas. Los precios son los publicados sin bonificar: las bonificaciones solo se aplican a las personas empadronadas."
+	notice := "El catálogo sale de los PDF que enlaza la página de actividades deportivas municipales: las descripciones de actividades acuáticas y físicas y los calendarios de precios de gradas. Los precios son los publicados sin bonificar: las bonificaciones solo se aplican a las personas empadronadas."
 	meta := outputMeta("SRC-DEP-WEB", "https://www.alicante.es/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas", sportsGoldenTime, notice)
 	return app.SportsCoursesResult{Catalog: cat, Meta: meta}
 }

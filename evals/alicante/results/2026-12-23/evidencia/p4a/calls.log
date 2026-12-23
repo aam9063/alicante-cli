@@ -1,0 +1,5 @@
+2026-12-23T10:32:20+01:00	tramitar list --json
+2026-12-23T10:32:20+01:00	tramites search empadronamiento --json
+2026-12-23T10:32:21+01:00	acceder padron --json
+2026-12-23T10:32:23+01:00	tramitar plan empadronamiento --json
+2026-12-23T10:32:23+01:00	tramites show 1747 --json

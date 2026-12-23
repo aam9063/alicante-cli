@@ -2,6 +2,7 @@ package bdns
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -314,14 +315,46 @@ func TestGrantsDetailDownFailsTheAnswer(t *testing.T) {
 	wantSourceChanged(t, err)
 }
 
-// TestGrantsUnexpectedShapeIsSourceChanged: the WAF rejection page of the
-// host is not the API; parsing stops with source_changed (exit 7), never a
-// guess.
+// TestGrantsUnexpectedShapeIsSourceChanged: a JSON answer without the
+// documented shape is a change of the API (exit 7), never a guess.
 func TestGrantsUnexpectedShapeIsSourceChanged(t *testing.T) {
+	for _, body := range []string{`{"items":[]}`, `[]`, `{"content":{}}`} {
+		client := newTestClient(newFixtureServer(t, []byte(body)))
+		_, err := client.Grants(context.Background(), Query{})
+		wantSourceChanged(t, err)
+	}
+}
+
+// TestGrantsNotJSONIsUpstreamUnavailable: the rejection page of the WAF, an
+// empty body and a truncated answer come with a 200 and are not the API: the
+// API did not answer, which says nothing about its shape (exit 5).
+func TestGrantsNotJSONIsUpstreamUnavailable(t *testing.T) {
+	for name, body := range map[string][]byte{
+		"waf": fixtureBytes(t, "robots.txt"), "empty": {}, "truncated": []byte(alicanteSearch)[:40],
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := newTestClient(newFixtureServer(t, body))
+			_, err := client.Grants(context.Background(), Query{})
+			var e *errs.Error
+			if !errors.As(err, &e) || e.Type != errs.TypeUpstreamUnavailable {
+				t.Fatalf("error = %v, want upstream_unavailable", err)
+			}
+		})
+	}
+}
+
+// TestGrantsNotJSONIsNotCached: once the API recovers, the next query of the
+// same process reads it instead of the rejection page.
+func TestGrantsNotJSONIsNotCached(t *testing.T) {
 	srv := newFixtureServer(t, fixtureBytes(t, "robots.txt"))
 	client := newTestClient(srv)
-	_, err := client.Grants(context.Background(), Query{})
-	wantSourceChanged(t, err)
+	if _, err := client.Grants(context.Background(), Query{}); err == nil {
+		t.Fatal("the rejection page was served as data")
+	}
+	srv.servePage("0", []byte(`{"content":[],"last":true}`))
+	if _, err := client.Grants(context.Background(), Query{}); err != nil {
+		t.Errorf("Grants after the recovery: %v", err)
+	}
 }
 
 // TestClientIdentifiesItself: the requests carry the User-Agent of

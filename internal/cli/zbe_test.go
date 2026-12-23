@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -298,14 +299,14 @@ func TestZbeLabelSelectionEndToEnd(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
 		t.Fatalf("stdout is not an envelope: %v\n%s", err, stdout)
 	}
-	if len(envelope.Data) != 2 {
-		t.Fatalf("--label C served %d items, want the one question that publishes C and the handoff", len(envelope.Data))
+	// Question 13 names the label; 1, 2, 3 and 5 publish the restriction of
+	// the Casco Antiguo, which names none.
+	var served []string
+	for _, item := range envelope.Data {
+		served = append(served, item.Kind+" "+item.Reference)
 	}
-	if envelope.Data[0].Reference != "Pregunta 13" {
-		t.Errorf("--label C served %q, want Pregunta 13 («B, C, ECO y CERO»)", envelope.Data[0].Reference)
-	}
-	if envelope.Data[1].Kind != "handoff" {
-		t.Errorf("the handoff must stay: %q", envelope.Data[1].Kind)
+	if want := []string{"faq Pregunta 1", "faq Pregunta 2", "faq Pregunta 3", "faq Pregunta 5", "faq Pregunta 13", "handoff "}; !slices.Equal(served, want) {
+		t.Fatalf("--label C served %q, want %q", served, want)
 	}
 
 	stdout, _, code = runMain("zbe", "--label", "0", "--json")
@@ -331,16 +332,14 @@ func TestZbeLabelSelectionEndToEnd(t *testing.T) {
 	}
 	// The page writes the no-label case in the question itself («…mi vehículo
 	// no tiene etiqueta ambiental?», questions 5 and 10), so --label none
-	// serves those two questions and the handoff, and never the passages that
-	// list the labels a vehicle may carry.
-	if len(noLabel.Data) != 3 {
-		t.Fatalf("--label none served %v, want the two questions that publish the no-label case and the handoff", noLabel.Data)
+	// serves those two and the ones of the Casco Antiguo, and never the
+	// passage that lists the labels a vehicle may carry.
+	served = nil
+	for _, item := range noLabel.Data {
+		served = append(served, item.Kind+" "+item.Reference)
 	}
-	if noLabel.Data[0].Reference != "Pregunta 5" || noLabel.Data[1].Reference != "Pregunta 10" {
-		t.Errorf("--label none served %q and %q, want Pregunta 5 and Pregunta 10", noLabel.Data[0].Reference, noLabel.Data[1].Reference)
-	}
-	if noLabel.Data[2].Kind != "handoff" {
-		t.Errorf("the handoff must stay: %q", noLabel.Data[2].Kind)
+	if want := []string{"faq Pregunta 1", "faq Pregunta 2", "faq Pregunta 3", "faq Pregunta 5", "faq Pregunta 10", "handoff "}; !slices.Equal(served, want) {
+		t.Errorf("--label none served %q, want %q", served, want)
 	}
 }
 

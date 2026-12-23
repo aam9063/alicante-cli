@@ -35,14 +35,21 @@
           "days": "LUNES Y MIÉRCOLES",
           "sessions": 23,
           "price_eur": 100.05,
-          "source_url": "https://www.alicante.es/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf"
+          "source_url": "https://www.alicante.es/sites/default/files/documentos/202405/calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf"
         },
         {
           "kind": "seco",
           "days": "VIERNES",
           "sessions": 12,
           "price_eur": 28.2,
-          "source_url": "https://www.alicante.es/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf"
+          "source_url": "https://www.alicante.es/sites/default/files/documentos/202405/calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf"
+        },
+        {
+          "kind": "acuatica",
+          "days": "LUNES Y MIÉRCOLES",
+          "sessions": 29,
+          "price_eur": 126.15,
+          "source_url": "https://www.alicante.es/sites/default/files/documentos/202406/2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf"
         }
       ]
     }
@@ -56,6 +63,6 @@
     "stale": false,
     "license": null,
     "attribution": "Ayuntamiento de Alicante",
-    "notice": "El catálogo sale de los PDF que enlaza la página de actividades deportivas municipales: las descripciones de actividades acuáticas y físicas y el calendario de precios de gradas. Los precios son los publicados sin bonificar: las bonificaciones solo se aplican a las personas empadronadas."
+    "notice": "El catálogo sale de los PDF que enlaza la página de actividades deportivas municipales: las descripciones de actividades acuáticas y físicas y los calendarios de precios de gradas. Los precios son los publicados sin bonificar: las bonificaciones solo se aplican a las personas empadronadas."
   }
 }

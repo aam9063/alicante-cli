@@ -295,7 +295,9 @@ func coursesFixtureServer(t *testing.T) *httptest.Server {
 	}
 	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf", serve("descripcion_actv._acuaticas.pdf"))
 	mux.HandleFunc("/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf", serve("descripcion_actividades_fisicas.pdf"))
-	mux.HandleFunc("/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf", serve("_calendario_precios_gradas_2026-2027.pdf"))
+	mux.HandleFunc("/es/contenidos/actividades-deportivas-municipales-cursos-y-actividades-fisicas", serve("actividades-deportivas-2026-12-23.html"))
+	mux.HandleFunc("/sites/default/files/documentos/202405/calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf", serve("calendario_precios_gradas_1.cuatrimestre_2026-2027.pdf"))
+	mux.HandleFunc("/sites/default/files/documentos/202406/2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf", serve("2o_cuatrimestre.calendario_precios_gradas_2026-2027.pdf"))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv

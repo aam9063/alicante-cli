@@ -44,7 +44,8 @@ BOP nº 5, 9-1-2025»): esta cita no es un permiso ni una prohibición, y el
 programa no decide si tu vehículo puede entrar.
 
   --label     filtra los pasajes que mencionan esa etiqueta ambiental
-             (0 es CERO; none es «sin etiqueta»/«sin distintivo»)
+             (0 es CERO; none es «sin etiqueta»/«sin distintivo») y los
+             del casco antiguo, cuya restricción no depende de la etiqueta
   --resident  pasajes que mencionan la condición de residente
 
 La selección es literal sobre el texto publicado, nunca un veredicto. Si la

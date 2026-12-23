@@ -78,6 +78,10 @@ type Request struct {
 	// --offline it fails with source_unavailable because there is nothing to
 	// serve. A non-GET request is never cached, whatever its TTL.
 	TTL time.Duration
+	// Cacheable, when set, answers whether a 2xx body is data of the source.
+	// A body it rejects (an error page served with a 200) is returned to the
+	// caller but never stored, so the next request asks the source again.
+	Cacheable func(body []byte) bool
 	// Refresh is --refresh: ignore the cache and refetch.
 	Refresh bool
 	// Offline is --offline: serve the cache only, never the network.
@@ -282,7 +286,7 @@ func (c *Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	// fetch, and caching it would let --offline serve an error page as data.
 	// A write is never cached either: a booking is a new state of the
 	// server, not a document of the source (CITA-03).
-	if !isWrite && req.TTL > 0 && c.cache != nil && res.StatusCode >= 200 && res.StatusCode < 300 {
+	if !isWrite && req.TTL > 0 && c.cache != nil && res.StatusCode >= 200 && res.StatusCode < 300 && (req.Cacheable == nil || req.Cacheable(res.Body)) {
 		c.cache.set(req.Source, req.URL, res)
 		output.Debugf("httpx: %s %s: respuesta HTTP %d guardada en caché (TTL %s)", method, redactedURL(req.URL), res.StatusCode, req.TTL)
 	}

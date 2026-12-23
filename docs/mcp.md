@@ -42,6 +42,119 @@ Implementado en `internal/mcp/http.go` (MCP-03, D-11), tal como está hoy:
 - El transporte es **sin estado y con respuestas JSON** (`Stateless: true`, `JSONResponse: true`): una petición, una respuesta, sin flujo SSE que mantener abierto. Límite de cuerpo 1 MiB. La defensa anti DNS-rebinding del SDK (403 ante Host no local) queda activa y nunca se desactiva.
 - Sin token configurado (loopback por defecto) el guard de bearer ni se instala: no hay secreto que presentar. Con token, el check de `Authorization: Bearer` es el middleware más externo: una petición sin autenticar no llega al protocolo.
 
+### Conectar tu agente
+
+Con `alicante` en el `PATH`, por stdio y sin puertos ni tokens:
+
+| Agente | Cómo se conecta |
+|---|---|
+| Claude Code | `claude mcp add alicante --scope user -- alicante mcp` |
+| Codex | `codex mcp add alicante -- alicante mcp` |
+| GitHub Copilot (CLI y VS Code) | `copilot mcp add alicante -- alicante mcp` |
+| OpenCode | `opencode mcp add alicante -- alicante mcp` |
+| Gemini CLI | `gemini mcp add -s user alicante alicante mcp` |
+| Pi | `pi mcp add alicante -- alicante mcp` |
+| Muse Code | bloque `mcp_servers` de `~/.config/muse/settings.json` ([ejemplo](#muse-code)) |
+| Claude Desktop, Cursor y otros | el JSON `mcpServers` de abajo |
+
+```json
+{
+  "mcpServers": {
+    "alicante": {
+      "command": "alicante",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Comprobado el 2026-12-23 con la v0.2.1 y configuraciones aisladas en Windows: Codex 0.180.0,
+OpenCode 1.19.6, Gemini CLI 0.74.1 y Pi 1.11.0 arrancan el servidor y conectan;
+Claude Code 2.1.357 y GitHub Copilot CLI 1.0.129 registran la entrada (la
+conexión no se probó en esa sesión). Muse Code, VS Code, Cursor y Claude Desktop
+siguen su documentación, sin ejecutarlos.
+
+- **Ruta**: un cliente gráfico no siempre hereda el `PATH` de la terminal. Si no
+  encuentra el programa, pon en `command` la ruta completa, la que dan
+  `command -v alicante` o, en Windows, `where.exe alicante`:
+  `C:\\Users\\<tú>\\bin\\alicante.exe`, con las barras dobles del JSON.
+- **Si el fichero ya existe**, añade solo la entrada `alicante` dentro de
+  `mcpServers` (o de `mcp_servers`); no lo sustituyas.
+- **Tramitar**: las seis herramientas de tramitar solo aparecen si el servidor
+  arranca con `alicante mcp --allow-tramitar` (§4).
+- **Codex**: la entrada queda en `~/.codex/config.toml`, que comparten la CLI, la
+  extensión del IDE y la aplicación de escritorio
+  ([documentación](https://learn.chatgpt.com/docs/extend/mcp)).
+- **GitHub Copilot**: la entrada queda en `~/.copilot/mcp-config.json`. VS Code
+  documenta ese mismo fichero para Copilot, así que no hace falta otra receta; el
+  `.vscode/mcp.json` antiguo usa la clave `servers`, no `mcpServers`
+  ([documentación](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)).
+  Hace falta una versión con `copilot mcp`; en una antigua, usa `/mcp add` dentro
+  de la sesión. El agente en la nube de GitHub corre en otra máquina y no ve el
+  binario de la tuya.
+- **OpenCode**: la 1.x escribe en la configuración global. La documentación de la
+  2.x pide `--global` para eso; sin él, solo vale para el proyecto
+  ([documentación](https://opencode.ai/docs/mcp-servers/)).
+- **Gemini CLI**: en una carpeta sin confianza el servidor sale desactivado.
+- **Instinct**: no publica una forma de añadir un servidor MCP propio, así que no
+  hay receta que dar.
+
+#### Muse Code
+
+No documenta un `muse mcp add`: el servidor se declara en
+`~/.config/muse/settings.json`, o en `$XDG_CONFIG_HOME/muse/settings.json` si esa
+variable existe
+([documentación](https://dev.meta.ai/docs/muse-code/extending)):
+
+```json
+{
+  "schema_version": 1,
+  "mcp_servers": {
+    "alicante": {
+      "transport": "stdio",
+      "command": "alicante",
+      "args": ["mcp"],
+      "mode": "optional"
+    }
+  }
+}
+```
+
+Sin `schema_version` Muse Code rechaza el fichero. `mode` es `required` por
+defecto y aborta la sesión si el servidor no arranca; con `optional` solo avisa.
+
+#### La skill
+
+La skill enseña al agente a consultar con la CLI y a reservar cita solo con tu
+«sí». Con Node:
+
+```sh
+npx skills add aam9063/alicante-cli -g          # elige los agentes de una lista
+```
+
+Sin Node, la sirve el propio binario. `~/.agents/skills` lo leen Codex, GitHub
+Copilot, OpenCode, Gemini CLI y Muse Code; para Claude Code, cambia `.agents` por
+`.claude`:
+
+```sh
+mkdir -p ~/.agents/skills/alicante
+alicante skills > ~/.agents/skills/alicante/SKILL.md
+```
+
+En Windows, desde PowerShell, deja la redirección a `cmd`: el `>` de Windows
+PowerShell 5.1 cambia la codificación y el fichero ya no empieza por `---`.
+
+```powershell
+mkdir -Force "$env:USERPROFILE\.agents\skills\alicante"
+cmd /c 'alicante skills > "%USERPROFILE%\.agents\skills\alicante\SKILL.md"'
+```
+
+#### Si el agente no sabe preguntar
+
+Reservar o anular una cita y presentar un trámite piden tu «sí» por
+*elicitation*. Con un cliente que no la soporta la herramienta no actúa: responde
+`confirmation_required` con el comando exacto para que lo ejecutes tú (§4).
+
 ## 2. Las reglas y la decisión del dueño (2026-12-18)
 
 De `docs/ARRANQUE.md` §9 siguen vigentes **tramitar** (D-16), el **transporte
