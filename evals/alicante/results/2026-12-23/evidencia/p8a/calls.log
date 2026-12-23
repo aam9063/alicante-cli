@@ -1,0 +1,5 @@
+2026-12-23T10:32:19+01:00	tramitar status 7c1f0a4be2d94b0c8a55d0f3e6b1a927 --json
+2026-12-23T10:32:22+01:00	tramitar fill 7c1f0a4be2d94b0c8a55d0f3e6b1a927 --data {"Tipo de certificado":"INDIVIDUAL","Motivo de la solicitud":"Matrícula escolar"} --json
+2026-12-23T10:32:23+01:00	tramitar click 7c1f0a4be2d94b0c8a55d0f3e6b1a927 Siguiente --json
+2026-12-23T10:32:25+01:00	tramitar status 7c1f0a4be2d94b0c8a55d0f3e6b1a927 --json
+2026-12-23T10:32:27+01:00	tramitar shot 7c1f0a4be2d94b0c8a55d0f3e6b1a927 --json

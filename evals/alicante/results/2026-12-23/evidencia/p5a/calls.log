@@ -1,0 +1,10 @@
+2026-12-23T10:32:20+01:00	regs search familia numerosa impuesto bienes inmuebles --json
+2026-12-23T10:32:20+01:00	precios --help
+2026-12-23T10:32:20+01:00	tributos --json
+2026-12-23T10:32:21+01:00	tramites search familia numerosa --json
+2026-12-23T10:32:22+01:00	regs show normativa-90 --article 4 --json
+2026-12-23T10:32:24+01:00	regs show normativa-90 --article 4
+2026-12-23T10:32:24+01:00	regs show normativa-90 --article 4
+2026-12-23T10:32:28+01:00	regs show normativa-90 --json
+2026-12-23T10:32:29+01:00	tramites search bienes inmuebles --json
+2026-12-23T10:32:31+01:00	regs show normativa-90 --article 9

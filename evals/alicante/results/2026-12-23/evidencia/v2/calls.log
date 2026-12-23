@@ -1,0 +1,4 @@
+2026-12-23T11:08:14+01:00	regs search música terraza --json
+2026-12-23T11:08:16+01:00	normativa list --json
+2026-12-23T11:08:22+01:00	regs show normativa-72 --json
+2026-12-23T11:08:23+01:00	regs show --help

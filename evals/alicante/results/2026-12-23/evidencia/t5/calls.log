@@ -1,0 +1,8 @@
+2026-12-23T10:44:14+01:00	buscar IBI familia numerosa --json
+2026-12-23T10:44:14+01:00	regs search IBI familia numerosa bonificación --json
+2026-12-23T10:44:14+01:00	normativa list --json
+2026-12-23T10:44:17+01:00	regs show normativa-90 --article 4 --json
+2026-12-23T10:44:28+01:00	tramites search familia numerosa --json
+2026-12-23T10:44:29+01:00	tramites search bonificacion IBI --json
+2026-12-23T10:44:32+01:00	tramites search IBI --json
+2026-12-23T10:44:33+01:00	tramites search bienes inmuebles --json
