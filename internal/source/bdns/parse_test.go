@@ -122,10 +122,10 @@ func TestParseSearchServesTheLastFlag(t *testing.T) {
 	}
 }
 
-// TestParseSearchRejectsAnUnexpectedShape: the WAF rejection page of the
-// host is not the API; parsing stops with source_changed, never a guess.
+// TestParseSearchRejectsAnUnexpectedShape: a JSON answer without content is
+// not the documented one; parsing stops with source_changed, never a guess.
 func TestParseSearchRejectsAnUnexpectedShape(t *testing.T) {
-	_, err := parseSearch(fixtureBytes(t, "robots.txt"))
+	_, err := parseSearch([]byte(`{"items":[]}`))
 	wantSourceChanged(t, err)
 }
 

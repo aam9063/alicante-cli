@@ -463,14 +463,17 @@ func TestGrantsUnknownPageIsSourceChanged(t *testing.T) {
 	}
 }
 
-// TestGrantsUnexpectedShapeIsSourceChanged (S7): the WAF rejection page the
-// host answers where a robots file would be is not the API; parsing stops
-// with source_changed, exit 7, never a guess.
-func TestGrantsUnexpectedShapeIsSourceChanged(t *testing.T) {
+// TestGrantsNotJSONIsUpstreamUnavailable (S7): the WAF rejection page the
+// host answers with a 200 is not the API: exit 5 and no invitation to report
+// a change of shape.
+func TestGrantsNotJSONIsUpstreamUnavailable(t *testing.T) {
 	withFixedClock(t)
 	t.Setenv("ALICANTE_BASE_URL_BDNS", newBdnsFixtureServer(t, bdnsCaptureBytes(t, "robots.txt")).URL)
-	_, _, code := runMain("grants", "--json")
-	if code != 7 {
-		t.Fatalf("exit code %d, want 7", code)
+	stdout, _, code := runMain("grants", "--json")
+	if code != 5 {
+		t.Fatalf("exit code %d, want 5", code)
+	}
+	if !strings.Contains(stdout, "upstream_unavailable") || strings.Contains(stdout, "ha cambiado de forma") {
+		t.Errorf("stdout = %s, want upstream_unavailable without a change of shape", stdout)
 	}
 }

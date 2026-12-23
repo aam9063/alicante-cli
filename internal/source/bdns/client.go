@@ -2,6 +2,7 @@ package bdns
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -348,6 +349,9 @@ func (c *Client) fetch(ctx context.Context, url string, q Query) (httpx.Result, 
 		Refresh: q.Refresh,
 		Offline: q.Offline,
 		Headers: jsonAccept,
+		// The rejection page of the WAF comes with a 200: caching it would
+		// keep the failure for the whole TTL.
+		Cacheable: json.Valid,
 	})
 }
 
@@ -416,5 +420,16 @@ func changed(detail string) *errs.Error {
 	e := errs.New(errs.TypeSourceChanged,
 		"El API de convocatorias de BDNS ha cambiado de forma. Repórtalo aquí: https://github.com/aam9063/alicante-cli/issues/new?title=El+API+de+convocatorias+de+BDNS+ha+cambiado")
 	e.Detail = detail
+	return e
+}
+
+// notJSON builds the typed error of a 200 whose body is not JSON: the
+// rejection page of the host's WAF, an empty body or a truncated answer. The
+// API did not answer, which says nothing about its shape: exit code 5, not
+// the source_changed of changed.
+func notJSON(what string) *errs.Error {
+	e := errs.New(errs.TypeUpstreamUnavailable,
+		"El API de BDNS no contestó con datos ahora mismo. Suele ser pasajero: prueba más tarde.")
+	e.Detail = what + " contestó 200 con un cuerpo que no es JSON"
 	return e
 }
