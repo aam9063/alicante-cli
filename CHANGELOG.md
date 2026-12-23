@@ -10,6 +10,12 @@ tag `v*` en `main` (REL-01).
 
 ## [Unreleased]
 
+### Changed
+
+- La skill (`alicante skills`) cubre tramitar con navegador, vivienda, deportes, ZBE,
+  vida diaria y vigilancias; nombra los comandos que actúan y pide el «sí» antes de cada
+  uno, no concluye si alguien cumple un requisito y lanza cada consulta una vez (AGENT-02).
+
 ## [0.2.1] - 2026-12-22
 
 ### Changed

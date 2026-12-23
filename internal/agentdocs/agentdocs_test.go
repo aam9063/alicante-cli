@@ -20,7 +20,7 @@ func TestLoadReadsTheEmbeddedSkill(t *testing.T) {
 	if skill.Name != "alicante" {
 		t.Errorf("name = %q, want %q", skill.Name, "alicante")
 	}
-	if want := "Cita previa, trámites, edictos, normativa, oposiciones, plenos, contratos, subvenciones, tributos, plazos y movilidad del Ayuntamiento de Alicante con la CLI alicante."; skill.Description != want {
+	if want := "Cita previa, trámites, edictos, normativa, oposiciones, plenos, contratos, subvenciones, tributos, plazos, vivienda, deportes, movilidad y vida diaria (playas, reciclaje, grúa, farmacias) del Ayuntamiento de Alicante con la CLI alicante."; skill.Description != want {
 		t.Errorf("description = %q, want %q", skill.Description, want)
 	}
 	if !strings.HasPrefix(skill.Markdown, "---\nname: alicante\n") {

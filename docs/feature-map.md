@@ -844,8 +844,8 @@ Los flags comunes de §5.2 (`--json`, `--jsonl`, `--limit`, `--since`, `--until`
 - Fila legal: no aplica (no lee ninguna fuente).
 - Esquema: no aplica (documento Markdown, no `data` de §6.1).
 - Capturas: ninguna.
-- Trampas conocidas: el documento solo promete lo que el binario hace, así que los comandos que siguen siendo stubs (`tramitar`, `vivienda`, `deportes`, `reciclaje`, `vigilar`, `doctor`) no aparecen y la skill dice qué hacer cuando un comando contesta que no está implementado; la rúbrica es la de AGENTS.md §7 y las evals viven en `evals/alicante/` con su fecha.
-- Estado: hecho (Ola 8 · AGENT-01).
+- Trampas conocidas: el documento solo promete lo que el binario hace, así que los comandos que siguen siendo stubs (`parking`, `reservar`, `escolar`) solo aparecen como tales y la skill dice qué hacer cuando un comando contesta que no está implementado: al implementar uno, hay que quitarlo de esa lista; los edictos no se guardan en ficheros y se piden sin `--json` (el JSON no cabe en una lectura y el agente repite la consulta); la rúbrica es la de AGENTS.md §7 y las evals viven en `evals/alicante/` con su fecha.
+- Estado: hecho (Ola 8 · AGENT-01; al día en AGENT-02).
 
 ## schema
 - Qué es (para la persona): Esquemas JSON de la salida: el contrato del producto, servido desde el binario.
