@@ -859,8 +859,10 @@ gradas (precio sin bonificar por bloque de días y número de sesiones).
              la respuesta lo dice con el enlace a la página
 
 Los precios y bonificaciones se citan de la fuente: las bonificaciones solo
-se aplican a las personas empadronadas. Primera consulta sin caché: tres PDF
-con el Crawl-delay de 10 s entre petición y petición (P-06).`
+se aplican a las personas empadronadas. Los precios salen de los calendarios
+que enlaza la página, uno por cuatrimestre. La consulta lee la página y sus
+PDF con el Crawl-delay de 10 s entre petición y petición (P-06): tarda unos
+40 segundos.`
 
 // sportsSwimLong is the help text of the swim row.
 const sportsSwimLong = `La natación y las actividades acuáticas municipales de la temporada.
@@ -974,10 +976,16 @@ func renderSportsCoursesText(w io.Writer, res app.SportsCoursesResult) error {
 		}
 	}
 	if len(cat.Prices) > 0 {
-		if _, err := fmt.Fprintln(w, "\nPrecios sin bonificar (calendario de gradas):"); err != nil {
-			return err
-		}
-		for _, p := range cat.Prices {
+		for i, p := range cat.Prices {
+			if i == 0 || p.SourceURL != cat.Prices[i-1].SourceURL {
+				from := "calendario de gradas"
+				if p.Period != "" {
+					from += ", " + p.Period
+				}
+				if _, err := fmt.Fprintf(w, "\nPrecios sin bonificar (%s):\n", from); err != nil {
+					return err
+				}
+			}
 			if _, err := fmt.Fprintf(w, "  %s · %s · %d sesiones: %.2f €\n", p.Kind, oneLine(p.Days), p.Sessions, p.PriceEur); err != nil {
 				return err
 			}

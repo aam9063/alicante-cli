@@ -14,11 +14,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/aam9063/alicante-cli/internal/errs"
 	"github.com/aam9063/alicante-cli/internal/httpx"
 	"github.com/aam9063/alicante-cli/internal/pdftext"
 )
@@ -27,8 +29,72 @@ import (
 const (
 	AqDescriptionURL  = "https://www.alicante.es/sites/default/files/documentos/202503/descripcion_actv._acuaticas.pdf"
 	FisDescriptionURL = "https://www.alicante.es/sites/default/files/documentos/202503/descripcion_actividades_fisicas.pdf"
-	PricesCalendarURL = "https://www.alicante.es/sites/default/files/documentos/202406/_calendario_precios_gradas_2026-2027.pdf"
 )
+
+// The catalogue links of the activities page. The portal renames the folder,
+// the prefix and the version suffix of its PDFs every season, and publishes
+// one price calendar per cuatrimestre: the catalogue follows the page and
+// never a fixed calendar URL (docs/sources.md, SRC-DEP-WEB). Only documents
+// of the portal's own files folder are followed.
+var (
+	catalogueLink   = regexp.MustCompile(`(?is)<a\b[^>]*href="(https://www\.alicante\.es/sites/default/files/documentos/[^"?#]+\.pdf)"[^>]*>(.*?)</a>`)
+	aquaticPDFName  = regexp.MustCompile(`(?i)/descripcion_act[^/]*acuatic[^/]*\.pdf$`)
+	physicalPDFName = regexp.MustCompile(`(?i)/descripcion_act[^/]*fisic[^/]*\.pdf$`)
+	pricesPDFName   = regexp.MustCompile(`(?i)/[^/]*calendario_precios[^/]*\.pdf$`)
+	periodOfLink    = regexp.MustCompile(`(?i)(\d)\s*[ºª°o]\s*cuatrimestre`)
+	htmlTag         = regexp.MustCompile(`(?s)<[^>]*>`)
+)
+
+// priceCalendarLink is one price calendar the page links: its URL and the
+// period the text of the link names, empty when it names none.
+type priceCalendarLink struct {
+	URL    string
+	Period string
+}
+
+// catalogueLinks are the documents of the catalogue as the page links them.
+type catalogueLinks struct {
+	Aquatic  string
+	Physical string
+	Prices   []priceCalendarLink
+}
+
+// parseCatalogueLinks reads the links of the catalogue documents out of the
+// activities page, each URL once and in the order of the page. A description
+// the page does not link keeps its last known URL.
+func parseCatalogueLinks(body []byte) catalogueLinks {
+	links := catalogueLinks{Aquatic: AqDescriptionURL, Physical: FisDescriptionURL}
+	seenAquatic, seenPhysical := false, false
+	index := map[string]int{}
+	for _, m := range catalogueLink.FindAllSubmatch(body, -1) {
+		url := html.UnescapeString(string(m[1]))
+		switch {
+		case aquaticPDFName.MatchString(url):
+			if !seenAquatic {
+				links.Aquatic, seenAquatic = url, true
+			}
+		case physicalPDFName.MatchString(url):
+			if !seenPhysical {
+				links.Physical, seenPhysical = url, true
+			}
+		case pricesPDFName.MatchString(url):
+			period := ""
+			text := collapsePDF(html.UnescapeString(string(htmlTag.ReplaceAll(m[2], []byte(" ")))))
+			if p := periodOfLink.FindStringSubmatch(text); p != nil {
+				period = p[1] + "º cuatrimestre"
+			}
+			if i, ok := index[url]; ok {
+				if links.Prices[i].Period == "" {
+					links.Prices[i].Period = period
+				}
+				continue
+			}
+			index[url] = len(links.Prices)
+			links.Prices = append(links.Prices, priceCalendarLink{URL: url, Period: period})
+		}
+	}
+	return links
+}
 
 // The two families of activities the catalogue names.
 const (
@@ -60,11 +126,15 @@ type CoursePrice struct {
 	Days     string
 	Sessions int
 	PriceEur float64
+	// Period is the cuatrimestre the page names for the calendar of the row,
+	// empty when it names none; SourceURL is that calendar.
+	Period    string
+	SourceURL string
 }
 
 // CoursesCatalog is the parsed catalogue: the activities of the two
-// description PDFs, the prices of the calendar and the links of the three
-// documents.
+// description PDFs, the prices of every calendar the page links and the
+// links of the documents.
 type CoursesCatalog struct {
 	Season     string
 	Activities []CourseActivity
@@ -73,10 +143,14 @@ type CoursesCatalog struct {
 	// Degraded lists the PDFs whose extracted text did not have the layout
 	// the parser reads: the answer carries what could be read and a notice
 	// with the link to the PDF (SPIKE-03 §5).
-	Degraded    []string
-	RetrievedAt time.Time
-	Stale       bool
-	FromCache   bool
+	Degraded []string
+	// PricesMissing lists the calendars that could not be fetched, or the
+	// activities page itself when it links none: the activities are served
+	// anyway and the notice says which prices are missing.
+	PricesMissing []string
+	RetrievedAt   time.Time
+	Stale         bool
+	FromCache     bool
 }
 
 // errCourseLayout is the sentinel of a PDF whose extracted text does not
@@ -390,16 +464,30 @@ var (
 	sessionDaysRow = regexp.MustCompile(`(LUNES Y MIÉRCOLES|MARTES Y JUEVES|VIERNES|SÁBADO)\s+(\d{1,2})\s+sesiones`)
 )
 
-// coursePriceKinds are the two blocks of the price calendar, in the order
-// the document publishes them: an aquatic run of day blocks and then the
-// «seco» one. A run starts again at «LUNES Y MIÉRCOLES», which both
-// engines keep in the reading order of the table.
+// coursePriceKinds are the two price columns of the calendar, in the order
+// the document publishes them.
 var coursePriceKinds = []string{"acuatica", "seco"}
 
-// parsePriceCalendar reads the price calendar PDF: the season, the
-// sessions and the price without bonification of the aquatic and «seco»
-// blocks, and the adapted aquatic activity the footer names.
-func parsePriceCalendar(text string) (season string, prices []CoursePrice, adapted *CourseActivity) {
+// priceDays are the day blocks of the calendar and how many price rows each
+// one has: every block has an aquatic price, and all but Saturday a «seco»
+// one (the document of the 2nd cuatrimestre calls it «sala y aire libre»).
+var priceDays = []struct {
+	days string
+	rows int
+}{
+	{"LUNES Y MIÉRCOLES", 2}, {"MARTES Y JUEVES", 2}, {"VIERNES", 2}, {"SÁBADO", 1},
+}
+
+// parsePriceCalendar reads one price calendar PDF: the season, the sessions
+// and the price without bonification of the aquatic and «seco» blocks, and
+// the adapted aquatic activity the footer names.
+//
+// The engines of internal/pdftext interleave the two price columns in
+// different ways, but both read the aquatic column before the «seco» one, so
+// the first price of a day block is the aquatic one and the second the
+// «seco» one. A document without exactly those rows is not served half-read:
+// the prices come back empty and the caller degrades with the link (P-04).
+func parsePriceCalendar(text, url string) (season string, prices []CoursePrice, adapted *CourseActivity) {
 	flow := collapsePDF(text)
 	if m := seasonMark.FindStringSubmatch(flow); m != nil {
 		season = m[1]
@@ -411,40 +499,36 @@ func parsePriceCalendar(text string) (season string, prices []CoursePrice, adapt
 		n, _ := strconv.Atoi(m[2])
 		sessions[m[1]] = n
 	}
-	type runRow struct {
-		days  string
-		price float64
-	}
-	var runs [][]runRow
+	byDays := map[string][]float64{}
 	for _, m := range priceDaysRow.FindAllStringSubmatch(flow, -1) {
 		price, err := strconv.ParseFloat(strings.Replace(m[2], ",", ".", 1), 64)
 		if err != nil {
 			continue
 		}
-		if m[1] == "LUNES Y MIÉRCOLES" || len(runs) == 0 {
-			runs = append(runs, nil)
-		}
-		runs[len(runs)-1] = append(runs[len(runs)-1], runRow{days: m[1], price: price})
+		byDays[m[1]] = append(byDays[m[1]], price)
 	}
-	if len(runs) == len(coursePriceKinds) {
-		for i, run := range runs {
-			for _, r := range run {
-				prices = append(prices, CoursePrice{
-					Kind: coursePriceKinds[i], Days: r.days, Sessions: sessions[r.days], PriceEur: r.price,
-				})
+	complete := true
+	for _, d := range priceDays {
+		row := byDays[d.days]
+		if len(row) != d.rows || sessions[d.days] == 0 {
+			complete = false
+		} else if d.rows == 2 && row[0] <= row[1] {
+			// The aquatic price has always been the higher one: the opposite
+			// means the columns came in another order.
+			complete = false
+		}
+	}
+	if complete {
+		for i, kind := range coursePriceKinds {
+			for _, d := range priceDays {
+				if i < d.rows {
+					prices = append(prices, CoursePrice{
+						Kind: kind, Days: d.days, Sessions: sessions[d.days],
+						PriceEur: byDays[d.days][i], SourceURL: url,
+					})
+				}
 			}
 		}
-	}
-	ones := true
-	for _, p := range prices {
-		if p.Sessions == 0 {
-			ones = false
-		}
-	}
-	if len(runs) != len(coursePriceKinds) || !ones {
-		// A calendar whose text does not give the two price blocks and their
-		// sessions is not served half-read: the caller degrades with the link.
-		prices = nil
 	}
 	if idx := strings.Index(flow, "Actividad acuática adaptada"); idx >= 0 {
 		rest := flow[idx:]
@@ -461,18 +545,28 @@ func parsePriceCalendar(text string) (season string, prices []CoursePrice, adapt
 		adapted = &CourseActivity{
 			ID: "acuaticas-actividad-acuatica-adaptada", Family: FamilyAquatic,
 			Title: "Actividad acuática adaptada", Description: desc,
-			SourceURL: PricesCalendarURL,
+			SourceURL: url,
 		}
 	}
 	return season, prices, adapted
 }
 
-// FetchCoursesCatalog performs one polite fetch of each of the three
-// catalogue documents and parses them: the two descriptions and the price
-// calendar.
+// FetchCoursesCatalog reads the activities page, follows its links to the
+// description PDFs and to every price calendar, and parses them: one polite
+// fetch per document, with the crawl delay between them (P-06). Without the
+// page or a description there is no catalogue; without a calendar the
+// activities are served and the missing prices are reported.
 func (c *Client) FetchCoursesCatalog(ctx context.Context, q Query) (CoursesCatalog, error) {
 	cat := CoursesCatalog{}
 	fetched := 0
+	stamp := func(at time.Time, fromCache, stale bool) {
+		if fetched == 0 || at.Before(cat.RetrievedAt) {
+			cat.RetrievedAt = at
+		}
+		cat.FromCache = fromCache && (fetched == 0 || cat.FromCache)
+		cat.Stale = cat.Stale || stale
+		fetched++
+	}
 	fetchPDF := func(url, what string) (string, error) {
 		c.wait()
 		res, err := c.hc.Fetch(ctx, httpx.Request{
@@ -484,8 +578,10 @@ func (c *Client) FetchCoursesCatalog(ctx context.Context, q Query) (CoursesCatal
 			AllowedHosts: c.allowed,
 		})
 		if err != nil {
+			c.pending = true
 			return "", mapFetchError(err, what)
 		}
+		c.pending = !res.FromCache
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
 			return "", changed(fmt.Sprintf("HTTP %d en %s", res.StatusCode, what))
 		}
@@ -496,58 +592,91 @@ func (c *Client) FetchCoursesCatalog(ctx context.Context, q Query) (CoursesCatal
 		if ex.Quality == pdftext.QualityNone {
 			return "", changed("el PDF del catálogo de actividades no lleva capa de texto: el documento ya no se puede leer")
 		}
-		if fetched == 0 || res.RetrievedAt.Before(cat.RetrievedAt) {
-			cat.RetrievedAt = res.RetrievedAt.Truncate(time.Second)
-		}
-		if fetched == 0 {
-			cat.FromCache = res.FromCache
-		} else {
-			cat.FromCache = cat.FromCache && res.FromCache
-		}
-		fetched++
-		cat.Stale = cat.Stale || res.Stale
+		stamp(res.RetrievedAt.Truncate(time.Second), res.FromCache, res.Stale)
 		return ex.Text, nil
 	}
-	aqText, err := fetchPDF(AqDescriptionURL, "el PDF de descripción de actividades acuáticas")
+	var links catalogueLinks
+	page, err := c.fetch(ctx, ActivitiesPath, q, "la página de actividades deportivas", func(body []byte) error {
+		links = parseCatalogueLinks(body)
+		return nil
+	})
+	if err != nil {
+		return CoursesCatalog{}, err
+	}
+	stamp(page.RetrievedAt, page.FromCache, page.Stale)
+	aqText, err := fetchPDF(links.Aquatic, "el PDF de descripción de actividades acuáticas")
 	if err != nil {
 		return CoursesCatalog{}, err
 	}
 	aquatic, err := parseAquaticDescription(aqText)
 	if errors.Is(err, errCourseLayout) {
-		cat.Degraded = append(cat.Degraded, AqDescriptionURL)
+		cat.Degraded = append(cat.Degraded, links.Aquatic)
 		aquatic = nil
 	} else if err != nil {
 		return CoursesCatalog{}, err
 	}
-	fisText, err := fetchPDF(FisDescriptionURL, "el PDF de descripción de actividades físicas")
+	fisText, err := fetchPDF(links.Physical, "el PDF de descripción de actividades físicas")
 	if err != nil {
 		return CoursesCatalog{}, err
 	}
 	physical, err := parsePhysicalDescription(fisText)
 	if errors.Is(err, errCourseLayout) {
-		cat.Degraded = append(cat.Degraded, FisDescriptionURL)
+		cat.Degraded = append(cat.Degraded, links.Physical)
 		physical = nil
 	} else if err != nil {
 		return CoursesCatalog{}, err
 	}
-	prText, err := fetchPDF(PricesCalendarURL, "el PDF del calendario de precios de gradas")
-	if err != nil {
-		return CoursesCatalog{}, err
+	cat.Activities = append(cat.Activities, sourcedFrom(aquatic, links.Aquatic)...)
+	cat.Activities = append(cat.Activities, sourcedFrom(physical, links.Physical)...)
+	cat.Sources = []string{links.Aquatic, links.Physical}
+	if len(links.Prices) == 0 {
+		cat.PricesMissing = []string{ActivitiesURL}
 	}
-	season, prices, adapted := parsePriceCalendar(prText)
-	cat.Season = season
-	cat.Prices = prices
-	if len(prices) == 0 {
-		cat.Degraded = append(cat.Degraded, PricesCalendarURL)
+	var adapted *CourseActivity
+	for _, link := range links.Prices {
+		text, err := fetchPDF(link.URL, "el PDF del calendario de precios de gradas")
+		if err != nil {
+			// Only a document that is gone or unreadable (or, under
+			// --offline, not cached) is served around. A block, a throttle
+			// or a dropped connection is the answer of the portal and keeps
+			// its own exit code; no further document is requested (P-06).
+			var e *errs.Error
+			if !errors.As(err, &e) || (e.Type != errs.TypeSourceChanged && e.Type != errs.TypeSourceUnavailable) {
+				return CoursesCatalog{}, err
+			}
+			cat.PricesMissing = append(cat.PricesMissing, link.URL)
+			continue
+		}
+		cat.Sources = append(cat.Sources, link.URL)
+		season, prices, named := parsePriceCalendar(text, link.URL)
+		if cat.Season == "" {
+			cat.Season = season
+		}
+		if adapted == nil {
+			adapted = named
+		}
+		if len(prices) == 0 {
+			cat.Degraded = append(cat.Degraded, link.URL)
+		}
+		for _, p := range prices {
+			p.Period = link.Period
+			cat.Prices = append(cat.Prices, p)
+		}
 	}
-	cat.Activities = append(cat.Activities, aquatic...)
-	cat.Activities = append(cat.Activities, physical...)
 	if adapted != nil {
 		cat.Activities = append(cat.Activities, *adapted)
 	}
-	cat.Sources = []string{AqDescriptionURL, FisDescriptionURL, PricesCalendarURL}
 	if len(cat.Activities) == 0 && len(cat.Degraded) == 0 {
 		return CoursesCatalog{}, changed("el catálogo de actividades ya no publica ninguna actividad")
 	}
 	return cat, nil
+}
+
+// sourcedFrom stamps the URL the page links today on the activities of one
+// description PDF.
+func sourcedFrom(list []CourseActivity, url string) []CourseActivity {
+	for i := range list {
+		list[i].SourceURL = url
+	}
+	return list
 }

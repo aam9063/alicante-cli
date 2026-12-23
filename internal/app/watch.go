@@ -1006,6 +1006,9 @@ func (a *App) watchProbes() map[watch.Kind]watch.Probe {
 			if err != nil {
 				return nil, err
 			}
+			if res.Incomplete {
+				return nil, errs.New(errs.TypeUpstreamUnavailable, "La web municipal no sirve ahora uno de los documentos del catálogo de actividades: la vigilancia conserva lo que sabía y lo vuelve a mirar en la próxima vuelta.")
+			}
 			out := make([]watch.Entry, 0, len(res.Catalog.Courses))
 			for _, c := range res.Catalog.Courses {
 				out = append(out, watch.Entry{
